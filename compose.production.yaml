@@ -1,0 +1,37 @@
+# HTTPS termination and public routing are provided by the deployment ingress.
+services:
+  frontend:
+    image: ${HAEJWO_FRONTEND_IMAGE:?Set HAEJWO_FRONTEND_IMAGE}
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_LOCAL_TEST_LOGIN: "false"
+        NEXT_PUBLIC_MASCOT_URL: ${HAEJWO_PUBLIC_MASCOT_URL:-}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [application]
+  gateway:
+    image: node:26.13.1-bookworm-slim
+    user: node
+    command: [node, /app/gateway.mjs]
+    volumes: ["./scripts/gateway.mjs:/app/gateway.mjs:ro"]
+    environment:
+      BACKEND_URL: http://haejwo-api:8000
+      FRONTEND_URL: http://frontend:3000
+      PORT: "3000"
+      ENABLE_TEST_LOGIN: "false"
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["127.0.0.1:${HAEJWO_FRONTEND_PORT:-3000}:3000"]
+    networks: [application]
+    depends_on: [frontend]
+networks:
+  application:
+    external: true
+    name: ${HAEJWO_NETWORK:?Set shared application network}

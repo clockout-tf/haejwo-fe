@@ -1,0 +1,330 @@
+'use client';
+import { useState } from 'react';
+import { ApiError, call } from '@/shared/api/client';
+import type { Document, VersionDiff } from '@/shared/api/generated/types';
+import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
+import {
+  Empty,
+  FileButton,
+  PageMore,
+  Panel,
+  QueryState,
+  Result,
+  Status,
+  VersionChanges,
+} from '@/shared/ui';
+import { keyed } from '@/shared/ui/keys';
+import { addDirectInput } from './upload';
+
+export { PcAgent, PcFolders } from './PcFolders';
+export { uploadFile } from './upload';
+export function DirectUpload({ runId, inputCount }: { runId: string; inputCount: number }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [consent, setConsent] = useState(false);
+  const action = useAction();
+  return (
+    <div className="stack">
+      <label>
+        직접 자료 입력 (PDF, DOCX, TXT)
+        <input
+          type="file"
+          multiple
+          accept=".pdf,.docx,.txt"
+          onChange={(e) => setFiles(Array.from(e.target.files || []))}
+        />
+      </label>
+      <label>
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        선택 자료를 보고서 생성·검수를 위해 서버 및 승인된 외부 AI로 전송하는 데 동의
+      </label>
+      <button
+        type="submit"
+        disabled={!files.length || !consent || action.busy || inputCount + files.length > 20}
+        onClick={() =>
+          void action.run(async () => {
+            const failures: string[] = [];
+            for (const file of files) {
+              try {
+                await addDirectInput(runId, file);
+              } catch (e) {
+                failures.push(`${file.name}: ${e instanceof Error ? e.message : '실패'}`);
+              }
+            }
+            setFiles([]);
+            if (failures.length) throw new ApiError(failures.join('\n'));
+          }, '업로드 연결 요청을 접수했습니다. 본문 추출 상태를 확인하세요.')
+        }
+      >
+        선택 파일 전송 ({files.length})
+      </button>
+      {inputCount + files.length > 20 && <p>선택 자료는 최대 20개입니다.</p>}
+      <Result error={action.error} notice={action.notice} />
+    </div>
+  );
+}
+export function InputList({ runId, editable }: { runId: string; editable: boolean }) {
+  const query = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
+  const action = useAction();
+  return (
+    <QueryState query={query}>
+      {query.data?.items.map((item) => (
+        <div className="item" key={item.id}>
+          <div className="row">
+            <strong>{item.client_filename || item.external_id || item.source_kind}</strong>
+            <Status value={item.status} />
+          </div>
+          {item.error && (
+            <p className="error">
+              {item.error.message} · {item.error.code}
+            </p>
+          )}
+          {item.transcript_id && <TranscriptView id={item.transcript_id} />}
+          {editable && item.status === 'failed' && (
+            <div className="row">
+              {item.source_kind === 'direct' ? (
+                <label>
+                  재확보
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.txt"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f && window.confirm('이 파일을 재확보해 서버에 전송하시겠습니까?'))
+                        void action.run(async () => {
+                          await call('resolveInput', {
+                            path: { input_id: item.id },
+                            body: { action: 'retry' },
+                          });
+                          await addDirectInput(runId, f, item);
+                        });
+                    }}
+                  />
+                </label>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={action.busy}
+                  onClick={() =>
+                    void action.run(() =>
+                      call('resolveInput', {
+                        path: { input_id: item.id },
+                        body: { action: 'retry' },
+                      }),
+                    )
+                  }
+                >
+                  재확보
+                </button>
+              )}
+              <button
+                type="submit"
+                className="secondary"
+                disabled={action.busy}
+                onClick={() => {
+                  if (window.confirm('선택 자료를 명시적으로 제외할까요?'))
+                    void action.run(() =>
+                      call('resolveInput', {
+                        path: { input_id: item.id },
+                        body: { action: 'exclude' },
+                      }),
+                    );
+                }}
+              >
+                명시 제외
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+      {!query.data?.items.length && <Empty text="선택한 자료가 없습니다." />}
+      <Result error={action.error} notice={action.notice} />
+    </QueryState>
+  );
+}
+export function TranscriptView({ id }: { id: string }) {
+  const q = useApi('getTranscript', { path: { transcript_id: id } });
+  return (
+    <details>
+      <summary>읽기 전용 전사 근거</summary>
+      <QueryState query={q}>
+        {q.data && (
+          <>
+            <Status value={q.data.status} />
+            <h3>전사 원문</h3>
+            <p className="section-text">{q.data.raw_text}</p>
+            <h3>자동 보정</h3>
+            <p className="section-text">{q.data.corrected_text}</p>
+            {keyed(q.data.segments).map(({ value: s, key }) => (
+              <p key={key}>
+                {s.start_ms / 1000}~{s.end_ms / 1000}초 · {s.corrected_text}
+              </p>
+            ))}
+          </>
+        )}
+      </QueryState>
+    </details>
+  );
+}
+export function Documents({ onReport }: { onReport?: (id: string) => void } = {}) {
+  const [text, setText] = useState('');
+  const [selected, setSelected] = useState<Document>();
+  const q = usePagedApi('listDocuments', { query: { q: text, limit: 100 } });
+  return (
+    <Panel title="원본 자료 및 변경 추적">
+      <label>
+        제목 검색
+        <input value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <QueryState query={q}>
+        {q.data?.items.map((d) => (
+          <div className="item" key={d.id}>
+            <button type="submit" className="secondary" onClick={() => setSelected(d)}>
+              {d.title}
+            </button>{' '}
+            {d.tracked && '추적 중'}
+            {(d.change_impacts?.length || 0) > 0 && (
+              <p className="notice">영향받은 보고서 버전 {d.change_impacts?.length}개</p>
+            )}
+          </div>
+        ))}
+        {!q.data?.items.length && <Empty />}
+        <PageMore query={q} />
+      </QueryState>
+      {selected && (
+        <DocumentDetail
+          key={selected.id}
+          doc={q.data?.items.find((d) => d.id === selected.id) || selected}
+          onReport={onReport}
+        />
+      )}
+    </Panel>
+  );
+}
+function ChangeImpacts({ doc, onReport }: { doc: Document; onReport?: (id: string) => void }) {
+  if (!doc.change_impacts?.length) return null;
+  return (
+    <section className="notice">
+      <h4>원본 변경 영향 후보</h4>
+      <p>이전 버전의 보고서 내용과 승인은 그대로 유지됩니다. 변경 내용을 직접 확인하세요.</p>
+      {doc.change_impacts.map((impact) => (
+        <div key={impact.revision_id} className="item">
+          <p>
+            보고서 {impact.report_id} · 버전 {impact.revision_id}
+          </p>
+          <p>
+            영향 항목 {impact.section_ids.join(', ') || '없음'} · 후속 업무{' '}
+            {impact.followup_keys.join(', ') || '없음'}
+          </p>
+          {onReport && (
+            <button type="submit" className="secondary" onClick={() => onReport(impact.report_id)}>
+              보고서 열기
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: string) => void }) {
+  const versions = usePagedApi('listDocumentVersions', {
+    path: { document_id: doc.id },
+    query: { limit: 100 },
+  });
+  const action = useAction();
+  const [left, setLeft] = useState('');
+  const [right, setRight] = useState('');
+  const [diff, setDiff] = useState<VersionDiff>();
+  return (
+    <div className="subtle">
+      <h3>{doc.title}</h3>
+      <ChangeImpacts doc={doc} onReport={onReport} />
+      <button
+        type="submit"
+        className="secondary"
+        onClick={() =>
+          void action.run(() =>
+            call('setTracking', { path: { document_id: doc.id }, body: { tracked: !doc.tracked } }),
+          )
+        }
+      >
+        {doc.tracked ? '추적 해제' : '중요 문서 추적'}
+      </button>
+      <p className="muted">
+        Drive 60초, 활성 PC 브라우저 30초 목표. 권한·접속 상태에 따라 감지가 제한됩니다.
+      </p>
+      <QueryState query={versions}>
+        {versions.data?.items.map((v) => (
+          <div className="item" key={v.id}>
+            v{v.version_no} · 보존 {v.expires_at}
+            <div className="row">
+              <FileButton file={v.file} />
+              <button
+                type="submit"
+                className="secondary"
+                disabled={action.busy || !v.file}
+                onClick={() => {
+                  if (
+                    confirm('서비스 내부에 새 원본 버전을 만듭니다. 외부 원본은 변경되지 않습니다.')
+                  )
+                    void action.run(() =>
+                      call('restoreDocument', {
+                        path: { document_id: doc.id },
+                        body: {
+                          source_version_id: v.id,
+                          expected_latest_id: doc.latest_version_id,
+                        },
+                      }),
+                    );
+                }}
+              >
+                내부 복원
+              </button>
+            </div>
+          </div>
+        ))}
+        <PageMore query={versions} />
+        <div className="field-row">
+          {[
+            [left, setLeft, '이전'],
+            [right, setRight, '이후'],
+          ].map(([value, set, label]) => (
+            <label key={String(label)}>
+              {String(label)} 버전
+              <select
+                value={String(value)}
+                onChange={(e) => {
+                  if (typeof set === 'function') set(e.target.value);
+                }}
+              >
+                <option value="">선택</option>
+                {versions.data?.items.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    v{v.version_no}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        <button
+          type="submit"
+          disabled={!left || !right || left === right || action.busy}
+          onClick={() =>
+            void action.run(async () =>
+              setDiff(
+                await call('diffDocument', {
+                  path: { document_id: doc.id },
+                  query: { left_id: left, right_id: right },
+                }),
+              ),
+            )
+          }
+        >
+          비교
+        </button>
+      </QueryState>
+      {diff && <VersionChanges diff={diff} />}
+      <Result error={action.error} notice={action.notice} />
+    </div>
+  );
+}

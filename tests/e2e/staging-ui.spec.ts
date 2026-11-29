@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+
+test('로그인 화면은 제품 브랜드와 선택 동의를 보여준다', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '보고서는 해줘가 준비할게요.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
+  await expect(page.locator('.login-illustration .theme-mascot')).toHaveAttribute(
+    'src',
+    '/logo.png',
+  );
+  await expect(page.getByRole('checkbox', { name: 'Drive 자료 읽기' })).not.toBeVisible();
+  await page.getByText('추가 연결 권한 선택', { exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Drive 자료 읽기' })).toBeVisible();
+});
+
+test('마스코트 이미지가 실패해도 로그인 안내와 동의 선택은 유지된다', async ({ page }) => {
+  await page.route('**/logo.png', (route) => route.abort());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '보고서는 해줘가 준비할게요.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
+  await page.getByText('추가 연결 권한 선택', { exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Drive 자료 읽기' })).toBeVisible();
+  await expect(page.locator('.login-illustration .theme-mascot')).toHaveCount(0);
+});
+
+test.describe('시연 기준 통합 메인', () => {
+  test.use({ storageState: process.env.E2E_ASSIGNEE_STATE || { cookies: [], origins: [] } });
+  test.beforeEach(() => test.skip(!process.env.E2E_ASSIGNEE_STATE, '별도 담당자 세션 필요'));
+  test('네 영역과 양식 선택 후 입력 방식 선택', async ({ page }) => {
+    await page.goto('/');
+    const skip = page.getByRole('button', { name: '건너뛰기' });
+    if (await skip.isVisible()) await skip.click();
+    const cards = page.locator('.dashboard-grid > .panel');
+    await expect(cards).toHaveCount(4);
+    await expect(page.getByRole('heading', { name: '내 업무' })).toBeVisible();
+    const start = page.getByRole('button', { name: '업무 시작', exact: true });
+    await expect(start).toBeVisible();
+    await start.click();
+    const dialog = page.getByRole('dialog', { name: '입력 방식 선택' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: /녹음/ })).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: /자동 수집/ })).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: /직접 파일 입력/ })).toBeVisible();
+    await dialog.getByRole('button', { name: '취소' }).click();
+    await expect(dialog).not.toBeVisible();
+  });
+});
+
+test.describe('단어집 목록 편집 행의 안정적인 식별자', () => {
+  test.use({ storageState: process.env.E2E_ADMIN_STATE || { cookies: [], origins: [] } });
+  test('앞 항목을 제거해도 다음 항목의 입력 요소와 값이 유지된다', async ({ page }) => {
+    test.skip(!process.env.E2E_ADMIN_STATE, '격리 관리자 세션 필요');
+    await page.goto('/admin');
+    await page.getByText('용어 등록', { exact: true }).click();
+    const entries = page.getByRole('group', { name: '회사 단어집 용어 항목 목록', exact: true });
+    const add = entries.locator(':scope > button').filter({ hasText: '항목 추가' });
+    await add.click();
+    await add.click();
+    const rows = entries.locator(':scope > .item');
+    await expect(rows).toHaveCount(2);
+    const firstTerm = rows.nth(0).getByLabel(/^용어/);
+    const secondTerm = rows.nth(1).getByLabel(/^용어/);
+    await firstTerm.fill('첫 번째 용어');
+    await secondTerm.fill('두 번째 용어');
+    await secondTerm.evaluate((element) => element.setAttribute('data-test-retained', 'true'));
+    await rows.nth(0).locator(':scope > button').filter({ hasText: '항목 제거' }).click();
+    await expect(rows).toHaveCount(1);
+    const retained = rows.first().getByLabel(/^용어/);
+    await expect(retained).toHaveValue('두 번째 용어');
+    await expect(retained).toHaveAttribute('data-test-retained', 'true');
+  });
+});
