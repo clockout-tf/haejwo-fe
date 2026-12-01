@@ -3217,7 +3217,7 @@
         },
         "is_org_admin": {
           "type": "boolean",
-          "description": "조직 관리자 권한 보유 여부"
+          "description": "팀 관리자 권한 보유 여부"
         },
         "state_version": {
           "type": "integer",
@@ -3230,7 +3230,11 @@
             "type": "string",
             "format": "uuid"
           },
-          "description": "관리 권한을 가진 조직 식별자 목록"
+          "description": "관리 권한을 가진 팀 식별자 목록"
+        },
+        "is_service_admin": {
+          "type": "boolean",
+          "description": "서버가 부여한 독립 서비스 운영 권한의 현재 유효 여부; 팀 관리자와 별개"
         }
       },
       "additionalProperties": false,
@@ -3242,7 +3246,8 @@
         "status",
         "is_org_admin",
         "state_version",
-        "admin_org_ids"
+        "admin_org_ids",
+        "is_service_admin"
       ],
       "description": "사용자 계정"
     },
