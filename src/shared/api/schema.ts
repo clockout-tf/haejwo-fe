@@ -2,7 +2,7 @@ import { z } from 'zod';
 import contract from './generated/contract.json';
 export interface Schema {
   $ref?: string;
-  type?: string;
+  type?: string | string[];
   format?: string;
   description?: string;
   enum?: (string | number | boolean | null)[];
@@ -26,7 +26,9 @@ export interface Schema {
   if?: Schema;
   then?: Schema;
 }
-const schemas: Record<string, Schema> = contract.schemas;
+// JSON 추론 타입은 oneOf 분기마다 없는 속성을 `?: undefined`로 채워 Schema와 맞지 않는다.
+// 생성된 계약 데이터를 Schema로 읽는 경계에서만 단언하고, 실제 값 검사는 validate가 담당한다.
+const schemas = contract.schemas as unknown as Record<string, Schema>;
 const uuidSchema = z.string().uuid();
 const dateTimeSchema = z.string().datetime({ offset: true });
 const emailSchema = z.string().email();
@@ -40,6 +42,12 @@ export function deref(schema: Schema): Schema {
 export function validate(schema: Schema, value: unknown, path = '$'): string[] {
   const s = deref(schema);
   const fail = (message: string) => [`${path}: ${message}`];
+  if (Array.isArray(s.type)) {
+    const variants = s.type.map((type) => ({ ...s, type }));
+    return variants.some((v) => validate(v, value, path).length === 0)
+      ? []
+      : fail('허용 형식 불일치');
+  }
   if (s.enum && !s.enum.some((v) => Object.is(v, value))) return fail('허용 값이 아닙니다.');
   if ('const' in s && !Object.is(s.const, value)) return fail('고정값 불일치');
   if (s.anyOf && !s.anyOf.some((v) => validate(v, value, path).length === 0))
