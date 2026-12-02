@@ -13,6 +13,12 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { purgeAccount } from '@/shared/browser/storage';
 import { FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import {
+  createLatestRequest,
+  type DeletePreview,
+  fetchLatestPreview,
+  isAccountWithdrawal,
+} from './delete-preview';
 import { buildDeleteConfirm, isDeleteImpactChanged, type TeamChoice } from './team-disposition';
 
 const BACKUP_CHOICES = [
@@ -177,7 +183,9 @@ export function Lifecycle() {
   const [target, setTarget] = useState<DeletePreviewInput['target_kind']>('document');
   const [targetId, setTargetId] = useState('');
   const [scope, setScope] = useState<DeletePreviewInput['scope']>('source_only');
-  const [impact, setImpact] = useState<DeleteImpact>();
+  const [preview, setPreview] = useState<DeletePreview>();
+  const [previewRequest] = useState(createLatestRequest);
+  const impact = preview?.impact;
   const [remember, setRemember] = useState(false);
   const [files, setFiles] = useState<Record<string, File>>({});
   const [deletionId, setDeletionId] = useState('');
@@ -187,10 +195,15 @@ export function Lifecycle() {
   const deletion = useApi('getDeletion', { path: { deletion_id: deletionId } }, !!deletionId);
   const confirmBody = impact && buildDeleteConfirm(impact, remember, teamChoices);
   // 미리보기가 바뀌면 이전 팀 선택을 다시 쓰지 않는다.
-  function changeImpact(next?: DeleteImpact) {
-    setImpact(next);
+  function changePreview(next?: DeletePreview) {
+    setPreview(next);
     setTeamChoices({});
     setImpactChanged(false);
+  }
+  // 대상·식별자·범위가 바뀌면 화면의 미리보기와 진행 중인 조회를 모두 무효로 만든다.
+  function changeInput() {
+    previewRequest.invalidate();
+    changePreview(undefined);
   }
   // 409 DELETE_IMPACT_CHANGED는 이전 미리보기로 계속할 수 없으므로 화면에서 내리고 재조회를 안내한다.
   async function withImpactCheck<T>(fn: () => Promise<T>): Promise<T> {
@@ -198,7 +211,7 @@ export function Lifecycle() {
       return await fn();
     } catch (e) {
       if (isDeleteImpactChanged(e)) {
-        changeImpact(undefined);
+        changePreview(undefined);
         setImpactChanged(true);
       }
       throw e;
@@ -280,10 +293,11 @@ export function Lifecycle() {
         삭제 대상
         <select
           value={target}
+          disabled={action.busy}
           onChange={(e) => {
             const v = e.target.value as DeletePreviewInput['target_kind'];
             setTarget(v);
-            changeImpact(undefined);
+            changeInput();
             setTargetId(v === 'account' ? user?.id || '' : '');
             setScope(
               v === 'account'
@@ -305,10 +319,10 @@ export function Lifecycle() {
         대상 식별자
         <input
           value={targetId}
-          disabled={target === 'account'}
+          disabled={target === 'account' || action.busy}
           onChange={(e) => {
             setTargetId(e.target.value);
-            changeImpact(undefined);
+            changeInput();
           }}
         />
       </label>
@@ -316,9 +330,10 @@ export function Lifecycle() {
         삭제 범위
         <select
           value={scope}
+          disabled={action.busy}
           onChange={(e) => {
             setScope(e.target.value as DeletePreviewInput['scope']);
-            changeImpact(undefined);
+            changeInput();
           }}
         >
           {['source_only', 'include_derived', 'connection_only', 'account'].map((v) => (
@@ -330,13 +345,14 @@ export function Lifecycle() {
         type="submit"
         disabled={!targetId || action.busy}
         onClick={() =>
-          void action.run(async () =>
-            changeImpact(
-              await call('previewDeletion', {
-                body: { target_kind: target, target_id: targetId, scope },
-              }),
-            ),
-          )
+          void action.run(async () => {
+            const next = await fetchLatestPreview(
+              previewRequest,
+              { target_kind: target, target_id: targetId, scope },
+              (body) => call('previewDeletion', { body }),
+            );
+            if (next) changePreview(next);
+          })
         }
       >
         영향 범위 조회
@@ -346,7 +362,7 @@ export function Lifecycle() {
           삭제 영향 범위나 팀 상태가 바뀌었습니다. 영향 범위를 다시 조회한 뒤 확인하세요.
         </p>
       )}
-      {impact && (
+      {preview && impact && (
         <div className="error">
           <h3>삭제 대상 {impact.affected_resources.length}건</h3>
           <p>승인·전송·첨부 등 관련 기록까지 아래 범위에 포함됩니다.</p>
@@ -394,7 +410,7 @@ export function Lifecycle() {
                         `team-backup-${team.org_id.slice(0, 8)}.zip`,
                       ),
                     ),
-                  '팀 백업 파일을 내려받았습니다. 파일을 확인한 뒤 백업 선택을 고르세요.',
+                  '팀 백업 다운로드를 요청했습니다. 파일을 확인한 뒤 백업 선택을 고르세요.',
                 )
               }
             />
@@ -409,15 +425,16 @@ export function Lifecycle() {
             onClick={() => {
               if (confirmBody && confirm('표시된 범위를 최종 삭제하시겠습니까?'))
                 void action.run(async () => {
+                  // 확정과 로컬 정리는 현재 입력이 아니라 화면에 표시한 미리보기 대상을 기준으로 한다.
                   const result = await withImpactCheck(() =>
                     call('confirmDeletion', {
-                      path: { deletion_id: impact.id },
+                      path: { deletion_id: preview.impact.id },
                       body: confirmBody,
                     }),
                   );
                   setDeletionId(result.id);
-                  changeImpact(undefined);
-                  if (target === 'account' && user) {
+                  changePreview(undefined);
+                  if (isAccountWithdrawal(preview) && user) {
                     await purgeAccount(user.id);
                     window.location.assign('/');
                   }
