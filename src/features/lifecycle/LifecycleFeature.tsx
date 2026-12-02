@@ -2,12 +2,99 @@
 import { useState } from 'react';
 import { useSession } from '@/features/auth';
 import { uploadFile } from '@/features/document';
-import { call } from '@/shared/api/client';
-import type { BackupImport, DeleteImpact, DeletePreviewInput } from '@/shared/api/generated/types';
+import { call, saveBlob } from '@/shared/api/client';
+import type {
+  BackupImport,
+  DeleteImpact,
+  DeletePreviewInput,
+  LastAdminTeam,
+} from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { purgeAccount } from '@/shared/browser/storage';
 import { FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import { buildDeleteConfirm, isDeleteImpactChanged, type TeamChoice } from './team-disposition';
+
+const BACKUP_CHOICES = [
+  ['acknowledged', '백업을 확인했습니다'],
+  ['skip', '백업 없이 진행'],
+] as const;
+const RETENTION_CHOICES = [
+  ['retain_90d', '90일 보관 후 삭제'],
+  ['delete_now', '즉시 삭제'],
+] as const;
+
+function LastAdminTeams({
+  impact,
+  choices,
+  busy,
+  onChoose,
+  onBackup,
+}: {
+  impact: DeleteImpact;
+  choices: Record<string, TeamChoice>;
+  busy: boolean;
+  onChoose: (orgId: string, choice: TeamChoice) => void;
+  onBackup: (team: LastAdminTeam) => void;
+}) {
+  return (
+    <section aria-labelledby="last-admin-teams">
+      <h3 id="last-admin-teams">마지막 팀 관리자인 팀 {impact.last_admin_teams.length}개</h3>
+      <p className="muted">
+        탈퇴하면 아래 팀은 관리자가 없어 바로 접근이 차단되고 제거됩니다. 팀마다 백업 확인과 팀
+        데이터 삭제 시점을 선택해야 탈퇴할 수 있습니다. 백업에는 팀 정보·관리 설정·단어집·팀별
+        집계만 들어 있고 서버는 사본을 보관하지 않습니다. 백업에 실패해도 건너뛰고 탈퇴할 수
+        있습니다.
+      </p>
+      {impact.last_admin_teams.map((team) => {
+        const choice = choices[team.org_id] ?? {};
+        return (
+          <div className="item" key={team.org_id}>
+            <p>
+              <strong>{team.name}</strong> <span className="muted">{team.org_id}</span>
+            </p>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => onBackup(team)}
+            >
+              팀 백업 받기 (ZIP)
+            </button>
+            <fieldset className="mode-fieldset">
+              <legend>백업</legend>
+              {BACKUP_CHOICES.map(([value, label]) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name={`backup-${team.org_id}`}
+                    checked={choice.backup_choice === value}
+                    onChange={() => onChoose(team.org_id, { ...choice, backup_choice: value })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="mode-fieldset">
+              <legend>팀 데이터 삭제 시점</legend>
+              {RETENTION_CHOICES.map(([value, label]) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name={`retention-${team.org_id}`}
+                    checked={choice.retention === value}
+                    onChange={() => onChoose(team.org_id, { ...choice, retention: value })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 export function Backups({ revisionId }: { revisionId: string }) {
   const action = useAction();
   const q = useApi('listBackups', { path: { revision_id: revisionId } });
@@ -95,7 +182,28 @@ export function Lifecycle() {
   const [files, setFiles] = useState<Record<string, File>>({});
   const [deletionId, setDeletionId] = useState('');
   const [conflict, setConflict] = useState<BackupImport>();
+  const [teamChoices, setTeamChoices] = useState<Record<string, TeamChoice>>({});
+  const [impactChanged, setImpactChanged] = useState(false);
   const deletion = useApi('getDeletion', { path: { deletion_id: deletionId } }, !!deletionId);
+  const confirmBody = impact && buildDeleteConfirm(impact, remember, teamChoices);
+  // 미리보기가 바뀌면 이전 팀 선택을 다시 쓰지 않는다.
+  function changeImpact(next?: DeleteImpact) {
+    setImpact(next);
+    setTeamChoices({});
+    setImpactChanged(false);
+  }
+  // 409 DELETE_IMPACT_CHANGED는 이전 미리보기로 계속할 수 없으므로 화면에서 내리고 재조회를 안내한다.
+  async function withImpactCheck<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (e) {
+      if (isDeleteImpactChanged(e)) {
+        changeImpact(undefined);
+        setImpactChanged(true);
+      }
+      throw e;
+    }
+  }
   return (
     <Panel title="백업 재등록 · 삭제 · 탈퇴">
       <h3>복구용 백업 재등록</h3>
@@ -175,7 +283,7 @@ export function Lifecycle() {
           onChange={(e) => {
             const v = e.target.value as DeletePreviewInput['target_kind'];
             setTarget(v);
-            setImpact(undefined);
+            changeImpact(undefined);
             setTargetId(v === 'account' ? user?.id || '' : '');
             setScope(
               v === 'account'
@@ -200,7 +308,7 @@ export function Lifecycle() {
           disabled={target === 'account'}
           onChange={(e) => {
             setTargetId(e.target.value);
-            setImpact(undefined);
+            changeImpact(undefined);
           }}
         />
       </label>
@@ -210,7 +318,7 @@ export function Lifecycle() {
           value={scope}
           onChange={(e) => {
             setScope(e.target.value as DeletePreviewInput['scope']);
-            setImpact(undefined);
+            changeImpact(undefined);
           }}
         >
           {['source_only', 'include_derived', 'connection_only', 'account'].map((v) => (
@@ -223,7 +331,7 @@ export function Lifecycle() {
         disabled={!targetId || action.busy}
         onClick={() =>
           void action.run(async () =>
-            setImpact(
+            changeImpact(
               await call('previewDeletion', {
                 body: { target_kind: target, target_id: targetId, scope },
               }),
@@ -233,6 +341,11 @@ export function Lifecycle() {
       >
         영향 범위 조회
       </button>
+      {impactChanged && (
+        <p role="alert" className="subtle">
+          삭제 영향 범위나 팀 상태가 바뀌었습니다. 영향 범위를 다시 조회한 뒤 확인하세요.
+        </p>
+      )}
       {impact && (
         <div className="error">
           <h3>삭제 대상 {impact.affected_resources.length}건</h3>
@@ -260,23 +373,50 @@ export function Lifecycle() {
             />
             이 삭제 범위 기억 (명시 원본 삭제에만 적용)
           </label>
+          {impact.last_admin_teams.length > 0 && (
+            <LastAdminTeams
+              impact={impact}
+              choices={teamChoices}
+              busy={action.busy}
+              onChoose={(orgId, choice) => setTeamChoices((old) => ({ ...old, [orgId]: choice }))}
+              onBackup={(team) =>
+                void action.run(
+                  () =>
+                    withImpactCheck(async () =>
+                      saveBlob(
+                        await call('exportTeamBackup', {
+                          path: { deletion_id: impact.id, org_id: team.org_id },
+                          body: {
+                            impact_digest: impact.impact_digest,
+                            expected_revision: team.revision,
+                          },
+                        }),
+                        `team-backup-${team.org_id.slice(0, 8)}.zip`,
+                      ),
+                    ),
+                  '팀 백업 파일을 내려받았습니다. 파일을 확인한 뒤 백업 선택을 고르세요.',
+                )
+              }
+            />
+          )}
+          {!confirmBody && (
+            <p className="muted">모든 팀의 백업과 삭제 시점을 선택하면 탈퇴할 수 있습니다.</p>
+          )}
           <button
             type="submit"
             className="danger"
-            disabled={action.busy}
+            disabled={action.busy || !confirmBody}
             onClick={() => {
-              if (confirm('표시된 범위를 최종 삭제하시겠습니까?'))
+              if (confirmBody && confirm('표시된 범위를 최종 삭제하시겠습니까?'))
                 void action.run(async () => {
-                  const result = await call('confirmDeletion', {
-                    path: { deletion_id: impact.id },
-                    body: {
-                      impact_digest: impact.impact_digest,
-                      remember_scope: remember,
-                      confirmed: true,
-                    },
-                  });
+                  const result = await withImpactCheck(() =>
+                    call('confirmDeletion', {
+                      path: { deletion_id: impact.id },
+                      body: confirmBody,
+                    }),
+                  );
                   setDeletionId(result.id);
-                  setImpact(undefined);
+                  changeImpact(undefined);
                   if (target === 'account' && user) {
                     await purgeAccount(user.id);
                     window.location.assign('/');
