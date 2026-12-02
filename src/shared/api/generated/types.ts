@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.12.1. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.12.2. Do not edit.
 export type Empty = Record<string, unknown>;
 export type Error = { "code": string; "message": string; "request_id": string; "retryable": boolean; "details"?: Record<string, unknown>; "origin": "client" | "backend" | "external_service" | "network" | "undetermined"; "resolution_owner": "user" | "frontend" | "backend" | "external_service" | "operator" | "undetermined"; "stage": "authentication" | "settings" | "scheduling" | "input_collection" | "upload" | "extraction" | "recording" | "transcription" | "generation" | "check" | "editing" | "review" | "delivery" | "storage" | "evidence" | "reminder" | "backup" | "deletion" | "other"; "external_result": "not_applicable" | "not_started" | "accepted" | "confirmed_failure" | "unknown"; "resolution_role"?: ("account_owner" | "author" | "report_reviewer" | "evidence_assignee" | "evidence_reviewer" | "recipient" | "administrator") | (null) };
 export type User = { "id": string; "display_name": string; "email": string; "timezone": string; "status": "active" | "withdrawing" | "deleted"; "is_org_admin": boolean; "state_version": number; "admin_org_ids": Array<string>; "is_service_admin": boolean };
@@ -166,7 +166,7 @@ export type WorkflowNotificationPreferencePatch = { "interval_min": (number) | (
 export type BackupPreservationInput = { "choice": "pdf_only"; "confirmed": true };
 export type BackupPreservationChoice = { "revision_id": string; "choice": "pdf_only"; "chosen_at": string };
 export type OpsTeam = { "id": string; "name": string; "status": "active" | "retired"; "purge_due_at": (string) | (null); "active_member_count": number; "active_admin_count": number; "revision": number };
-export type OpsTeamList = { "items": Array<OpsTeam>; "next_cursor": (string) | (null) };
+export type OpsTeamList = { "total_count": number; "items": Array<OpsTeam>; "next_cursor": (string) | (null) };
 export type OpsTeamMember = { "user_id": string; "state": "inactive" | "member" | "admin" };
 export type OpsTeamMembers = { "org_id": string; "revision": number; "items": Array<OpsTeamMember>; "next_cursor": (string) | (null) };
 export type OpsUserLookup = { "email": string; "org_id"?: string };

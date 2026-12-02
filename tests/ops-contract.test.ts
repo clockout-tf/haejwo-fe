@@ -35,6 +35,15 @@ describe('서비스 운영 팀 응답 계약', () => {
     expect(validate(lookupSchema, { user_id: 'not-uuid', membership: null })).not.toEqual([]);
   });
 
+  it('팀 목록은 페이지와 관계없는 전체 팀 수를 함께 받는다', () => {
+    const list = contract.operations.listOpsTeams.responseSchema as Schema;
+    const page = { items: [team], next_cursor: 'next' };
+    expect(validate(list, { ...page, total_count: 120 })).toEqual([]);
+    expect(validate(list, { items: [], next_cursor: null, total_count: 0 })).toEqual([]);
+    expect(validate(list, page)).not.toEqual([]);
+    expect(validate(list, { ...page, total_count: -1 })).not.toEqual([]);
+  });
+
   it('운영 변경 명령은 CSRF와 멱등 키를 요구한다', () => {
     const { createOpsTeam, retireOpsTeam, setOpsMembership } = contract.operations;
     for (const op of [createOpsTeam, retireOpsTeam, setOpsMembership]) {
