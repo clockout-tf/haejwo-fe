@@ -129,9 +129,17 @@ async function prepareAssignedReview(
   await author('POST', `/inputs/${item.id}/upload`, { upload_id: upload.id }, 202);
   await author('POST', `/runs/${run}/input-selection/complete`, { input_modes: ['direct'] });
   const reportId = await until(async () => {
-    const w = await author('GET', `/workflows/${started.workflow.id}`);
-    const r = await author('GET', `/runs/${run}`);
-    return r.status === 'editing' && w.latest_report_id;
+    const runState = await author('GET', `/runs/${run}`);
+    if (runState.status === 'blocked') {
+      const { items } = await author('GET', `/runs/${run}/jobs`);
+      const failed = items.find((job) => job.status === 'failed');
+      throw new Error(
+        `격리 보고서 생성 중단: ${failed?.kind ?? runState.blocked_stage} (${failed?.error_code ?? 'unknown'})`,
+      );
+    }
+    if (runState.status !== 'editing') return false;
+    const workflow = await author('GET', `/workflows/${started.workflow.id}`);
+    return workflow.latest_report_id;
   }, 'report generation');
   let revision = (await author('GET', `/reports/${reportId}`)).current_revision;
   await author('PUT', `/reports/${reportId}/reviewer`, {
