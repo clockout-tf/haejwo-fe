@@ -1,4 +1,14 @@
-// Generated from haejwo-docs openapi.yaml v1.12.3. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.0. Do not edit.
+export type Nickname = { "nickname": (string) | (null) };
+export type NicknameInput = { "nickname": string };
+export type ReviewerLookup = { "user_id": string; "nickname": string };
+export type TemplateList = { "items": Array<Template>; "next_cursor": (string) | (null) };
+export type TemplateEnabled = { "enabled": boolean };
+export type TemplateUpload = { "metadata": string; "markdown": Blob; "docx": Blob };
+export type SupportInput = { "type": string; "body": string };
+export type SupportReply = { "id": string; "body": string; "delivery_status": "pending" | "sending" | "accepted" | "failed" | "unknown" };
+export type SupportTicket = { "id": string; "type": string; "body": string; "status": "open" | "answered"; "replies": Array<SupportReply> };
+export type SupportList = { "items": Array<SupportTicket>; "next_cursor": (string) | (null) };
 export type Empty = Record<string, unknown>;
 export type Error = { "code": string; "message": string; "request_id": string; "retryable": boolean; "details"?: Record<string, unknown>; "origin": "client" | "backend" | "external_service" | "network" | "undetermined"; "resolution_owner": "user" | "frontend" | "backend" | "external_service" | "operator" | "undetermined"; "stage": "authentication" | "settings" | "scheduling" | "input_collection" | "upload" | "extraction" | "recording" | "transcription" | "generation" | "check" | "editing" | "review" | "delivery" | "storage" | "evidence" | "reminder" | "backup" | "deletion" | "other"; "external_result": "not_applicable" | "not_started" | "accepted" | "confirmed_failure" | "unknown"; "resolution_role"?: ("account_owner" | "author" | "report_reviewer" | "evidence_assignee" | "evidence_reviewer" | "recipient" | "administrator") | (null) };
 export type User = { "id": string; "display_name": string; "email": string; "timezone": string; "status": "active" | "withdrawing" | "deleted"; "is_org_admin": boolean; "state_version": number; "admin_org_ids": Array<string>; "is_service_admin": boolean };
@@ -12,6 +22,8 @@ export type ReportDefaults = { "title_query"?: string; "template_id"?: string; "
 export type Settings = { "settings_version": number; "timezone": string; "defaults": ReportDefaults; "alarm_interval_min": number; "sound_enabled": boolean; "all_alerts_excluded": boolean; "deletion_default": "ask" | "source_only" | "include_derived"; "version_display": "numeric" | "text"; "guide_progress": GuideProgress };
 export type SettingsPatch = { "expected_settings_version": number; "timezone"?: string; "defaults"?: ReportDefaults; "alarm_interval_min"?: number; "sound_enabled"?: boolean; "deletion_default"?: "ask" | "source_only" | "include_derived"; "version_display"?: "numeric" | "text" };
 export type GuideProgress = { "step": number; "completed": boolean; "skipped": boolean };
+export type AdminTeamMember = { "user_id": string; "display_name": string; "all_alerts_excluded": boolean };
+export type AdminTeamMemberList = { "items": Array<AdminTeamMember>; "next_cursor": (string) | (null) };
 export type Absence = { "absence_type"?: "vacation" | "annual_leave" | "monthly_leave" | "half_day" | "unspecified"; "id": string; "start_at": string; "end_at": string; "timezone": string };
 export type AbsenceInput = { "absence_type"?: "vacation" | "annual_leave" | "monthly_leave" | "half_day" | "unspecified"; "start_at": string; "end_at": string; "timezone": string };
 export type Channel = { "id": string; "provider": "slack" | "discord"; "target_ref": string; "enabled": boolean; "status": string };
@@ -164,6 +176,16 @@ export type WorkflowNotificationPreferencePatch = { "interval_min": (number) | (
 export type BackupPreservationInput = { "choice": "pdf_only"; "confirmed": true };
 export type BackupPreservationChoice = { "revision_id": string; "choice": "pdf_only"; "chosen_at": string };
 export interface Operations {
+  getMyNickname: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Nickname };
+  updateMyNickname: { path: Record<string, never>; query: Record<string, never>; body: NicknameInput; data: Nickname };
+  lookupReviewer: { path: Record<string, never>; query: { "nickname": string }; body: undefined; data: ReviewerLookup };
+  listMyTemplates: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: TemplateList };
+  createMyTemplate: { path: Record<string, never>; query: Record<string, never>; body: FormData; data: Template };
+  createMyTemplateVersion: { path: { "template_id": string }; query: Record<string, never>; body: FormData; data: Template };
+  setMyTemplateEnabled: { path: { "template_id": string }; query: Record<string, never>; body: TemplateEnabled; data: Template };
+  createSupportTicket: { path: Record<string, never>; query: Record<string, never>; body: SupportInput; data: SupportTicket };
+  listSupportTickets: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: SupportList };
+  getSupportTicket: { path: { "ticket_id": string }; query: Record<string, never>; body: undefined; data: SupportTicket };
   startGoogleLogin: { path: Record<string, never>; query: Record<string, never>; body: LoginStart; data: Redirect };
   completeGoogleLogin: { path: Record<string, never>; query: { "code"?: string; "state": string; "error"?: string }; body: undefined; data: unknown };
   logout: { path: Record<string, never>; query: Record<string, never>; body: Empty; data: Empty };
@@ -261,6 +283,8 @@ export interface Operations {
   getRequest: { path: { "request_id": string }; query: Record<string, never>; body: undefined; data: Request };
   listConfirmations: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: ConfirmationList };
   requestCorrection: { path: { "confirmation_id": string }; query: Record<string, never>; body: CorrectionInput; data: CorrectionRequest };
+  adminListTeamMembers: { path: { "org_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: AdminTeamMemberList };
+  adminListTeamAbsences: { path: { "org_id": string; "user_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: AbsenceList };
   adminConfirmations: { path: { "org_id": string }; query: { "classification"?: string; "cursor"?: string; "limit"?: number }; body: undefined; data: ConfirmationList };
   adminExclude: { path: { "org_id": string }; query: Record<string, never>; body: AdminExclude; data: Empty };
   adminCorrectAbsence: { path: { "org_id": string; "user_id": string; "absence_id": string }; query: Record<string, never>; body: AbsenceInput; data: Absence };

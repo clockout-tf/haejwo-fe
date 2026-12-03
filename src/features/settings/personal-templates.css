@@ -1,0 +1,94 @@
+.personal-templates-actions,
+.personal-template-heading,
+.personal-template-versions li,
+.personal-template-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.personal-templates-actions {
+  margin-bottom: 16px;
+}
+.personal-templates-actions p {
+  margin: 0;
+}
+.personal-template-group {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: color-mix(in srgb, var(--surface) 94%, var(--selection-bg));
+}
+.personal-template-heading h3 {
+  margin: 0;
+}
+.personal-template-heading p {
+  margin: 4px 0 0;
+}
+.personal-template-versions {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 14px 0 0;
+  list-style: none;
+}
+.personal-template-versions li {
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: var(--button-radius);
+  background: var(--surface);
+}
+.personal-template-versions li > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.template-state {
+  color: var(--secondary-text);
+  font-size: 0.86rem;
+}
+.template-state.is-active {
+  color: var(--success, #348060);
+}
+.personal-template-form {
+  display: grid;
+  gap: 14px;
+}
+.personal-template-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+}
+.personal-template-form input:not([type="file"]),
+.personal-template-form textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.personal-template-form textarea {
+  min-height: 210px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+}
+.personal-template-form .muted {
+  margin: -4px 0 0;
+  line-height: 1.55;
+}
+.personal-template-form-actions {
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+@media (max-width: 600px) {
+  .personal-templates-actions,
+  .personal-template-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

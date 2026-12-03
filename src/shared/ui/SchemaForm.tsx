@@ -5,21 +5,65 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { callRaw, operations } from '@/shared/api/client';
 import type { OperationId } from '@/shared/api/generated/types';
-import { useAction } from '@/shared/api/hooks';
+import { useAction, useApi } from '@/shared/api/hooks';
 import { deref, isRecord, type Schema, validate } from '@/shared/api/schema';
+import { absenceTypeLabels } from './absence';
 import { removeKey, resizeKeys } from './array-keys';
 import { Details, Result } from './index';
+import { ReviewerPicker } from './ReviewerPicker';
 
 const fieldLabel = (key: string, schema: Schema): string =>
   schema.description?.split('. ')[0]?.split(' 값:')[0] || key;
 
-const absenceLabels: Record<string, string> = {
-  vacation: '휴가',
-  annual_leave: '연차',
-  monthly_leave: '월차',
-  half_day: '반차',
-  unspecified: '미지정',
-};
+function TemplateVersionPicker({
+  value,
+  onChange,
+  required,
+}: {
+  value: unknown;
+  onChange: (value: unknown) => void;
+  required: boolean;
+}) {
+  const templates = useApi('getDashboard');
+  const selectedId = typeof value === 'string' ? value : '';
+  const selectedIsAvailable = templates.data?.templates.some(
+    (template) => template.id === selectedId,
+  );
+  const unavailableLabel = templates.isLoading
+    ? '저장된 양식 확인 중 · 현재 값 유지'
+    : templates.isError
+      ? '양식 목록 확인 실패 · 현재 값 유지'
+      : '저장된 양식 · 사용 중지 또는 선택 권한 없음';
+
+  return (
+    <>
+      <label>
+        보고서 양식
+        <select
+          required={required}
+          value={selectedId}
+          onChange={(event) => onChange(event.target.value || undefined)}
+        >
+          {!required && <option value="">선택하지 않음</option>}
+          {selectedId && !selectedIsAvailable && (
+            <option value={selectedId}>{unavailableLabel}</option>
+          )}
+          {templates.data?.templates.map((template) => (
+            <option key={template.id} value={template.id}>
+              {template.title} · v{template.version}
+            </option>
+          ))}
+        </select>
+      </label>
+      {templates.isError && (
+        <p className="muted" role="status">
+          활성 양식 목록을 불러오지 못했습니다. 저장된 양식 값은 유지됩니다.
+        </p>
+      )}
+    </>
+  );
+}
+
 function seed(s: Schema): unknown {
   const d = deref(s);
   if (d.enum) return d.enum[0];
@@ -75,6 +119,17 @@ export function Field({
         </fieldset>
       );
   }
+  if (name === 'reviewer_id' && s.format === 'uuid') {
+    return (
+      <ReviewerPicker
+        selectedId={typeof value === 'string' ? value : undefined}
+        onSelect={onChange}
+      />
+    );
+  }
+  if (name === 'template_id' && s.format === 'uuid') {
+    return <TemplateVersionPicker value={value} onChange={onChange} required={required} />;
+  }
   if (s.enum) {
     const options =
       name === 'absence_type' && value !== 'unspecified'
@@ -91,7 +146,9 @@ export function Field({
           {!required && <option value="">선택하지 않음</option>}
           {options.map((v) => (
             <option key={String(v)} value={String(v)}>
-              {name === 'absence_type' ? absenceLabels[String(v)] || String(v) : String(v)}
+              {name === 'absence_type'
+                ? absenceTypeLabels[String(v) as keyof typeof absenceTypeLabels] || String(v)
+                : String(v)}
             </option>
           ))}
         </select>

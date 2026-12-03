@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { SessionGate, useSession } from '@/features/auth';
+import { TeamAbsencePanel } from '@/features/team-admin';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
@@ -48,11 +49,10 @@ function Org({ id }: { id: string }) {
     query: { limit: 100 },
   });
   const dict = useApi('listDictionaries', { path: { org_id: id } });
-  const [target, setTarget] = useState('');
-  const [absence, setAbsence] = useState('');
   const items = confirmations.data?.items;
   return (
     <>
+      <TeamAbsencePanel orgId={id} />
       <QueryState query={confirmations}>
         {items && (
           <>
@@ -192,34 +192,13 @@ function Org({ id }: { id: string }) {
             <p className="muted">
               직급만으로 자동 제외하지 않습니다. 기존 마감과 삭제 시한은 유지됩니다.
             </p>
-            <div className="grid">
-              <SchemaForm
-                op="adminExclude"
-                path={{ org_id: id }}
-                initial={{ excluded: true }}
-                label="대상 사용자 전체 알림 제외/해제"
-                confirm
-              />
-              <div>
-                <label>
-                  대상 사용자 ID
-                  <input value={target} onChange={(e) => setTarget(e.target.value)} />
-                </label>
-                <label>
-                  부재 ID
-                  <input value={absence} onChange={(e) => setAbsence(e.target.value)} />
-                </label>
-                {target && absence && (
-                  <SchemaForm
-                    key={`${target}:${absence}`}
-                    op="adminCorrectAbsence"
-                    path={{ org_id: id, user_id: target, absence_id: absence }}
-                    label="부재 정정"
-                    confirm
-                  />
-                )}
-              </div>
-            </div>
+            <SchemaForm
+              op="adminExclude"
+              path={{ org_id: id }}
+              initial={{ excluded: true }}
+              label="대상 사용자 전체 알림 제외/해제"
+              confirm
+            />
           </Panel>
         </div>
       </div>

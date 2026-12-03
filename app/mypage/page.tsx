@@ -5,6 +5,8 @@ import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
 import { Preferences } from '@/features/personalization';
 import { Absences, AccountSettings, Confirmations, Integrations } from '@/features/settings';
+import { NicknameSettings } from '@/features/settings/NicknameSettings';
+import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
 import { Schedules } from '@/features/workflow';
 import { useApi } from '@/shared/api/hooks';
 import { Panel, QueryState } from '@/shared/ui';
@@ -85,6 +87,7 @@ function MyPage() {
                 </p>
                 <p className="muted">{user?.email}</p>
               </Panel>
+              <NicknameSettings />
               <AccountSettings section="account" />
               <Integrations section="account" />
             </>
@@ -97,6 +100,7 @@ function MyPage() {
           )}
           {active === 'report' && (
             <>
+              <PersonalTemplates />
               <AccountSettings section="report" />
               <QueryState query={settings}>
                 {settings.data && user && (

@@ -129,7 +129,13 @@ function changeGrant(backendDirectory, backendProject, action, userId) {
 function runPlaywright(env) {
   const result = spawnSync(
     process.execPath,
-    ['node_modules/.bin/playwright', 'test', 'tests/e2e/ops-admin.spec.ts'],
+    [
+      'node_modules/.bin/playwright',
+      'test',
+      'tests/e2e/ops-auth.spec.ts',
+      'tests/e2e/ops-support.spec.ts',
+      'tests/e2e/ops-admin.spec.ts',
+    ],
     { cwd: process.cwd(), env, stdio: 'inherit' },
   );
   if (result.status !== 0) throw new Error(`서비스 운영 E2E 실패: 종료 코드 ${result.status}`);
@@ -166,7 +172,7 @@ export async function runOpsE2e() {
     changeGrant(backendDirectory, backendProject, 'grant', firstSession.userId);
     await verifyOriginBoundary(memberBase, operatorBase, fixtureDirectory, firstSession);
 
-    const operatorSession = await issueSession(operatorBase, 'haejwo_operator_session');
+    const operatorSession = await issueSession(operatorBase, 'haejwo_test_ops_session');
     const operator = await getUser(operatorBase, operatorSession);
     if (
       operator.id !== firstSession.userId ||

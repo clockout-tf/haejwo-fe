@@ -29,6 +29,7 @@ import {
 } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { keyed } from '@/shared/ui/keys';
+import { ReviewerPicker } from '@/shared/ui/ReviewerPicker';
 import { Field } from '@/shared/ui/SchemaForm';
 
 function DocumentEvidence({ source }: { source: SourceRef }) {
@@ -723,10 +724,7 @@ function ReviewPreparation({ report, revision }: { report: Report; revision: Rev
   return (
     <section className="subtle">
       <h3>검토 및 고정 PDF 준비</h3>
-      <label>
-        독립 검토자 UUID
-        <input value={reviewer} onChange={(e) => setReviewer(e.target.value)} />
-      </label>
+      <ReviewerPicker selectedId={reviewer} onSelect={setReviewer} />
       <button
         type="submit"
         disabled={!reviewer || action.busy}

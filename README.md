@@ -56,3 +56,5 @@ python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml --check  # 
 운영 게이트웨이는 운영 API에만 연결합니다. 내부 인증은 별도 Google OAuth 클라이언트와 쿠키를 사용하며, 운영 권한이 사전 부여된 기존 계정으로 로그인합니다. 팀 관리자 권한은 회원 앱에서 관리하는 팀의 범위에만 적용됩니다.
 
 로컬 통합 환경에서 회원 앱은 `FRONTEND_PORT`(기본 3000), 운영 콘솔은 `OPERATOR_FRONTEND_PORT`(기본 3150)를 사용합니다. 격리 E2E는 새 테스트 계정에 한시적으로 운영 권한을 부여하고 검사가 끝나면 회수합니다.
+
+공개 문의 화면 `/support`는 배포 환경의 `SUPPORT_EMAIL`을 비로그인 방문자에게 안내합니다. 주소가 정해지지 않으면 준비 중으로 표시합니다. 로그인 회원은 본인의 문의와 답변을 조회할 수 있습니다.

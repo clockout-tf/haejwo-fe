@@ -105,7 +105,9 @@ def build_contract(doc, include_operator=False):
             'body': body,
             'contentType': content_type,
             'responseType': response_type,
-            'csrf': 'X-CSRF-Token' in names,
+            'csrf': 'X-CSRF-Token' in names or (
+                method in ('post', 'put', 'patch', 'delete') and bool(op.get('security', doc.get('security')))
+            ),
             'idempotency': 'Idempotency-Key' in names,
             'responseSchema': response_schema,
             'uiErrorAction': op.get('x-ui-error-action', ''),

@@ -549,6 +549,7 @@ function Main() {
       <footer className="workspace-footer">
         <a href="/privacy">개인정보처리방침</a>
         <a href="/terms">서비스 이용약관</a>
+        <a href="/support">고객 문의</a>
         <span>해줘 · 업무 보고 자동화</span>
       </footer>
     </main>

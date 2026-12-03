@@ -4,13 +4,7 @@ import https from 'node:https';
 const backend = new URL(process.env.BACKEND_URL || 'http://host.docker.internal:8000');
 const frontend = new URL(process.env.FRONTEND_URL || 'http://frontend:3000');
 const operator = process.env.APP_SURFACE === 'operator';
-const authPaths = new Set([
-  '/api/v1/health',
-  '/api/v1/me',
-  '/api/v1/auth/google/start',
-  '/api/v1/auth/google/callback',
-  '/api/v1/auth/logout',
-]);
+const sharedPaths = new Set(['/api/v1/health', '/api/v1/me']);
 const documentation = new Set(['/docs', '/redoc', '/openapi.json']);
 const server = http.createServer((req, res) => {
   const path = req.url || '/';
@@ -27,7 +21,7 @@ const server = http.createServer((req, res) => {
   if (
     documentation.has(pathname) ||
     (operator
-      ? api && !opsApi && !authPaths.has(pathname)
+      ? api && !opsApi && !sharedPaths.has(pathname)
       : opsApi || pathname === '/ops' || pathname.startsWith('/ops/'))
   ) {
     res.writeHead(404, { 'cache-control': 'no-store' }).end();

@@ -1,10 +1,10 @@
 import { type CrawlPoint, cornerCrawlPoints, hasVisibleBorder } from './motion';
 
 export type Point = { x: number; y: number; side?: CrawlPoint['side'] };
-export type Route = { element: Element; rect: DOMRect; points: CrawlPoint[] };
+export type Route = { element: Element; rect: DOMRect; points: CrawlPoint[]; isViewport?: boolean };
 
 const surfaceSelector =
-  'dialog, .panel, .hero, button, select, input, textarea, [role="button"], .card';
+  'dialog, .panel, .hero, .workdesk-hero, button, select, input, textarea, [role="button"], .card';
 
 function edgeIsVisible(element: Element, point: CrawlPoint) {
   const painted = document.elementFromPoint(point.x, point.y);
@@ -100,4 +100,80 @@ export function chooseRoute(visit: number): Route | null {
     if (route && start && end && Math.hypot(end.x - start.x, end.y - start.y) >= 54) return route;
   }
   return null;
+}
+
+function projectOntoSegment(point: Point, start: CrawlPoint, end: CrawlPoint) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const progress = lengthSquared
+    ? Math.max(
+        0,
+        Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared),
+      )
+    : 0;
+  const projected = { x: start.x + dx * progress, y: start.y + dy * progress };
+  return { projected, distance: Math.hypot(point.x - projected.x, point.y - projected.y) };
+}
+
+function nearestPointOnRoute(point: Point, route: Route) {
+  let nearest: { index: number; point: Point; distance: number } | null = null;
+  for (let index = 0; index < route.points.length - 1; index += 1) {
+    const segment = projectOntoSegment(point, route.points[index], route.points[index + 1]);
+    if (!nearest || segment.distance < nearest.distance)
+      nearest = { index, point: segment.projected, distance: segment.distance };
+  }
+  return nearest;
+}
+
+function viewportRoutes(): Route[] {
+  const inset = 30;
+  const right = innerWidth - inset;
+  const bottom = innerHeight - inset;
+  const element = document.documentElement;
+  const rect = new DOMRect(0, 0, innerWidth, innerHeight);
+  return [
+    [
+      { x: inset, y: inset, side: 'top' },
+      { x: right, y: inset, side: 'top' },
+    ],
+    [
+      { x: right, y: inset, side: 'right' },
+      { x: right, y: bottom, side: 'right' },
+    ],
+    [
+      { x: right, y: bottom, side: 'bottom' },
+      { x: inset, y: bottom, side: 'bottom' },
+    ],
+    [
+      { x: inset, y: bottom, side: 'left' },
+      { x: inset, y: inset, side: 'left' },
+    ],
+  ].map((points) => ({ element, rect, points: points as CrawlPoint[], isViewport: true }));
+}
+
+export function nearestRoute(point: Point, maxDistance = 96): Route | null {
+  const routes = [...document.querySelectorAll(surfaceSelector)]
+    .map((element) => borderRoute(element))
+    .filter((route): route is Route => Boolean(route));
+  routes.push(...viewportRoutes());
+
+  let nearestRoute: Route | null = null;
+  let nearestPoint: { index: number; point: Point; distance: number } | null = null;
+  for (const route of routes) {
+    const candidate = nearestPointOnRoute(point, route);
+    if (candidate && (!nearestPoint || candidate.distance < nearestPoint.distance)) {
+      nearestRoute = route;
+      nearestPoint = candidate;
+    }
+  }
+  if (!nearestRoute || !nearestPoint || nearestPoint.distance > maxDistance) return null;
+
+  return {
+    ...nearestRoute,
+    points: [
+      { ...nearestPoint.point, side: nearestRoute.points[nearestPoint.index].side },
+      ...nearestRoute.points.slice(nearestPoint.index + 1),
+    ],
+  };
 }

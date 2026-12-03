@@ -6,6 +6,7 @@ import { call } from '@/shared/api/client';
 import type { Absence } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { absenceTypeLabels } from '@/shared/ui/absence';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { localDateTimeCandidates, localDateTimeValue } from './absence-time';
@@ -298,13 +299,6 @@ export function Integrations({
     </>
   );
 }
-const absenceLabels = {
-  vacation: '휴가',
-  annual_leave: '연차',
-  monthly_leave: '월차',
-  half_day: '반차',
-  unspecified: '미지정',
-};
 function AbsenceEditor({
   timezone,
   absence,
@@ -360,7 +354,7 @@ function AbsenceEditor({
         >
           {(['vacation', 'annual_leave', 'monthly_leave', 'half_day'] as const).map((value) => (
             <option key={value} value={value}>
-              {absenceLabels[value]}
+              {absenceTypeLabels[value]}
             </option>
           ))}
           {absence?.absence_type === 'unspecified' && (
@@ -465,7 +459,7 @@ export function Absences() {
         {q.data?.items.map((a) => (
           <div key={a.id} className="item">
             <p>
-              {absenceLabels[a.absence_type || 'unspecified']} · {a.start_at} ~ {a.end_at} (
+              {absenceTypeLabels[a.absence_type || 'unspecified']} · {a.start_at} ~ {a.end_at} (
               {a.timezone})
             </p>
             <div className="row">

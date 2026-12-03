@@ -1,9 +1,242 @@
-// Generated from haejwo-docs openapi.yaml v1.12.3. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.0. Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
 export const contract: Contract<OperationId> = {
   "operations": {
+    "getMyNickname": {
+      "method": "GET",
+      "path": "/me/nickname",
+      "summary": "getMyNickname",
+      "pathParams": [],
+      "queryParams": [],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Nickname"
+      },
+      "uiErrorAction": ""
+    },
+    "updateMyNickname": {
+      "method": "PUT",
+      "path": "/me/nickname",
+      "summary": "updateMyNickname",
+      "pathParams": [],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/NicknameInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Nickname"
+      },
+      "uiErrorAction": ""
+    },
+    "lookupReviewer": {
+      "method": "GET",
+      "path": "/reviewers/lookup",
+      "summary": "lookupReviewer",
+      "pathParams": [],
+      "queryParams": [
+        {
+          "name": "nickname",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 30
+          }
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/ReviewerLookup"
+      },
+      "uiErrorAction": ""
+    },
+    "listMyTemplates": {
+      "method": "GET",
+      "path": "/templates/mine",
+      "summary": "listMyTemplates",
+      "pathParams": [],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/TemplateList"
+      },
+      "uiErrorAction": ""
+    },
+    "createMyTemplate": {
+      "method": "POST",
+      "path": "/templates/mine",
+      "summary": "createMyTemplate",
+      "pathParams": [],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TemplateUpload"
+      },
+      "contentType": "multipart/form-data",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Template"
+      },
+      "uiErrorAction": ""
+    },
+    "createMyTemplateVersion": {
+      "method": "POST",
+      "path": "/templates/mine/{template_id}/versions",
+      "summary": "createMyTemplateVersion",
+      "pathParams": [
+        "template_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TemplateUpload"
+      },
+      "contentType": "multipart/form-data",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Template"
+      },
+      "uiErrorAction": ""
+    },
+    "setMyTemplateEnabled": {
+      "method": "PATCH",
+      "path": "/templates/mine/{template_id}",
+      "summary": "setMyTemplateEnabled",
+      "pathParams": [
+        "template_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TemplateEnabled"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Template"
+      },
+      "uiErrorAction": ""
+    },
+    "createSupportTicket": {
+      "method": "POST",
+      "path": "/support/tickets",
+      "summary": "createSupportTicket",
+      "pathParams": [],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/SupportInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/SupportTicket"
+      },
+      "uiErrorAction": ""
+    },
+    "listSupportTickets": {
+      "method": "GET",
+      "path": "/support/tickets",
+      "summary": "listSupportTickets",
+      "pathParams": [],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/SupportList"
+      },
+      "uiErrorAction": ""
+    },
+    "getSupportTicket": {
+      "method": "GET",
+      "path": "/support/tickets/{ticket_id}",
+      "summary": "getSupportTicket",
+      "pathParams": [
+        "ticket_id"
+      ],
+      "queryParams": [],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/SupportTicket"
+      },
+      "uiErrorAction": ""
+    },
     "startGoogleLogin": {
       "method": "POST",
       "path": "/auth/google/start",
@@ -2454,6 +2687,89 @@ export const contract: Contract<OperationId> = {
       },
       "uiErrorAction": "정정 대상 기록과 제출 상태를 확인한다."
     },
+    "adminListTeamMembers": {
+      "method": "GET",
+      "path": "/admin/organizations/{org_id}/members",
+      "summary": "팀 관리 대상 구성원 조회",
+      "pathParams": [
+        "org_id"
+      ],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/AdminTeamMemberList"
+      },
+      "uiErrorAction": "현재 관리 권한과 팀 구성원을 다시 확인한다."
+    },
+    "adminListTeamAbsences": {
+      "method": "GET",
+      "path": "/admin/organizations/{org_id}/users/{user_id}/absences",
+      "summary": "팀 구성원 부재 기간 조회",
+      "pathParams": [
+        "org_id",
+        "user_id"
+      ],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/AbsenceList"
+      },
+      "uiErrorAction": "팀 소속과 부재 기간을 다시 확인한다."
+    },
     "adminConfirmations": {
       "method": "GET",
       "path": "/admin/organizations/{org_id}/confirmations",
@@ -3087,6 +3403,212 @@ export const contract: Contract<OperationId> = {
     }
   },
   "schemas": {
+    "Nickname": {
+      "type": "object",
+      "properties": {
+        "nickname": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "nickname"
+      ],
+      "additionalProperties": false
+    },
+    "NicknameInput": {
+      "type": "object",
+      "properties": {
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "description": "NFC 정규화 후 예약어·욕설 차단"
+        }
+      },
+      "required": [
+        "nickname"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewerLookup": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "nickname": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "nickname"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Template"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateEnabled": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateUpload": {
+      "type": "object",
+      "properties": {
+        "metadata": {
+          "type": "string",
+          "description": "제목, JSON Schema와 DOCX 매핑을 포함하는 JSON"
+        },
+        "markdown": {
+          "type": "string",
+          "format": "binary"
+        },
+        "docx": {
+          "type": "string",
+          "format": "binary"
+        }
+      },
+      "required": [
+        "metadata",
+        "markdown",
+        "docx"
+      ],
+      "additionalProperties": false
+    },
+    "SupportInput": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "SupportReply": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "body": {
+          "type": "string"
+        },
+        "delivery_status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "sending",
+            "accepted",
+            "failed",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "body",
+        "delivery_status"
+      ],
+      "additionalProperties": false
+    },
+    "SupportTicket": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "answered"
+          ]
+        },
+        "replies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SupportReply"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "body",
+        "status",
+        "replies"
+      ],
+      "additionalProperties": false
+    },
+    "SupportList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SupportTicket"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
     "Empty": {
       "type": "object",
       "properties": {},
@@ -3767,6 +4289,58 @@ export const contract: Contract<OperationId> = {
         "skipped"
       ],
       "description": "사용 가이드 진행 상태"
+    },
+    "AdminTeamMember": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "팀 구성원 식별자"
+        },
+        "display_name": {
+          "type": "string",
+          "description": "팀 구성원 표시 이름"
+        },
+        "all_alerts_excluded": {
+          "type": "boolean",
+          "description": "전체 알림 제외 여부"
+        }
+      },
+      "required": [
+        "user_id",
+        "display_name",
+        "all_alerts_excluded"
+      ],
+      "additionalProperties": false,
+      "description": "팀 관리자가 부재와 알림 제외를 관리할 수 있는 활성 구성원"
+    },
+    "AdminTeamMemberList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/AdminTeamMember"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false,
+      "description": "팀 관리 대상 구성원 목록"
     },
     "Absence": {
       "type": "object",

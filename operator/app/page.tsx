@@ -31,16 +31,14 @@ export default function OperatorSessionGate() {
 
   async function signIn() {
     await login.run(async () => {
-      const redirect = await call('startGoogleLogin', {
-        body: { requested_scopes: ['identity'], return_to: '/' },
-      });
+      const redirect = await call('startOpsGoogleLogin');
       window.location.assign(redirect.authorization_url);
     });
   }
 
   async function signOut() {
     await logout.run(async () => {
-      await call('logout', { body: {} });
+      await call('logoutOps');
       await queryClient.cancelQueries();
       queryClient.clear();
       resetApi();

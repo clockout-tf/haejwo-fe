@@ -4,7 +4,7 @@ import axios from 'axios';
 import { usePathname } from 'next/navigation';
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { DeskEffects, ThemePicker } from '@/features/personalization';
-import { call, onSessionExpired, resetApi } from '@/shared/api/client';
+import { ApiError, call, onSessionExpired, resetApi } from '@/shared/api/client';
 import type { LoginStart, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { deviceId } from '@/shared/browser/storage';
@@ -41,7 +41,13 @@ function loginReturnPath() {
     ? `/?request_id=${encodeURIComponent(requestId)}`
     : '/';
 }
-export function SessionGate({ children }: { children: ReactNode }) {
+export function SessionGate({
+  children,
+  signedOut,
+}: {
+  children: ReactNode;
+  signedOut?: ReactNode;
+}) {
   const pathname = usePathname();
   const query = useApi('getMe');
   const qc = useQueryClient();
@@ -87,6 +93,12 @@ export function SessionGate({ children }: { children: ReactNode }) {
         <p>안전하게 연결하고 있어요.</p>
       </main>
     );
+  if (
+    !user &&
+    signedOut &&
+    (expired || (query.error instanceof ApiError && query.error.status === 401))
+  )
+    return <>{signedOut}</>;
   if (!user)
     return (
       <main className="login-page">
@@ -257,6 +269,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
           <nav aria-label="정책 문서">
             <a href="/privacy">개인정보처리방침</a>
             <a href="/terms">서비스 이용약관</a>
+            <a href="/support">고객 문의</a>
           </nav>
         </footer>
       </main>

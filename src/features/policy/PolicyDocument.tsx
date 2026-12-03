@@ -23,6 +23,7 @@ export function PolicyDocument({
         <Link href="/terms" aria-current={title === '서비스 이용약관' ? 'page' : undefined}>
           서비스 이용약관
         </Link>
+        <Link href="/support">고객 문의</Link>
       </nav>
       <article className="panel">
         <h1>{title}</h1>

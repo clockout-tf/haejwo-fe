@@ -334,10 +334,14 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (process.argv.includes('--run')) {
     const { spawn } = await import('node:child_process');
     const interval = setInterval(() => void fixture.heartbeat().catch(() => {}), 20000);
-    const child = spawn('npm', ['run', 'test:e2e', '--', '--grep-invert', 'ops-admin[.]spec'], {
-      env: { ...process.env, ...fixture.env },
-      stdio: 'inherit',
-    });
+    const child = spawn(
+      'npm',
+      ['run', 'test:e2e', '--', '--grep-invert', 'ops-(admin|auth|support)[.]spec'],
+      {
+        env: { ...process.env, ...fixture.env },
+        stdio: 'inherit',
+      },
+    );
     await new Promise((resolve) => {
       child.on('exit', (code) => {
         clearInterval(interval);

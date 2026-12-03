@@ -1,6 +1,7 @@
 'use client';
 import { useQueries } from '@tanstack/react-query';
 import Image from 'next/image';
+import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Occurrence } from '@/shared/api/generated/types';
 import { usePagedApi } from '@/shared/api/hooks';
@@ -18,8 +19,13 @@ import {
 import './personalization.css';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
-const palette = ['#7354b6', '#408062', '#ad7932'] as const;
+const palette = ['#7454a7', '#4f8064', '#b77c36'] as const;
 type Ink = (typeof palette)[number];
+const inkNames: Record<Ink, string> = {
+  '#7454a7': '라벤더',
+  '#4f8064': '세이지',
+  '#b77c36': '꿀색',
+};
 
 function isoDate(date: Date) {
   return date.toISOString().slice(0, 10);
@@ -187,223 +193,241 @@ export function DeskCalendar({ userId, timezone }: { userId: string; timezone: s
         달력
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="내 일정 달력" wide>
-        <div className="desk-calendar-controls">
-          <div className="row">
-            <button
-              type="button"
-              className="secondary"
-              aria-label="이전 달"
-              onClick={() => shiftMonth(-1)}
-            >
-              이전
-            </button>
-            <h3 aria-live="polite">{monthTitle}</h3>
-            <button
-              type="button"
-              className="secondary"
-              aria-label="다음 달"
-              onClick={() => shiftMonth(1)}
-            >
-              다음
-            </button>
-          </div>
-          <fieldset className="row desk-calendar-tools">
-            <legend className="visually-hidden">달력 꾸미기 도구</legend>
-            <button
-              type="button"
-              className={tool === 'sticker' ? 'primary' : 'secondary'}
-              aria-pressed={tool === 'sticker'}
-              onClick={() => setTool(tool === 'sticker' ? '' : 'sticker')}
-            >
-              스티커
-            </button>
-            <button
-              type="button"
-              className={tool === 'draw' ? 'primary' : 'secondary'}
-              aria-pressed={tool === 'draw'}
-              onClick={() => setTool(tool === 'draw' ? '' : 'draw')}
-            >
-              그리기
-            </button>
-            {tool === 'draw' && (
-              <label className="personalization-field">
-                펜 색{' '}
-                <select value={ink} onChange={(event) => setInk(event.target.value as Ink)}>
-                  {palette.map((color, index) => (
-                    <option key={color} value={color}>
-                      {['보라', '초록', '황토'][index]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {tool === 'draw' && (
+        <div className="calendar-studio">
+          <header className="calendar-studio-heading">
+            <div className="calendar-month-switcher">
               <button
                 type="button"
-                className="secondary"
-                onClick={() => saveStrokes(monthStrokes.slice(0, -1))}
-                disabled={!decorations.months[month]?.length}
+                className="calendar-month-step"
+                aria-label="이전 달"
+                onClick={() => shiftMonth(-1)}
               >
-                마지막 선 지우기
+                <span aria-hidden="true">‹</span>
               </button>
-            )}
-          </fieldset>
-        </div>
-        <div className={`desk-calendar${tool === 'draw' ? ' is-drawing' : ''}`}>
-          <div className="desk-calendar-weekdays" aria-hidden="true">
-            {weekdays.map((day) => (
-              <span key={day}>{day}</span>
-            ))}
+              <div>
+                <p className="calendar-studio-overline">기록 노트</p>
+                <h3 aria-live="polite">{monthTitle}</h3>
+              </div>
+              <button
+                type="button"
+                className="calendar-month-step"
+                aria-label="다음 달"
+                onClick={() => shiftMonth(1)}
+              >
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+            <Image
+              className="calendar-stationery-art"
+              src="/desk-assets/calendar/stationery.webp"
+              alt=""
+              width={180}
+              height={100}
+              unoptimized
+            />
+          </header>
+          <div className="calendar-workspace">
+            <section className="calendar-sheet" aria-label={`${monthTitle} 일정 달력`}>
+              <div className={`desk-calendar${tool === 'draw' ? ' is-drawing' : ''}`}>
+                <div className="desk-calendar-weekdays" aria-hidden="true">
+                  {weekdays.map((day) => (
+                    <span key={day}>{day}</span>
+                  ))}
+                </div>
+                <div className="desk-calendar-days">
+                  {monthDays.map((day) => {
+                    const dayEvents = monthEvents.get(day) || [];
+                    const stickers = decorations.days[day] || [];
+                    const inMonth = day.startsWith(month);
+                    const num = Number(day.slice(-2));
+                    const label = `${Number(day.slice(5, 7))}월 ${num}일${day === today ? ', 오늘' : ''}${dayEvents.length ? `, 일정 ${dayEvents.length}건` : ''}${stickers.length ? `, 스티커 ${stickers.length}개` : ''}`;
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        className={`desk-calendar-day${inMonth ? '' : ' is-outside'}${day === today ? ' is-today' : ''}${day === selected ? ' is-selected' : ''}`}
+                        aria-label={label}
+                        aria-pressed={day === selected}
+                        aria-current={day === today ? 'date' : undefined}
+                        onClick={() => {
+                          setSelected(day);
+                          if (!inMonth) setMonth(day.slice(0, 7));
+                        }}
+                      >
+                        <span className="desk-calendar-day-number">{num}</span>
+                        {dayEvents.length > 0 && (
+                          <span className="desk-calendar-event-dot" aria-hidden="true" />
+                        )}
+                        {stickers.length > 0 && (
+                          <span className="desk-calendar-stickers" aria-hidden="true">
+                            {stickers.map((sticker) => (
+                              <Image
+                                key={sticker.id}
+                                src={`/desk-assets/mascots/${deskMascots.find((item) => item.id === sticker.mascot)?.image}`}
+                                alt=""
+                                width={20}
+                                height={20}
+                                unoptimized
+                              />
+                            ))}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <CalendarDrawing
+                  key={month + tool + open}
+                  enabled={tool === 'draw'}
+                  ink={ink}
+                  strokes={monthStrokes}
+                  onStroke={(stroke) => saveStrokes([...monthStrokes, stroke])}
+                />
+              </div>
+            </section>
+            <aside className="calendar-tool-tray" aria-label="달력 꾸미기 도구">
+              <div className="calendar-tray-heading">
+                <p className="calendar-studio-overline">선택한 날짜</p>
+                <h3 aria-live="polite">
+                  {Number(selected.slice(5, 7))}월 {Number(selected.slice(8))}일
+                </h3>
+              </div>
+              <div className="calendar-tool-buttons" role="toolbar" aria-label="꾸미기 도구">
+                <button
+                  type="button"
+                  className={`calendar-tool-button${tool === 'sticker' ? ' is-active' : ''}`}
+                  aria-pressed={tool === 'sticker'}
+                  onClick={() => setTool(tool === 'sticker' ? '' : 'sticker')}
+                >
+                  <span aria-hidden="true">✦</span> 스티커
+                </button>
+                <button
+                  type="button"
+                  className={`calendar-tool-button${tool === 'draw' ? ' is-active' : ''}`}
+                  aria-label="그리기"
+                  aria-pressed={tool === 'draw'}
+                  onClick={() => setTool(tool === 'draw' ? '' : 'draw')}
+                >
+                  <span aria-hidden="true">✎</span> 펜
+                </button>
+              </div>
+              {tool === 'draw' && (
+                <>
+                  <fieldset className="calendar-ink-colors">
+                    <legend>펜 색</legend>
+                    {palette.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        className={`calendar-ink-swatch${ink === color ? ' is-selected' : ''}`}
+                        style={{ '--calendar-ink-color': color } as CSSProperties}
+                        aria-label={`${inkNames[color]} 펜`}
+                        aria-pressed={ink === color}
+                        onClick={() => setInk(color)}
+                      >
+                        <span aria-hidden="true" />
+                      </button>
+                    ))}
+                  </fieldset>
+                  <button
+                    type="button"
+                    className="calendar-undo"
+                    onClick={() => saveStrokes(monthStrokes.slice(0, -1))}
+                    disabled={!monthStrokes.length}
+                  >
+                    <span aria-hidden="true">↶</span> 마지막 선 지우기
+                  </button>
+                </>
+              )}
+              {tool === 'sticker' && (
+                <fieldset className="desk-calendar-palette">
+                  <legend>날짜에 붙일 스티커</legend>
+                  {deskMascots.map(({ id, label, image }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="desk-calendar-sticker-choice"
+                      onClick={() => addSticker(id)}
+                      disabled={(decorations.days[selected] || []).length >= 5}
+                      aria-label={`${label} 스티커 붙이기`}
+                    >
+                      <Image
+                        src={`/desk-assets/mascots/${image}`}
+                        alt=""
+                        width={32}
+                        height={32}
+                        unoptimized
+                      />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </fieldset>
+              )}
+              {(decorations.days[selected] || []).length > 0 && (
+                <fieldset className="desk-calendar-applied">
+                  <legend>붙인 스티커</legend>
+                  {(decorations.days[selected] || []).map((sticker) => (
+                    <button
+                      key={sticker.id}
+                      type="button"
+                      className="desk-calendar-applied-sticker"
+                      onClick={() => removeSticker(sticker.id)}
+                      aria-label={`${deskMascots.find((item) => item.id === sticker.mascot)?.label} 스티커 떼기`}
+                    >
+                      <Image
+                        src={`/desk-assets/mascots/${deskMascots.find((item) => item.id === sticker.mascot)?.image}`}
+                        alt=""
+                        width={24}
+                        height={24}
+                        unoptimized
+                      />
+                      <span>떼기</span>
+                    </button>
+                  ))}
+                </fieldset>
+              )}
+              <section className="calendar-agenda" aria-labelledby="calendar-agenda-title">
+                <h4 id="calendar-agenda-title">이날 일정</h4>
+                {monthEvents.get(selected)?.map((event) => {
+                  const schedule = schedules.find((item) => item.id === event.schedule_id);
+                  const time = new Intl.DateTimeFormat('ko-KR', {
+                    timeZone: timezone,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }).format(new Date(event.scheduled_at));
+                  return (
+                    <article className="calendar-agenda-item" key={event.id}>
+                      <time dateTime={event.scheduled_at}>{time}</time>
+                      <span>
+                        {schedule?.config.frequency === 'weekly'
+                          ? '주간'
+                          : schedule?.config.frequency === 'monthly'
+                            ? '월간'
+                            : '일간'}{' '}
+                        일정 ·{' '}
+                        {event.status === 'scheduled'
+                          ? '예정'
+                          : event.status === 'queued'
+                            ? '대기'
+                            : '시작됨'}
+                      </span>
+                    </article>
+                  );
+                })}
+                {scheduleQuery.isPending && <p role="status">일정 불러오는 중</p>}
+                {scheduleQuery.error && <ErrorState error={scheduleQuery.error} />}
+                {occurrencesLoading && !scheduleQuery.isPending && (
+                  <p role="status">일정 항목 불러오는 중</p>
+                )}
+                {occurrenceError && <ErrorState error={occurrenceError} />}
+                {!monthEvents.get(selected)?.length &&
+                  !scheduleQuery.isPending &&
+                  !scheduleQuery.error &&
+                  !occurrencesLoading &&
+                  !occurrenceError && <p className="calendar-agenda-empty">일정 없음</p>}
+              </section>
+            </aside>
           </div>
-          <div className="desk-calendar-days">
-            {monthDays.map((day) => {
-              const dayEvents = monthEvents.get(day) || [];
-              const stickers = decorations.days[day] || [];
-              const inMonth = day.startsWith(month);
-              const num = Number(day.slice(-2));
-              const label = `${Number(day.slice(5, 7))}월 ${num}일${day === today ? ', 오늘' : ''}${dayEvents.length ? `, 일정 ${dayEvents.length}건` : ''}${stickers.length ? `, 스티커 ${stickers.length}개` : ''}`;
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  className={`desk-calendar-day${inMonth ? '' : ' is-outside'}${day === today ? ' is-today' : ''}${day === selected ? ' is-selected' : ''}`}
-                  aria-label={label}
-                  aria-pressed={day === selected}
-                  onClick={() => {
-                    setSelected(day);
-                    if (!inMonth) setMonth(day.slice(0, 7));
-                  }}
-                >
-                  <span>{num}</span>
-                  {dayEvents.length > 0 && (
-                    <span className="desk-calendar-event-dot" aria-hidden="true" />
-                  )}
-                  {stickers.length > 0 && (
-                    <span className="desk-calendar-stickers" aria-hidden="true">
-                      {stickers.map((sticker) => (
-                        <Image
-                          key={sticker.id}
-                          src={`/desk-assets/mascots/${deskMascots.find((item) => item.id === sticker.mascot)?.image}`}
-                          alt=""
-                          width={28}
-                          height={28}
-                          unoptimized
-                        />
-                      ))}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <CalendarDrawing
-            key={month + tool + open}
-            enabled={tool === 'draw'}
-            ink={ink}
-            strokes={monthStrokes}
-            onStroke={(stroke) => saveStrokes([...monthStrokes, stroke])}
-          />
-        </div>
-        <div className="desk-calendar-details">
-          <h3>
-            {Number(selected.slice(5, 7))}월 {Number(selected.slice(8))}일
-          </h3>
-          {tool === 'sticker' && (
-            <fieldset className="desk-calendar-palette">
-              <legend className="visually-hidden">날짜에 붙일 마스코트</legend>
-              {deskMascots.map(({ id, label, image }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="desk-calendar-sticker-choice"
-                  onClick={() => addSticker(id)}
-                  disabled={(decorations.days[selected] || []).length >= 5}
-                  aria-label={`${label} 스티커 붙이기`}
-                >
-                  <Image
-                    src={`/desk-assets/mascots/${image}`}
-                    alt=""
-                    width={32}
-                    height={32}
-                    unoptimized
-                  />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </fieldset>
-          )}
-          {(decorations.days[selected] || []).length > 0 && (
-            <fieldset className="desk-calendar-applied">
-              <legend className="visually-hidden">날짜에 붙인 스티커</legend>
-              {(decorations.days[selected] || []).map((sticker) => (
-                <button
-                  key={sticker.id}
-                  type="button"
-                  className="secondary"
-                  onClick={() => removeSticker(sticker.id)}
-                  aria-label={`${deskMascots.find((item) => item.id === sticker.mascot)?.label} 스티커 떼기`}
-                >
-                  <Image
-                    src={`/desk-assets/mascots/${deskMascots.find((item) => item.id === sticker.mascot)?.image}`}
-                    alt=""
-                    width={32}
-                    height={32}
-                    unoptimized
-                  />{' '}
-                  떼기
-                </button>
-              ))}
-            </fieldset>
-          )}
-          {monthEvents.get(selected)?.map((event) => {
-            const schedule = schedules.find((item) => item.id === event.schedule_id);
-            const time = new Intl.DateTimeFormat('ko-KR', {
-              timeZone: timezone,
-              hour: '2-digit',
-              minute: '2-digit',
-            }).format(new Date(event.scheduled_at));
-            return (
-              <p className="desk-calendar-event" key={event.id}>
-                <span className="desk-calendar-event-icon" aria-hidden="true">
-                  ●
-                </span>{' '}
-                {time} ·{' '}
-                {schedule?.config.frequency === 'weekly'
-                  ? '주간'
-                  : schedule?.config.frequency === 'monthly'
-                    ? '월간'
-                    : '일간'}{' '}
-                일정 ·{' '}
-                {event.status === 'scheduled'
-                  ? '예정'
-                  : event.status === 'queued'
-                    ? '대기'
-                    : '시작됨'}
-              </p>
-            );
-          })}
-          {scheduleQuery.isPending && (
-            <p className="muted" role="status">
-              일정을 불러오는 중입니다.
-            </p>
-          )}
-          {scheduleQuery.error && <ErrorState error={scheduleQuery.error} />}
-          {occurrencesLoading && !scheduleQuery.isPending && (
-            <p className="muted" role="status">
-              일정 항목을 불러오는 중입니다.
-            </p>
-          )}
-          {occurrenceError && <ErrorState error={occurrenceError} />}
-          {!monthEvents.get(selected)?.length &&
-            !scheduleQuery.isPending &&
-            !scheduleQuery.error &&
-            !occurrencesLoading &&
-            !occurrenceError && <p className="muted">이 날짜에 등록된 일정이 없습니다.</p>}
-          {tool === 'draw' && (
-            <p className="muted">
-              달력 위에서 손가락이나 마우스로 그려요. 선은 해당 월에 저장됩니다.
-            </p>
-          )}
         </div>
       </Modal>
     </>

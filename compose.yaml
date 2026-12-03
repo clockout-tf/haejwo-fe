@@ -6,6 +6,8 @@ services:
       args:
         NEXT_PUBLIC_LOCAL_TEST_LOGIN: "true"
         NEXT_PUBLIC_MASCOT_URL: ${NEXT_PUBLIC_MASCOT_URL:-}
+    environment:
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
     expose: ["3000"]
     healthcheck:
       test:
