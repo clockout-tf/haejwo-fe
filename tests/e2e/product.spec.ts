@@ -78,7 +78,7 @@ test.describe('실제 통합 환경 · 관리자', () => {
   test('test_확인_현황_및_단어집', async ({ page }) => {
     await page.goto('/admin');
     await expect(page.getByRole('heading', { name: '관리자 확인 현황' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '회사 단어집' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '팀 단어집' })).toBeVisible();
   });
 });
 
