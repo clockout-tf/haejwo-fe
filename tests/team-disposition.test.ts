@@ -4,7 +4,7 @@ import {
   isDeleteImpactChanged,
 } from '../src/features/lifecycle/team-disposition';
 import { ApiError } from '../src/shared/api/client';
-import contract from '../src/shared/api/generated/contract.json';
+import { contract } from '../src/shared/api/generated/contract';
 import type { DeleteImpact, Error as ErrorInfo } from '../src/shared/api/generated/types';
 import { validate } from '../src/shared/api/schema';
 

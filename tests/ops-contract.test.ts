@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import contract from '../src/shared/api/generated/contract.json';
+import { contract } from '../src/shared/api/generated/contract';
 import { type Schema, validate } from '../src/shared/api/schema';
 
 const teamSchema: Schema = { $ref: '#/components/schemas/OpsTeam' };
@@ -36,7 +36,7 @@ describe('서비스 운영 팀 응답 계약', () => {
   });
 
   it('팀 목록은 페이지와 관계없는 전체 팀 수를 함께 받는다', () => {
-    const list = contract.operations.listOpsTeams.responseSchema as Schema;
+    const list = contract.operations.listOpsTeams.responseSchema;
     const page = { items: [team], next_cursor: 'next' };
     expect(validate(list, { ...page, total_count: 120 })).toEqual([]);
     expect(validate(list, { items: [], next_cursor: null, total_count: 0 })).toEqual([]);
