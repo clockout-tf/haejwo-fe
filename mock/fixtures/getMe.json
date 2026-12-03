@@ -1,0 +1,11 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "display_name": "Mock 사용자",
+  "email": "mock-user@example.test",
+  "timezone": "Asia/Seoul",
+  "status": "active",
+  "is_org_admin": false,
+  "state_version": 1,
+  "admin_org_ids": [],
+  "is_service_admin": false
+}

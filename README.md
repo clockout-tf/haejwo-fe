@@ -14,6 +14,20 @@ sh scripts/run_integrated.sh
 
 호스트 개발은 Node 26.13.1과 npm 12.2.3을 사용합니다. `npm ci`, `npm run dev`, `npm run check`, `npm run typecheck`, `npm run test`, `npm run build`를 사용할 수 있습니다. `npm run test`는 `tests/*.test.ts` 단위·계약 테스트(Vitest)만 실행합니다. 브라우저 E2E는 `sh scripts/run_isolated_e2e.sh --isolated`로 별도 테스트 자원을 사용합니다.
 
+## Mock API로 화면 개발 (백엔드 없이)
+
+```sh
+npm run dev:mock
+```
+
+`http://localhost:3000`을 엽니다. `/api/v1` 요청은 Mock API가 응답하고, 화면은 `next dev`(포트 3001)가 제공합니다. 개발 전용이며 실제 백엔드 검증을 대신하지 않습니다.
+
+- 응답 데이터는 `mock/fixtures/<operationId>.json`(응답의 `data` 값)입니다. 새 응답을 추가하면 `npm run test`가 계약의 응답 스키마로 검사합니다.
+- 응답이 준비되지 않은 API는 성공을 흉내 내지 않고 `501 MOCK_NOT_IMPLEMENTED` 오류를 돌려줍니다. 저장·전송 같은 변경 동작은 실제 백엔드로 확인하세요.
+- 개인 실험용 응답은 `mock/local.json`(`{ "<operationId>": data }`)에 두면 우선 적용되며 커밋되지 않습니다.
+- 모든 Mock 응답에는 `x-haejwo-mock: 1` 헤더가 붙고, E2E 준비 스크립트는 이 헤더가 있는 서버를 거부합니다. E2E는 실제 FastAPI로만 실행합니다.
+- 포트는 `PORT`(기본 3000), `NEXT_PORT`(기본 3001)로 바꿀 수 있습니다.
+
 ## API 계약 생성
 
 `src/shared/api/generated/`의 `contract.ts`와 `types.ts`는 [haejwo-docs `openapi.yaml`](https://github.com/clockout-tf/haejwo-docs/blob/main/openapi.yaml)에서 생성하며 직접 고치지 않습니다. 생성 도구는 Python 3.14와 PyYAML 6.0.3(기술 스택 B36)을 사용합니다.

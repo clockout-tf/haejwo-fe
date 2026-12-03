@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "id": "54ebd504-eaa9-4428-b54e-30da8ecb1848",
+      "provider": "google",
+      "granted_scopes": ["drive_read", "drive_write", "gmail_send"],
+      "status": "active"
+    }
+  ],
+  "next_cursor": null
+}
