@@ -145,7 +145,7 @@ function Org({ id }: { id: string }) {
           </QueryState>
         </Panel>
         <div>
-          <Panel title="회사 단어집">
+          <Panel title="팀 단어집">
             <details>
               <summary>용어 등록</summary>
               <SchemaForm

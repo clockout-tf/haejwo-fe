@@ -52,7 +52,7 @@ test.describe('단어집 목록 편집 행의 안정적인 식별자', () => {
     test.skip(!process.env.E2E_ADMIN_STATE, '격리 관리자 세션 필요');
     await page.goto('/admin');
     await page.getByText('용어 등록', { exact: true }).click();
-    const entries = page.getByRole('group', { name: '회사 단어집 용어 항목 목록', exact: true });
+    const entries = page.getByRole('group', { name: '팀 단어집 용어 항목 목록', exact: true });
     const add = entries.locator(':scope > button').filter({ hasText: '항목 추가' });
     await add.click();
     await add.click();
