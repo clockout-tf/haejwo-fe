@@ -1,4 +1,4 @@
-// Generated from OpenAPI v1.4.0; User regenerated from OpenAPI v1.12.0. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.12.2. Do not edit.
 export type Empty = Record<string, unknown>;
 export type Error = { "code": string; "message": string; "request_id": string; "retryable": boolean; "details"?: Record<string, unknown>; "origin": "client" | "backend" | "external_service" | "network" | "undetermined"; "resolution_owner": "user" | "frontend" | "backend" | "external_service" | "operator" | "undetermined"; "stage": "authentication" | "settings" | "scheduling" | "input_collection" | "upload" | "extraction" | "recording" | "transcription" | "generation" | "check" | "editing" | "review" | "delivery" | "storage" | "evidence" | "reminder" | "backup" | "deletion" | "other"; "external_result": "not_applicable" | "not_started" | "accepted" | "confirmed_failure" | "unknown"; "resolution_role"?: ("account_owner" | "author" | "report_reviewer" | "evidence_assignee" | "evidence_reviewer" | "recipient" | "administrator") | (null) };
 export type User = { "id": string; "display_name": string; "email": string; "timezone": string; "status": "active" | "withdrawing" | "deleted"; "is_org_admin": boolean; "state_version": number; "admin_org_ids": Array<string>; "is_service_admin": boolean };
@@ -39,7 +39,7 @@ export type JobRef = { "job_id": string; "status": "pending" | "running" | "retr
 export type UploadInput = { "purpose": "input" | "backup" | "pc_result"; "size_bytes": number; "sha256"?: string; "filename": string; "media_type": string; "target_id"?: string; "run_id"?: string; "input_id"?: string };
 export type Upload = { "id": string; "status": "reserved" | "staged" | "committed" | "released" | "expired"; "reserved_bytes": number; "actual_bytes": (number) | (null); "sha256": (string) | (null); "expires_at": string; "purpose": "input" | "backup" | "pc_result"; "run_id": (string) | (null); "input_id": (string) | (null); "target_id": (string) | (null); "filename": string; "media_type": string; "declared_bytes": number };
 export type FileRef = { "id": string; "filename": string; "size_bytes": number; "sha256": string; "media_type": string; "expires_at": string };
-export type Document = { "change_impacts"?: Array<{ "report_id": string; "revision_id": string; "section_ids": Array<string>; "followup_keys": Array<string>; "used_version_ids": Array<string>; "latest_version_id": string }>; "id": string; "title": string; "latest_version_id": (string) | (null); "tracked": boolean; "source_id": (string) | (null) };
+export type Document = { "change_impacts"?: Array<{ "report_id": string; "revision_id": string; "section_ids": Array<string>; "followup_keys": Array<string>; "used_version_ids": Array<string>; "latest_version_id": string }>; "id": string; "title": string; "latest_version_id": (string) | (null); "tracked": boolean; "tracking_reason": ("pc_offline" | "permission_required" | "integration_disconnected" | "cannot_verify") | (null); "last_successful_check_at": (string) | (null); "source_id": (string) | (null) };
 export type DocumentVersion = { "id": string; "document_id": string; "version_no": number; "file": (FileRef) | (null); "parent_version_id": (string) | (null); "expires_at": string };
 export type TrackInput = { "tracked": boolean };
 export type VersionDiff = { "left_id": string; "right_id": string; "mode": "section" | "sentence" | "paragraph" | "line" | "metadata"; "changes": Array<DiffItem>; "limitation"?: string };
@@ -105,9 +105,12 @@ export type BackupCheckInput = { "revision_id": string; "source_ids": Array<stri
 export type BackupImport = { "pdf_upload_id": string; "json_upload_id": string; "manifest_upload_id": string; "conflict_choice"?: "use_imported" | "keep_existing" };
 export type BackupImportResult = { "status": "registered" | "conflict"; "report_id": (string) | (null); "revision_id": (string) | (null); "conflicting_revision_ids": Array<string> };
 export type DeletePreviewInput = { "target_kind": "document" | "report" | "file_ref" | "integration" | "source" | "account"; "target_id": string; "scope": "source_only" | "include_derived" | "connection_only" | "account" };
-export type DeleteImpact = { "id": string; "scope": string; "affected_resources": Array<DeleteResource>; "impact_digest": string; "requires_confirmation": boolean };
+export type DeleteImpact = { "id": string; "scope": string; "affected_resources": Array<DeleteResource>; "impact_digest": string; "requires_confirmation": boolean; "last_admin_teams": Array<LastAdminTeam> };
+export type LastAdminTeam = { "org_id": string; "name": string; "revision": number };
 export type DeleteResource = { "kind": string; "id": string; "access_effect": string };
-export type DeleteConfirm = { "impact_digest": string; "remember_scope": boolean; "confirmed": boolean };
+export type DeleteConfirm = { "impact_digest": string; "remember_scope": boolean; "confirmed": boolean; "team_dispositions"?: Array<TeamDisposition> };
+export type TeamDisposition = { "org_id": string; "expected_revision": number; "backup_choice": "acknowledged" | "skip"; "retention": "delete_now" | "retain_90d" };
+export type TeamBackupExport = { "impact_digest": string; "expected_revision": number };
 export type Deletion = { "id": string; "status": "pending" | "running" | "succeeded" | "failed"; "provider_revocation"?: "pending" | "revoked" | "unconfirmed" | "not_supported" };
 export type DisconnectInput = { "delete_collected_data": boolean; "impact_id"?: string; "impact_digest"?: string };
 export type Health = { "status": "ok" | "degraded" };
@@ -162,6 +165,21 @@ export type WorkflowNotificationPreference = { "workflow_id": string; "user_id":
 export type WorkflowNotificationPreferencePatch = { "interval_min": (number) | (null) };
 export type BackupPreservationInput = { "choice": "pdf_only"; "confirmed": true };
 export type BackupPreservationChoice = { "revision_id": string; "choice": "pdf_only"; "chosen_at": string };
+export type OpsTeam = { "id": string; "name": string; "status": "active" | "retired"; "purge_due_at": (string) | (null); "active_member_count": number; "active_admin_count": number; "revision": number };
+export type OpsTeamList = { "total_count": number; "items": Array<OpsTeam>; "next_cursor": (string) | (null) };
+export type OpsTeamMember = { "user_id": string; "state": "inactive" | "member" | "admin" };
+export type OpsTeamMembers = { "org_id": string; "revision": number; "items": Array<OpsTeamMember>; "next_cursor": (string) | (null) };
+export type OpsUserLookup = { "email": string; "org_id"?: string };
+export type OpsUserTeamMembership = { "org_id": string; "state": "absent" | "inactive" | "member" | "admin" };
+export type OpsUserLookupResult = { "user_id": (string) | (null); "membership": (OpsUserTeamMembership) | (null) };
+export type OpsTeamCreate = { "name": string; "initial_admin_user_id": string };
+export type OpsTeamRetire = { "expected_revision": number };
+export type OpsMembershipSet = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" | "admin"; "state": "inactive" | "member" | "admin" };
+export type OpsAiUsage = { "confirmed_input_tokens": number; "confirmed_output_tokens": number; "confirmed_cost_microusd": number; "reserved_cost_microusd": number; "unknown_attempt_count": number };
+export type OpsStorageUsage = { "used_bytes": number; "reserved_bytes": number };
+export type OpsUserAiUsage = { "user_id": string; "period_start": string; "period_end": string; "as_of": string; "coverage": "complete" | "partial"; "ai": OpsAiUsage };
+export type OpsPhysicalStorage = ({ "status": "available"; "bytes": number; "as_of": string }) | ({ "status": "unavailable"; "bytes": null; "as_of": null });
+export type OpsUsage = ({ "scope": "service"; "as_of": string; "storage": OpsStorageUsage; "physical": OpsPhysicalStorage }) | ({ "scope": "user"; "as_of": string; "user_id": string; "storage": OpsStorageUsage }) | ({ "scope": "team"; "as_of": string; "org_id": string; "single_team": OpsStorageUsage; "multi_team": OpsStorageUsage });
 export interface Operations {
   startGoogleLogin: { path: Record<string, never>; query: Record<string, never>; body: LoginStart; data: Redirect };
   completeGoogleLogin: { path: Record<string, never>; query: { "code"?: string; "state": string; "error"?: string }; body: undefined; data: unknown };
@@ -277,6 +295,7 @@ export interface Operations {
   previewDeletion: { path: Record<string, never>; query: Record<string, never>; body: DeletePreviewInput; data: DeleteImpact };
   confirmDeletion: { path: { "deletion_id": string }; query: Record<string, never>; body: DeleteConfirm; data: Deletion };
   getDeletion: { path: { "deletion_id": string }; query: Record<string, never>; body: undefined; data: Deletion };
+  exportTeamBackup: { path: { "deletion_id": string; "org_id": string }; query: Record<string, never>; body: TeamBackupExport; data: Blob };
   getSync: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: SyncState };
   streamEvents: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: string };
   getHealth: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Health };
@@ -287,5 +306,13 @@ export interface Operations {
   getWorkflowNotificationPreference: { path: { "workflow_id": string }; query: Record<string, never>; body: undefined; data: WorkflowNotificationPreference };
   updateWorkflowNotificationPreference: { path: { "workflow_id": string }; query: Record<string, never>; body: WorkflowNotificationPreferencePatch; data: WorkflowNotificationPreference };
   choosePdfOnlyPreservation: { path: { "revision_id": string }; query: Record<string, never>; body: BackupPreservationInput; data: BackupPreservationChoice };
+  listOpsTeams: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: OpsTeamList };
+  createOpsTeam: { path: Record<string, never>; query: Record<string, never>; body: OpsTeamCreate; data: OpsTeam };
+  retireOpsTeam: { path: { "org_id": string }; query: Record<string, never>; body: OpsTeamRetire; data: OpsTeam };
+  setOpsMembership: { path: { "org_id": string; "user_id": string }; query: Record<string, never>; body: OpsMembershipSet; data: OpsTeam };
+  listOpsTeamMembers: { path: { "org_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: OpsTeamMembers };
+  lookupOpsUser: { path: Record<string, never>; query: Record<string, never>; body: OpsUserLookup; data: OpsUserLookupResult };
+  getOpsUserAiUsage: { path: { "user_id": string }; query: { "period_start": string; "period_end": string }; body: undefined; data: OpsUserAiUsage };
+  getOpsUsage: { path: Record<string, never>; query: { "scope": "service" | "user" | "team"; "user_id"?: string; "org_id"?: string }; body: undefined; data: OpsUsage };
 }
 export type OperationId = keyof Operations;
