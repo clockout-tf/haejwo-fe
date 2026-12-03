@@ -18,10 +18,14 @@ sh scripts/run_integrated.sh
 
 `src/shared/api/generated/`의 `contract.ts`와 `types.ts`는 [haejwo-docs `openapi.yaml`](https://github.com/clockout-tf/haejwo-docs/blob/main/openapi.yaml)에서 생성하며 직접 고치지 않습니다. 생성 도구는 Python 3.14와 PyYAML 6.0.3(기술 스택 B36)을 사용합니다.
 
+haejwo-docs 저장소를 이 저장소 옆(`../haejwo-docs`)에 받은 경우의 예입니다.
+
 ```sh
-python3 scripts/generate_api_contract.py <haejwo-docs>/openapi.yaml          # 생성 파일 갱신
-python3 scripts/generate_api_contract.py <haejwo-docs>/openapi.yaml --check  # 저장소 파일이 생성 결과와 같은지 확인(다르면 종료 코드 1)
+python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml          # 생성 파일 갱신
+python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml --check  # 저장소 파일이 생성 결과와 같은지 확인(다르면 종료 코드 1)
 ```
+
+현재 생성 파일은 OpenAPI v1.12.2(haejwo-docs 커밋 `7f564c6`)로 만들었습니다. 같은 결과를 재현하려면 그 커밋의 `openapi.yaml`을 사용합니다(`git -C ../haejwo-docs show 7f564c6:openapi.yaml > /tmp/openapi-v1.12.2.yaml`).
 
 `contract.ts`는 `src/shared/api/contract-types.ts`의 `Contract` 타입을 붙여 출력하므로, 계약에 타입에 없는 키가 생기면 `npm run typecheck`가 실패합니다.
 
