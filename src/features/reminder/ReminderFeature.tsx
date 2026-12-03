@@ -8,7 +8,7 @@ import { acquireLease, releaseLease } from '@/shared/browser/storage';
 import { ThemeIcon, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { Empty, Panel, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
-import { nextActiveWarning } from './policy';
+import { dueWarningCount, nextActiveWarning } from './policy';
 
 const names: Record<Request['kind'], string> = {
   review: '보고서 검토',
@@ -115,6 +115,7 @@ export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
   const action = useAction();
   const latest = useRef({ sync, settings, absences, enabled });
   latest.current = { sync, settings, absences, enabled };
+  const userId = user?.id;
   useEffect(() => {
     if (sync.data) offset.current = Date.parse(sync.data.server_time) - Date.now();
   }, [sync.data]);
@@ -140,11 +141,26 @@ export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
     },
     [stop],
   );
-  const show = useCallback((r?: Request) => {
-    current.current = r;
-    setShown(r);
-  }, []);
-  const userId = user?.id;
+  const show = useCallback(
+    (r?: Request, notificationCount = 0) => {
+      current.current = r;
+      setShown(r);
+      if (r && userId && notificationCount > 0) {
+        document.dispatchEvent(
+          new CustomEvent('haejwo:due-reminder', {
+            detail: { userId, notificationCount },
+          }),
+        );
+      }
+    },
+    [userId],
+  );
+  const dueRequests = (sync.data?.requests || []).filter(
+    (request) =>
+      request.status === 'open' &&
+      request.next_notify_at !== null &&
+      Date.parse(request.next_notify_at) <= Date.now() + offset.current,
+  );
   useEffect(() => {
     if (!userId || !device) {
       show();
@@ -227,7 +243,7 @@ export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
         const marker = req.next_notify_at;
         if (!marker) return;
         seen.current.set(req.id, marker);
-        show(req);
+        show(req, dueWarningCount(requests, now));
         if (
           enabled &&
           settings.data.sound_enabled &&
@@ -277,6 +293,21 @@ export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
   );
   return (
     <>
+      <button
+        type="button"
+        className="secondary"
+        aria-label={`알림 보기, 실제 미처리 알림 ${dueRequests.length}건`}
+        disabled={dueRequests.length === 0}
+        onClick={() =>
+          document.dispatchEvent(
+            new CustomEvent('haejwo:due-reminder', {
+              detail: { userId, notificationCount: dueRequests.length },
+            }),
+          )
+        }
+      >
+        🔔 알림 보기 {dueRequests.length > 0 && `(${dueRequests.length})`}
+      </button>
       <button
         type="submit"
         className="secondary"

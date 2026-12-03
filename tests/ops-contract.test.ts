@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { contract } from '../src/shared/api/generated/contract';
+import { contract } from '../src/shared/api/operator-generated/contract';
 import { type Schema, validate } from '../src/shared/api/schema';
 
 const teamSchema: Schema = { $ref: '#/components/schemas/OpsTeam' };
 const lookupSchema: Schema = { $ref: '#/components/schemas/OpsUserLookupResult' };
+const validateOperator = (schema: Schema, value: unknown) =>
+  validate(schema, value, '$', contract.schemas);
 
 describe('서비스 운영 팀 응답 계약', () => {
   const team = {
@@ -17,31 +19,33 @@ describe('서비스 운영 팀 응답 계약', () => {
   };
 
   it('활성 팀의 삭제 기한 null을 허용한다', () => {
-    expect(validate(teamSchema, team)).toEqual([]);
+    expect(validateOperator(teamSchema, team)).toEqual([]);
   });
 
   it('제거된 팀의 삭제 기한 날짜를 허용한다', () => {
     const retired = { ...team, status: 'retired', purge_due_at: '2027-03-01T00:00:00Z' };
-    expect(validate(teamSchema, retired)).toEqual([]);
+    expect(validateOperator(teamSchema, retired)).toEqual([]);
   });
 
   it('삭제 기한이 날짜나 null이 아니면 거부한다', () => {
-    expect(validate(teamSchema, { ...team, purge_due_at: 123 })).not.toEqual([]);
-    expect(validate(teamSchema, { ...team, purge_due_at: '내일' })).not.toEqual([]);
+    expect(validateOperator(teamSchema, { ...team, purge_due_at: 123 })).not.toEqual([]);
+    expect(validateOperator(teamSchema, { ...team, purge_due_at: '내일' })).not.toEqual([]);
   });
 
   it('가입 계정이 없으면 user_id null을 허용하고 UUID 형식이 아니면 거부한다', () => {
-    expect(validate(lookupSchema, { user_id: null, membership: null })).toEqual([]);
-    expect(validate(lookupSchema, { user_id: 'not-uuid', membership: null })).not.toEqual([]);
+    expect(validateOperator(lookupSchema, { user_id: null, membership: null })).toEqual([]);
+    expect(validateOperator(lookupSchema, { user_id: 'not-uuid', membership: null })).not.toEqual(
+      [],
+    );
   });
 
   it('팀 목록은 페이지와 관계없는 전체 팀 수를 함께 받는다', () => {
     const list = contract.operations.listOpsTeams.responseSchema;
     const page = { items: [team], next_cursor: 'next' };
-    expect(validate(list, { ...page, total_count: 120 })).toEqual([]);
-    expect(validate(list, { items: [], next_cursor: null, total_count: 0 })).toEqual([]);
-    expect(validate(list, page)).not.toEqual([]);
-    expect(validate(list, { ...page, total_count: -1 })).not.toEqual([]);
+    expect(validateOperator(list, { ...page, total_count: 120 })).toEqual([]);
+    expect(validateOperator(list, { items: [], next_cursor: null, total_count: 0 })).toEqual([]);
+    expect(validateOperator(list, page)).not.toEqual([]);
+    expect(validateOperator(list, { ...page, total_count: -1 })).not.toEqual([]);
   });
 
   it('운영 변경 명령은 CSRF와 멱등 키를 요구한다', () => {

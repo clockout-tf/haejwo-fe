@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { useSession } from '@/features/auth';
 import { call } from '@/shared/api/client';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, FileButton, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { DateTime } from '@/shared/ui/DateTime';
 
 export function DeliveryHistory({ reportId }: { reportId: string }) {
+  const timezone = useSession()?.timezone;
   const query = usePagedApi('listApprovals', { path: { report_id: reportId } });
   return (
     <section>
@@ -14,7 +17,7 @@ export function DeliveryHistory({ reportId }: { reportId: string }) {
         {query.data?.items.map((approval) => (
           <div className="item" key={approval.id}>
             <p>
-              승인 {approval.approved_at} · {approval.revision_id}
+              승인 <DateTime value={approval.approved_at} timezone={timezone} />
             </p>
             <Delivery id={approval.id} />
           </div>
@@ -105,9 +108,14 @@ function Delivery({ id }: { id: string }) {
               외부 저장 <Status value={task.status} />
               <EffectRecovery jobId={task.job_id} status={task.status} />
               {task.items.map((item) => (
-                <p key={item.role}>
-                  {item.role} · {item.status} · {item.sha256}
-                </p>
+                <details key={item.role} className="diagnostic-details">
+                  <summary>
+                    {item.role} · <Status value={item.status} />
+                  </summary>
+                  <p>
+                    파일 검증값 <code>{item.sha256}</code>
+                  </p>
+                </details>
               ))}
             </div>
           ))}
@@ -143,13 +151,14 @@ function ReceivedDetail({ id }: { id: string }) {
   const query = useApi('getReceivedReport', { path: { recipient_id: id } });
   const action = useAction();
   const report = query.data;
+  const timezone = useSession()?.timezone;
   return (
     <QueryState query={query}>
       {report && (
         <div className="subtle">
           <h3>{report.title}</h3>
           <p>
-            승인 버전 {report.revision_id} · {report.expires_at}
+            보존 기한 <DateTime value={report.expires_at} timezone={timezone} />
           </p>
           <FileButton file={report.pdf} />
           {report.permitted_attachments.map((file) => (
@@ -186,9 +195,28 @@ function ReceivedDetail({ id }: { id: string }) {
               확인했습니다
             </button>
           </div>
-          <p>
-            열람: {report.viewed_at || '미기록'} · 수신 확인: {report.confirmed_at || '미확인'}
-          </p>
+          <dl className="receipt-record">
+            <dt>열람</dt>
+            <dd>
+              {report.viewed_at ? (
+                <DateTime value={report.viewed_at} timezone={timezone} />
+              ) : (
+                '미기록'
+              )}
+            </dd>
+            <dt>수신 확인</dt>
+            <dd>
+              {report.confirmed_at ? (
+                <DateTime value={report.confirmed_at} timezone={timezone} />
+              ) : (
+                '미확인'
+              )}
+            </dd>
+          </dl>
+          <details className="diagnostic-details">
+            <summary>승인 버전 식별자</summary>
+            <code>{report.revision_id}</code>
+          </details>
           <Result error={action.error} notice={action.notice} />
         </div>
       )}

@@ -1,7 +1,7 @@
 import axios from 'axios';
+import { contract } from '@/shared/api/generated/contract';
+import type { Error as ErrorInfo, OperationId, Operations } from '@/shared/api/generated/types';
 import type { OperationMeta } from './contract-types';
-import { contract } from './generated/contract';
-import type { Error as ErrorInfo, OperationId, Operations } from './generated/types';
 import { isRecord, validate } from './schema';
 
 type Meta = OperationMeta;

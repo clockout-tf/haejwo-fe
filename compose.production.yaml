@@ -1,9 +1,10 @@
 # HTTPS termination and public routing are provided by the deployment ingress.
 services:
-  frontend:
+  frontend: &frontend
     image: ${HAEJWO_FRONTEND_IMAGE:?Set HAEJWO_FRONTEND_IMAGE}
     build:
       context: .
+      target: runner
       args:
         NEXT_PUBLIC_LOCAL_TEST_LOGIN: "false"
         NEXT_PUBLIC_MASCOT_URL: ${HAEJWO_PUBLIC_MASCOT_URL:-}
@@ -13,7 +14,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     networks: [application]
-  gateway:
+  gateway: &gateway
     image: node:26.13.1-bookworm-slim
     user: node
     command: [node, /app/gateway.mjs]
@@ -31,7 +32,25 @@ services:
     ports: ["127.0.0.1:${HAEJWO_FRONTEND_PORT:-3000}:3000"]
     networks: [application]
     depends_on: [frontend]
+  operator-frontend:
+    <<: *frontend
+    image: ${HAEJWO_OPERATOR_FRONTEND_IMAGE:?Set the internal frontend image}
+    build: { context: ., target: operator-runner }
+    networks: [operator_application]
+  operator-gateway:
+    <<: *gateway
+    environment:
+      BACKEND_URL: http://haejwo-operator-api:8000
+      FRONTEND_URL: http://operator-frontend:3000
+      APP_SURFACE: operator
+      ENABLE_TEST_LOGIN: "false"
+    ports: ["127.0.0.1:${HAEJWO_OPERATOR_FRONTEND_PORT:-3150}:3000"]
+    networks: [operator_application]
+    depends_on: [operator-frontend]
 networks:
+  operator_application:
+    external: true
+    name: ${HAEJWO_OPERATOR_NETWORK:?Set internal application network}
   application:
     external: true
     name: ${HAEJWO_NETWORK:?Set shared application network}

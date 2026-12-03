@@ -1,46 +1,69 @@
 'use client';
-import { useState } from 'react';
-import { SessionGate } from '@/features/auth';
+
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+import { SessionGate, useSession } from '@/features/auth';
 import { ReviewDetail } from '@/features/review';
 import { useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Status } from '@/shared/ui';
+import { DateTime } from '@/shared/ui/DateTime';
+
+function AssignedReviews() {
+  const dashboard = useApi('getDashboard');
+  const user = useSession();
+  return (
+    <>
+      <div className="workspace-heading">
+        <h1>검토 대기 업무</h1>
+      </div>
+      <Panel
+        title="내게 배정된 검토"
+        sub={dashboard.data && `${dashboard.data.review_pending.length}건`}
+      >
+        <QueryState query={dashboard}>
+          <ul className="review-queue">
+            {dashboard.data?.review_pending.map((review) => (
+              <li key={review.id}>
+                <div>
+                  <Link href={{ pathname: '/review', query: { id: review.id } }}>
+                    {review.title}
+                  </Link>
+                  <small>
+                    검토 요청 <DateTime value={review.requested_at} timezone={user?.timezone} />
+                  </small>
+                </div>
+                <Status value={review.editing ? 'editing' : review.status} />
+              </li>
+            ))}
+          </ul>
+          {!dashboard.data?.review_pending.length && <Empty text="현재 배정된 검토가 없습니다." />}
+        </QueryState>
+      </Panel>
+    </>
+  );
+}
 
 function Reviews() {
-  const q = useApi('getDashboard');
-  const [id, setId] = useState('');
+  const reviewId = useSearchParams().get('id');
+  const router = useRouter();
   return (
-    <main>
-      <h1>검토 대기 업무</h1>
-      {id ? (
-        <ReviewDetail
-          id={id}
-          onDone={() => {
-            setId('');
-            void q.refetch();
-          }}
-        />
+    <main className="workspace">
+      {reviewId ? (
+        <ReviewDetail key={reviewId} id={reviewId} onDone={() => router.replace('/review')} />
       ) : (
-        <Panel title="내게 배정된 검토">
-          <QueryState query={q}>
-            {q.data?.review_pending.map((r) => (
-              <div className="item" key={r.id}>
-                <button type="submit" className="secondary" onClick={() => setId(r.id)}>
-                  {r.title}
-                </button>
-                <Status value={r.editing ? 'editing' : r.status} />
-              </div>
-            ))}
-            {!q.data?.review_pending.length && <Empty />}
-          </QueryState>
-        </Panel>
+        <AssignedReviews />
       )}
     </main>
   );
 }
+
 export default function Page() {
   return (
     <SessionGate>
-      <Reviews />
+      <Suspense fallback={<main role="status">검토 목록을 불러오는 중…</main>}>
+        <Reviews />
+      </Suspense>
     </SessionGate>
   );
 }

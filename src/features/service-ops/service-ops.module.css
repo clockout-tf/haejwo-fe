@@ -1,0 +1,463 @@
+.page {
+  --ops-ink: #20332d;
+  --ops-muted: #65756e;
+  --ops-line: #dce7df;
+  --ops-soft: #f2f7f1;
+  --ops-accent: #246f50;
+  max-width: 1440px;
+  color: var(--ops-ink);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin: 12px 0 28px;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -0.04em;
+}
+
+.header p:not(.eyebrow) {
+  max-width: 700px;
+  color: var(--ops-muted);
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: var(--ops-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accessBadge,
+.activeState,
+.retiredState {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid #bbd7c5;
+  border-radius: 999px;
+  background: #eaf5ec;
+  color: #286747;
+  font-size: 12px;
+  font-weight: 750;
+  padding: 6px 11px;
+  white-space: nowrap;
+}
+
+.retiredState {
+  border-color: #e4d8bd;
+  background: #faf4e6;
+  color: #776133;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ops-line);
+  margin-bottom: 22px;
+}
+
+.tabs button {
+  min-height: 44px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ops-muted);
+  white-space: nowrap;
+}
+
+.tabs .activeTab {
+  border-bottom-color: var(--ops-accent);
+  color: var(--ops-accent);
+}
+
+.content {
+  display: grid;
+  gap: 18px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.metric {
+  display: grid;
+  gap: 5px;
+  min-height: 132px;
+  align-content: start;
+  padding: 20px;
+  border: 1px solid var(--ops-line);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff, var(--ops-soft));
+}
+
+.metric > span {
+  color: var(--ops-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.metric strong {
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.04em;
+}
+
+.metric small,
+.muted {
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.copy {
+  max-width: 720px;
+  line-height: 1.7;
+}
+
+.summaryRows {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 18px;
+}
+
+.summaryRows > div,
+.usageFacts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.summaryRows span,
+.usageFacts dt {
+  color: var(--ops-muted);
+}
+
+.primaryButton,
+.secondaryButton,
+.dangerButton {
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-weight: 750;
+}
+
+.primaryButton {
+  background: var(--ops-accent);
+  color: #fff;
+}
+
+.secondaryButton {
+  border: 1px solid #cbd9d0;
+  background: #fff;
+  color: var(--ops-ink);
+}
+
+.dangerButton {
+  border: 1px solid #e7c6c0;
+  background: #fff5f2;
+  color: #9b3e31;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled,
+.dangerButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.form,
+.lookupForm {
+  display: grid;
+  gap: 12px;
+}
+
+.form label,
+.lookupForm label,
+.usageControls label,
+.membershipEditor label {
+  display: grid;
+  gap: 5px;
+  color: var(--ops-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.form input,
+.lookupForm input,
+.usageControls input,
+.usageControls select,
+.membershipEditor select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #cbd9d0;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ops-ink);
+  padding: 8px 10px;
+  font: inherit;
+}
+
+.success,
+.error {
+  margin: 4px 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.success {
+  color: #286747;
+}
+
+.error {
+  color: #a0382e;
+}
+
+.teamList {
+  display: grid;
+  gap: 8px;
+}
+
+.teamRow,
+.teamSelected {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  border: 1px solid var(--ops-line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ops-ink);
+  padding: 11px 13px;
+  text-align: left;
+}
+
+.teamSelected {
+  border-color: #78ad8c;
+  background: #f0f7f1;
+}
+
+.teamRow > span:first-child,
+.teamSelected > span:first-child {
+  display: grid;
+  min-width: 0;
+}
+
+.teamRow small,
+.teamSelected small {
+  overflow: hidden;
+  color: var(--ops-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+}
+
+.teamRow > span:last-child,
+.teamSelected > span:last-child {
+  color: var(--ops-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.teamInfo,
+.lookupResult {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 16px;
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.teamInfo .dangerButton {
+  margin-left: auto;
+}
+
+.lookupBox {
+  margin: 12px 0 18px;
+  padding: 15px;
+  border: 1px solid var(--ops-line);
+  border-radius: 12px;
+  background: var(--ops-soft);
+}
+
+.exactLookup {
+  width: 100%;
+}
+
+.lookupForm {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.lookupResult {
+  margin: 12px 0 0;
+}
+
+.membershipEditor {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 260px;
+}
+
+.membershipEditor select {
+  max-width: 150px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.tableWrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.tableWrap th,
+.tableWrap td {
+  border-bottom: 1px solid var(--ops-line);
+  padding: 10px 8px;
+  vertical-align: middle;
+}
+
+.tableWrap th {
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.tableWrap code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.usageControls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 4px 0 16px;
+}
+
+.usageControls label {
+  min-width: 180px;
+}
+
+.usageControls p.muted {
+  margin: 0;
+  align-self: center;
+}
+
+.usageFacts {
+  margin: 0;
+  border-top: 1px solid var(--ops-line);
+}
+
+.usageFacts dd {
+  margin: 0;
+  max-width: 60%;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.disclaimer {
+  margin: 0;
+  border-left: 3px solid #8eae98;
+  padding: 8px 12px;
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.denied {
+  max-width: 640px;
+  margin: 70px auto;
+  border: 1px solid var(--ops-line);
+  border-radius: 18px;
+  background: #fff;
+  padding: 32px;
+  text-align: center;
+}
+
+.denied p:not(.eyebrow) {
+  color: var(--ops-muted);
+}
+
+.denied a {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--ops-accent);
+  font-weight: 750;
+}
+
+.form input:focus-visible,
+.lookupForm input:focus-visible,
+.usageControls input:focus-visible,
+.usageControls select:focus-visible,
+.membershipEditor select:focus-visible,
+.tabs button:focus-visible,
+.teamRow:focus-visible,
+.teamSelected:focus-visible {
+  outline: 3px solid #89c8a2;
+  outline-offset: 2px;
+}
+
+@media (max-width: 850px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .header {
+    display: grid;
+  }
+
+  .teamRow,
+  .teamSelected {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .teamRow > span:last-child,
+  .teamSelected > span:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .lookupForm {
+    grid-template-columns: 1fr;
+  }
+
+  .membershipEditor {
+    min-width: 230px;
+  }
+
+  .usageFacts > div {
+    align-items: flex-start;
+  }
+}

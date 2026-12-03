@@ -6,6 +6,7 @@
       "!**/node_modules",
       "!**/docs",
       "!**/src/shared/api/generated",
+      "!**/src/shared/api/operator-generated",
       "!**/test-results",
       "!**/playwright-report",
       "!**/*.md",

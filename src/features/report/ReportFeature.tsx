@@ -1,6 +1,7 @@
 'use client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useSession } from '@/features/auth';
 import { TranscriptView } from '@/features/document';
 import { ApiError, call } from '@/shared/api/client';
 import type {
@@ -26,6 +27,7 @@ import {
   Status,
   VersionChanges,
 } from '@/shared/ui';
+import { DateTime } from '@/shared/ui/DateTime';
 import { keyed } from '@/shared/ui/keys';
 import { Field } from '@/shared/ui/SchemaForm';
 
@@ -135,34 +137,37 @@ export function RevisionView({
   revision: Revision;
   showHeading?: boolean;
 }) {
+  const timezone = useSession()?.timezone;
   return (
-    <>
+    <article className="report-sheet">
       {showHeading && <h2>{revision.title}</h2>}
       <p className="muted">
-        {revision.display_label || `v${revision.version_no}`} · 보존 기한 {revision.expires_at}
+        {revision.display_label || `v${revision.version_no}`} · 보존 기한{' '}
+        <DateTime value={revision.expires_at} timezone={timezone} />
       </p>
       {revision.body.sections
         .slice()
         .sort((a, b) => a.order - b.order)
         .map((s) => (
-          <div key={s.id} className="item">
+          <section key={s.id} className="report-section">
             <h3>{s.title}</h3>
             <p className="section-text">{s.text}</p>
             <ReportTables tables={s.tables || []} />
             <EvidenceRefs refs={s.source_refs} />
-          </div>
+          </section>
         ))}
-      <h3>후속 업무 및 확정값</h3>
+      {revision.body.followups.length > 0 && <h3>후속 업무 및 확정값</h3>}
       {revision.body.followups.map((f) => (
         <div className="item" key={f.action_key}>
           {f.description}
           <p>
-            담당 {f.assignee_id || '확인 필요'} · 마감 {f.deadline_at || '확인 필요'}
+            담당 {f.assignee_id || '확인 필요'} · 마감{' '}
+            {f.deadline_at ? <DateTime value={f.deadline_at} timezone={timezone} /> : '확인 필요'}
           </p>
           <p>{f.conditions?.description || '증빙 조건 확인 필요'}</p>
         </div>
       ))}
-    </>
+    </article>
   );
 }
 export function ReportPanel({
@@ -188,7 +193,7 @@ export function ReportPanel({
   const r = q.data;
   const rev = r?.current_revision;
   return (
-    <Panel title="보고서" sub={reportId}>
+    <Panel title="보고서">
       <button type="submit" className="secondary" onClick={onClose}>
         닫기
       </button>

@@ -1,0 +1,138 @@
+import { expect, test } from '@playwright/test';
+
+const opsState = process.env.E2E_OPS_STATE;
+const operator = process.env.E2E_OPS_INITIAL_ADMIN_EMAIL;
+const member = process.env.E2E_OPS_MEMBER_EMAIL;
+const memberOrigin = process.env.E2E_MEMBER_ORIGIN || '';
+const operatorOrigin = process.env.E2E_OPERATOR_BASE_URL || process.env.E2E_BASE_URL || '';
+
+function requireUserId(value: string | undefined, label: string): string {
+  if (!value) throw new Error(`${label} 가입 사용자 ID를 확인하지 못했습니다.`);
+  return value;
+}
+
+test.describe('독립 운영자 인증 UX', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('인증 전에는 Google 로그인만 보이고 운영 API를 요청하지 않는다', async ({ page }) => {
+    const opsRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/ops/')) opsRequests.push(request.url());
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: '운영자 로그인' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Google로 운영자 로그인' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /가입|회원가입/ })).toHaveCount(0);
+    expect(opsRequests).toHaveLength(0);
+  });
+});
+
+test.describe('서비스 운영 origin 분리', () => {
+  test.use({ storageState: process.env.E2E_ADMIN_STATE || { cookies: [], origins: [] } });
+
+  test('일반 origin은 운영 UI를 제공하지 않고 일반 세션 쿠키는 운영 API에서 거부된다', async ({
+    page,
+  }) => {
+    test.skip(!memberOrigin || !operatorOrigin, 'member와 operator 전용 origin이 필요합니다.');
+    test.skip(!process.env.E2E_ADMIN_STATE, '격리된 팀 관리자 세션이 필요합니다.');
+
+    const memberSession = await page.request.get(new URL('/api/v1/me', memberOrigin).toString());
+    expect(memberSession.status()).toBe(200);
+
+    await page.goto(memberOrigin);
+    await expect(page.getByRole('link', { name: /서비스 운영|내부 운영/ })).toHaveCount(0);
+    const memberOpsPage = await page.goto(new URL('/ops', memberOrigin).toString());
+    expect(memberOpsPage?.status()).toBe(404);
+
+    const operatorApi = await page.request.get(
+      new URL('/api/v1/ops/teams', operatorOrigin).toString(),
+    );
+    expect([401, 403]).toContain(operatorApi.status());
+  });
+});
+
+test.describe('실제 서비스 운영 통합 흐름', () => {
+  test.use({ storageState: opsState || { cookies: [], origins: [] } });
+
+  test('팀 등록·정확 이메일 소속 변경·사용량 조회·팀 제거', async ({ page }) => {
+    test.skip(
+      !opsState || !operator || !member || process.env.E2E_OPS_ALLOW_MUTATIONS !== '1',
+      '격리된 서비스 운영자 세션, 가입된 두 사용자와 운영 변경 허용이 필요합니다.',
+    );
+    test.skip(
+      operator?.trim().toLowerCase() === member?.trim().toLowerCase(),
+      '초기 관리자와 신규 소속 사용자는 서로 달라야 합니다.',
+    );
+
+    const teamName = `E2E 운영팀 ${Date.now()}`;
+    await page.goto('/');
+    await expect(page.locator('main h1').last()).toHaveText('서비스 운영');
+    await page.getByRole('tab', { name: '팀과 소속' }).click();
+
+    await page.getByLabel('팀 이름').fill(teamName);
+    await page.getByLabel('초기 팀 관리자 이메일').fill(operator ?? '');
+    const adminLookupForm = page.getByLabel('초기 팀 관리자 이메일').locator('xpath=../..');
+    await adminLookupForm.getByRole('button', { name: '정확히 조회' }).click();
+    const adminResult = page.getByText(/가입 사용자를 확인했습니다/);
+    await expect(adminResult).toBeVisible();
+    const adminText = (await adminResult.textContent()) ?? '';
+    const adminId = requireUserId(
+      adminText.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0],
+      '초기 관리자',
+    );
+
+    await page.getByRole('button', { name: '팀 등록' }).click();
+    await expect(page.getByRole('heading', { name: `${teamName} · 운영 상태` })).toBeVisible();
+    const adminRow = page.getByRole('row').filter({ hasText: adminId });
+    await expect(adminRow).toContainText('팀 관리자');
+
+    await page.getByLabel('가입 이메일 정확 조회').fill(member ?? '');
+    const memberLookupForm = page.getByLabel('가입 이메일 정확 조회').locator('xpath=../..');
+    await memberLookupForm.getByRole('button', { name: '정확히 조회' }).click();
+    await expect(page.getByText('현재 소속: absent')).toBeVisible();
+    const memberResult = page.getByText(/가입 사용자 확인 ·/);
+    const memberText = (await memberResult.textContent()) ?? '';
+    const memberId = requireUserId(
+      memberText.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0],
+      '구성원',
+    );
+    await page.getByRole('button', { name: '소속 등록' }).click();
+    await expect(page.getByRole('row').filter({ hasText: memberId })).toContainText('구성원');
+
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.getByRole('button', { name: '팀 제거' }).click();
+    await expect(page.getByText('삭제 대기', { exact: true }).first()).toBeVisible();
+
+    await page.getByRole('tab', { name: 'AI·저장량' }).click();
+    await expect(page.getByText('논리 사용량', { exact: true })).toBeVisible();
+    await page.getByLabel('조회할 가입 사용자 이메일').fill(member ?? '');
+    const aiLookupForm = page.getByLabel('조회할 가입 사용자 이메일').locator('xpath=../..');
+    await aiLookupForm.getByRole('button', { name: '정확히 조회' }).click();
+    await expect(page.getByText(`조회 대상 ${memberId}`, { exact: true })).toBeVisible();
+    const periodEnd = new Date();
+    periodEnd.setUTCHours(0, 0, 0, 0);
+    const periodStart = new Date(periodEnd);
+    periodStart.setUTCDate(periodStart.getUTCDate() - 2);
+    const startDate = periodStart.toISOString().slice(0, 10);
+    const endDate = periodEnd.toISOString().slice(0, 10);
+    await page.getByLabel('시작일 (UTC)').fill(startDate);
+    await page.getByLabel('종료 경계 (UTC, 미포함)').fill(endDate);
+    const usageRequest = page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === `/api/v1/ops/users/${memberId}/ai-usage`;
+    });
+    await page.getByRole('button', { name: 'AI 사용량 새로고침' }).click();
+    const requestUrl = new URL((await usageRequest).url());
+    expect(requestUrl.searchParams.get('period_start')).toBe(`${startDate}T00:00:00.000Z`);
+    expect(requestUrl.searchParams.get('period_end')).toBe(`${endDate}T00:00:00.000Z`);
+    await expect(page.getByText('집계 범위', { exact: true })).toBeVisible();
+    await page.getByLabel('저장량 범위').selectOption('user');
+    await page.getByLabel('조회할 개인의 가입 이메일').fill(member ?? '');
+    const storageLookupForm = page.getByLabel('조회할 개인의 가입 이메일').locator('xpath=../..');
+    await storageLookupForm.getByRole('button', { name: '정확히 조회' }).click();
+    await expect(page.getByText(`가입 사용자 확인 · ${memberId}`, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '저장량 새로고침' }).click();
+    const storagePanel = page.getByRole('heading', { name: '저장량 조회' }).locator('xpath=../..');
+    await expect(storagePanel.getByText(memberId, { exact: true })).toBeVisible();
+  });
+});

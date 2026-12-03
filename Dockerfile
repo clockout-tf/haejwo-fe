@@ -25,6 +25,19 @@ ARG NEXT_PUBLIC_MASCOT_URL=
 ENV NEXT_PUBLIC_LOCAL_TEST_LOGIN=$NEXT_PUBLIC_LOCAL_TEST_LOGIN NEXT_PUBLIC_MASCOT_URL=$NEXT_PUBLIC_MASCOT_URL
 RUN npm run build
 
+FROM deps AS operator-build
+COPY . ./
+RUN npm exec -- next build operator
+
+FROM node:26.13.1-bookworm-slim AS operator-runner
+WORKDIR /app
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+COPY --from=operator-build --chown=node:node /app/operator/.next/standalone ./
+COPY --from=operator-build --chown=node:node /app/operator/.next/static ./operator/.next/static
+USER node
+EXPOSE 3000
+CMD ["node", "operator/server.js"]
+
 FROM node:26.13.1-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000

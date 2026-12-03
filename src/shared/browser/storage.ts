@@ -102,7 +102,13 @@ export async function purgeAccount(userId: string, broadcast = true) {
     // A blocked localStorage/channel must not prevent IndexedDB cleanup.
     // Propagate failure so the caller cannot report complete deletion.
     try {
-      localStorage.removeItem(`haejwo-device-${userId}`);
+      for (const key of [
+        `haejwo-device-${userId}`,
+        `haejwo.personalization:${userId}`,
+        `haejwo.calendar.decorations:${userId}`,
+        `haejwo.desk.layout:${userId}`,
+      ])
+        localStorage.removeItem(key);
     } finally {
       await transaction<void>('readwrite', (store, done) => {
         const request = store.getAll();

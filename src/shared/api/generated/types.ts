@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.12.2. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.12.3. Do not edit.
 export type Empty = Record<string, unknown>;
 export type Error = { "code": string; "message": string; "request_id": string; "retryable": boolean; "details"?: Record<string, unknown>; "origin": "client" | "backend" | "external_service" | "network" | "undetermined"; "resolution_owner": "user" | "frontend" | "backend" | "external_service" | "operator" | "undetermined"; "stage": "authentication" | "settings" | "scheduling" | "input_collection" | "upload" | "extraction" | "recording" | "transcription" | "generation" | "check" | "editing" | "review" | "delivery" | "storage" | "evidence" | "reminder" | "backup" | "deletion" | "other"; "external_result": "not_applicable" | "not_started" | "accepted" | "confirmed_failure" | "unknown"; "resolution_role"?: ("account_owner" | "author" | "report_reviewer" | "evidence_assignee" | "evidence_reviewer" | "recipient" | "administrator") | (null) };
 export type User = { "id": string; "display_name": string; "email": string; "timezone": string; "status": "active" | "withdrawing" | "deleted"; "is_org_admin": boolean; "state_version": number; "admin_org_ids": Array<string>; "is_service_admin": boolean };
@@ -141,7 +141,6 @@ export type ConfirmationList = { "items": Array<Confirmation>; "next_cursor": (s
 export type DictionaryList = { "items": Array<Dictionary>; "next_cursor": (string) | (null) };
 export type BackupCheckList = { "items": Array<BackupCheck>; "next_cursor": (string) | (null) };
 export type PcCommandList = { "items": Array<PcCommand>; "next_cursor": (string) | (null) };
-export type DeliveryList = { "items": Array<DeliverySummary>; "next_cursor": (string) | (null) };
 export type JobList = { "items": Array<Job>; "next_cursor": (string) | (null) };
 export type UploadLink = { "upload_id": string };
 export type ReviewerAssignment = { "report_id": string; "reviewer_id": string; "revision_id": string; "pending_review_id": (string) | (null) };
@@ -152,7 +151,6 @@ export type ChannelConnection = { "status": "authorization_required" | "connecte
 export type ChannelConnectionCallback = { "provider": "slack" | "discord"; "code": string; "state": string };
 export type BackupList = { "items": Array<BackupPackage>; "next_cursor": (string) | (null) };
 export type EvidenceCondition = { "description": string; "required_information": Array<EvidenceFieldDefinition>; "allow_links": boolean; "rule_key": "delivery" | "gmail_send" | "receipt_confirmation" | "manual"; "rule_parameters": (EvidenceDeliveryParameters) | (EvidenceGmailParameters) | (EvidenceReceiptParameters) | (Empty) };
-export type ErrorResponse = { "error": Error };
 export type ConfirmedFollowup = { "action_key": string; "description": string; "assignee_id": string; "deadline_at": (string) | (null); "conditions": EvidenceCondition; "judge_id": (string) | (null); "source_refs"?: Array<SourceRef> };
 export type ConfirmedReportBody = { "sections": Array<ReportSection>; "followups": Array<ConfirmedFollowup> };
 export type ReviewApprove = { "expected_revision_id": string; "expected_config_digest": string };
@@ -165,21 +163,6 @@ export type WorkflowNotificationPreference = { "workflow_id": string; "user_id":
 export type WorkflowNotificationPreferencePatch = { "interval_min": (number) | (null) };
 export type BackupPreservationInput = { "choice": "pdf_only"; "confirmed": true };
 export type BackupPreservationChoice = { "revision_id": string; "choice": "pdf_only"; "chosen_at": string };
-export type OpsTeam = { "id": string; "name": string; "status": "active" | "retired"; "purge_due_at": (string) | (null); "active_member_count": number; "active_admin_count": number; "revision": number };
-export type OpsTeamList = { "total_count": number; "items": Array<OpsTeam>; "next_cursor": (string) | (null) };
-export type OpsTeamMember = { "user_id": string; "state": "inactive" | "member" | "admin" };
-export type OpsTeamMembers = { "org_id": string; "revision": number; "items": Array<OpsTeamMember>; "next_cursor": (string) | (null) };
-export type OpsUserLookup = { "email": string; "org_id"?: string };
-export type OpsUserTeamMembership = { "org_id": string; "state": "absent" | "inactive" | "member" | "admin" };
-export type OpsUserLookupResult = { "user_id": (string) | (null); "membership": (OpsUserTeamMembership) | (null) };
-export type OpsTeamCreate = { "name": string; "initial_admin_user_id": string };
-export type OpsTeamRetire = { "expected_revision": number };
-export type OpsMembershipSet = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" | "admin"; "state": "inactive" | "member" | "admin" };
-export type OpsAiUsage = { "confirmed_input_tokens": number; "confirmed_output_tokens": number; "confirmed_cost_microusd": number; "reserved_cost_microusd": number; "unknown_attempt_count": number };
-export type OpsStorageUsage = { "used_bytes": number; "reserved_bytes": number };
-export type OpsUserAiUsage = { "user_id": string; "period_start": string; "period_end": string; "as_of": string; "coverage": "complete" | "partial"; "ai": OpsAiUsage };
-export type OpsPhysicalStorage = ({ "status": "available"; "bytes": number; "as_of": string }) | ({ "status": "unavailable"; "bytes": null; "as_of": null });
-export type OpsUsage = ({ "scope": "service"; "as_of": string; "storage": OpsStorageUsage; "physical": OpsPhysicalStorage }) | ({ "scope": "user"; "as_of": string; "user_id": string; "storage": OpsStorageUsage }) | ({ "scope": "team"; "as_of": string; "org_id": string; "single_team": OpsStorageUsage; "multi_team": OpsStorageUsage });
 export interface Operations {
   startGoogleLogin: { path: Record<string, never>; query: Record<string, never>; body: LoginStart; data: Redirect };
   completeGoogleLogin: { path: Record<string, never>; query: { "code"?: string; "state": string; "error"?: string }; body: undefined; data: unknown };
@@ -306,13 +289,5 @@ export interface Operations {
   getWorkflowNotificationPreference: { path: { "workflow_id": string }; query: Record<string, never>; body: undefined; data: WorkflowNotificationPreference };
   updateWorkflowNotificationPreference: { path: { "workflow_id": string }; query: Record<string, never>; body: WorkflowNotificationPreferencePatch; data: WorkflowNotificationPreference };
   choosePdfOnlyPreservation: { path: { "revision_id": string }; query: Record<string, never>; body: BackupPreservationInput; data: BackupPreservationChoice };
-  listOpsTeams: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: OpsTeamList };
-  createOpsTeam: { path: Record<string, never>; query: Record<string, never>; body: OpsTeamCreate; data: OpsTeam };
-  retireOpsTeam: { path: { "org_id": string }; query: Record<string, never>; body: OpsTeamRetire; data: OpsTeam };
-  setOpsMembership: { path: { "org_id": string; "user_id": string }; query: Record<string, never>; body: OpsMembershipSet; data: OpsTeam };
-  listOpsTeamMembers: { path: { "org_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: OpsTeamMembers };
-  lookupOpsUser: { path: Record<string, never>; query: Record<string, never>; body: OpsUserLookup; data: OpsUserLookupResult };
-  getOpsUserAiUsage: { path: { "user_id": string }; query: { "period_start": string; "period_end": string }; body: undefined; data: OpsUserAiUsage };
-  getOpsUsage: { path: Record<string, never>; query: { "scope": "service" | "user" | "team"; "user_id"?: string; "org_id"?: string }; body: undefined; data: OpsUsage };
 }
 export type OperationId = keyof Operations;

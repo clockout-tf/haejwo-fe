@@ -1,0 +1,67 @@
+.admin-workdesk {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-workdesk .workspace-heading {
+  align-items: flex-end;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+}
+
+.admin-workdesk .workspace-heading h1 {
+  margin: 4px 0 7px;
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -0.04em;
+}
+
+.admin-workdesk .workspace-heading .eyebrow {
+  color: var(--primary);
+  font-weight: 750;
+}
+
+.admin-workdesk .admin-org {
+  flex: 0 0 250px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--card-radius) * 0.72);
+  background: var(--canvas);
+  font-weight: 700;
+}
+
+.admin-workdesk .admin-org select {
+  margin-top: 7px;
+}
+
+.admin-workdesk .admin-metrics {
+  gap: 12px;
+}
+
+.admin-workdesk .metric {
+  box-shadow: none;
+}
+
+.admin-workdesk .metric-accent {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+  background: color-mix(in srgb, var(--selection-bg) 48%, var(--card-bg));
+}
+
+.admin-workdesk .admin-grid {
+  gap: 18px;
+}
+
+@media (max-width: 680px) {
+  .admin-workdesk .workspace-heading {
+    align-items: stretch;
+    padding: 18px;
+  }
+
+  .admin-workdesk .admin-org {
+    flex-basis: auto;
+    max-width: none;
+  }
+}

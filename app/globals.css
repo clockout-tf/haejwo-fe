@@ -2,6 +2,9 @@
 @import "../src/shared/theme/generated/tokens.css";
 @import "../src/shared/theme/presets/default.css";
 @import "../src/shared/theme/presets/preview.css";
+@import "../src/shared/theme/presets/workdesk.css";
+@import "../src/shared/theme/presets/rofl-tokens.css";
+@import "../src/shared/theme/presets/rofl-workdesk.css";
 @theme inline {
   --color-primary: var(--primary);
   --color-canvas: var(--canvas);
@@ -325,15 +328,6 @@ a {
   }
 }
 
-.theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.theme-switcher select {
-  width: auto;
-}
 .theme-mascot {
   width: 64px;
   height: 64px;
@@ -1376,4 +1370,61 @@ summary {
   .loading-dot {
     animation: none;
   }
+}
+
+.review-queue {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review-queue li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--line);
+  padding-block: 0.9rem;
+}
+.review-queue a {
+  display: inline-block;
+  padding-block: 0.25rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.2em;
+}
+.review-queue small {
+  display: block;
+}
+.review-queue .status {
+  flex-shrink: 0;
+}
+
+.policy-document nav {
+  margin: 0 0 1.25rem;
+}
+.policy-document nav [aria-current="page"] {
+  text-decoration: underline;
+}
+.policy-document article > section {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+}
+
+.report-sheet .report-section {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.report-sheet .section-text {
+  line-height: 1.8;
+  margin-block: 0.5rem 1rem;
+}
+.receipt-record {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin-block: 1rem;
+}
+.receipt-record dt {
+  color: var(--secondary-text);
 }

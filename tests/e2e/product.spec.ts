@@ -25,11 +25,24 @@ test.describe('실제 통합 환경 · 작성자', () => {
     await expect(page.getByRole('heading', { name: '정기 보고', exact: true })).toBeVisible();
   });
   test('test_가이드_건너뛰기_및_재실행', async ({ page }) => {
-    await page.goto('/guide');
-    await page.getByRole('button', { name: '다음', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '자료 입력' })).toBeVisible();
-    await page.getByRole('button', { name: '건너뛰기' }).click();
-    await expect(page.getByRole('heading', { name: '새 업무' })).toBeVisible();
+    await page.goto('/');
+    const launch = page.getByRole('link', { name: '사용 가이드' });
+    await expect(page.getByRole('button', { name: '건너뛰기' })).toHaveCount(0);
+    await launch.click();
+    const guide = page.getByRole('dialog');
+    await expect(guide).toBeVisible();
+    const previous = guide.getByRole('button', { name: '이전' });
+    while (await previous.isEnabled()) {
+      const title = await guide.getByRole('heading').innerText();
+      await previous.click();
+      await expect(guide.getByRole('heading')).not.toHaveText(title);
+    }
+    await guide.getByRole('button', { name: '다음 영역 보기' }).click();
+    const flow = page.getByRole('dialog', { name: '업무 흐름' });
+    await flow.getByRole('button', { name: '건너뛰기' }).click();
+    await expect(flow).toHaveCount(0);
+    await launch.click();
+    await expect(flow).toBeVisible();
   });
   test('test_직접_자료_실제_입력_선택_종료', async ({ page }) => {
     test.skip(

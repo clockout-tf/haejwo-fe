@@ -2,10 +2,18 @@
 import { useState } from 'react';
 import { useSession } from '@/features/auth';
 import { call } from '@/shared/api/client';
-import type { EvidenceSubmit } from '@/shared/api/generated/types';
+import type { EvidenceCondition, EvidenceSubmit } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
-import { Details, Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+
+const ruleNames: Record<EvidenceCondition['rule_key'], string> = {
+  manual: '독립 검토자 판정',
+  gmail_send: '지정 대상에게 메일 발송',
+  receipt_confirmation: '지정 수신자의 수신 확인',
+  delivery: '결과 제출',
+};
+
 export function EvidenceTasks({ initialId }: { initialId?: string }) {
   const q = usePagedApi('listEvidence');
   const [id, setId] = useState(initialId || '');
@@ -42,10 +50,11 @@ function EvidenceDetail({ id }: { id: string }) {
         <div className="subtle">
           <h3>{t.conditions.description}</h3>
           <Status value={t.status} />
-          <p>
-            조건: {t.conditions.rule_key} · 승인 버전 {t.revision_id}
-          </p>
-          <p>제출은 완료가 아닙니다. 서버 규칙 또는 배정된 독립 검토자의 판정이 필요합니다.</p>
+          <p>판정 기준 · {ruleNames[t.conditions.rule_key]}</p>
+          <details className="diagnostic-details">
+            <summary>승인 버전 식별자</summary>
+            <code>{t.revision_id}</code>
+          </details>
           {user?.id === t.assignee_id && !['satisfied', 'cancelled'].includes(t.status) && (
             <form
               onSubmit={(e) => {
@@ -142,7 +151,16 @@ function EvidenceDetail({ id }: { id: string }) {
                 {s.links.map((l) => (
                   <p key={l}>{l}</p>
                 ))}
-                <Details data={s.values} />
+                {Object.entries(s.values).map(([field, value]) => (
+                  <p key={field}>
+                    <strong>
+                      {t.conditions.required_information.find((item) => item.key === field)
+                        ?.label || field}
+                    </strong>
+                    {' · '}
+                    {typeof value === 'boolean' ? (value ? '예' : '아니요') : (value ?? '미입력')}
+                  </p>
+                ))}
                 {user?.id === t.judge_id &&
                   user.id !== t.assignee_id &&
                   user.id !== s.submitted_by && (

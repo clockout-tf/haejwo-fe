@@ -4,6 +4,7 @@ import { SessionGate, useSession } from '@/features/auth';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import './admin.css';
 
 function Admin() {
   const user = useSession();
@@ -17,7 +18,7 @@ function Admin() {
       </main>
     );
   return (
-    <main className="workspace">
+    <main className="workspace admin-workdesk">
       <div className="workspace-heading">
         <div>
           <p className="eyebrow">관리자 전용</p>

@@ -3,10 +3,10 @@ import { useEffect, useState } from 'react';
 import { SessionGate, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
+import { Preferences } from '@/features/personalization';
 import { Absences, AccountSettings, Confirmations, Integrations } from '@/features/settings';
 import { Schedules } from '@/features/workflow';
 import { useApi } from '@/shared/api/hooks';
-import { ThemeSwitcher } from '@/shared/theme/ThemeProvider';
 import { Panel, QueryState } from '@/shared/ui';
 
 const sections = [
@@ -16,7 +16,7 @@ const sections = [
   { id: 'notifications', label: '음성 및 알림', description: '알림 설정과 확인 기록' },
   { id: 'channels', label: '외부 알림 연동', description: 'Slack · Discord' },
   { id: 'retention', label: '부재·데이터 관리', description: '보존·백업·탈퇴' },
-  { id: 'appearance', label: '화면 및 도움말', description: '테마와 사용 가이드' },
+  { id: 'appearance', label: '화면 꾸미기', description: '마스코트와 카드 배치' },
 ] as const;
 type Section = (typeof sections)[number]['id'];
 function isSection(value: string | null): value is Section {
@@ -120,15 +120,7 @@ function MyPage() {
             </>
           )}
           {active === 'appearance' && (
-            <Panel title="화면 테마 및 도움말">
-              <ThemeSwitcher />
-              <p className="muted">
-                테마는 화면 표현만 바꾸며 업무 데이터에는 영향을 주지 않습니다.
-              </p>
-              <a className="button secondary" href="/guide">
-                사용 가이드 다시 보기 →
-              </a>
-            </Panel>
+            <Panel title="마스코트와 카드 배치">{user && <Preferences userId={user.id} />}</Panel>
           )}
         </div>
       </div>
