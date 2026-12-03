@@ -9,6 +9,7 @@
   "packageManager": "npm@12.2.3",
   "scripts": {
     "dev": "next dev",
+    "dev:mock": "node mock/server.mjs",
     "build": "next build",
     "start": "next start",
     "check": "biome check .",
