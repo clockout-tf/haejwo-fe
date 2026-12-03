@@ -1,5 +1,10 @@
 import { defineConfig } from '@playwright/test';
+
+const resultsDirectory =
+  process.env.E2E_OPS_ALLOW_MUTATIONS === '1' ? 'test-results/operator' : 'test-results/member';
+
 export default defineConfig({
+  outputDir: resultsDirectory,
   testDir: './tests/e2e',
   fullyParallel: false,
   workers: 1,
@@ -10,5 +15,5 @@ export default defineConfig({
     screenshot: 'off',
     video: 'off',
   },
-  reporter: [['list'], ['json', { outputFile: 'test-results/report.json' }]],
+  reporter: [['list'], ['json', { outputFile: resultsDirectory + '/report.json' }]],
 });

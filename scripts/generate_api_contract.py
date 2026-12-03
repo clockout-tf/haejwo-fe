@@ -200,7 +200,7 @@ def build_types(doc, contract, header, include_operator=False):
     return '\n'.join(lines) + '\n'
 
 
-def build_contract_ts(contract, header, include_operator):
+def build_contract_ts(contract, header):
     # JSON 대신 타입을 붙인 TS로 출력해 계약 데이터가 Contract 타입과 맞는지 typecheck가 검사한다.
     data = json.dumps(contract, ensure_ascii=False, indent=2)
     return (
@@ -216,7 +216,7 @@ def generate(source, include_operator=False):
     header = f'// Generated from haejwo-docs openapi.yaml v{doc["info"]["version"]}. Do not edit.'
     contract = build_contract(doc, include_operator)
     return {
-        'contract.ts': build_contract_ts(contract, header, include_operator),
+        'contract.ts': build_contract_ts(contract, header),
         'types.ts': build_types(doc, contract, header, include_operator),
     }
 
