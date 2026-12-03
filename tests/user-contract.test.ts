@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import contract from '../src/shared/api/generated/contract.json';
+import { contract } from '../src/shared/api/generated/contract';
 import { validate } from '../src/shared/api/schema';
 
 describe('현재 사용자 응답 계약', () => {

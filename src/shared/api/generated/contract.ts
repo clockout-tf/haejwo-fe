@@ -1,4 +1,7 @@
-{
+// Generated from haejwo-docs openapi.yaml v1.12.2. Do not edit.
+import type { Contract } from '../contract-types';
+
+export const contract: Contract = {
   "operations": {
     "startGoogleLogin": {
       "method": "POST",
@@ -11513,4 +11516,4 @@
       ]
     }
   }
-}
+};

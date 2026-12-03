@@ -1,27 +1,10 @@
 import axios from 'axios';
-import contract from './generated/contract.json';
+import type { OperationMeta } from './contract-types';
+import { contract } from './generated/contract';
 import type { Error as ErrorInfo, OperationId, Operations } from './generated/types';
-import { isRecord, type Schema, validate } from './schema';
+import { isRecord, validate } from './schema';
 
-interface Meta {
-  method: string;
-  path: string;
-  summary: string;
-  pathParams: string[];
-  queryParams: {
-    name: string;
-    required?: boolean;
-    schema: Schema;
-    description?: string;
-  }[];
-  body: Schema;
-  contentType: string;
-  responseType: string;
-  csrf: boolean;
-  idempotency: boolean;
-  responseSchema: Schema;
-  uiErrorAction: unknown;
-}
+type Meta = OperationMeta;
 export const operations: Record<OperationId, Meta> = contract.operations;
 export class ApiError extends Error {
   constructor(
