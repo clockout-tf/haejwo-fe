@@ -6,6 +6,7 @@ import { createContext, type ReactNode, useContext, useEffect, useRef, useState 
 import { call, onSessionExpired, resetApi } from '@/shared/api/client';
 import type { LoginStart, SyncState, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
+import { autoRefreshable } from '@/shared/api/refresh';
 import { isRecord } from '@/shared/api/schema';
 import { reconcileLocalRecords } from '@/shared/browser/reconcile';
 import { deviceId, purgeAccount } from '@/shared/browser/storage';
@@ -268,6 +269,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
                 관리자
               </a>
             )}
+            {user.is_service_admin && (
+              <a href="/ops" aria-current={pathname === '/ops' ? 'page' : undefined}>
+                서비스 운영
+              </a>
+            )}
           </nav>
           <div className="account-menu">
             <span className="account-name">
@@ -311,7 +317,7 @@ function Sync({ user }: { user: User }) {
     const refresh = (next: number, broadcast: boolean) => {
       if (!alive || next <= version) return;
       version = next;
-      void qc.invalidateQueries();
+      void qc.invalidateQueries({ predicate: autoRefreshable });
       if (broadcast) channel?.postMessage({ state_version: next });
     };
     async function sync() {
@@ -322,7 +328,7 @@ function Sync({ user }: { user: User }) {
         if (!alive) return;
         refresh(data.state_version, true);
         qc.setQueryData(['getSync', {}, {}], data);
-        void qc.invalidateQueries();
+        void qc.invalidateQueries({ predicate: autoRefreshable });
         await reconcileLocalRecords(user.id, () => alive);
       } catch {
         /* 조회 오류는 개별 화면에서 표시하고 로컬 자료는 보존한다. */
