@@ -14,6 +14,7 @@ import { EvidenceTasks } from '@/features/evidence';
 import { Backups } from '@/features/lifecycle';
 import {
   DeskCalendar,
+  DeskCardResizeHandle,
   deskMascots,
   Preferences,
   useDeskLayout,
@@ -327,7 +328,7 @@ function Main() {
                     )
                     .map((id) => (
                       <section
-                        className={`desk-card desk-card-${deskLayout.sizes[id]}${deskLayout.dimensions[id].width !== null ? ' desk-card-custom-width' : ''}${deskLayout.dimensions[id].height !== null ? ' desk-card-custom-height' : ''}`}
+                        className={`desk-card desk-card-${deskLayout.sizes[id]}${deskLayout.dimensions[id].width !== null ? ' desk-card-custom-width' : ''}${deskLayout.dimensions[id].height !== null ? ' desk-card-custom-height' : ''}${deskLayout.dimensions[id].anchor ? ` desk-card-custom-width-${deskLayout.dimensions[id].anchor}` : ''}`}
                         data-card={id}
                         aria-label={cardNames[id]}
                         key={id}
@@ -430,6 +431,13 @@ function Main() {
                             </dl>
                           </Panel>
                         )}
+                        <DeskCardResizeHandle
+                          id={id}
+                          label={cardNames[id]}
+                          dimensions={deskLayout.dimensions[id]}
+                          onResize={deskLayout.setDimensions}
+                          onReset={deskLayout.resetCardSize}
+                        />
                       </section>
                     ))}
                 </div>

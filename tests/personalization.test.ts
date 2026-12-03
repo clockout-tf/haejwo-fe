@@ -25,10 +25,12 @@ describe('개인화 화면 설정', () => {
     expect(normalizeDeskCardDimensions({ width: 24.4, height: 1201 })).toEqual({
       width: 30,
       height: 1000,
+      anchor: null,
     });
     expect(normalizeDeskCardDimensions({ width: 72.7, height: 260.4 })).toEqual({
       width: 73,
       height: 260,
+      anchor: null,
     });
     const values = new Map([
       [
@@ -43,9 +45,21 @@ describe('개인화 화면 설정', () => {
     ]);
     vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null });
     expect(readDeskLayout('user-a').sizes.checklist).toBe('wide');
-    expect(readDeskLayout('user-a').dimensions.checklist).toEqual({ width: 72, height: 260 });
-    expect(readDeskLayout('user-b').dimensions.work).toEqual({ width: null, height: null });
-    expect(readDeskLayout('user-b').dimensions.checklist).toEqual({ width: null, height: null });
+    expect(readDeskLayout('user-a').dimensions.checklist).toEqual({
+      width: 72,
+      height: 260,
+      anchor: null,
+    });
+    expect(readDeskLayout('user-b').dimensions.work).toEqual({
+      width: null,
+      height: null,
+      anchor: null,
+    });
+    expect(readDeskLayout('user-b').dimensions.checklist).toEqual({
+      width: null,
+      height: null,
+      anchor: null,
+    });
   });
 
   it('한 곳에서 18개 테마를 제공한다', () => {

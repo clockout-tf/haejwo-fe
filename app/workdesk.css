@@ -331,13 +331,16 @@
 }
 
 .desk-card {
+  position: relative;
   min-width: 0;
+  max-width: 100%;
 }
 
 .desk-card > .panel {
   height: 100%;
   margin: 0;
   padding: clamp(16px, 2vw, 24px);
+  padding-bottom: 56px;
   border-radius: 20px;
 }
 
@@ -352,6 +355,79 @@
   justify-self: center;
 }
 
+.desk-card-custom-width-start {
+  justify-self: start;
+}
+
+.desk-card-custom-width-end {
+  justify-self: end;
+}
+
+.desk-card-resizing.desk-card-resize-in-cell {
+  grid-column: auto;
+  width: var(--desk-card-preview-width);
+  max-width: none;
+}
+
+.desk-card-custom-width > .panel {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.desk-card-resize-handle {
+  position: absolute;
+  z-index: 2;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: end;
+  padding: 8px;
+  border: 0;
+  border-radius: 0 0 16px;
+  background: linear-gradient(
+    135deg,
+    transparent 48%,
+    color-mix(in srgb, var(--primary) 14%, transparent) 49%
+  );
+  color: var(--primary);
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.desk-card-resize-handle span:first-child {
+  width: 15px;
+  height: 15px;
+  border-right: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  border-radius: 0 0 3px;
+}
+
+.desk-card-resize-handle-left {
+  right: auto;
+  left: 4px;
+  border-radius: 0 0 0 16px;
+  cursor: nesw-resize;
+  background: linear-gradient(
+    225deg,
+    transparent 48%,
+    color-mix(in srgb, var(--primary) 14%, transparent) 49%
+  );
+}
+
+.desk-card-resize-handle-left span:first-child {
+  border-right: 0;
+  border-left: 3px solid currentColor;
+  border-radius: 0 0 0 3px;
+}
+
+.desk-card-resize-handle:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .desk-card-custom-height {
   height: var(--desk-card-height);
   min-height: 0;
@@ -362,6 +438,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overflow-wrap: anywhere;
+  padding-bottom: 56px;
 }
 
 .desk-card-compact > .panel {
@@ -592,8 +669,13 @@
 
   .desk-card-custom-width {
     grid-column: auto;
-    width: 100%;
+    width: var(--desk-card-width);
     max-width: 100%;
+  }
+
+  .desk-card-resize-handle {
+    width: 44px;
+    height: 44px;
   }
 }
 

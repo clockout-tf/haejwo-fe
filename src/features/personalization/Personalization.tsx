@@ -191,7 +191,11 @@ export function useDeskLayout(userId: string): {
     save({ ...layout, hidden: [...values] });
   }
   function setSize(id: DeskCardId, size: DeskCardSize) {
-    save({ ...layout, sizes: { ...layout.sizes, [id]: size } });
+    save({
+      ...layout,
+      sizes: { ...layout.sizes, [id]: size },
+      dimensions: { ...layout.dimensions, [id]: { width: null, height: null, anchor: null } },
+    });
   }
   function setDimensions(id: DeskCardId, value: Partial<DeskCardDimensions>) {
     save({
@@ -205,7 +209,7 @@ export function useDeskLayout(userId: string): {
       sizes: { ...layout.sizes, [id]: 'regular' },
       dimensions: {
         ...layout.dimensions,
-        [id]: { width: null, height: null },
+        [id]: { width: null, height: null, anchor: null },
       },
     });
   }
@@ -221,86 +225,6 @@ const cardLabels: Record<DeskCardId, string> = {
   reviews: '검토 대기 업무',
   defaults: '현재 기본값',
 };
-
-function CardDimensionEditor({
-  id,
-  label,
-  dimensions,
-  onApply,
-  onReset,
-}: {
-  id: DeskCardId;
-  label: string;
-  dimensions: DeskCardDimensions;
-  onApply: (id: DeskCardId, value: Partial<DeskCardDimensions>) => void;
-  onReset: (id: DeskCardId) => void;
-}) {
-  const [width, setWidth] = useState(dimensions.width?.toString() ?? '');
-  const [height, setHeight] = useState(dimensions.height?.toString() ?? '');
-  useEffect(() => {
-    setWidth(dimensions.width?.toString() ?? '');
-    setHeight(dimensions.height?.toString() ?? '');
-  }, [dimensions.height, dimensions.width]);
-
-  return (
-    <form
-      className="layout-dimension-editor"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onApply(id, {
-          width: width === '' ? null : Number(width),
-          height: height === '' ? null : Number(height),
-        });
-      }}
-    >
-      <fieldset>
-        <legend>직접 크기</legend>
-        <div className="layout-dimension-fields">
-          <label>
-            {label} 가로 (%)
-            <input
-              type="number"
-              min={30}
-              max={100}
-              step={1}
-              value={width}
-              placeholder="자동"
-              onChange={(event) => setWidth(event.target.value)}
-            />
-          </label>
-          <label>
-            {label} 세로 (px)
-            <input
-              type="number"
-              min={128}
-              max={1000}
-              step={1}
-              value={height}
-              placeholder="자동"
-              onChange={(event) => setHeight(event.target.value)}
-            />
-          </label>
-        </div>
-      </fieldset>
-      <div className="layout-dimension-actions">
-        <button type="submit" className="secondary">
-          크기 적용
-        </button>
-        <button
-          type="button"
-          className="quiet"
-          onClick={() => {
-            setWidth('');
-            setHeight('');
-            onReset(id);
-          }}
-        >
-          자동 크기
-        </button>
-      </div>
-    </form>
-  );
-}
 
 export function Preferences({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);
@@ -425,13 +349,14 @@ export function Preferences({ userId }: { userId: string }) {
                   />{' '}
                   메인 화면에 표시
                 </label>
-                <CardDimensionEditor
-                  id={id}
-                  label={cardLabels[id]}
-                  dimensions={layout.dimensions[id]}
-                  onApply={layout.setDimensions}
-                  onReset={layout.resetCardSize}
-                />
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={`${cardLabels[id]} 자동 크기`}
+                  onClick={() => layout.resetCardSize(id)}
+                >
+                  자동 크기
+                </button>
                 {id === 'reviews' && pendingReviews > 0 && (
                   <small className="muted">
                     검토 대기가 있으면 메인 화면의 첫 번째 카드로 표시합니다.
@@ -441,8 +366,9 @@ export function Preferences({ userId }: { userId: string }) {
             ))}
           </ul>
           <p className="muted layout-dimension-note">
-            가로는 30–100%, 세로는 128–1000px로 지정할 수 있습니다. 좁은 화면에서는 카드가 화면
-            너비에 맞춰지고, 높이가 짧으면 카드 안에서 스크롤됩니다.
+            카드 아래쪽 모서리의 손잡이를 드래그해 가로·세로를 함께 조절합니다. 방향키로도 바꿀 수
+            있고, 손잡이에서 R을 누르면 자동 크기로 돌아갑니다. 범위는 가로 30–100%, 세로
+            128–1000px입니다.
           </p>
         </section>
       </Modal>

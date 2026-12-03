@@ -158,7 +158,11 @@ export function writeCalendarDecorations(userId: string, decorations: CalendarDe
 export const deskCardIds = ['work', 'checklist', 'reviews', 'defaults'] as const;
 export type DeskCardId = (typeof deskCardIds)[number];
 export type DeskCardSize = 'compact' | 'regular' | 'wide';
-export type DeskCardDimensions = { width: number | null; height: number | null };
+export type DeskCardDimensions = {
+  width: number | null;
+  height: number | null;
+  anchor: 'start' | 'end' | null;
+};
 export type DeskLayout = {
   order: DeskCardId[];
   hidden: DeskCardId[];
@@ -170,10 +174,10 @@ export const defaultDeskLayout: DeskLayout = {
   hidden: [],
   sizes: { work: 'regular', checklist: 'regular', reviews: 'regular', defaults: 'regular' },
   dimensions: {
-    work: { width: null, height: null },
-    checklist: { width: null, height: null },
-    reviews: { width: null, height: null },
-    defaults: { width: null, height: null },
+    work: { width: null, height: null, anchor: null },
+    checklist: { width: null, height: null, anchor: null },
+    reviews: { width: null, height: null, anchor: null },
+    defaults: { width: null, height: null, anchor: null },
   },
 };
 
@@ -188,6 +192,7 @@ export function normalizeDeskCardDimensions(
   return {
     width: normalize(value.width, 30, 100),
     height: normalize(value.height, 128, 1000),
+    anchor: value.anchor === 'start' || value.anchor === 'end' ? value.anchor : null,
   };
 }
 

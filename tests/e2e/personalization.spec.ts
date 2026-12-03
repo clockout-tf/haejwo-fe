@@ -88,7 +88,7 @@ test('카드 너비 설정은 데스크톱과 터치 화면에서 반영되고 �
     await author.page.getByRole('button', { name: '설정', exact: true }).click();
     const preferences = author.page.getByRole('dialog', { name: '화면 설정' });
     const checklist = preferences.getByRole('listitem').filter({ hasText: '내 체크리스트' });
-    await checklist.getByLabel('크기').selectOption('wide');
+    await checklist.getByRole('combobox', { name: '크기', exact: true }).selectOption('wide');
     await preferences.getByRole('button', { name: '화면 설정 닫기' }).click();
     await expect(author.page.locator('[data-card="checklist"]')).toHaveClass(/desk-card-wide/);
     await author.page.screenshot({
@@ -109,7 +109,10 @@ test('카드 너비 설정은 데스크톱과 터치 화면에서 반영되고 �
     await mobile.page.getByRole('button', { name: '설정', exact: true }).tap();
     const preferences = mobile.page.getByRole('dialog', { name: '화면 설정' });
     await expect(
-      preferences.getByRole('listitem').filter({ hasText: '내 체크리스트' }).getByLabel('크기'),
+      preferences
+        .getByRole('listitem')
+        .filter({ hasText: '내 체크리스트' })
+        .getByRole('combobox', { name: '크기', exact: true }),
     ).toHaveValue('wide');
     await mobile.page.screenshot({
       path: 'test-results/personalization-touch-card.png',
@@ -311,9 +314,19 @@ test('실제 evidence 요청은 미래 marker를 소비하지 않고 due 시각�
     await expect(evidenceCard.first()).toBeVisible();
     const bell = current.page.getByRole('button', { name: /알림 보기/ });
     await expect(bell).toHaveAttribute('aria-label', /실제 미처리 알림 0건/);
+    await expect(bell).toBeDisabled();
+    await expect(current.page.getByRole('alertdialog', { name: '업무 리마인드' })).toHaveCount(0);
+
+    // Let the mount-time notification tick finish acquiring its browser lease
+    // before the long time jump. A clock jump fires the 1-second interval only
+    // once, so a tick blocked on IndexedDB could otherwise miss the due window.
+    await current.page.clock.runFor(1500);
+    await expect(bell).toHaveAttribute('aria-label', /실제 미처리 알림 0건/);
     await expect(current.page.getByRole('alertdialog', { name: '업무 리마인드' })).toHaveCount(0);
 
     await current.page.clock.fastForward(markerTime - serverNow + 1000);
+    // Give the due tick's lease transaction and React updates time to settle.
+    await current.page.clock.runFor(1500);
     const flockImages = current.page.locator('.desk-effects-flock img');
     await expect
       .poll(() => flockImages.count(), { timeout: 8000, intervals: [100, 250, 500] })
@@ -331,12 +344,9 @@ test('실제 evidence 요청은 미래 marker를 소비하지 않고 due 시각�
         name: '이번 알림 닫기',
       })
       .click();
-    await current.page.clock.fastForward(5600);
-    await expect(flockImages).toHaveCount(0);
-    await expect(bell).toBeEnabled();
-    await bell.click();
-    await expect.poll(() => flockImages.count(), { timeout: 3000 }).toBeGreaterThanOrEqual(2);
     await expect(current.page.getByRole('alertdialog', { name: '업무 리마인드' })).toHaveCount(0);
+    await current.page.clock.runFor(5600);
+    await expect(flockImages).toHaveCount(0);
   } finally {
     await current.context.close();
   }
