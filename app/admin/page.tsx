@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { SessionGate, useSession } from '@/features/auth';
-import { TeamAbsencePanel } from '@/features/team-admin';
+import { TeamAbsencePanel, useTeamMembers } from '@/features/team-admin';
+import type { Confirmation, Dictionary, DictionaryEntry } from '@/shared/api/generated/types';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
@@ -23,13 +24,11 @@ function Admin() {
       <div className="workspace-heading">
         <div>
           <p className="eyebrow">관리자 전용</p>
-          <h1>관리자 확인 현황</h1>
-          <p className="muted">
-            요청의 확인 기회와 제외 사실을 검토합니다. 자동 감점이나 순위는 제공하지 않습니다.
-          </p>
+          <h1>팀 관리자</h1>
+          <p className="muted">배정된 팀의 단어집과 알림 확인 기록을 관리합니다.</p>
         </div>
         <label className="admin-org">
-          관리 범위
+          관리 팀
           <select value={org} onChange={(e) => setOrg(e.target.value)}>
             {user.admin_org_ids.map((id, i) => (
               <option key={id} value={id}>
@@ -49,159 +48,187 @@ function Org({ id }: { id: string }) {
     query: { limit: 100 },
   });
   const dict = useApi('listDictionaries', { path: { org_id: id } });
+  const members = useTeamMembers(id);
   const items = confirmations.data?.items;
+  const memberNames = new Map(
+    (members.data?.items || []).map((member) => [member.user_id, member.display_name]),
+  );
+
+  function confirmationTitle(item: Confirmation) {
+    return memberNames.get(item.user_id) || `구성원 ${item.user_id.slice(0, 8)}`;
+  }
+
+  function dictionaryRow(dictionary: Dictionary, entry: DictionaryEntry, index: number) {
+    return (
+      <li className="team-admin-row" key={`${dictionary.id}:${index}`}>
+        <span className="team-admin-row-icon" aria-hidden="true">
+          ▤
+        </span>
+        <div className="team-admin-row-copy">
+          <strong>{entry.term}</strong>
+          <small>
+            {entry.standard_form} · v{dictionary.version_no}
+          </small>
+        </div>
+        <span className={`team-admin-badge${entry.enabled ? ' is-active' : ''}`}>
+          {entry.enabled ? '활성' : '비활성'}
+        </span>
+      </li>
+    );
+  }
+
   return (
     <>
-      <TeamAbsencePanel orgId={id} />
-      <QueryState query={confirmations}>
-        {items && (
-          <>
-            <div className="admin-metrics">
-              <div className="metric">
-                <small>조회한 확인 요청</small>
-                <strong>{items.length}</strong>
-                <span>현재 불러온 기록</span>
-              </div>
-              <div className="metric">
-                <small>명시 확인</small>
-                <strong>
-                  {
-                    items.filter(
-                      (c) => c.classification === 'confirmed' && c.confirmation_kind === 'explicit',
-                    ).length
-                  }
-                </strong>
-                <span>명시적 확인 기록</span>
-              </div>
-              <div className="metric metric-accent">
-                <small>검토 필요 · 확인 가능</small>
-                <strong>{items.filter((c) => c.classification === 'unconfirmed').length}</strong>
-                <span>실제 업무 미수행을 뜻하지 않음</span>
-              </div>
-            </div>
-            <p className="muted">
-              현재 조회 범위의 집계입니다.{' '}
-              {confirmations.hasNextPage
-                ? '전체 기록을 보려면 더 보기를 이용하세요.'
-                : '현재 페이지에 반환된 기록을 표시합니다.'}
-            </p>
-          </>
-        )}
-      </QueryState>
-      <div className="admin-grid">
-        <Panel title="사용자별 알림 현황">
-          <QueryState query={confirmations}>
-            {items && (
-              <>
-                {items.length ? (
-                  <div className="table-scroll">
-                    <table className="admin-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">사용자</th>
-                          <th scope="col">분류</th>
-                          <th scope="col">확인 기회</th>
-                          <th scope="col">정정</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map((c) => (
-                          <tr key={c.id}>
-                            <td>
-                              <span title={c.user_id}>{c.user_id.slice(0, 8)}</span>
-                              <small>{c.exclusion_reason || '제외 사유 없음'}</small>
-                            </td>
-                            <td>
-                              <Status value={c.classification} />
-                            </td>
-                            <td>
-                              {c.opportunity_at
-                                ? new Date(c.opportunity_at).toLocaleString('ko-KR')
-                                : '미확인'}
-                            </td>
-                            <td>
-                              <details>
-                                <summary>사실 확인 및 정정</summary>
-                                <SchemaForm
-                                  op="adminCorrectConfirmation"
-                                  path={{ org_id: id, confirmation_id: c.id }}
-                                  initial={{ classification: c.classification }}
-                                  label="정정 기록 저장"
-                                  confirm
-                                />
-                              </details>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <Empty text="조회된 확인 기록이 없습니다." />
+      <Panel title="팀 단어집" sub="팀에서 쓰는 용어와 표준 표기를 관리합니다.">
+        <QueryState query={dict}>
+          {dict.data && (
+            <>
+              <ul className="team-admin-list" aria-label="팀 단어집 항목">
+                {dict.data.items.flatMap((dictionary) =>
+                  dictionary.entries.length
+                    ? dictionary.entries.map((entry, index) =>
+                        dictionaryRow(dictionary, entry, index),
+                      )
+                    : [
+                        <li className="team-admin-row" key={dictionary.id}>
+                          <span className="team-admin-row-icon" aria-hidden="true">
+                            ▤
+                          </span>
+                          <div className="team-admin-row-copy">
+                            <strong>{dictionary.scope}</strong>
+                            <small>등록된 용어가 없습니다. · v{dictionary.version_no}</small>
+                          </div>
+                          <Status value="active" />
+                        </li>,
+                      ],
                 )}
-                <PageMore query={confirmations} />
-                <p className="muted">전송 실패·확인 불가·부재·전체 제외는 평가에서 제외됩니다.</p>
-              </>
-            )}
-          </QueryState>
-        </Panel>
-        <div>
-          <Panel title="팀 단어집">
-            <details>
-              <summary>용어 등록</summary>
-              <SchemaForm
-                op="createDictionary"
-                path={{ org_id: id }}
-                initial={{ scope: '업무', expected_version_id: null, entries: [] }}
-                label="단어집 등록"
-              />
-            </details>
-            <QueryState query={dict}>
-              {dict.data?.items.map((d) => (
-                <div key={d.id} className="item">
-                  <div className="row">
-                    <strong>{d.scope}</strong>
-                    <Status value={`v${d.version_no}`} />
-                  </div>
-                  <details>
-                    <summary>변경 및 새 버전 저장</summary>
-                    <SchemaForm
-                      key={d.version_id}
-                      op="updateDictionary"
-                      path={{ org_id: id, dictionary_id: d.id }}
-                      initial={{
-                        scope: d.scope,
-                        expected_version_id: d.version_id,
-                        entries: d.entries,
-                      }}
-                      label="새 단어집 버전 저장"
-                    />
-                  </details>
-                </div>
+              </ul>
+              {!dict.data.items.length && <Empty text="등록된 팀 단어집이 없습니다." />}
+              {dict.data.items.map((dictionary) => (
+                <details className="team-admin-edit" key={`${dictionary.id}:edit`}>
+                  <summary>{dictionary.scope} · 변경 및 새 버전 저장</summary>
+                  <SchemaForm
+                    key={dictionary.version_id}
+                    op="updateDictionary"
+                    path={{ org_id: id, dictionary_id: dictionary.id }}
+                    initial={{
+                      scope: dictionary.scope,
+                      expected_version_id: dictionary.version_id,
+                      entries: dictionary.entries,
+                    }}
+                    label="새 단어집 버전 저장"
+                  />
+                </details>
               ))}
-              {!dict.data?.items.length && <Empty text="등록된 단어집이 없습니다." />}
-            </QueryState>
-          </Panel>
-          <Panel title="관리자 검토">
-            <p>미확인은 업무 미수행을 뜻하지 않습니다. 사실 확인과 정정만 지원합니다.</p>
-            <strong className="accent">자동 감점 없음</strong>
-          </Panel>
-        </div>
-        <div className="full">
-          <Panel title="상태 및 제외 관리">
-            <p className="muted">
-              직급만으로 자동 제외하지 않습니다. 기존 마감과 삭제 시한은 유지됩니다.
-            </p>
-            <SchemaForm
-              op="adminExclude"
-              path={{ org_id: id }}
-              initial={{ excluded: true }}
-              label="대상 사용자 전체 알림 제외/해제"
-              confirm
-            />
-          </Panel>
-        </div>
-      </div>
+            </>
+          )}
+        </QueryState>
+        <details className="team-admin-edit">
+          <summary>팀 단어 등록</summary>
+          <SchemaForm
+            op="createDictionary"
+            path={{ org_id: id }}
+            initial={{ scope: '업무', expected_version_id: null, entries: [] }}
+            label="단어집 등록"
+          />
+        </details>
+      </Panel>
+
+      <Panel
+        title="알림 확인과 사실 정정"
+        sub="전송 실패·부재·전체 제외는 미확인 평가에 포함하지 않습니다. 미확인은 업무 미수행을 뜻하지 않습니다."
+      >
+        <QueryState query={confirmations}>
+          {items && (
+            <>
+              {items.length ? (
+                <ul className="team-admin-list" aria-label="알림 확인 기록">
+                  {items.map((confirmation) => (
+                    <li className="team-admin-row team-admin-row-detail" key={confirmation.id}>
+                      <span className="team-admin-row-icon" aria-hidden="true">
+                        {confirmation.confirmation_kind === 'explicit' ? '♧' : '◷'}
+                      </span>
+                      <div className="team-admin-row-copy">
+                        <strong>{confirmationTitle(confirmation)}</strong>
+                        <small>
+                          {confirmation.confirmed_at
+                            ? `확인 ${new Date(confirmation.confirmed_at).toLocaleString('ko-KR')}`
+                            : confirmation.opportunity_at
+                              ? `확인 기회 ${new Date(confirmation.opportunity_at).toLocaleString('ko-KR')}`
+                              : '확인 기회 정보 없음'}
+                        </small>
+                      </div>
+                      <Status value={confirmation.classification} />
+                      <details>
+                        <summary>사실 정정</summary>
+                        <SchemaForm
+                          op="adminCorrectConfirmation"
+                          path={{ org_id: id, confirmation_id: confirmation.id }}
+                          initial={{ classification: confirmation.classification }}
+                          label="정정 기록 저장"
+                          confirm
+                        />
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty text="조회된 알림 확인 기록이 없습니다." />
+              )}
+              <PageMore query={confirmations} />
+            </>
+          )}
+        </QueryState>
+      </Panel>
+
+      <Panel
+        title="전체 알림 제외"
+        sub="직급만으로 자동 제외하지 않습니다. 기존 업무 마감과 삭제 시한은 유지됩니다."
+      >
+        <QueryState query={members}>
+          {members.data && (
+            <>
+              <ul className="team-admin-list" aria-label="구성원별 전체 알림 제외 상태">
+                {members.data.items.map((member) => (
+                  <li className="team-admin-row team-admin-row-detail" key={member.user_id}>
+                    <span className="team-admin-row-icon" aria-hidden="true">
+                      ♧
+                    </span>
+                    <div className="team-admin-row-copy">
+                      <strong>{member.display_name}</strong>
+                      <small>{member.user_id}</small>
+                    </div>
+                    <span
+                      className={`team-admin-badge${member.all_alerts_excluded ? ' is-warning' : ' is-active'}`}
+                    >
+                      {member.all_alerts_excluded ? '전체 제외 중' : '정상 수신'}
+                    </span>
+                    <details>
+                      <summary>알림 제외 변경</summary>
+                      <SchemaForm
+                        op="adminExclude"
+                        path={{ org_id: id }}
+                        initial={{
+                          user_id: member.user_id,
+                          excluded: !member.all_alerts_excluded,
+                          reason: '',
+                        }}
+                        fields={['excluded', 'reason']}
+                        label="알림 제외 변경 저장"
+                        confirm
+                      />
+                    </details>
+                  </li>
+                ))}
+              </ul>
+              {!members.data.items.length && <Empty text="관리할 활성 구성원이 없습니다." />}
+              <PageMore query={members} />
+            </>
+          )}
+        </QueryState>
+      </Panel>
+
+      <TeamAbsencePanel orgId={id} members={members} />
     </>
   );
 }

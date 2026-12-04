@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.0. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.1. Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -32,7 +32,7 @@ export const contract: Contract<OperationId> = {
       "contentType": "application/json",
       "responseType": "application/json",
       "csrf": true,
-      "idempotency": false,
+      "idempotency": true,
       "responseSchema": {
         "$ref": "#/components/schemas/Nickname"
       },
@@ -118,7 +118,7 @@ export const contract: Contract<OperationId> = {
       "csrf": true,
       "idempotency": true,
       "responseSchema": {
-        "$ref": "#/components/schemas/Template"
+        "$ref": "#/components/schemas/PersonalTemplate"
       },
       "uiErrorAction": ""
     },
@@ -138,7 +138,7 @@ export const contract: Contract<OperationId> = {
       "csrf": true,
       "idempotency": true,
       "responseSchema": {
-        "$ref": "#/components/schemas/Template"
+        "$ref": "#/components/schemas/PersonalTemplate"
       },
       "uiErrorAction": ""
     },
@@ -158,7 +158,7 @@ export const contract: Contract<OperationId> = {
       "csrf": true,
       "idempotency": true,
       "responseSchema": {
-        "$ref": "#/components/schemas/Template"
+        "$ref": "#/components/schemas/PersonalTemplate"
       },
       "uiErrorAction": ""
     },
@@ -3850,7 +3850,7 @@ export const contract: Contract<OperationId> = {
         "items": {
           "type": "array",
           "items": {
-            "$ref": "#/components/schemas/Template"
+            "$ref": "#/components/schemas/PersonalTemplate"
           }
         },
         "next_cursor": {
@@ -4933,6 +4933,48 @@ export const contract: Contract<OperationId> = {
       ],
       "description": "보고서 양식. schema는 공개 항목·형식 및 검증 규칙을 반환한다. 비공개 DOCX 매핑과 S3 객체 정보는 노출하지 않는다. 필수 입력 파일 정의 없음."
     },
+    "PersonalTemplate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "보고서 양식의 고유 ID."
+        },
+        "template_key": {
+          "type": "string",
+          "description": "같은 소유 범위 안에서 버전을 묶는 키. 선택과 조회에는 버전 ID를 사용한다."
+        },
+        "version": {
+          "type": "integer",
+          "format": "int32",
+          "description": "버전"
+        },
+        "title": {
+          "type": "string",
+          "description": "실제 제목"
+        },
+        "schema": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "양식 항목·형식 정의"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "개인 양식 버전의 사용 가능 상태"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "template_key",
+        "version",
+        "title",
+        "schema",
+        "enabled"
+      ],
+      "description": "보고서 양식. schema는 공개 항목·형식 및 검증 규칙을 반환한다. 비공개 DOCX 매핑과 S3 객체 정보는 노출하지 않는다. 필수 입력 파일 정의 없음."
+    },
     "DeviceInput": {
       "type": "object",
       "properties": {
@@ -5330,6 +5372,11 @@ export const contract: Contract<OperationId> = {
           "format": "int64",
           "description": "요청자가 알고 있는 일정 변경 번호"
         },
+        "apply_template_to_pending": {
+          "type": "boolean",
+          "default": false,
+          "description": "양식 변경을 미실행 scheduled·queued 회차에도 적용. 양식 외 설정은 유지한다."
+        },
         "config": {
           "$ref": "#/components/schemas/ScheduleInput",
           "description": "구성"
@@ -5345,6 +5392,10 @@ export const contract: Contract<OperationId> = {
     "Occurrence": {
       "type": "object",
       "properties": {
+        "template_action_required": {
+          "type": "boolean",
+          "description": "원본 만료·권한 회수 등으로 양식 재선택이 필요한 미실행 회차"
+        },
         "id": {
           "type": "string",
           "format": "uuid",

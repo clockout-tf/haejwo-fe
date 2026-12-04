@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { ApiError } from '@/shared/api/client';
 import type { User } from '@/shared/api/generated/types';
+import { formatErrorOwner } from '@/shared/ui/errorOwner';
 import styles from './service-ops.module.css';
 
 type OpsAccess = { reportError: (error: unknown) => void };
@@ -112,7 +113,7 @@ export function OpsError({ error }: { error: unknown }) {
       <strong>{error instanceof Error ? error.message : '운영 요청을 완료하지 못했습니다.'}</strong>
       {info && (
         <small>
-          {info.code} · {info.stage} · 해결 담당: {info.resolution_owner}
+          {info.code} · {info.stage} · 해결 담당: {formatErrorOwner(info.resolution_owner)}
           <br />
           요청 ID {info.request_id}
         </small>

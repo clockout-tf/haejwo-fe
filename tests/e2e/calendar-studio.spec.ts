@@ -21,23 +21,28 @@ async function captureCalendar(browser: Browser, mobile: boolean) {
   const account = await openAccount(browser, mobile);
   try {
     await account.page.goto('/');
-    const trigger = account.page.getByRole('button', { name: '달력', exact: true });
+    const trigger = account.page.getByRole('button', { name: '달력 열기', exact: true });
     await expect(trigger).toBeVisible({ timeout: 8000 });
     if (mobile) await trigger.tap();
     else await trigger.click();
-    const calendar = account.page.getByRole('dialog', { name: '내 일정 달력' });
-    const dialogBounds = await calendar.boundingBox();
-    expect(dialogBounds).not.toBeNull();
-    expect(
-      Math.abs((dialogBounds?.x || 0) + (dialogBounds?.width || 0) / 2 - (mobile ? 195 : 720)),
-    ).toBeLessThan(4);
-    expect(await calendar.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto');
+    const calendar = account.page.getByRole('main');
+    await expect(
+      calendar.getByRole('heading', { name: '내 일정 달력', exact: true }),
+    ).toBeVisible();
+    await expect(account.page.getByRole('dialog', { name: '내 일정 달력' })).toHaveCount(0);
     const dayCount = await calendar.locator('.desk-calendar-day').count();
     expect(dayCount).toBeGreaterThanOrEqual(28);
     expect(dayCount % 7).toBe(0);
     await expect(calendar.locator('.desk-calendar-day.is-selected')).toHaveCount(1);
     await expect(calendar.locator('.desk-calendar')).toBeVisible();
     await expect(calendar.getByRole('toolbar', { name: '꾸미기 도구' })).toBeVisible();
+    expect(
+      await calendar
+        .locator('.calendar-tool-button')
+        .evaluateAll((buttons) =>
+          buttons.every((button) => button.scrollWidth <= button.clientWidth),
+        ),
+    ).toBe(true);
     const columns = await calendar
       .locator('.desk-calendar-days')
       .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
@@ -49,11 +54,18 @@ async function captureCalendar(browser: Browser, mobile: boolean) {
     expect(
       await account.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+    expect(
+      await calendar.locator('.calendar-month-switcher h2').evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return text.getClientRects().length === 1;
+      }),
+    ).toBe(true);
     const prefix = previewStage ? `calendar-${previewStage}-` : 'calendar-';
     const filename = `${prefix}${mobile ? 'mobile' : 'desktop'}.png`;
     await account.page.screenshot({
       path: previewDir ? path.join(previewDir, filename) : undefined,
-      fullPage: false,
+      fullPage: true,
     });
   } finally {
     await account.context.close();

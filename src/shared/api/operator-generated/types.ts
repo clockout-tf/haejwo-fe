@@ -1,8 +1,8 @@
-// Generated from haejwo-docs openapi.yaml v1.13.0. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.1. Do not edit.
 export type Nickname = { "nickname": (string) | (null) };
 export type NicknameInput = { "nickname": string };
 export type ReviewerLookup = { "user_id": string; "nickname": string };
-export type TemplateList = { "items": Array<Template>; "next_cursor": (string) | (null) };
+export type TemplateList = { "items": Array<PersonalTemplate>; "next_cursor": (string) | (null) };
 export type TemplateEnabled = { "enabled": boolean };
 export type TemplateUpload = { "metadata": string; "markdown": Blob; "docx": Blob };
 export type SupportInput = { "type": string; "body": string };
@@ -30,6 +30,7 @@ export type AbsenceInput = { "absence_type"?: "vacation" | "annual_leave" | "mon
 export type Channel = { "id": string; "provider": "slack" | "discord"; "target_ref": string; "enabled": boolean; "status": string };
 export type ChannelInput = { "provider": "slack" | "discord"; "integration_id": string; "target_ref": string };
 export type Template = { "id": string; "template_key": string; "version": number; "title": string; "schema": Record<string, unknown> };
+export type PersonalTemplate = { "id": string; "template_key": string; "version": number; "title": string; "schema": Record<string, unknown>; "enabled": boolean };
 export type DeviceInput = { "device_id": string };
 export type Device = { "id": string; "last_seen_at": string };
 export type Workflow = { "id": string; "owner_id": string; "active_run_id": (string) | (null); "latest_report_id": (string) | (null); "created_at": string };
@@ -38,8 +39,8 @@ export type StartInput = { "title_query"?: string; "template_id": string; "sourc
 export type StartResult = { "workflow": Workflow; "run": Run };
 export type ScheduleInput = { "frequency": "daily" | "weekly" | "monthly"; "timezone": string; "local_time": string; "weekday"?: number; "month_day"?: number; "period_rule": Record<string, unknown>; "defaults": ReportDefaults; "enabled": boolean };
 export type Schedule = { "id": string; "schedule_version": number; "config": ScheduleInput };
-export type SchedulePatch = { "expected_schedule_version": number; "config": ScheduleInput };
-export type Occurrence = { "id": string; "schedule_id": (string) | (null); "scheduled_at": string; "period_start": string; "period_end": string; "status": "scheduled" | "queued" | "started" | "cancelled"; "workflow_id": (string) | (null) };
+export type SchedulePatch = { "expected_schedule_version": number; "apply_template_to_pending"?: boolean; "config": ScheduleInput };
+export type Occurrence = { "template_action_required"?: boolean; "id": string; "schedule_id": (string) | (null); "scheduled_at": string; "period_start": string; "period_end": string; "status": "scheduled" | "queued" | "started" | "cancelled"; "workflow_id": (string) | (null) };
 export type Request = { "id": string; "kind": "review" | "revision" | "receipt" | "evidence" | "input_recovery" | "backup" | "deletion_warning"; "subject_id": string; "status": "open" | "completed" | "closed"; "deadline_at": (string) | (null); "next_notify_at": (string) | (null); "allowed_action": string; "workflow_id": (string) | (null); "warning_kind": ("pdf" | "recovery") | (null); "acknowledged_at": (string) | (null); "completed_at": (string) | (null) };
 export type ReviewSummary = { "id": string; "workflow_id": string; "report_id": string; "revision_id": string; "title": string; "reviewer_id": (string) | (null); "editing": boolean; "requested_at": string; "status": "pending" | "approved" | "rejected" | "superseded" | "cancelled"; "config_digest": string; "output_ids": Array<string>; "decision_reason": (string) | (null); "rejected_section_ids": Array<string>; "decided_by": (string) | (null); "decided_at": (string) | (null) };
 export type Dashboard = { "active_run": (Run) | (null); "checklist": Array<Request>; "review_pending": Array<ReviewSummary>; "defaults": ReportDefaults; "templates": Array<Template> };
@@ -198,9 +199,9 @@ export interface Operations {
   updateMyNickname: { path: Record<string, never>; query: Record<string, never>; body: NicknameInput; data: Nickname };
   lookupReviewer: { path: Record<string, never>; query: { "nickname": string }; body: undefined; data: ReviewerLookup };
   listMyTemplates: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: TemplateList };
-  createMyTemplate: { path: Record<string, never>; query: Record<string, never>; body: FormData; data: Template };
-  createMyTemplateVersion: { path: { "template_id": string }; query: Record<string, never>; body: FormData; data: Template };
-  setMyTemplateEnabled: { path: { "template_id": string }; query: Record<string, never>; body: TemplateEnabled; data: Template };
+  createMyTemplate: { path: Record<string, never>; query: Record<string, never>; body: FormData; data: PersonalTemplate };
+  createMyTemplateVersion: { path: { "template_id": string }; query: Record<string, never>; body: FormData; data: PersonalTemplate };
+  setMyTemplateEnabled: { path: { "template_id": string }; query: Record<string, never>; body: TemplateEnabled; data: PersonalTemplate };
   createSupportTicket: { path: Record<string, never>; query: Record<string, never>; body: SupportInput; data: SupportTicket };
   listSupportTickets: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: SupportList };
   getSupportTicket: { path: { "ticket_id": string }; query: Record<string, never>; body: undefined; data: SupportTicket };

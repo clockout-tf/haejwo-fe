@@ -31,6 +31,7 @@ import { DateTime } from '@/shared/ui/DateTime';
 import { keyed } from '@/shared/ui/keys';
 import { ReviewerPicker } from '@/shared/ui/ReviewerPicker';
 import { Field } from '@/shared/ui/SchemaForm';
+import { DeliveryEditor } from './DeliveryEditor';
 
 function DocumentEvidence({ source }: { source: SourceRef }) {
   const [open, setOpen] = useState(false);
@@ -375,9 +376,8 @@ function Checks({
   );
 }
 // Form fields may contain incomplete values until the save boundary validates them.
-type EditableDraft = Omit<EditDraft, 'body' | 'delivery_config'> & {
+type EditableDraft = Omit<EditDraft, 'body'> & {
   body: Omit<EditDraft['body'], 'followups'> & { followups: unknown };
-  delivery_config: unknown;
 };
 
 export function ReportEditor({
@@ -620,16 +620,11 @@ export function ReportEditor({
             setDraft((old) => ({ ...old, body: { ...old.body, followups: value } }))
           }
         />
-        <Field
-          schema={{ $ref: '#/components/schemas/DeliveryConfig' }}
-          name="delivery_config"
+        <DeliveryEditor
           value={draft.delivery_config}
-          onChange={(value) => setDraft((old) => ({ ...old, delivery_config: value }))}
+          sections={draft.body.sections}
+          onChange={(delivery_config) => setDraft((old) => ({ ...old, delivery_config }))}
         />
-        <p className="muted">
-          참조자 공개 항목 ID는 직접 지정합니다. 기본 미선택입니다. 전달용 구성 변경은 새 정식
-          버전과 재승인 대상입니다.
-        </p>
         <div className="row">
           <button
             type="button"

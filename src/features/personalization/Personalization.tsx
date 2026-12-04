@@ -15,6 +15,7 @@ import {
   type DeskCardId,
   type DeskCardSize,
   type DeskLayout,
+  type DeskLayoutScope,
   defaultDeskLayout,
   defaultPreferences,
   deskMascots,
@@ -147,23 +148,41 @@ export function ThemePicker({ userId }: { userId: string }) {
 
 export type { DeskCardId, DeskCardSize };
 
+const mobileLayoutQuery = '(max-width: 760px)';
+
+function subscribeLayoutScope(notify: () => void) {
+  const media = window.matchMedia(mobileLayoutQuery);
+  media.addEventListener('change', notify);
+  return () => media.removeEventListener('change', notify);
+}
+
+function getLayoutScope(): DeskLayoutScope {
+  return window.matchMedia(mobileLayoutQuery).matches ? 'mobile' : 'desktop';
+}
+
 export function useDeskLayout(userId: string): {
   order: DeskCardId[];
   hidden: DeskCardId[];
   sizes: Record<DeskCardId, DeskCardSize>;
   dimensions: Record<DeskCardId, DeskCardDimensions>;
   moveCard: (id: DeskCardId, direction: -1 | 1) => void;
+  moveCardTo: (id: DeskCardId, target: DeskCardId) => void;
   setHidden: (id: DeskCardId, hidden: boolean) => void;
   setSize: (id: DeskCardId, size: DeskCardSize) => void;
   setDimensions: (id: DeskCardId, dimensions: Partial<DeskCardDimensions>) => void;
   resetCardSize: (id: DeskCardId) => void;
   reset: () => void;
 } {
-  const subscribe = useCallback(
-    (notify: () => void) => subscribeDeskLayout(userId, notify),
-    [userId],
+  const scope = useSyncExternalStore<DeskLayoutScope>(
+    subscribeLayoutScope,
+    getLayoutScope,
+    () => 'desktop',
   );
-  const snapshot = useCallback(() => getDeskLayoutSnapshot(userId), [userId]);
+  const subscribe = useCallback(
+    (notify: () => void) => subscribeDeskLayout(userId, scope, notify),
+    [userId, scope],
+  );
+  const snapshot = useCallback(() => getDeskLayoutSnapshot(userId, scope), [userId, scope]);
   const layout = useSyncExternalStore(subscribe, snapshot, () => defaultDeskLayout);
   const dashboard = useApi('getDashboard', {}, Boolean(userId));
   const pinReviews = (dashboard.data?.review_pending.length || 0) > 0;
@@ -172,7 +191,7 @@ export function useDeskLayout(userId: string): {
     : layout.order;
   function save(next: DeskLayout) {
     if (!userId) return;
-    writeDeskLayout(userId, next);
+    writeDeskLayout(userId, scope, next);
   }
   function moveCard(id: DeskCardId, direction: -1 | 1) {
     if (pinReviews && id === 'reviews') return;
@@ -181,6 +200,14 @@ export function useDeskLayout(userId: string): {
     if (index < 0 || target < (pinReviews ? 1 : 0) || target >= order.length) return;
     const nextOrder = [...order];
     [nextOrder[index], nextOrder[target]] = [nextOrder[target], nextOrder[index]];
+    save({ ...layout, order: nextOrder });
+  }
+  function moveCardTo(id: DeskCardId, target: DeskCardId) {
+    if (id === target || (pinReviews && (id === 'reviews' || target === 'reviews'))) return;
+    const targetIndex = order.indexOf(target);
+    if (targetIndex < 0 || !order.includes(id)) return;
+    const nextOrder = order.filter((card) => card !== id);
+    nextOrder.splice(targetIndex, 0, id);
     save({ ...layout, order: nextOrder });
   }
   function setHidden(id: DeskCardId, hidden: boolean) {
@@ -200,7 +227,10 @@ export function useDeskLayout(userId: string): {
   function setDimensions(id: DeskCardId, value: Partial<DeskCardDimensions>) {
     save({
       ...layout,
-      dimensions: { ...layout.dimensions, [id]: normalizeDeskCardDimensions(value) },
+      dimensions: {
+        ...layout.dimensions,
+        [id]: normalizeDeskCardDimensions({ ...layout.dimensions[id], ...value }),
+      },
     });
   }
   function resetCardSize(id: DeskCardId) {
@@ -216,7 +246,17 @@ export function useDeskLayout(userId: string): {
   function reset() {
     save({ ...defaultDeskLayout, order: [...defaultDeskLayout.order], hidden: [] });
   }
-  return { ...layout, order, moveCard, setHidden, setSize, setDimensions, resetCardSize, reset };
+  return {
+    ...layout,
+    order,
+    moveCard,
+    moveCardTo,
+    setHidden,
+    setSize,
+    setDimensions,
+    resetCardSize,
+    reset,
+  };
 }
 
 const cardLabels: Record<DeskCardId, string> = {
@@ -366,9 +406,8 @@ export function Preferences({ userId }: { userId: string }) {
             ))}
           </ul>
           <p className="muted layout-dimension-note">
-            카드 아래쪽 모서리의 손잡이를 드래그해 가로·세로를 함께 조절합니다. 방향키로도 바꿀 수
-            있고, 손잡이에서 R을 누르면 자동 크기로 돌아갑니다. 범위는 가로 30–100%, 세로
-            128–1000px입니다.
+            배치 편집을 켜고 카드의 옆면·아랫면 또는 모서리를 드래그해 크기를 조절합니다. 방향키로도
+            바꿀 수 있고, 손잡이에서 R을 누르면 자동 크기로 돌아갑니다.
           </p>
         </section>
       </Modal>

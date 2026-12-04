@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dateInZone, monthGrid } from '@/features/personalization/DeskCalendar';
+import { mascotOverlapsInteractiveArea } from '@/features/personalization/mascotCollision';
 import {
   cornerCrawlPoints,
   expressionPose,
   flockSpriteSizes,
   hasVisibleBorder,
+  reminderFlockSizes,
   shouldAnimateMascot,
 } from '@/features/personalization/motion';
+import { offsetOutsideBorder } from '@/features/personalization/perimeter';
 import {
   defaultPreferences,
   deskMascots,
@@ -62,6 +65,25 @@ describe('개인화 화면 설정', () => {
     });
   });
 
+  it('기존 배치를 보존하면서 PC와 모바일 저장값을 별도로 읽는다', () => {
+    const values = new Map([
+      ['haejwo.desk.layout:user-a', JSON.stringify({ dimensions: { work: { width: 72 } } })],
+      [
+        'haejwo.desk.layout:user-a:desktop',
+        JSON.stringify({ dimensions: { work: { width: 55 } } }),
+      ],
+    ]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null });
+    expect(readDeskLayout('user-a', 'desktop').dimensions.work.width).toBe(55);
+    expect(readDeskLayout('user-a', 'mobile').dimensions.work.width).toBe(72);
+    values.set(
+      'haejwo.desk.layout:user-a:mobile',
+      JSON.stringify({ dimensions: { work: { width: 40 } } }),
+    );
+    expect(readDeskLayout('user-a', 'mobile').dimensions.work.width).toBe(40);
+    expect(readDeskLayout('user-b', 'desktop').dimensions.work.width).toBeNull();
+  });
+
   it('한 곳에서 18개 테마를 제공한다', () => {
     expect(Object.keys(presets)).toHaveLength(18);
   });
@@ -86,6 +108,17 @@ describe('개인화 화면 설정', () => {
     expect(sizes.length).toBeGreaterThan(1);
     expect(sizes.every((size, index) => index === 0 || size > sizes[index - 1])).toBe(true);
     expect(flockSpriteSizes(20)).toHaveLength(5);
+  });
+
+  it('마감이 가까워질수록 알림 마스코트 수와 크기가 단계적으로 증가한다', () => {
+    const now = Date.parse('2026-12-04T00:00:00Z');
+    const sizes = [600, 300, 180, 60, 30].map((seconds) =>
+      reminderFlockSizes(new Date(now + seconds * 1000).toISOString(), now),
+    );
+    expect(sizes.map((stage) => stage.length)).toEqual([1, 2, 3, 4, 5]);
+    expect(sizes.map((stage) => stage.at(-1))).toEqual([44, 58, 77, 101, 134]);
+    expect(reminderFlockSizes(null, now)).toEqual([44]);
+    expect(reminderFlockSizes('invalid', now)).toEqual([44]);
   });
 
   it('미래 알림은 기다렸다가 예정 시각에 열린 요청만 due 처리한다', () => {
@@ -129,6 +162,22 @@ describe('개인화 화면 설정', () => {
     expect(route.some((point) => point.x === 20 && point.y === 48)).toBe(true);
   });
 
+  it('마스코트는 카드 테두리 바깥에 붙고 헤더·조작 영역은 피해 간다', () => {
+    expect(offsetOutsideBorder({ x: 120, y: 80, side: 'top' })).toEqual({
+      x: 120,
+      y: 49,
+      side: 'top',
+    });
+    expect(offsetOutsideBorder({ x: 120, y: 80, side: 'right' })).toEqual({
+      x: 151,
+      y: 80,
+      side: 'right',
+    });
+    const header = { left: 0, right: 390, top: 0, bottom: 64 };
+    expect(mascotOverlapsInteractiveArea({ x: 46, y: 30 }, 58, [header])).toBe(true);
+    expect(mascotOverlapsInteractiveArea({ x: 46, y: 96 }, 58, [header])).toBe(false);
+  });
+
   it('달력 월 경계와 계정 시간대 날짜를 올바르게 계산한다', () => {
     const february = monthGrid('2027-02');
     expect(february[0]).toBe('2027-01-31');
@@ -156,5 +205,26 @@ describe('개인화 화면 설정', () => {
     expect(readCalendarDecorations('user-a').days['2027-02-03'][0].mascot).toBe('coffee');
     expect(readCalendarDecorations('user-a').months['2027-02'][0].points).toBe('1,2 3,4');
     expect(readCalendarDecorations('user-b')).toEqual({ days: {}, months: {} });
+  });
+
+  it('기존 낙서를 보존하면서 자유 스티커 좌표와 펜 굵기를 복원한다', () => {
+    const value = JSON.stringify({
+      days: { '2027-02-03': ['coffee'] },
+      months: { '2027-02': [{ ink: '#1a2b3c', points: '1,2 3,4' }] },
+      stickers: {
+        '2027-02': [{ id: 'sticker-1', mascot: 'coffee', x: 0.3, y: 0.6, size: 52 }],
+      },
+    });
+    vi.stubGlobal('localStorage', { getItem: () => value });
+    const decorations = readCalendarDecorations('user-a');
+    expect(decorations.days['2027-02-03'][0].mascot).toBe('coffee');
+    expect(decorations.months['2027-02'][0].width).toBe(6);
+    expect(decorations.stickers?.['2027-02'][0]).toEqual({
+      id: 'sticker-1',
+      mascot: 'coffee',
+      x: 0.3,
+      y: 0.6,
+      size: 52,
+    });
   });
 });

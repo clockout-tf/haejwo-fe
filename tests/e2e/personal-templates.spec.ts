@@ -4,7 +4,7 @@ import path from 'node:path';
 import { type Browser, type BrowserContextOptions, expect, test } from '@playwright/test';
 
 const authorState = process.env.E2E_AUTHOR_STATE;
-const outsiderState = process.env.E2E_OUTSIDER_STATE;
+const otherUserState = process.env.E2E_REVIEWER_STATE || process.env.E2E_OUTSIDER_STATE;
 const baseURL = process.env.E2E_BASE_URL;
 
 async function openAuthor(browser: Browser) {
@@ -15,6 +15,10 @@ async function openAuthor(browser: Browser) {
   return { context, page: await context.newPage() };
 }
 
+function reportTemplatePicker(page: import('@playwright/test').Page) {
+  return page.getByRole('combobox', { name: '기본 보고서 양식', exact: true });
+}
+
 async function submitTemplate(
   page: import('@playwright/test').Page,
   title: string,
@@ -23,16 +27,8 @@ async function submitTemplate(
   const dialog = page.getByRole('dialog', {
     name: mode === 'create' ? '개인 양식 등록' : '개인 양식 새 버전 등록',
   });
-  const schema = {
-    title,
-    sections: ['summary'],
-    'x-docx-mapping': {
-      fields: [{ source: 'section', section_id: 'summary', table: 1, row: 1, column: 1 }],
-      repeats: [],
-    },
-  };
   await dialog.getByLabel('양식 이름').fill(title);
-  await dialog.locator('textarea[name="schema"]').fill(JSON.stringify(schema, null, 2));
+  await dialog.getByRole('button', { name: '파일과 배치 설정' }).click();
   await dialog.getByLabel('작성 기준 MD').setInputFiles({
     name: 'guide.md',
     mimeType: 'text/markdown',
@@ -64,21 +60,23 @@ test('개인 양식 목록·기본값 선택과 서버 검증 오류를 연결�
       const url = new URL(response.url());
       return url.pathname === '/api/v1/templates/mine' && response.request().method() === 'GET';
     });
-    await author.page.goto('/mypage?section=report');
+    await author.page.goto('/mypage?section=report&focus=templates');
+    await expect(author.page.locator('#personal-templates')).toBeInViewport();
     await expect(author.page.getByRole('heading', { name: '내 개인 양식' })).toBeVisible();
     expect((await listResponse).status()).toBe(200);
 
-    const defaultTemplate = author.page.getByLabel('보고서 양식', { exact: true });
+    const defaultTemplate = reportTemplatePicker(author.page);
     await expect(defaultTemplate).toBeVisible();
     const selectedTemplateId = await defaultTemplate.inputValue();
     if (selectedTemplateId) {
       await expect(defaultTemplate.locator(`option[value="${selectedTemplateId}"]`)).toHaveCount(1);
     }
 
-    await author.page.getByRole('button', { name: '개인 양식 등록' }).click();
+    await author.page.getByRole('button', { name: '새 개인 양식 등록' }).click();
     const dialog = author.page.getByRole('dialog', { name: '개인 양식 등록' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('양식 이름').fill('검증 실패 테스트 양식');
+    await dialog.getByRole('button', { name: '파일과 배치 설정' }).click();
     await dialog.getByLabel('작성 기준 MD').setInputFiles({
       name: 'guide.md',
       mimeType: 'text/markdown',
@@ -95,7 +93,7 @@ test('개인 양식 목록·기본값 선택과 서버 검증 오류를 연결�
     });
     await dialog.getByRole('button', { name: '검증 후 등록' }).click();
     expect((await uploadResponse).status()).toBe(422);
-    await expect(author.page.getByRole('alert').first()).toBeVisible();
+    await expect(dialog.getByRole('alert')).toBeVisible();
     await expect(dialog).toBeVisible();
   } finally {
     await author.context.close();
@@ -103,19 +101,19 @@ test('개인 양식 목록·기본값 선택과 서버 검증 오류를 연결�
 });
 
 test('개인 양식을 등록하고 버전·활성 상태 및 계정 소유 범위를 검증한다', async ({ browser }) => {
-  test.skip(!authorState || !outsiderState, '격리 작성자·타인 세션 필요');
+  test.skip(!authorState || !otherUserState || !baseURL, '격리 작성자·다른 계정 세션 필요');
   const author = await openAuthor(browser);
-  const outsiderContext = await browser.newContext({
-    storageState: outsiderState as NonNullable<BrowserContextOptions['storageState']>,
+  const otherUserContext = await browser.newContext({
+    storageState: otherUserState as NonNullable<BrowserContextOptions['storageState']>,
     baseURL,
   });
-  const outsiderPage = await outsiderContext.newPage();
+  const otherUserPage = await otherUserContext.newPage();
   const title = `실제 통합 양식 ${randomUUID().slice(0, 8)}`;
 
   try {
     await author.page.goto('/mypage?section=report');
     await expect(author.page.getByRole('heading', { name: '내 개인 양식' })).toBeVisible();
-    await author.page.getByRole('button', { name: '개인 양식 등록' }).click();
+    await author.page.getByRole('button', { name: '새 개인 양식 등록' }).click();
     const createResponse = await submitTemplate(author.page, title, 'create');
     expect(createResponse.status()).toBe(200);
     const firstVersion = (await createResponse.json()).data as { id: string; version: number };
@@ -129,17 +127,24 @@ test('개인 양식을 등록하고 버전·활성 상태 및 계정 소유 범�
     const secondVersion = (await versionResponse.json()).data as { id: string; version: number };
     expect(secondVersion.version).toBe(2);
     await expect(group.getByText('v2', { exact: true })).toBeVisible();
+    await author.page.reload();
+    await expect(
+      author.page
+        .getByRole('region', { name: `${title} 버전 목록` })
+        .getByText('v1', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      author.page
+        .getByRole('region', { name: `${title} 버전 목록` })
+        .getByText('v2', { exact: true }),
+    ).toBeVisible();
 
-    await author.page.goto('/');
-    const enabledV1 = author.page.locator(`.template-option input[value="${firstVersion.id}"]`);
-    const enabledV2 = author.page.locator(`.template-option input[value="${secondVersion.id}"]`);
-    await expect(enabledV1).toHaveCount(1);
-    await expect(enabledV2).toHaveCount(1);
-
-    await author.page.goto('/mypage?section=report');
+    const defaultTemplate = reportTemplatePicker(author.page);
+    await expect(defaultTemplate.locator(`option[value="${firstVersion.id}"]`)).toHaveCount(1);
+    await expect(defaultTemplate.locator(`option[value="${secondVersion.id}"]`)).toHaveCount(1);
     const secondRow = author.page
       .getByRole('region', { name: `${title} 버전 목록` })
-      .locator('li')
+      .locator('.template-version-row')
       .filter({ hasText: 'v2' });
     const disableResponse = author.page.waitForResponse((response) => {
       const url = new URL(response.url());
@@ -148,19 +153,23 @@ test('개인 양식을 등록하고 버전·활성 상태 및 계정 소유 범�
         response.request().method() === 'PATCH'
       );
     });
-    await secondRow.getByRole('button', { name: '사용 중지' }).click();
+    await secondRow.getByRole('button', { name: '중지' }).click();
     expect((await disableResponse).status()).toBe(200);
+    await author.page.reload();
+    const refreshedGroup = author.page.getByRole('region', { name: `${title} 버전 목록` });
+    const refreshedSecondRow = refreshedGroup
+      .locator('.template-version-row')
+      .filter({ hasText: 'v2' });
+    await expect(refreshedSecondRow.getByText('사용 중지')).toBeVisible();
+    await expect(
+      author.page
+        .getByRole('combobox', { name: '기본 보고서 양식', exact: true })
+        .locator(`option[value="${secondVersion.id}"]`),
+    ).toHaveCount(0);
     await expect(secondRow.getByText('사용 중지')).toBeVisible();
 
-    await author.page.goto('/');
-    await expect(
-      author.page.locator(`.template-option input[value="${firstVersion.id}"]`),
-    ).toHaveCount(1);
-    await expect(
-      author.page.locator(`.template-option input[value="${secondVersion.id}"]`),
-    ).toHaveCount(0);
-
-    await author.page.goto('/mypage?section=report');
+    await expect(defaultTemplate.locator(`option[value="${firstVersion.id}"]`)).toHaveCount(1);
+    await expect(defaultTemplate.locator(`option[value="${secondVersion.id}"]`)).toHaveCount(0);
     const enableResponse = author.page.waitForResponse((response) => {
       const url = new URL(response.url());
       return (
@@ -168,29 +177,42 @@ test('개인 양식을 등록하고 버전·활성 상태 및 계정 소유 범�
         response.request().method() === 'PATCH'
       );
     });
-    await secondRow.getByRole('button', { name: '다시 활성화' }).click();
+    await secondRow.getByRole('button', { name: '다시 사용' }).click();
     expect((await enableResponse).status()).toBe(200);
-    await expect(secondRow.getByText('사용 가능')).toBeVisible();
-    await author.page.goto('/');
+    await author.page.reload();
+    const refreshedEnabledRow = author.page
+      .getByRole('region', { name: `${title} 버전 목록` })
+      .locator('.template-version-row')
+      .filter({ hasText: 'v2' });
+    await expect(refreshedEnabledRow.getByText('사용 가능')).toBeVisible();
     await expect(
-      author.page.locator(`.template-option input[value="${secondVersion.id}"]`),
+      author.page
+        .getByRole('combobox', { name: '기본 보고서 양식', exact: true })
+        .locator(`option[value="${secondVersion.id}"]`),
     ).toHaveCount(1);
+    await expect(secondRow.getByText('사용 가능')).toBeVisible();
+    await expect(defaultTemplate.locator(`option[value="${secondVersion.id}"]`)).toHaveCount(1);
 
-    await outsiderPage.goto('/mypage?section=report');
-    await expect(outsiderPage.getByRole('heading', { name: '내 개인 양식' })).toBeVisible();
-    await expect(outsiderPage.getByText(title, { exact: true })).toHaveCount(0);
-    await outsiderPage.goto('/');
-    await expect(
-      outsiderPage.locator(`.template-option input[value="${firstVersion.id}"]`),
-    ).toHaveCount(0);
-    await expect(
-      outsiderPage.locator(`.template-option input[value="${secondVersion.id}"]`),
-    ).toHaveCount(0);
+    await otherUserPage.goto('/mypage?section=report');
+    await expect(otherUserPage.getByRole('heading', { name: '내 개인 양식' })).toBeVisible();
+    await expect(otherUserPage.getByText(title, { exact: true })).toHaveCount(0);
+    const otherUserTemplate = reportTemplatePicker(otherUserPage);
+    await expect(otherUserTemplate.locator(`option[value="${firstVersion.id}"]`)).toHaveCount(0);
+    await expect(otherUserTemplate.locator(`option[value="${secondVersion.id}"]`)).toHaveCount(0);
+
+    const identityResponse = await otherUserContext.request.get(`${baseURL}/api/v1/me`);
+    expect(identityResponse.status()).toBe(200);
+    const identity = (await identityResponse.json()).data as { id: string };
+    const deniedTemplate = await otherUserContext.request.get(
+      `${baseURL}/api/v1/templates/${firstVersion.id}`,
+      { headers: { 'X-Haejwo-User': identity.id } },
+    );
+    expect(deniedTemplate.status()).toBe(404);
 
     await author.page.goto('/mypage?section=report');
     const firstRow = author.page
       .getByRole('region', { name: `${title} 버전 목록` })
-      .locator('li')
+      .locator('.template-version-row')
       .filter({ hasText: 'v1' });
     const cleanupV1 = author.page.waitForResponse((response) => {
       const url = new URL(response.url());
@@ -199,7 +221,7 @@ test('개인 양식을 등록하고 버전·활성 상태 및 계정 소유 범�
         response.request().method() === 'PATCH'
       );
     });
-    await firstRow.getByRole('button', { name: '사용 중지' }).click();
+    await firstRow.getByRole('button', { name: '중지' }).click();
     expect((await cleanupV1).status()).toBe(200);
     const cleanupV2 = author.page.waitForResponse((response) => {
       const url = new URL(response.url());
@@ -208,10 +230,10 @@ test('개인 양식을 등록하고 버전·활성 상태 및 계정 소유 범�
         response.request().method() === 'PATCH'
       );
     });
-    await secondRow.getByRole('button', { name: '사용 중지' }).click();
+    await secondRow.getByRole('button', { name: '중지' }).click();
     expect((await cleanupV2).status()).toBe(200);
   } finally {
     await author.context.close();
-    await outsiderContext.close();
+    await otherUserContext.close();
   }
 });

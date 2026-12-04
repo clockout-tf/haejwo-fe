@@ -11,7 +11,10 @@ test('불명확 PC 저장은 재전송 버튼 대신 읽기 대조를 요청한�
   await page.goto('/');
   const skip = page.getByRole('button', { name: '건너뛰기' });
   if (await skip.isVisible()) await skip.click();
-  await page.getByRole('button', { name: '전체 이력' }).click();
+  await page
+    .getByRole('navigation', { name: '업무 메뉴' })
+    .getByRole('link', { name: '업무 이력' })
+    .click();
   const workflow = page.locator('.item').filter({
     hasText: process.env.E2E_PC_WORKFLOW_ID?.slice(0, 8) || '',
   });

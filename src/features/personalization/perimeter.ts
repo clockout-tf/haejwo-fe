@@ -2,6 +2,7 @@ import { type CrawlPoint, cornerCrawlPoints, hasVisibleBorder } from './motion';
 
 export type Point = { x: number; y: number; side?: CrawlPoint['side'] };
 export type Route = { element: Element; rect: DOMRect; points: CrawlPoint[]; isViewport?: boolean };
+export const mascotEdgeClearance = 31;
 
 const surfaceSelector =
   'dialog, .panel, .hero, .workdesk-hero, button, select, input, textarea, [role="button"], .card';
@@ -9,6 +10,33 @@ const surfaceSelector =
 function edgeIsVisible(element: Element, point: CrawlPoint) {
   const painted = document.elementFromPoint(point.x, point.y);
   return Boolean(painted && (painted === element || element.contains(painted)));
+}
+
+export function offsetOutsideBorder(
+  point: CrawlPoint,
+  clearance = mascotEdgeClearance,
+): CrawlPoint {
+  switch (point.side) {
+    case 'top':
+      return { ...point, y: point.y - clearance };
+    case 'right':
+      return { ...point, x: point.x + clearance };
+    case 'bottom':
+      return { ...point, y: point.y + clearance };
+    case 'left':
+      return { ...point, x: point.x - clearance };
+  }
+}
+
+function mascotFitsViewport(points: CrawlPoint[]) {
+  const edge = mascotEdgeClearance;
+  return points.every(
+    (point) =>
+      point.x >= edge &&
+      point.x <= innerWidth - edge &&
+      point.y >= edge &&
+      point.y <= innerHeight - edge,
+  );
 }
 
 function borderRoute(element: Element): Route | null {
@@ -49,16 +77,17 @@ function borderRoute(element: Element): Route | null {
   ] as const;
   for (const corner of corners) {
     if (!hasBorder(corner.horizontal) || !hasBorder(corner.vertical)) continue;
-    const points = cornerCrawlPoints(rect, corner.name, Number.parseFloat(style[corner.radius]));
-    const inViewport = points.every(
-      (point) =>
-        point.x >= 12 && point.x <= innerWidth - 12 && point.y >= 12 && point.y <= innerHeight - 12,
+    const borderPoints = cornerCrawlPoints(
+      rect,
+      corner.name,
+      Number.parseFloat(style[corner.radius]),
     );
-    const finalPoint = points.at(-1);
+    const points = borderPoints.map((point) => offsetOutsideBorder(point));
+    const finalPoint = borderPoints.at(-1);
     if (
-      inViewport &&
+      mascotFitsViewport(points) &&
       finalPoint &&
-      [points[0], points[2], finalPoint].every((point) => edgeIsVisible(element, point))
+      [borderPoints[0], borderPoints[2], finalPoint].every((point) => edgeIsVisible(element, point))
     )
       return { element, rect, points };
   }
@@ -74,7 +103,7 @@ function borderRoute(element: Element): Route | null {
       start + 170,
     );
     if (end - start < 42) continue;
-    const edge: CrawlPoint[] = horizontal
+    const borderPoints: CrawlPoint[] = horizontal
       ? [
           { x: start, y: fixed, side },
           { x: end, y: fixed, side },
@@ -83,13 +112,17 @@ function borderRoute(element: Element): Route | null {
           { x: fixed, y: start, side },
           { x: fixed, y: end, side },
         ];
-    if ([edge[0], edge[1]].every((point) => edgeIsVisible(element, point)))
-      return { element, rect, points: edge };
+    const points = borderPoints.map((point) => offsetOutsideBorder(point));
+    if (mascotFitsViewport(points) && borderPoints.every((point) => edgeIsVisible(element, point)))
+      return { element, rect, points };
   }
   return null;
 }
 
-export function chooseRoute(visit: number): Route | null {
+export function chooseRoute(
+  visit: number,
+  isUsable: (route: Route) => boolean = () => true,
+): Route | null {
   const elements = [...document.querySelectorAll(surfaceSelector)];
   if (!elements.length) return null;
   for (let offset = 0; offset < elements.length; offset += 1) {
@@ -97,7 +130,14 @@ export function chooseRoute(visit: number): Route | null {
     const route = borderRoute(element);
     const start = route?.points[0];
     const end = route?.points.at(-1);
-    if (route && start && end && Math.hypot(end.x - start.x, end.y - start.y) >= 54) return route;
+    if (
+      route &&
+      start &&
+      end &&
+      Math.hypot(end.x - start.x, end.y - start.y) >= 54 &&
+      isUsable(route)
+    )
+      return route;
   }
   return null;
 }

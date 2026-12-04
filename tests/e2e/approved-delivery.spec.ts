@@ -15,7 +15,7 @@ test.describe('승인한 업무의 전달과 증빙', () => {
     try {
       const page = await context.newPage();
       await page.goto('/');
-      await page.getByRole('button', { name: '수신 보고서·증빙·원본 보기' }).click();
+      await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
       const panel = page
         .getByRole('heading', { name: '수신 보고서', exact: true })
         .locator('..')
@@ -40,7 +40,7 @@ test.describe('승인한 업무의 전달과 증빙', () => {
     try {
       const page = await context.newPage();
       await page.goto('/');
-      await page.getByRole('button', { name: '수신 보고서·증빙·원본 보기' }).click();
+      await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
       const panel = page
         .getByRole('heading', { name: '후속 업무 증빙' })
         .locator('..')

@@ -107,8 +107,11 @@ export async function purgeAccount(userId: string, broadcast = true) {
         `haejwo.personalization:${userId}`,
         `haejwo.calendar.decorations:${userId}`,
         `haejwo.desk.layout:${userId}`,
+        `haejwo.desk.layout:${userId}:desktop`,
+        `haejwo.desk.layout:${userId}:mobile`,
       ])
         localStorage.removeItem(key);
+      sessionStorage.removeItem(`haejwo.reminder.sound:${userId}`);
     } finally {
       await transaction<void>('readwrite', (store, done) => {
         const request = store.getAll();

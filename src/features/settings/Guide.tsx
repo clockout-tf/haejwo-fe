@@ -8,7 +8,7 @@ const steps = [
   {
     title: '작업 공간',
     text: '오늘의 일정과 알림을 확인하고, 새 업무를 시작하거나 진행 중인 업무를 이어갑니다.',
-    target: '.workdesk-hero',
+    target: '.workspace-heading',
   },
   {
     title: '업무 흐름',

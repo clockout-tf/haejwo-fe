@@ -225,7 +225,9 @@ a {
   font-weight: 600;
 }
 .error {
-  background: var(--alert);
+  color: var(--text);
+  background: color-mix(in srgb, var(--error) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--error) 35%, var(--surface));
   border-left: 4px solid var(--error);
   padding: 12px;
   border-radius: 8px;

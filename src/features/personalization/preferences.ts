@@ -99,7 +99,11 @@ export function readCalendarDecorations(userId: string): CalendarDecorations {
       localStorage.getItem(`haejwo.calendar.decorations:${userId}`) || 'null',
     );
     if (value && typeof value === 'object') {
-      const saved = value as { days?: Record<string, unknown>; months?: Record<string, unknown> };
+      const saved = value as {
+        days?: Record<string, unknown>;
+        months?: Record<string, unknown>;
+        stickers?: Record<string, unknown>;
+      };
       const days: CalendarDecorations['days'] = {};
       for (const [day, stickers] of Object.entries(saved.days || {})) {
         if (!Array.isArray(stickers)) continue;
@@ -122,19 +126,53 @@ export function readCalendarDecorations(userId: string): CalendarDecorations {
         if (!Array.isArray(strokes)) continue;
         months[month] = strokes.flatMap((stroke, index) => {
           if (!stroke || typeof stroke !== 'object') return [];
-          const line = stroke as { id?: unknown; ink?: unknown; points?: unknown };
+          const line = stroke as { id?: unknown; ink?: unknown; points?: unknown; width?: unknown };
           return typeof line.ink === 'string' && typeof line.points === 'string'
             ? [
                 {
                   id: typeof line.id === 'string' ? line.id : `legacy-${month}-${index}`,
                   ink: line.ink,
                   points: line.points,
+                  width:
+                    typeof line.width === 'number' && Number.isFinite(line.width)
+                      ? Math.min(30, Math.max(2, line.width))
+                      : 6,
                 },
               ]
             : [];
         });
       }
-      return { days, months };
+      const stickers: NonNullable<CalendarDecorations['stickers']> = {};
+      for (const [month, items] of Object.entries(saved.stickers || {})) {
+        if (!Array.isArray(items)) continue;
+        const valid = items.flatMap((item) => {
+          if (!item || typeof item !== 'object') return [];
+          const sticker = item as Partial<CalendarSticker>;
+          const mascot = deskMascots.find(({ id }) => id === sticker.mascot);
+          if (
+            typeof sticker.id !== 'string' ||
+            !mascot ||
+            typeof sticker.x !== 'number' ||
+            !Number.isFinite(sticker.x) ||
+            typeof sticker.y !== 'number' ||
+            !Number.isFinite(sticker.y) ||
+            typeof sticker.size !== 'number' ||
+            !Number.isFinite(sticker.size)
+          )
+            return [];
+          return [
+            {
+              id: sticker.id,
+              mascot: mascot.id,
+              x: Math.max(0, Math.min(1, sticker.x)),
+              y: Math.max(0, Math.min(1, sticker.y)),
+              size: Math.max(20, Math.min(100, sticker.size)),
+            },
+          ];
+        });
+        if (valid.length) stickers[month] = valid;
+      }
+      return Object.keys(stickers).length ? { days, months, stickers } : { days, months };
     }
   } catch {
     // An empty calendar decoration set is a safe fallback.
@@ -142,22 +180,30 @@ export function readCalendarDecorations(userId: string): CalendarDecorations {
   return { days: {}, months: {} };
 }
 
+export type CalendarSticker = { id: string; mascot: MascotId; x: number; y: number; size: number };
+
 export type CalendarDecorations = {
   days: Record<string, Array<{ id: string; mascot: MascotId }>>;
-  months: Record<string, Array<{ id: string; ink: string; points: string }>>;
+  months: Record<string, Array<{ id: string; ink: string; points: string; width: number }>>;
+  stickers?: Record<string, CalendarSticker[]>;
 };
 
-export function writeCalendarDecorations(userId: string, decorations: CalendarDecorations) {
+export function writeCalendarDecorations(
+  userId: string,
+  decorations: CalendarDecorations,
+): boolean {
   try {
     localStorage.setItem(`haejwo.calendar.decorations:${userId}`, JSON.stringify(decorations));
+    return true;
   } catch {
-    // The editor remains usable for this session.
+    return false;
   }
 }
 
 export const deskCardIds = ['work', 'checklist', 'reviews', 'defaults'] as const;
 export type DeskCardId = (typeof deskCardIds)[number];
 export type DeskCardSize = 'compact' | 'regular' | 'wide';
+export type DeskLayoutScope = 'desktop' | 'mobile';
 export type DeskCardDimensions = {
   width: number | null;
   height: number | null;
@@ -170,7 +216,7 @@ export type DeskLayout = {
   dimensions: Record<DeskCardId, DeskCardDimensions>;
 };
 export const defaultDeskLayout: DeskLayout = {
-  order: [...deskCardIds],
+  order: ['reviews', 'work', 'checklist', 'defaults'],
   hidden: [],
   sizes: { work: 'regular', checklist: 'regular', reviews: 'regular', defaults: 'regular' },
   dimensions: {
@@ -196,11 +242,15 @@ export function normalizeDeskCardDimensions(
   };
 }
 
-export function readDeskLayout(userId: string): DeskLayout {
+function deskLayoutKey(userId: string, scope?: DeskLayoutScope) {
+  return `haejwo.desk.layout:${userId}${scope ? `:${scope}` : ''}`;
+}
+
+export function readDeskLayout(userId: string, scope?: DeskLayoutScope): DeskLayout {
   try {
-    const value: unknown = JSON.parse(
-      localStorage.getItem(`haejwo.desk.layout:${userId}`) || 'null',
-    );
+    const savedValue = localStorage.getItem(deskLayoutKey(userId, scope));
+    const legacyValue = scope ? localStorage.getItem(deskLayoutKey(userId)) : null;
+    const value: unknown = JSON.parse(savedValue ?? legacyValue ?? 'null');
     if (!value || typeof value !== 'object') return defaultDeskLayout;
     const saved = value as Partial<DeskLayout>;
     const order = Array.isArray(saved.order) ? saved.order.filter(isDeskCardId) : [];
@@ -226,25 +276,29 @@ export function readDeskLayout(userId: string): DeskLayout {
   }
 }
 
-export function getDeskLayoutSnapshot(userId: string) {
+export function getDeskLayoutSnapshot(userId: string, scope: DeskLayoutScope) {
   if (!userId) return defaultDeskLayout;
-  const current = layoutSnapshots.get(userId);
+  const key = deskLayoutKey(userId, scope);
+  const current = layoutSnapshots.get(key);
   if (current) return current;
-  const saved = readDeskLayout(userId);
-  layoutSnapshots.set(userId, saved);
+  const saved = readDeskLayout(userId, scope);
+  layoutSnapshots.set(key, saved);
   return saved;
 }
 
-export function subscribeDeskLayout(userId: string, notify: () => void) {
+export function subscribeDeskLayout(userId: string, scope: DeskLayoutScope, notify: () => void) {
+  const key = deskLayoutKey(userId, scope);
   const sync = (event: Event) => {
-    const detail = (event as CustomEvent<{ userId: string; layout: DeskLayout }>).detail;
-    if (detail?.userId !== userId) return;
-    layoutSnapshots.set(userId, detail.layout);
+    const detail = (
+      event as CustomEvent<{ userId: string; scope: DeskLayoutScope; layout: DeskLayout }>
+    ).detail;
+    if (detail?.userId !== userId || detail.scope !== scope) return;
+    layoutSnapshots.set(key, detail.layout);
     notify();
   };
   const storage = (event: StorageEvent) => {
-    if (event.key !== `haejwo.desk.layout:${userId}`) return;
-    layoutSnapshots.set(userId, readDeskLayout(userId));
+    if (event.key !== key && event.key !== deskLayoutKey(userId)) return;
+    layoutSnapshots.set(key, readDeskLayout(userId, scope));
     notify();
   };
   window.addEventListener('haejwo:desk-layout', sync);
@@ -259,12 +313,15 @@ export function isDeskCardId(value: unknown): value is DeskCardId {
   return typeof value === 'string' && deskCardIds.some((id) => id === value);
 }
 
-export function writeDeskLayout(userId: string, layout: DeskLayout) {
-  layoutSnapshots.set(userId, layout);
+export function writeDeskLayout(userId: string, scope: DeskLayoutScope, layout: DeskLayout) {
+  const key = deskLayoutKey(userId, scope);
+  layoutSnapshots.set(key, layout);
   try {
-    localStorage.setItem(`haejwo.desk.layout:${userId}`, JSON.stringify(layout));
+    localStorage.setItem(key, JSON.stringify(layout));
   } catch {
     // The current tab continues to use the in-memory layout.
   }
-  window.dispatchEvent(new CustomEvent('haejwo:desk-layout', { detail: { userId, layout } }));
+  window.dispatchEvent(
+    new CustomEvent('haejwo:desk-layout', { detail: { userId, scope, layout } }),
+  );
 }

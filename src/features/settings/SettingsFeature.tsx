@@ -10,6 +10,7 @@ import { absenceTypeLabels } from '@/shared/ui/absence';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { localDateTimeCandidates, localDateTimeValue } from './absence-time';
+import { ReportDefaultsForm } from './ReportDefaultsForm';
 
 const scopeLabels: Record<string, string> = {
   'https://www.googleapis.com/auth/drive.readonly': 'Drive 읽기',
@@ -65,13 +66,17 @@ export function AccountSettings({
                 </p>
               </>
             )}
-            <SchemaForm
-              key={`${section}:${data.settings_version}`}
-              op="updateSettings"
-              initial={initial}
-              fields={fields[section]}
-              label="설정 저장"
-            />
+            {section === 'report' ? (
+              <ReportDefaultsForm key={data.settings_version} settings={data} />
+            ) : (
+              <SchemaForm
+                key={`${section}:${data.settings_version}`}
+                op="updateSettings"
+                initial={initial}
+                fields={fields[section]}
+                label="설정 저장"
+              />
+            )}
           </>
         )}
       </QueryState>

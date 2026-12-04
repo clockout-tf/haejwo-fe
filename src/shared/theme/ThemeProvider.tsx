@@ -103,7 +103,13 @@ export const useTheme = () => useContext(ThemeContext);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeName>('smooooth');
   useEffect(() => {
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = `/theme-fonts/${theme}.css`;
+    stylesheet.dataset.themeFonts = theme;
+    document.head.append(stylesheet);
     document.documentElement.dataset.theme = theme;
+    return () => stylesheet.remove();
   }, [theme]);
   return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
 }

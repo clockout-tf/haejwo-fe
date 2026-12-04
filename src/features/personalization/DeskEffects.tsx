@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { mascotOverlapsInteractiveArea } from './mascotCollision';
 import {
   clampMascotPosition,
   decelerate,
@@ -18,7 +19,12 @@ import {
   shouldThrow,
   velocityBetween,
 } from './mascotGesture';
-import { expressionPose, flockSpriteSizes, shouldAnimateMascot } from './motion';
+import {
+  expressionPose,
+  flockSpriteSizes,
+  reminderFlockSizes,
+  shouldAnimateMascot,
+} from './motion';
 import { usePersonalizationPreferences } from './Personalization';
 import { chooseRoute, nearestRoute, type Point, type Route } from './perimeter';
 import { deskMascots, type MascotId } from './preferences';
@@ -45,6 +51,7 @@ function isReducedMotion() {
 }
 
 type MascotMovement = 'auto' | 'dragging' | 'throwing' | 'attached' | 'keyboard';
+type FlockTarget = { left: number; top: number; width: number; height: number };
 type MascotGesture = {
   movement: MascotMovement;
   pointerId: number | null;
@@ -55,6 +62,37 @@ type MascotGesture = {
   attachedRoute: Route | null;
   attachedAt: number;
 };
+
+const interactionObstacleSelector =
+  '.app-header, .app-sidebar.is-open, .workspace-heading, .panel-head, button, a, input, select, textarea, summary, [role="button"]';
+
+function interactionObstacles() {
+  return [...document.querySelectorAll<HTMLElement>(interactionObstacleSelector)]
+    .filter((element) => {
+      if (element.closest('.desk-effects-walker')) return false;
+      const style = getComputedStyle(element);
+      return style.display !== 'none' && style.visibility !== 'hidden' && element.offsetWidth > 0;
+    })
+    .map((element) => element.getBoundingClientRect())
+    .filter((rect) => rect.width > 0 && rect.height > 0)
+    .map((rect) => ({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }));
+}
+
+function initialPosition(): Point {
+  const candidates = [
+    { x: innerWidth - mascotSize, y: innerHeight - mascotSize },
+    { x: innerWidth / 2, y: innerHeight - mascotSize },
+    { x: mascotSize, y: innerHeight / 2 },
+    ...[0.2, 0.5, 0.8].flatMap((y) =>
+      [0.2, 0.5, 0.8].map((x) => ({ x: innerWidth * x, y: innerHeight * y })),
+    ),
+  ];
+  const obstacles = interactionObstacles();
+  return (
+    candidates.find((point) => !mascotOverlapsInteractiveArea(point, mascotSize, obstacles)) ??
+    candidates[0]
+  );
+}
 
 export function DeskEffects({ userId }: { userId: string }) {
   const { preferences } = usePersonalizationPreferences(userId);
@@ -75,17 +113,17 @@ export function DeskEffects({ userId }: { userId: string }) {
   const expressionIndex = useRef(0);
   const [reduced, setReduced] = useState(false);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
-  const [flocks, setFlocks] = useState<Array<{ id: number; mascot: MascotId; sizes: number[] }>>(
-    [],
-  );
+  const [flocks, setFlocks] = useState<
+    Array<{ id: number; mascot: MascotId; sizes: number[]; target: FlockTarget | null }>
+  >([]);
   const visit = useRef(0);
   const flockSequence = useRef(0);
   const flockTimers = useRef(new Set<number>());
   const pose = expression || preferences.mascot;
   const spawnFlock = useCallback(
-    (spriteCount: number) => {
+    (sizes: number[], requestId?: string) => {
       if (
-        spriteCount < 2 ||
+        !sizes.length ||
         !shouldAnimateMascot(
           preferences.companionEnabled,
           preferences.companionPaused,
@@ -95,10 +133,21 @@ export function DeskEffects({ userId }: { userId: string }) {
       )
         return;
       const id = ++flockSequence.current;
-      const sizes = flockSpriteSizes(spriteCount - 1);
+      const item = [...document.querySelectorAll<HTMLElement>('[data-request-id]')].find(
+        (element) => element.dataset.requestId === requestId,
+      );
+      const bounds = item?.closest<HTMLElement>('.desk-card, .panel')?.getBoundingClientRect();
+      const target =
+        bounds &&
+        bounds.top >= 0 &&
+        bounds.left >= 0 &&
+        bounds.bottom <= innerHeight &&
+        bounds.right <= innerWidth
+          ? { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height }
+          : null;
       setFlocks((currentFlocks) => [
         ...currentFlocks.slice(-1),
-        { id, mascot: preferences.mascot, sizes },
+        { id, mascot: preferences.mascot, sizes, target },
       ]);
       const timer = window.setTimeout(() => {
         flockTimers.current.delete(timer);
@@ -136,7 +185,7 @@ export function DeskEffects({ userId }: { userId: string }) {
     if (accountId.current === userId) return;
     accountId.current = userId;
     returnToFlight();
-    gesture.current.position = { x: mascotSize, y: innerHeight - mascotSize };
+    gesture.current.position = initialPosition();
     const walker = walkerRef.current;
     if (walker) paint(walker, gesture.current.position);
   }, [returnToFlight, userId]);
@@ -284,9 +333,49 @@ export function DeskEffects({ userId }: { userId: string }) {
   }, []);
 
   useEffect(() => {
+    if (!preferences.companionEnabled) return;
+    const walker =
+      portalTarget?.querySelector<HTMLImageElement>('.desk-effects-walker') ?? walkerRef.current;
+    if (!walker) return;
+    const syncPointerAccess = () => {
+      if (gesture.current.movement === 'dragging') return;
+      const rect = walker.getBoundingClientRect();
+      const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      walker.style.pointerEvents = mascotOverlapsInteractiveArea(
+        center,
+        Math.max(rect.width, rect.height),
+        interactionObstacles(),
+      )
+        ? 'none'
+        : '';
+    };
+    const interval = window.setInterval(syncPointerAccess, 250);
+    document.addEventListener('scroll', syncPointerAccess, { capture: true, passive: true });
+    window.addEventListener('resize', syncPointerAccess);
+    syncPointerAccess();
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('scroll', syncPointerAccess, true);
+      window.removeEventListener('resize', syncPointerAccess);
+      walker.style.removeProperty('pointer-events');
+    };
+  }, [portalTarget, preferences.companionEnabled]);
+
+  useEffect(() => {
     const preview = (event: Event) => {
-      const detail = (event as CustomEvent<{ userId: string; notificationCount: number }>).detail;
-      if (detail?.userId === userId) spawnFlock(flockSpriteSizes(detail.notificationCount).length);
+      const detail = (
+        event as CustomEvent<{
+          userId: string;
+          requestId?: string;
+          deadline?: string | null;
+          now?: number;
+        }>
+      ).detail;
+      if (detail?.userId === userId)
+        spawnFlock(
+          reminderFlockSizes(detail.deadline ?? null, detail.now ?? Date.now()),
+          detail.requestId,
+        );
     };
     document.addEventListener('haejwo:due-reminder', preview);
     return () => document.removeEventListener('haejwo:due-reminder', preview);
@@ -295,7 +384,7 @@ export function DeskEffects({ userId }: { userId: string }) {
   useEffect(() => {
     const preview = (event: Event) => {
       const detail = (event as CustomEvent<{ userId: string; spriteCount: number }>).detail;
-      if (detail?.userId === userId) spawnFlock(detail.spriteCount);
+      if (detail?.userId === userId) spawnFlock(flockSpriteSizes(detail.spriteCount - 1));
     };
     document.addEventListener('haejwo:reminder-flock-preview', preview);
     return () => document.removeEventListener('haejwo:reminder-flock-preview', preview);
@@ -361,7 +450,8 @@ export function DeskEffects({ userId }: { userId: string }) {
   }, [preferences.companionEnabled, preferences.companionPaused, preferences.mascot, reduced]);
 
   useEffect(() => {
-    const walker = walkerRef.current;
+    const walker =
+      portalTarget?.querySelector<HTMLImageElement>('.desk-effects-walker') ?? walkerRef.current;
     if (
       !walker ||
       !shouldAnimateMascot(
@@ -374,7 +464,7 @@ export function DeskEffects({ userId }: { userId: string }) {
       return;
     const activeWalker = walker;
     if (gesture.current.movement === 'auto') {
-      gesture.current.position = { x: mascotSize, y: innerHeight - mascotSize };
+      gesture.current.position = initialPosition();
       paint(activeWalker, gesture.current.position);
     }
     let frame = 0;
@@ -391,15 +481,19 @@ export function DeskEffects({ userId }: { userId: string }) {
     }
 
     function plan(now: number) {
-      route = chooseRoute(visit.current++);
+      const obstacles = interactionObstacles();
+      const safe = (point: Point) => !mascotOverlapsInteractiveArea(point, mascotSize, obstacles);
+      route = chooseRoute(visit.current++, (candidate) => candidate.points.every(safe));
       fromRect = route?.element.getBoundingClientRect() || null;
       origin = currentPosition();
       if (route) destination = route.points[0];
-      else
-        destination = {
-          x: innerWidth * (cycle % 2 ? 0.82 : 0.18),
-          y: innerHeight * (cycle % 3 ? 0.24 : 0.78),
-        };
+      else {
+        const candidates = [0.2, 0.5, 0.8].flatMap((y) =>
+          [0.2, 0.5, 0.8].map((x) => ({ x: innerWidth * x, y: innerHeight * y })),
+        );
+        const available = candidates.filter(safe);
+        destination = available.length ? available[cycle % available.length] : origin;
+      }
       cycle += 1;
       startAt = now;
     }
@@ -522,6 +616,7 @@ export function DeskEffects({ userId }: { userId: string }) {
   }, [
     attachOrResume,
     changeMovement,
+    portalTarget,
     preferences.companionEnabled,
     preferences.companionPaused,
     reduced,
@@ -557,15 +652,29 @@ export function DeskEffects({ userId }: { userId: string }) {
       {!reduced &&
         !preferences.companionPaused &&
         flocks.map((flock) => (
-          <div className="desk-effects-flock" key={flock.id} aria-hidden="true">
-            {flock.sizes.map((size) => (
+          <div
+            className={`desk-effects-flock${flock.target ? ' is-targeted' : ''}`}
+            key={flock.id}
+            aria-hidden="true"
+            style={
+              flock.target
+                ? ({
+                    '--flock-left': `${flock.target.left}px`,
+                    '--flock-top': `${flock.target.top}px`,
+                    '--flock-width': `${flock.target.width}px`,
+                    '--flock-height': `${flock.target.height}px`,
+                  } as CSSProperties)
+                : undefined
+            }
+          >
+            {flock.sizes.map((size, index) => (
               <Image
                 key={`${flock.id}-${size}`}
                 src={mascotSrc(flock.mascot)}
                 style={
                   {
                     '--flock-size': `${size}px`,
-                    '--flock-delay': `${((size - 44) / 9) * 100}ms`,
+                    '--flock-delay': `${index * 100}ms`,
                   } as CSSProperties
                 }
                 alt=""

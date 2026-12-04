@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Panel, QueryState, Result } from '@/shared/ui';
@@ -9,6 +9,7 @@ export function NicknameSettings() {
   const current = useApi('getMyNickname');
   const save = useAction();
   const [draft, setDraft] = useState<string | null>(null);
+  const requestKey = useRef<string | null>(null);
   const value = draft ?? current.data?.nickname ?? '';
   const nickname = value.trim().normalize('NFC');
   return (
@@ -18,7 +19,12 @@ export function NicknameSettings() {
           onSubmit={(event) => {
             event.preventDefault();
             void save.run(async () => {
-              const saved = await call('updateMyNickname', { body: { nickname } });
+              requestKey.current ??= crypto.randomUUID();
+              const saved = await call('updateMyNickname', {
+                body: { nickname },
+                key: requestKey.current,
+              });
+              requestKey.current = null;
               setDraft(saved.nickname);
             }, '닉네임을 저장했습니다.');
           }}
@@ -27,7 +33,10 @@ export function NicknameSettings() {
             검토자로 검색될 닉네임
             <input
               value={value}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                requestKey.current = null;
+                setDraft(event.target.value);
+              }}
               required
               disabled={save.busy}
             />

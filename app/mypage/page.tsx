@@ -4,6 +4,7 @@ import { SessionGate, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
 import { Preferences } from '@/features/personalization';
+import { ReminderSoundSettings } from '@/features/reminder';
 import { Absences, AccountSettings, Confirmations, Integrations } from '@/features/settings';
 import { NicknameSettings } from '@/features/settings/NicknameSettings';
 import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
@@ -34,6 +35,18 @@ function MyPage() {
     if (q.has('code') && q.has('state')) setActive('channels');
     else if (isSection(section)) setActive(section);
   }, []);
+  useEffect(() => {
+    if (active !== 'report') return;
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.hash !== '#personal-templates' && params.get('focus') !== 'templates')
+      return;
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById('personal-templates')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [active]);
   function select(section: Section) {
     setActive(section);
     const url = new URL(window.location.href);
@@ -90,6 +103,15 @@ function MyPage() {
               <NicknameSettings />
               <AccountSettings section="account" />
               <Integrations section="account" />
+              <Panel title="정책 및 문의">
+                <nav aria-label="정책 및 문의">
+                  <a href="/privacy">개인정보처리방침</a>
+                  {' · '}
+                  <a href="/terms">서비스 이용약관</a>
+                  {' · '}
+                  <a href="/support">고객 문의</a>
+                </nav>
+              </Panel>
             </>
           )}
           {active === 'sources' && (
@@ -111,6 +133,9 @@ function MyPage() {
           )}
           {active === 'notifications' && (
             <>
+              <Panel title="알림음 사용">
+                <ReminderSoundSettings />
+              </Panel>
               <AccountSettings section="notifications" />
               <Confirmations />
             </>

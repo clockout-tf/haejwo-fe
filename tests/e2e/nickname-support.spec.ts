@@ -31,6 +31,12 @@ test('닉네임을 저장하면 다른 회원이 정확히 찾을 수 있고 내
     await expect(my.getByLabel('검토자로 검색될 닉네임')).toHaveValue(nickname);
 
     const other = await author.newPage();
+    await other.goto('/mypage?section=account');
+    await other.getByLabel('검토자로 검색될 닉네임').fill(`작성_${Date.now().toString(36)}`);
+    await other.getByRole('button', { name: '닉네임 저장' }).click();
+    await expect(
+      other.getByRole('status').filter({ hasText: '닉네임을 저장했습니다.' }),
+    ).toBeVisible();
     await other.goto('/mypage?section=report');
     const picker = other.getByLabel('검토자 닉네임').first();
     await picker.fill(nickname);

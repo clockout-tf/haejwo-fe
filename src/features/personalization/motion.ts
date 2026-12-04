@@ -57,7 +57,17 @@ export function expressionPose(basePose: MascotId, index: number) {
 
 export function flockSpriteSizes(alertCount: number) {
   const count = Math.min(5, Math.max(2, alertCount + 1));
-  return Array.from({ length: count }, (_, index) => Math.min(88, 44 + index * 9));
+  return Array.from({ length: count }, (_, index) => Math.round(44 * 1.32 ** index));
+}
+
+// The factor and cap follow the current design proposal and can change after review.
+export function reminderFlockSizes(deadline: string | null, now: number) {
+  const remaining = deadline ? Date.parse(deadline) - now : Number.POSITIVE_INFINITY;
+  const thresholds = [300_000, 180_000, 60_000, 30_000];
+  const stage = Number.isFinite(remaining)
+    ? thresholds.filter((limit) => remaining <= limit).length
+    : 0;
+  return Array.from({ length: stage + 1 }, (_, index) => Math.round(44 * 1.32 ** index));
 }
 
 export function shouldAnimateMascot(

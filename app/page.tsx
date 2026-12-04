@@ -14,11 +14,10 @@ import { EvidenceTasks } from '@/features/evidence';
 import { Backups } from '@/features/lifecycle';
 import {
   DeskCalendar,
+  type DeskCardId,
+  DeskCardMoveHandle,
   DeskCardResizeHandle,
-  deskMascots,
-  Preferences,
   useDeskLayout,
-  usePersonalizationPreferences,
 } from '@/features/personalization';
 import { NotificationCard, RequestList } from '@/features/reminder';
 import { ReportPanel } from '@/features/report';
@@ -43,6 +42,15 @@ type Selection =
       kind: 'report' | 'review' | 'receipt' | 'evidence' | 'backup' | 'request';
       id: string;
     };
+type WorkdeskView = 'desk' | 'checklist' | 'history' | 'library' | 'calendar';
+
+function workdeskView(): WorkdeskView {
+  const view = new URLSearchParams(window.location.search).get('view');
+  return view === 'checklist' || view === 'history' || view === 'library' || view === 'calendar'
+    ? view
+    : 'desk';
+}
+
 const cardNames = {
   work: '새 업무',
   checklist: '내 체크리스트',
@@ -55,15 +63,15 @@ function Main() {
   const settings = useApi('getSettings');
   const action = useAction();
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
-  const [history, setHistory] = useState(false);
+  const [view, setView] = useState<WorkdeskView | null>(null);
   const [schedule, setSchedule] = useState(false);
   const [library, setLibrary] = useState(false);
-  const [focusCard, setFocusCard] = useState('');
   const [guideActive, setGuideActive] = useState(false);
   const [guideStep, setGuideStep] = useState(1);
+  const [editingLayout, setEditingLayout] = useState(false);
+  const [cardDropTarget, setCardDropTarget] = useState<DeskCardId | null>(null);
   const userId = user?.id || '';
   const deskLayout = useDeskLayout(userId);
-  const { preferences } = usePersonalizationPreferences(userId);
   const startWorkflow = useRef<() => void>(() => {});
   const registerStartWorkflow = useCallback((open: () => void) => {
     startWorkflow.current = open;
@@ -77,6 +85,15 @@ function Main() {
     if (next.kind === 'run') url.searchParams.set('modes', next.modes.join(','));
     else url.searchParams.delete('modes');
     window.history.pushState({ workdeskPanel: true }, '', url);
+  }
+  function openCalendar() {
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', 'calendar');
+    url.searchParams.delete('panel');
+    url.searchParams.delete('id');
+    url.searchParams.delete('modes');
+    window.history.pushState({}, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }
   function showRequest(r: Request) {
     if (r.kind === 'review') choose({ kind: 'review', id: r.subject_id });
@@ -121,10 +138,6 @@ function Main() {
   useEffect(() => {
     if (!user?.id) return;
     const url = new URL(window.location.href);
-    const view = url.searchParams.get('view');
-    if (view === 'history') setHistory(true);
-    if (view === 'library') setLibrary(true);
-    if (view === 'checklist') setFocusCard('checklist');
     if (url.searchParams.get('guide') !== '1' || !settings.data) return;
     const requestedStep = Number(url.searchParams.get('step'));
     setGuideStep(
@@ -139,6 +152,7 @@ function Main() {
   }, [user?.id, settings.data]);
   useEffect(() => {
     function restorePanel() {
+      setView(workdeskView());
       const params = new URLSearchParams(window.location.search);
       const kind = params.get('panel');
       const id = params.get('id');
@@ -171,6 +185,7 @@ function Main() {
         );
       }
     }
+    restorePanel();
     window.addEventListener('popstate', restorePanel);
     return () => window.removeEventListener('popstate', restorePanel);
   }, [dashboard.data]);
@@ -205,117 +220,83 @@ function Main() {
       document.getElementById('active-panel')?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }, [selection]);
   useEffect(() => {
-    const targetId =
-      focusCard || (history ? 'workdesk-history' : library ? 'workdesk-library' : '');
-    if (targetId) document.getElementById(targetId)?.scrollIntoView({ block: 'start' });
-  }, [focusCard, history, library]);
+    if (view === 'desk' && library) {
+      document.getElementById('workdesk-library')?.scrollIntoView({ block: 'start' });
+    }
+  }, [library, view]);
+  if (!view) return <main role="status">화면을 불러오는 중…</main>;
+
+  const viewTitle = {
+    desk: '업무 데스크',
+    checklist: '내 체크리스트',
+    history: '업무 이력',
+    library: '받은 보고서·증빙',
+    calendar: '내 일정 달력',
+  }[view];
+  const calendarWorkspace = view === 'calendar' && selection.kind === 'none';
   return (
     <main className="workspace workdesk">
-      <div className="workspace-heading">
-        <div>
-          <p className="eyebrow">나의 작업 공간</p>
-          <h1>내 업무</h1>
-          <p className="muted">오늘의 보고와 확인할 업무를 한곳에서.</p>
-        </div>
-        <div className="workspace-heading-right">
-          <span className="today">
-            {new Intl.DateTimeFormat('ko-KR', {
-              month: 'long',
-              day: 'numeric',
-              weekday: 'long',
-              timeZone: settings.data?.timezone || user?.timezone || 'Asia/Seoul',
-            }).format(new Date())}
-          </span>
-          <NotificationCard onOpen={openRequest} />
+      <div className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}>
+        {!calendarWorkspace && (
+          <div>
+            <h1>{viewTitle}</h1>
+          </div>
+        )}
+        <div className={calendarWorkspace ? 'calendar-status' : 'workspace-heading-right'}>
+          {!calendarWorkspace && (
+            <button type="button" className="today" onClick={openCalendar} aria-label="달력 열기">
+              {new Intl.DateTimeFormat('ko-KR', {
+                month: 'long',
+                day: 'numeric',
+                weekday: 'long',
+                year: 'numeric',
+                timeZone: settings.data?.timezone || user?.timezone || 'Asia/Seoul',
+              }).format(new Date())}
+            </button>
+          )}
+          {view === 'desk' && (
+            <>
+              <button
+                type="button"
+                className="personalization-trigger"
+                aria-pressed={editingLayout}
+                aria-label={editingLayout ? '배치 편집 완료' : '배치 편집'}
+                title={editingLayout ? '편집 완료' : '배치 편집'}
+                onClick={() => {
+                  setEditingLayout((editing) => !editing);
+                  setCardDropTarget(null);
+                }}
+              >
+                <span aria-hidden="true">{editingLayout ? '✓' : '✎'}</span>
+              </button>
+            </>
+          )}
+          <NotificationCard onOpen={openRequest} showControls={false} />
         </div>
       </div>
-      <section className="workdesk-hero" aria-labelledby="workdesk-hero-title">
-        <div className="workdesk-hero-copy">
-          <p className="eyebrow">오늘 업무 공간</p>
-          <h2 id="workdesk-hero-title">
-            보고서 준비부터
-            <br />
-            확인까지 이어가세요
-          </h2>
-          <p>
-            실제 업무와 검토 상태를 한곳에서 확인하고, 필요한 다음 단계로 바로 이동할 수 있습니다.
-          </p>
-          <div className="workdesk-hero-actions">
-            <button
-              type="button"
-              className="primary-wide"
-              disabled={!dashboard.data}
-              onClick={() => {
-                if (dashboard.data?.active_run) {
-                  choose({
-                    kind: 'run',
-                    id: dashboard.data.active_run.id,
-                    modes: dashboard.data.defaults.input_modes,
-                  });
-                } else {
-                  startWorkflow.current();
-                }
-              }}
-            >
-              {dashboard.data?.active_run ? '진행 중인 업무 이어하기' : '새 업무 시작'}
-              <span aria-hidden="true">→</span>
-            </button>
-            <button type="button" className="secondary" onClick={() => setHistory(true)}>
-              업무 이력 보기
-            </button>
-          </div>
-          <span className="workdesk-hero-status">
-            {dashboard.data?.active_run
-              ? '진행 중인 업무가 있습니다.'
-              : '양식과 자료를 선택해 실제 업무를 시작할 수 있습니다.'}
-          </span>
-        </div>
-        <img
-          className="workdesk-hero-mascot"
-          src={`/desk-assets/mascots/${deskMascots.find(({ id }) => id === preferences.mascot)?.image || 'coffee.webp'}`}
-          alt=""
-          width="150"
-          height="150"
-        />
-      </section>
-      <fieldset className="workdesk-appearance">
-        <legend className="visually-hidden">작업 공간 꾸미기</legend>
-        <DeskCalendar
-          userId={userId}
-          timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
-        />
-        <Preferences userId={userId} />
-      </fieldset>
       <PcAgent />
       <QueryState query={dashboard}>
         {d && (
           <>
-            {(selection.kind !== 'review' || guideActive) && (
+            {view === 'checklist' && selection.kind === 'none' && (
+              <RequestList items={d.checklist} onOpen={openRequest} showAll />
+            )}
+            {calendarWorkspace && (
+              <DeskCalendar
+                userId={userId}
+                timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
+                checklist={
+                  <RequestList
+                    items={d.checklist}
+                    onOpen={openRequest}
+                    showAll
+                    title="내 체크리스트"
+                  />
+                }
+              />
+            )}
+            {view === 'desk' && (selection.kind !== 'review' || guideActive) && (
               <>
-                <WorkflowOverview
-                  onStart={() => {
-                    if (d.active_run)
-                      choose({
-                        kind: 'run',
-                        id: d.active_run.id,
-                        modes: d.defaults.input_modes,
-                      });
-                    else startWorkflow.current();
-                  }}
-                  onContinue={() => {
-                    if (d.active_run)
-                      choose({
-                        kind: 'run',
-                        id: d.active_run.id,
-                        modes: d.defaults.input_modes,
-                      });
-                    else startWorkflow.current();
-                  }}
-                  onReview={() => {
-                    window.location.href = '/review';
-                  }}
-                  onFollowUp={() => setLibrary(true)}
-                />
                 <div className="dashboard-grid">
                   {cardOrder
                     .filter(
@@ -323,12 +304,11 @@ function Main() {
                         !deskLayout.hidden.includes(id) ||
                         id === 'work' ||
                         (id === 'reviews' && d.review_pending.length > 0) ||
-                        guideActive ||
-                        id === focusCard,
+                        guideActive,
                     )
-                    .map((id) => (
+                    .map((id, index) => (
                       <section
-                        className={`desk-card desk-card-${deskLayout.sizes[id]}${deskLayout.dimensions[id].width !== null ? ' desk-card-custom-width' : ''}${deskLayout.dimensions[id].height !== null ? ' desk-card-custom-height' : ''}${deskLayout.dimensions[id].anchor ? ` desk-card-custom-width-${deskLayout.dimensions[id].anchor}` : ''}`}
+                        className={`desk-card desk-card-${deskLayout.sizes[id]}${editingLayout ? ' is-editing' : ''}${cardDropTarget === id ? ' is-drop-target' : ''}${deskLayout.dimensions[id].width !== null ? ' desk-card-custom-width' : ''}${deskLayout.dimensions[id].height !== null ? ' desk-card-custom-height' : ''}${deskLayout.dimensions[id].anchor ? ` desk-card-custom-width-${deskLayout.dimensions[id].anchor}` : ''}`}
                         data-card={id}
                         aria-label={cardNames[id]}
                         key={id}
@@ -355,7 +335,15 @@ function Main() {
                           <RequestList items={d.checklist} onOpen={openRequest} />
                         )}
                         {id === 'reviews' && (
-                          <Panel title="검토 대기 업무" sub={`${d.review_pending.length}건`}>
+                          <section className="panel">
+                            <div className="panel-head">
+                              <h2>
+                                검토 대기 업무 <small>{d.review_pending.length}건</small>
+                              </h2>
+                              <a className="text-button" href="/review">
+                                검토함
+                              </a>
+                            </div>
                             {d.review_pending.map((r) => (
                               <div key={r.id} className="review-summary item">
                                 <div>
@@ -376,15 +364,7 @@ function Main() {
                             {!d.review_pending.length && (
                               <Empty text="배정된 검토 업무가 없습니다." />
                             )}
-                            <p className="muted">본인에게 배정된 검토 요청만 표시합니다.</p>
-                            <button
-                              type="submit"
-                              className="text-button"
-                              onClick={() => setHistory((value) => !value)}
-                            >
-                              전체 이력 <span aria-hidden="true">→</span>
-                            </button>
-                          </Panel>
+                          </section>
                         )}
                         {id === 'defaults' && (
                           <Panel
@@ -431,26 +411,53 @@ function Main() {
                             </dl>
                           </Panel>
                         )}
-                        <DeskCardResizeHandle
-                          id={id}
-                          label={cardNames[id]}
-                          dimensions={deskLayout.dimensions[id]}
-                          onResize={deskLayout.setDimensions}
-                          onReset={deskLayout.resetCardSize}
-                        />
+                        {editingLayout && (
+                          <>
+                            <DeskCardMoveHandle
+                              id={id}
+                              label={cardNames[id]}
+                              lockedCard={d.review_pending.length ? 'reviews' : null}
+                              onTargetChange={setCardDropTarget}
+                              onMove={deskLayout.moveCardTo}
+                              onMoveByStep={deskLayout.moveCard}
+                            />
+                            <DeskCardResizeHandle
+                              id={id}
+                              label={cardNames[id]}
+                              orderIndex={index}
+                              dimensions={deskLayout.dimensions[id]}
+                              onResize={deskLayout.setDimensions}
+                              onReset={deskLayout.resetCardSize}
+                            />
+                          </>
+                        )}
                       </section>
                     ))}
                 </div>
-                <div className="workspace-tools">
-                  <button
-                    type="submit"
-                    className="secondary"
-                    onClick={() => setLibrary((v) => !v)}
-                    aria-expanded={library}
-                  >
-                    수신 보고서·증빙·원본 {library ? '접기' : '보기'}
-                  </button>
-                </div>
+                <WorkflowOverview
+                  onStart={() => {
+                    if (d.active_run)
+                      choose({
+                        kind: 'run',
+                        id: d.active_run.id,
+                        modes: d.defaults.input_modes,
+                      });
+                    else startWorkflow.current();
+                  }}
+                  onContinue={() => {
+                    if (d.active_run)
+                      choose({
+                        kind: 'run',
+                        id: d.active_run.id,
+                        modes: d.defaults.input_modes,
+                      });
+                    else startWorkflow.current();
+                  }}
+                  onReview={() => {
+                    window.location.href = '/review';
+                  }}
+                  onFollowUp={() => setLibrary(true)}
+                />
                 {schedule && (
                   <Schedules
                     defaults={d.defaults}
@@ -522,7 +529,7 @@ function Main() {
                 )}
               </div>
             )}
-            {selection.kind !== 'review' && history && (
+            {view === 'history' && selection.kind === 'none' && (
               <div id="workdesk-history">
                 <History
                   onRun={(id) => choose({ kind: 'run', id, modes: d.defaults.input_modes })}
@@ -530,15 +537,16 @@ function Main() {
                 />
               </div>
             )}
-            {selection.kind !== 'review' && library && (
-              <div className="grid library-grid" id="workdesk-library">
-                <ReceivedReports />
-                <EvidenceTasks />
-                <div className="full">
-                  <Documents onReport={(id) => choose({ kind: 'report', id })} />
+            {selection.kind !== 'review' &&
+              (view === 'library' || (view === 'desk' && library)) && (
+                <div className="grid library-grid" id="workdesk-library">
+                  <ReceivedReports />
+                  <EvidenceTasks />
+                  <div className="full">
+                    <Documents onReport={(id) => choose({ kind: 'report', id })} />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
           </>
         )}
       </QueryState>
@@ -546,12 +554,6 @@ function Main() {
         <Guide mode="tour" initial={guideStep} onClose={() => setGuideActive(false)} />
       )}
       <Result error={action.error} notice={action.notice} />
-      <footer className="workspace-footer">
-        <a href="/privacy">개인정보처리방침</a>
-        <a href="/terms">서비스 이용약관</a>
-        <a href="/support">고객 문의</a>
-        <span>해줘 · 업무 보고 자동화</span>
-      </footer>
     </main>
   );
 }

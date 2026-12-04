@@ -12,6 +12,23 @@ import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
 import { Sync } from './Sync';
 
+function NavigationIcon({ name }: { name: string }) {
+  return (
+    <svg
+      className="app-nav-icon"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <use href={`/desk-assets/icons.svg#${name}`} />
+    </svg>
+  );
+}
+
 const Session = createContext<User | null>(null);
 export const useSession = () => useContext(Session);
 export function useDevice() {
@@ -288,19 +305,34 @@ export function SessionGate({
             <ThemeLogo />
             해줘
           </a>
+          <p className="header-breadcrumb">
+            <span>워크스페이스</span>
+            <span aria-hidden="true">›</span>
+            <strong>
+              {pathname.startsWith('/admin')
+                ? '팀 관리자'
+                : pathname.startsWith('/mypage')
+                  ? '마이페이지'
+                  : pathname.startsWith('/review')
+                    ? '검토 대기함'
+                    : activeView === 'calendar'
+                      ? '내 일정 달력'
+                      : activeView === 'checklist'
+                        ? '내 체크리스트'
+                        : activeView === 'history'
+                          ? '업무 이력'
+                          : activeView === 'library'
+                            ? '받은 보고서·증빙'
+                            : '업무 데스크'}
+            </strong>
+          </p>
           <div className="header-actions">
             <ThemePicker userId={user.id} />
             <a className="header-guide-link" href="/?guide=1">
-              사용 가이드
+              가이드
             </a>
           </div>
           <div className="account-menu">
-            <span className="account-name">
-              <span className="account-avatar" aria-hidden="true">
-                {user.display_name.slice(0, 1) || '해'}
-              </span>
-              <span>{user.display_name} 님</span>
-            </span>
             <button
               type="button"
               className="mobile-navigation-toggle"
@@ -309,22 +341,6 @@ export function SessionGate({
               onClick={() => setMobileNavigationOpen((open) => !open)}
             >
               {mobileNavigationOpen ? '메뉴 닫기' : '메뉴'}
-            </button>
-            <button
-              type="submit"
-              className="quiet"
-              disabled={action.busy}
-              onClick={() =>
-                void action.run(async () => {
-                  await call('logout', { body: {} });
-                  resetApi();
-                  await qc.cancelQueries();
-                  qc.clear();
-                  window.location.assign('/');
-                })
-              }
-            >
-              로그아웃
             </button>
           </div>
         </div>
@@ -345,53 +361,55 @@ export function SessionGate({
                 aria-current={pathname === '/' && !activeView ? 'page' : undefined}
                 onClick={() => selectView('')}
               >
-                <span aria-hidden="true">⌂</span> 업무 공간
+                <NavigationIcon name="PanelsTopLeft" /> 업무 데스크
               </a>
               <a
                 href="/?view=checklist"
                 aria-current={pathname === '/' && activeView === 'checklist' ? 'page' : undefined}
                 onClick={() => selectView('checklist')}
               >
-                <span aria-hidden="true">☷</span> 내 체크리스트
+                <NavigationIcon name="ListChecks" /> 내 체크리스트
               </a>
               <a
                 href="/review"
                 aria-current={pathname.startsWith('/review') ? 'page' : undefined}
                 onClick={() => setMobileNavigationOpen(false)}
               >
-                <span aria-hidden="true">✓</span> 검토 대기함
-              </a>
-              <a
-                href="/?view=library"
-                aria-current={pathname === '/' && activeView === 'library' ? 'page' : undefined}
-                onClick={() => selectView('library')}
-              >
-                <span aria-hidden="true">▣</span> 받은 보고서·증빙
+                <NavigationIcon name="ClipboardCheck" /> 검토 대기함
               </a>
               <a
                 href="/?view=history"
                 aria-current={pathname === '/' && activeView === 'history' ? 'page' : undefined}
                 onClick={() => selectView('history')}
               >
-                <span aria-hidden="true">↺</span> 업무 이력
+                <NavigationIcon name="History" /> 업무 이력
+              </a>
+            </section>
+            <section className="app-nav-group" aria-labelledby="nav-data-title">
+              <h2 id="nav-data-title">자료</h2>
+              <a
+                href="/?view=library"
+                aria-current={pathname === '/' && activeView === 'library' ? 'page' : undefined}
+                onClick={() => selectView('library')}
+              >
+                <NavigationIcon name="MailOpen" /> 받은 보고서·증빙
+              </a>
+              <a href="/mypage?section=sources" onClick={() => setMobileNavigationOpen(false)}>
+                <NavigationIcon name="FolderInput" /> 자료 입력
               </a>
             </section>
             <section className="app-nav-group" aria-labelledby="nav-settings-title">
-              <h2 id="nav-settings-title">자료와 설정</h2>
-              <a href="/mypage?section=sources" onClick={() => setMobileNavigationOpen(false)}>
-                <span aria-hidden="true">▤</span> 자료 입력
-              </a>
+              <h2 id="nav-settings-title">설정</h2>
               <a href="/mypage?section=report" onClick={() => setMobileNavigationOpen(false)}>
-                <span aria-hidden="true">◷</span> 정기 보고 설정
+                <NavigationIcon name="CalendarClock" /> 정기 보고 설정
+              </a>
+              <a
+                href="/mypage?section=report&focus=templates"
+                onClick={() => setMobileNavigationOpen(false)}
+              >
+                <NavigationIcon name="NotebookPen" /> 보고서 양식
               </a>
             </section>
-            <a
-              href="/mypage"
-              aria-current={pathname.startsWith('/mypage') ? 'page' : undefined}
-              onClick={() => setMobileNavigationOpen(false)}
-            >
-              <span aria-hidden="true">⚙</span> 마이페이지
-            </a>
             {user.is_org_admin && (
               <section className="app-nav-group" aria-labelledby="nav-admin-title">
                 <h2 id="nav-admin-title">관리</h2>
@@ -400,11 +418,38 @@ export function SessionGate({
                   aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
                   onClick={() => setMobileNavigationOpen(false)}
                 >
-                  <span aria-hidden="true">▤</span> 팀 관리자
+                  <NavigationIcon name="UserRound" /> 팀 관리자
                 </a>
               </section>
             )}
           </nav>
+          <div className="sidebar-account">
+            <a href="/mypage" onClick={() => setMobileNavigationOpen(false)}>
+              <span className="account-avatar" aria-hidden="true">
+                {user.display_name.slice(0, 1) || '해'}
+              </span>
+              <span>
+                <strong>{user.display_name} 님</strong>
+                <small>마이페이지</small>
+              </span>
+            </a>
+            <button
+              type="button"
+              className="quiet"
+              disabled={action.busy}
+              onClick={() =>
+                void action.run(async () => {
+                  await call('logout', { body: {} });
+                  resetApi();
+                  await qc.cancelQueries();
+                  qc.clear();
+                  window.location.assign('/');
+                })
+              }
+            >
+              로그아웃
+            </button>
+          </div>
         </aside>
         <div className="authenticated-content">{children}</div>
       </div>

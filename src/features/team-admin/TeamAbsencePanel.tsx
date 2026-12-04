@@ -6,6 +6,8 @@ import { usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import type { TeamMembersQuery } from './useTeamMembers';
+import { useTeamMembers } from './useTeamMembers';
 import './team-absence.css';
 
 function formatDateTime(value: string, timezone: string) {
@@ -99,12 +101,15 @@ function MemberChoice({
   );
 }
 
-export function TeamAbsencePanel({ orgId }: { orgId: string }) {
-  const members = usePagedApi(
-    'adminListTeamMembers',
-    { path: { org_id: orgId }, query: { limit: 50 } },
-    Boolean(orgId),
-  );
+export function TeamAbsencePanel({
+  orgId,
+  members: providedMembers,
+}: {
+  orgId: string;
+  members?: TeamMembersQuery;
+}) {
+  const queriedMembers = useTeamMembers(orgId, !providedMembers);
+  const members = providedMembers || queriedMembers;
   const [selectedUserId, setSelectedUserId] = useState('');
   const memberList = members.data?.items || [];
   const selectedMember = memberList.find((member) => member.user_id === selectedUserId);
@@ -122,6 +127,24 @@ export function TeamAbsencePanel({ orgId }: { orgId: string }) {
     if (activeMemberId && activeMemberId !== selectedUserId) setSelectedUserId(activeMemberId);
   }, [activeMemberId, selectedUserId]);
 
+  const memberContent = memberList.length ? (
+    <>
+      <ul>
+        {memberList.map((member) => (
+          <MemberChoice
+            key={member.user_id}
+            member={member}
+            selected={member.user_id === activeMemberId}
+            onSelect={setSelectedUserId}
+          />
+        ))}
+      </ul>
+      <PageMore query={members} />
+    </>
+  ) : (
+    <Empty text="현재 관리할 활성 구성원이 없습니다." />
+  );
+
   return (
     <Panel
       title="팀 구성원·부재 관리"
@@ -130,25 +153,13 @@ export function TeamAbsencePanel({ orgId }: { orgId: string }) {
       <div className="team-absence-workspace">
         <section className="team-absence-member-list" aria-label="활성 팀 구성원">
           <h3>활성 구성원</h3>
-          <QueryState query={members}>
-            {memberList.length ? (
-              <>
-                <ul>
-                  {memberList.map((member) => (
-                    <MemberChoice
-                      key={member.user_id}
-                      member={member}
-                      selected={member.user_id === activeMemberId}
-                      onSelect={setSelectedUserId}
-                    />
-                  ))}
-                </ul>
-                <PageMore query={members} />
-              </>
-            ) : (
-              <Empty text="현재 관리할 활성 구성원이 없습니다." />
-            )}
-          </QueryState>
+          {providedMembers ? (
+            members.data ? (
+              memberContent
+            ) : null
+          ) : (
+            <QueryState query={members}>{memberContent}</QueryState>
+          )}
         </section>
 
         <section

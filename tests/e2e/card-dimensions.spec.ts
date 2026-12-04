@@ -28,6 +28,7 @@ async function startWithDefaultCardLayout(page: Page) {
     }
   });
   await page.reload();
+  await page.getByRole('button', { name: '배치 편집', exact: true }).click();
 }
 
 test('카드 모서리를 드래그하고 키보드로 크기 조절·초기화할 수 있다', async ({ browser }) => {
@@ -193,6 +194,28 @@ test('오른쪽 열 카드의 왼쪽 아래 손잡이는 첫 드래그부터 포
     ).toBeLessThan(8);
     await author.page.mouse.up();
     await expect(card).toHaveClass(/desk-card-custom-width-end/);
+    const committed = await card.boundingBox();
+    const committedHandle = await handle.boundingBox();
+    expect(committed).not.toBeNull();
+    expect(committedHandle).not.toBeNull();
+    expect(
+      Math.abs((committedHandle?.x || 0) + (committedHandle?.width || 0) / 2 - (x - 50)),
+    ).toBeLessThan(8);
+
+    await author.page.reload();
+    await author.page.getByRole('button', { name: '배치 편집', exact: true }).click();
+    const persistedCard = author.page.locator(`[data-card="${cardId}"]`);
+    const persistedHandle = author.page.locator(`[data-resize-handle="${cardId}"]`);
+    await expect(persistedCard).toHaveClass(/desk-card-custom-width-end/);
+    await expect(persistedHandle).toHaveClass(/desk-card-resize-handle-left/);
+    const afterReload = await persistedCard.boundingBox();
+    const afterReloadHandle = await persistedHandle.boundingBox();
+    expect(afterReload).not.toBeNull();
+    expect(afterReloadHandle).not.toBeNull();
+    expect(Math.abs((afterReload?.width || 0) - (committed?.width || 0))).toBeLessThan(1);
+    expect(
+      Math.abs((afterReloadHandle?.x || 0) + (afterReloadHandle?.width || 0) / 2 - (x - 50)),
+    ).toBeLessThan(8);
   } finally {
     await author.context.close();
   }

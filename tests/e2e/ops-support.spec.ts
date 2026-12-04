@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('회원이 접수한 문의에 운영자가 답변하고 회원이 발송 상태를 확인한다', async ({ browser }) => {
+test('격리 모드에서 문의 답변의 이메일 발송 실패를 회원에게 표시한다', async ({ browser }) => {
   const storageState = process.env.E2E_OPS_STATE;
   const author = process.env.E2E_AUTHOR_STATE;
   const memberOrigin = process.env.E2E_MEMBER_ORIGIN;
@@ -34,7 +34,7 @@ test('회원이 접수한 문의에 운영자가 답변하고 회원이 발송 �
     await expect(async () => {
       await page.reload();
       await page.getByRole('button', { name: new RegExp(question) }).click();
-      await expect(page.getByText('메일 서비스 접수', { exact: true })).toBeVisible({
+      await expect(page.getByText('이메일 발송 실패', { exact: true })).toBeVisible({
         timeout: 1000,
       });
     }).toPass({ timeout: 30000, intervals: [1000, 2000, 3000] });
