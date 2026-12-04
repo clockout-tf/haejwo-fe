@@ -1,4 +1,4 @@
-import type { OperationId } from './generated/types';
+import type { OperationId } from '@/shared/api/generated/types';
 
 // 생성 계약(generated/contract.ts)이 따르는 타입. 계약에 쓰인 JSON Schema 키워드를 모두 선언해
 // 생성 데이터가 이 타입과 다르면 typecheck가 실패한다. 검사기(schema.ts)가 모든 키워드를 구현하지는 않는다.
@@ -57,7 +57,7 @@ export interface OperationMeta {
   uiErrorAction: string;
 }
 
-export interface Contract {
-  operations: Record<OperationId, OperationMeta>;
+export interface Contract<Ids extends string = OperationId> {
+  operations: Record<Ids, OperationMeta>;
   schemas: Record<string, Schema>;
 }

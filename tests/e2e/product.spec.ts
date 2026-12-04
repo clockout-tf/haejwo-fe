@@ -20,16 +20,32 @@ test.describe('실제 통합 환경 · 작성자', () => {
   test('test_메인_네_영역_및_독립_검토', async ({ page }) => {
     await page.goto('/');
     for (const name of ['새 업무', '내 체크리스트', '검토 대기 업무', '현재 기본값'])
-      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-    await page.getByRole('button', { name: '정기 보고 설정' }).click();
+      await expect(page.getByRole('region', { name, exact: true })).toBeVisible();
+    await page
+      .getByRole('navigation', { name: '업무 메뉴' })
+      .getByRole('link', { name: '정기 보고 설정' })
+      .click();
     await expect(page.getByRole('heading', { name: '정기 보고', exact: true })).toBeVisible();
   });
   test('test_가이드_건너뛰기_및_재실행', async ({ page }) => {
-    await page.goto('/guide');
-    await page.getByRole('button', { name: '다음', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '자료 입력' })).toBeVisible();
-    await page.getByRole('button', { name: '건너뛰기' }).click();
-    await expect(page.getByRole('heading', { name: '새 업무' })).toBeVisible();
+    await page.goto('/');
+    const launch = page.getByRole('link', { name: '가이드' });
+    await expect(page.getByRole('button', { name: '건너뛰기' })).toHaveCount(0);
+    await launch.click();
+    const guide = page.getByRole('dialog');
+    await expect(guide).toBeVisible();
+    const previous = guide.getByRole('button', { name: '이전' });
+    while (await previous.isEnabled()) {
+      const title = await guide.getByRole('heading').innerText();
+      await previous.click();
+      await expect(guide.getByRole('heading')).not.toHaveText(title);
+    }
+    await guide.getByRole('button', { name: '다음 영역 보기' }).click();
+    const flow = page.getByRole('dialog', { name: '업무 흐름' });
+    await flow.getByRole('button', { name: '건너뛰기' }).click();
+    await expect(flow).toHaveCount(0);
+    await launch.click();
+    await expect(flow).toBeVisible();
   });
   test('test_직접_자료_실제_입력_선택_종료', async ({ page }) => {
     test.skip(
@@ -37,8 +53,7 @@ test.describe('실제 통합 환경 · 작성자', () => {
       '격리 실행 및 빈 활성 슬롯 확인 후 명시 허용',
     );
     await page.goto('/');
-    await page.getByRole('radio').first().check();
-    await page.getByRole('button', { name: '업무 시작', exact: true }).click();
+    await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
     const direct = page.getByLabel('직접 파일 입력');
     if (!(await direct.isChecked())) await direct.check();
     for (const label of ['녹음', '자동 수집']) {
@@ -67,7 +82,10 @@ test.describe('실제 통합 환경 · 수신자', () => {
   test.beforeEach(() => test.skip(!recipient, '수신자 세션 필요'));
   test('test_수신_보고서와_증빙_독립', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: '수신 보고서·증빙·원본 보기' }).click();
+    await page
+      .getByRole('navigation', { name: '업무 메뉴' })
+      .getByRole('link', { name: '받은 보고서·증빙' })
+      .click();
     await expect(page.getByRole('heading', { name: '수신 보고서' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '후속 업무 증빙' })).toBeVisible();
   });
@@ -77,7 +95,7 @@ test.describe('실제 통합 환경 · 관리자', () => {
   test.beforeEach(() => test.skip(!admin, '관리자 세션 필요'));
   test('test_확인_현황_및_단어집', async ({ page }) => {
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: '관리자 확인 현황' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '알림 확인과 사실 정정' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '팀 단어집' })).toBeVisible();
   });
 });

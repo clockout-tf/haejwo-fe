@@ -7,12 +7,14 @@ import type {
   Dashboard,
   ReportDefaults,
   Run,
+  Schedule,
   StartInput,
   Workflow,
 } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import { scheduleTemplateChange } from './scheduleTemplate';
 
 const modes: { id: StartInput['input_modes'][number]; label: string; hint: string }[] = [
   { id: 'recording', label: '녹음', hint: '개인·회의 음성' },
@@ -23,10 +25,12 @@ export function NewWorkflow({
   dashboard,
   onStart,
   onSchedule,
+  onRegisterStart,
 }: {
   dashboard: Dashboard;
   onStart: (id: string, modes: StartInput['input_modes']) => void;
   onSchedule: () => void;
+  onRegisterStart?: (open: () => void) => void;
 }) {
   const action = useAction();
   const sources = useApi('listSources', { query: { limit: 100 } });
@@ -44,6 +48,9 @@ export function NewWorkflow({
   const [selecting, setSelecting] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const launchButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    onRegisterStart?.(() => setSelecting(true));
+  }, [onRegisterStart]);
   const automatic = chosen.includes('automatic');
   const active = dashboard.active_run;
   const templates = dashboard.templates;
@@ -59,6 +66,15 @@ export function NewWorkflow({
     dialog.current?.close();
     setSelecting(false);
     launchButton.current?.focus();
+  }
+  function openInputSelection(mode: 'recording' | 'materials', button: HTMLButtonElement) {
+    launchButton.current = button;
+    setChosen((current) => {
+      if (mode === 'recording') return ['recording'];
+      const materials = current.filter((item) => item !== 'recording');
+      return materials.length ? materials : ['direct'];
+    });
+    setSelecting(true);
   }
   async function startWorkflow() {
     if (!selected) return;
@@ -81,9 +97,13 @@ export function NewWorkflow({
     <Panel
       title="새 업무"
       action={
-        <button type="submit" className="text-button" onClick={onSchedule}>
-          정기 보고 설정 <span aria-hidden="true">→</span>
-        </button>
+        <img
+          className="desk-work-mascot"
+          src="/desk-assets/mascots/kickoff.webp"
+          alt=""
+          width="74"
+          height="74"
+        />
       }
     >
       {active ? (
@@ -106,42 +126,46 @@ export function NewWorkflow({
         </div>
       ) : (
         <>
-          <fieldset className="template-fieldset">
-            <legend>
-              보고서 양식 <small>1개 선택</small>
-            </legend>
-            <div className="template-grid">
-              {templates.map((t) => (
-                <label className="template-option" key={t.id}>
-                  <input
-                    type="radio"
-                    name="report-template"
-                    value={t.id}
-                    checked={template === t.id}
-                    onChange={() => setTemplate(t.id)}
-                  />
-                  <span>
-                    <strong>{t.title}</strong>
-                    <small>
-                      {dashboard.defaults.template_id === t.id
-                        ? '내 기본 양식'
-                        : `양식 v${t.version}`}
-                    </small>
-                  </span>
-                </label>
+          <label className="desk-template-select">
+            <span>보고 양식</span>
+            <select
+              name="report-template"
+              value={template}
+              disabled={!templates.length}
+              onChange={(event) => setTemplate(event.target.value)}
+            >
+              {!templates.length && <option value="">사용 가능한 양식 없음</option>}
+              {templates.map((item) => (
+                <option value={item.id} key={item.id}>
+                  {item.title} · v{item.version}
+                </option>
               ))}
-            </div>
-            {!templates.length && <Empty text="사용 가능한 보고서 양식이 없습니다." />}
-          </fieldset>
-          <button
-            type="submit"
-            ref={launchButton}
-            className="primary-wide"
-            disabled={!selected}
-            onClick={() => setSelecting(true)}
-          >
-            업무 시작 <span aria-hidden="true">→</span>
-          </button>
+            </select>
+          </label>
+          <div className="desk-start-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={!selected}
+              onClick={(event) => openInputSelection('recording', event.currentTarget)}
+            >
+              녹음으로 시작
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={!selected}
+              onClick={(event) => openInputSelection('materials', event.currentTarget)}
+            >
+              자료로 시작
+            </button>
+          </div>
+          <div className="desk-start-links">
+            <a href="/mypage?section=report&focus=templates">양식 둘러보기</a>
+            <button type="button" className="text-button" onClick={onSchedule}>
+              정기 보고 설정
+            </button>
+          </div>
           <p className="muted slot-caption">
             승인 전 활성 업무 0/1 · 다음 단계에서 입력 방식을 선택합니다.
           </p>
@@ -316,6 +340,49 @@ export function NewWorkflow({
       )}
       {!selecting && <Result error={action.error} notice={action.notice} />}
     </Panel>
+  );
+}
+export function WorkflowOverview({
+  onStart,
+  onContinue,
+  onReview,
+  onFollowUp,
+}: {
+  onStart: () => void;
+  onContinue: () => void;
+  onReview: () => void;
+  onFollowUp: () => void;
+}) {
+  const stages = [
+    { title: '자료 준비', detail: '녹음·Drive·PC 폴더·직접 파일', action: onStart },
+    { title: '초안 작성', detail: '자료를 모아 보고서를 작성', action: onContinue },
+    { title: '독립 검토', detail: '검토자가 버전과 공개 범위를 확인', action: onReview },
+    { title: '전달·확인', detail: '전달 기록과 후속 증빙을 관리', action: onFollowUp },
+  ];
+  return (
+    <section className="flow-overview" aria-labelledby="flow-overview-title">
+      <div className="flow-overview-heading">
+        <div>
+          <h2 id="flow-overview-title">보고 업무 흐름</h2>
+        </div>
+      </div>
+      <ol className="flow-stages">
+        {stages.map((stage, index) => (
+          <li key={stage.title}>
+            <button type="button" className="flow-stage" onClick={stage.action}>
+              <span className="flow-stage-number">{index + 1}</span>
+              <span className="flow-stage-copy">
+                <strong>{stage.title}</strong>
+                <small>{stage.detail}</small>
+              </span>
+              <span className="flow-stage-arrow" aria-hidden="true">
+                →
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 export function RunPanel({
@@ -576,7 +643,7 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
                   initial={{ expected_schedule_version: s.schedule_version, config: s.config }}
                   label="일정 변경"
                 />
-                <OccurrenceList id={s.id} />
+                <OccurrenceList schedule={s} />
               </>
             )}
           </div>
@@ -587,14 +654,23 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
     </Panel>
   );
 }
-function OccurrenceList({ id }: { id: string }) {
-  const q = useApi('listOccurrences', { path: { schedule_id: id } });
+function OccurrenceList({ schedule }: { schedule: Schedule }) {
+  const q = useApi('listOccurrences', { path: { schedule_id: schedule.id } });
   const action = useAction();
+  const [choosingTemplate, setChoosingTemplate] = useState(false);
   return (
     <QueryState query={q}>
       {q.data?.items.map((o) => (
         <div key={o.id} className="item">
           {o.scheduled_at} <Status value={o.status} />
+          {o.template_action_required && (
+            <div role="alert">
+              <p>기존 양식을 사용할 수 없어 이 회차의 양식을 다시 선택해야 합니다.</p>
+              <button type="button" className="secondary" onClick={() => setChoosingTemplate(true)}>
+                양식 다시 선택
+              </button>
+            </div>
+          )}
           {['scheduled', 'queued', 'pending', 'waiting_slot'].includes(o.status) && (
             <button
               type="submit"
@@ -611,7 +687,95 @@ function OccurrenceList({ id }: { id: string }) {
           )}
         </div>
       ))}
+      {choosingTemplate && (
+        <ScheduleTemplateSelection schedule={schedule} onClose={() => setChoosingTemplate(false)} />
+      )}
       <Result error={action.error} notice={action.notice} />
     </QueryState>
+  );
+}
+
+function ScheduleTemplateSelection({
+  schedule,
+  onClose,
+}: {
+  schedule: Schedule;
+  onClose: () => void;
+}) {
+  const dashboard = useApi('getDashboard');
+  const action = useAction();
+  const [templateId, setTemplateId] = useState('');
+  const [scope, setScope] = useState<'future' | 'pending' | ''>('');
+
+  async function save() {
+    if (!templateId || !scope) return;
+    const result = await action.run(
+      () =>
+        call('updateSchedule', {
+          path: { schedule_id: schedule.id },
+          body: scheduleTemplateChange(schedule, templateId, scope === 'pending'),
+        }),
+      scope === 'pending'
+        ? '양식을 변경하고 미실행 회차에 적용했습니다.'
+        : '앞으로 생성할 회차의 양식을 변경했습니다.',
+    );
+    if (result) onClose();
+  }
+
+  return (
+    <section className="item" aria-label="예약 양식 다시 선택">
+      <h3>예약 양식 다시 선택</h3>
+      <p>선택한 양식은 이 정기 일정의 앞으로 생성될 회차에도 사용됩니다.</p>
+      <QueryState query={dashboard}>
+        <label>
+          사용할 양식
+          <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+            <option value="">양식을 선택하세요</option>
+            {dashboard.data?.templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.title} · v{template.version}
+              </option>
+            ))}
+          </select>
+        </label>
+        {dashboard.data?.templates.length === 0 && <p>사용 가능한 양식이 없습니다.</p>}
+      </QueryState>
+      <fieldset>
+        <legend>미실행 회차 적용 범위</legend>
+        <label>
+          <input
+            type="radio"
+            name={`scope-${schedule.id}`}
+            checked={scope === 'pending'}
+            onChange={() => setScope('pending')}
+          />{' '}
+          예정·대기 중인 모든 회차에도 적용
+        </label>
+        <label>
+          <input
+            type="radio"
+            name={`scope-${schedule.id}`}
+            checked={scope === 'future'}
+            onChange={() => setScope('future')}
+          />{' '}
+          앞으로 생성할 회차에만 적용
+        </label>
+      </fieldset>
+      {scope === 'future' && (
+        <p>기존 회차는 양식을 다시 선택할 때까지 실행되지 않을 수 있습니다.</p>
+      )}
+      <button
+        type="button"
+        className="primary"
+        disabled={!templateId || !scope || action.busy}
+        onClick={() => void save()}
+      >
+        양식 변경
+      </button>
+      <button type="button" className="secondary" disabled={action.busy} onClick={onClose}>
+        닫기
+      </button>
+      <Result error={action.error} notice={action.notice} />
+    </section>
   );
 }

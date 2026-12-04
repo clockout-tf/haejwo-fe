@@ -1,8 +1,10 @@
-"""haejwo-docs openapi.yaml로 src/shared/api/generated/{contract.ts,types.ts}를 생성한다.
+"""haejwo-docs openapi.yaml에서 회원용·운영자용 API 계약을 생성한다.
 
 사용법 (Python 3.14, PyYAML 6.0.3 — 기술 스택 B36과 같은 버전):
-  python3 scripts/generate_api_contract.py <openapi.yaml>          # 생성 파일을 다시 쓴다
-  python3 scripts/generate_api_contract.py <openapi.yaml> --check  # 생성 결과와 저장소 파일이 다르면 1로 종료
+  python3 scripts/generate_api_contract.py <openapi.yaml>          # 회원용 계약 생성
+  python3 scripts/generate_api_contract.py <openapi.yaml> --operator # 운영자용 전체 계약 생성
+  python3 scripts/generate_api_contract.py <openapi.yaml> --check  # 회원용 계약 검사
+  python3 scripts/generate_api_contract.py <openapi.yaml> --operator --check # 운영자 계약 검사
 """
 
 import json
@@ -13,6 +15,8 @@ import yaml
 
 METHODS = ('get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace')
 OUT_DIR = Path(__file__).resolve().parent.parent / 'src' / 'shared' / 'api' / 'generated'
+OPERATOR_OUT_DIR = Path(__file__).resolve().parent.parent / 'src' / 'shared' / 'api' / 'operator-generated'
+OPS_PREFIX = '/ops/'
 
 
 def load(path):
@@ -40,9 +44,39 @@ def op_params(doc, op, item):
     return [resolve(doc, p) for p in (item.get('parameters') or []) + (op.get('parameters') or [])]
 
 
-def build_contract(doc):
+def is_operator_path(path):
+    return path == '/ops' or path.startswith(OPS_PREFIX)
+
+
+def referenced_schemas(value):
+    if isinstance(value, dict):
+        ref = value.get('$ref')
+        if isinstance(ref, str) and ref.startswith('#/components/schemas/'):
+            yield ref.rsplit('/', 1)[-1]
+        for child in value.values():
+            yield from referenced_schemas(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from referenced_schemas(child)
+
+
+def schema_closure(schemas, roots):
+    retained = set()
+    pending = list(roots) + ['Error']
+    while pending:
+        name = pending.pop()
+        if name in retained or name not in schemas:
+            continue
+        retained.add(name)
+        pending.extend(referenced_schemas(schemas[name]))
+    return {name: schema for name, schema in schemas.items() if name in retained}
+
+
+def build_contract(doc, include_operator=False):
     operations = {}
     for method, path, op, item in iter_ops(doc):
+        if is_operator_path(path) and not include_operator:
+            continue
         params = op_params(doc, op, item)
         request = resolve(doc, op.get('requestBody')) if op.get('requestBody') else None
         body, content_type = {}, ''
@@ -71,12 +105,20 @@ def build_contract(doc):
             'body': body,
             'contentType': content_type,
             'responseType': response_type,
-            'csrf': 'X-CSRF-Token' in names,
+            'csrf': 'X-CSRF-Token' in names or (
+                method in ('post', 'put', 'patch', 'delete') and bool(op.get('security', doc.get('security')))
+            ),
             'idempotency': 'Idempotency-Key' in names,
             'responseSchema': response_schema,
             'uiErrorAction': op.get('x-ui-error-action', ''),
         }
-    return {'operations': operations, 'schemas': doc['components']['schemas']}
+    schemas = doc['components']['schemas']
+    if not include_operator:
+        roots = []
+        for operation in operations.values():
+            roots.extend(referenced_schemas(operation))
+        schemas = schema_closure(schemas, roots)
+    return {'operations': operations, 'schemas': schemas}
 
 
 def ts(schema):
@@ -133,12 +175,14 @@ def params_ts(params):
     return '{ ' + '; '.join(fields) + ' }'
 
 
-def build_types(doc, contract, header):
+def build_types(doc, contract, header, include_operator=False):
     lines = [header]
-    for name, schema in doc['components']['schemas'].items():
+    for name, schema in contract['schemas'].items():
         lines.append(f'export type {name} = {ts(schema)};')
     lines.append('export interface Operations {')
-    for _method, _path, op, item in iter_ops(doc):
+    for _method, path, op, item in iter_ops(doc):
+        if is_operator_path(path) and not include_operator:
+            continue
         meta = contract['operations'][op['operationId']]
         params = op_params(doc, op, item)
         path_type = params_ts([p for p in params if p['in'] == 'path'])
@@ -163,37 +207,47 @@ def build_contract_ts(contract, header):
     data = json.dumps(contract, ensure_ascii=False, indent=2)
     return (
         f'{header}\n'
-        "import type { Contract } from '../contract-types';\n\n"
-        f'export const contract: Contract = {data};\n'
+        "import type { Contract } from '../contract-types';\n"
+        "import type { OperationId } from './types';\n\n"
+        f'export const contract: Contract<OperationId> = {data};\n'
     )
 
 
-def generate(source):
+def generate(source, include_operator=False):
     doc = load(source)
     header = f'// Generated from haejwo-docs openapi.yaml v{doc["info"]["version"]}. Do not edit.'
-    contract = build_contract(doc)
+    contract = build_contract(doc, include_operator)
     return {
         'contract.ts': build_contract_ts(contract, header),
-        'types.ts': build_types(doc, contract, header),
+        'types.ts': build_types(doc, contract, header, include_operator),
     }
 
 
 def main(argv):
-    if len(argv) not in (1, 2) or (len(argv) == 2 and argv[1] != '--check'):
-        print('사용법: generate_api_contract.py <openapi.yaml> [--check]', file=sys.stderr)
+    if not argv or len(argv) > 3 or argv[0].startswith('--'):
+        print('사용법: generate_api_contract.py <openapi.yaml> [--operator] [--check]', file=sys.stderr)
         return 2
-    outputs = generate(argv[0])
-    if len(argv) == 2:
+    flags = argv[1:]
+    if any(flag not in ('--operator', '--check') for flag in flags) or len(set(flags)) != len(flags):
+        print('사용법: generate_api_contract.py <openapi.yaml> [--operator] [--check]', file=sys.stderr)
+        return 2
+    include_operator = '--operator' in flags
+    checking = '--check' in flags
+    out_dir = OPERATOR_OUT_DIR if include_operator else OUT_DIR
+    outputs = generate(argv[0], include_operator)
+    if checking:
         stale = [
             name
             for name, text in outputs.items()
-            if not (OUT_DIR / name).exists() or (OUT_DIR / name).read_text(encoding='utf-8') != text
+            if not (out_dir / name).exists() or (out_dir / name).read_text(encoding='utf-8') != text
         ]
+        label = 'operator-generated' if include_operator else 'generated'
         for name in stale:
-            print(f'생성 결과와 다름: src/shared/api/generated/{name}', file=sys.stderr)
+            print(f'생성 결과와 다름: src/shared/api/{label}/{name}', file=sys.stderr)
         return 1 if stale else 0
+    out_dir.mkdir(parents=True, exist_ok=True)
     for name, text in outputs.items():
-        (OUT_DIR / name).write_text(text, encoding='utf-8')
+        (out_dir / name).write_text(text, encoding='utf-8')
     return 0
 
 

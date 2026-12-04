@@ -12,15 +12,17 @@ export HAEJWO_NETWORK="$run"
 export HAEJWO_BACKEND_PROJECT="$run-api"
 export HAEJWO_FRONTEND_PROJECT="$run-web"
 export FRONTEND_PORT="${E2E_FRONTEND_PORT:-3100}"
+export OPERATOR_FRONTEND_PORT="${E2E_OPERATOR_FRONTEND_PORT:-3150}"
+export E2E_OPERATOR_BASE_URL="http://localhost:$OPERATOR_FRONTEND_PORT"
 export BACKEND_PORT="${E2E_BACKEND_PORT:-8100}"
 export E2E_BASE_URL="http://localhost:$FRONTEND_PORT"
 export E2E_ALLOW_MUTATIONS=1
 export E2E_FIXTURE_DIR="$PWD/.e2e"
 # Port collisions must fail before creating fixture data.
-node --input-type=module - "$FRONTEND_PORT" "$BACKEND_PORT" <<'JS'
+node --input-type=module - "$FRONTEND_PORT" "$BACKEND_PORT" "$OPERATOR_FRONTEND_PORT" <<'JS'
 import net from 'node:net';
 const ports=process.argv.slice(2).map(Number);
-if (ports.length!==2||ports[0]===ports[1]||ports.some(p=>!Number.isInteger(p)||p<1024||p>65535)) process.exit(2);
+if (ports.length!==3||new Set(ports).size!==ports.length||ports.some(p=>!Number.isInteger(p)||p<1024||p>65535)) process.exit(2);
 for (const port of ports) await new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(port,'127.0.0.1',()=>s.close(resolve));});
 JS
 # Random run names are necessary but not sufficient: refuse any existing resource.
@@ -36,3 +38,4 @@ node scripts/verify-dependencies.mjs --locked
 npm ci --include=dev --no-audit --no-fund
 # Browser installation is an explicit prerequisite, not silently mocked.
 node scripts/prepare-e2e.mjs --run
+node scripts/run_ops_e2e.mjs

@@ -93,6 +93,108 @@ async function until(fn, label, milliseconds = 120000) {
   throw new Error(`fixture wait timeout: ${label}`);
 }
 
+async function prepareAssignedReview(
+  author,
+  { templateId, reviewerId, outputSourceIds, followups },
+) {
+  const started = await author(
+    'POST',
+    '/workflows',
+    { template_id: templateId, source_ids: [], input_modes: ['direct'] },
+    201,
+  );
+  const run = started.run.id;
+  const bytes = Buffer.from('격리 인수 시험: 주간 업무 보고서');
+  const item = await author(
+    'POST',
+    `/runs/${run}/inputs`,
+    { source_kind: 'direct', client_filename: 'fixture.txt' },
+    201,
+  );
+  const upload = await author(
+    'POST',
+    '/uploads',
+    {
+      purpose: 'input',
+      size_bytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      filename: 'fixture.txt',
+      media_type: 'text/plain',
+      run_id: run,
+      input_id: item.id,
+    },
+    201,
+  );
+  await author('PUT', `/uploads/${upload.id}/content`, bytes);
+  await author('POST', `/inputs/${item.id}/upload`, { upload_id: upload.id }, 202);
+  await author('POST', `/runs/${run}/input-selection/complete`, { input_modes: ['direct'] });
+  const reportId = await until(async () => {
+    const runState = await author('GET', `/runs/${run}`);
+    if (runState.status === 'blocked') {
+      const { items } = await author('GET', `/runs/${run}/jobs`);
+      const failed = items.find((job) => job.status === 'failed');
+      throw new Error(
+        `격리 보고서 생성 중단: ${failed?.kind ?? runState.blocked_stage} (${failed?.error_code ?? 'unknown'})`,
+      );
+    }
+    if (runState.status !== 'editing') return false;
+    const workflow = await author('GET', `/workflows/${started.workflow.id}`);
+    return workflow.latest_report_id;
+  }, 'report generation');
+  let revision = (await author('GET', `/reports/${reportId}`)).current_revision;
+  await author('PUT', `/reports/${reportId}/reviewer`, {
+    reviewer_id: reviewerId,
+    expected_revision_id: revision.id,
+  });
+  let edit = await author(
+    'POST',
+    `/reports/${reportId}/edits`,
+    { expected_revision_id: revision.id, observed_review_id: null, observed_approval_id: null },
+    201,
+  );
+  const draft = edit.draft;
+  draft.body.followups = followups;
+  draft.delivery_config.recipients = [
+    {
+      email: 'recipient@example.test',
+      address_kind: 'to',
+      recipient_role: 'recipient',
+      visible_section_ids: ['summary'],
+      attachment_ref_ids: [],
+      required_recipient: true,
+    },
+  ];
+  draft.delivery_config.output_source_ids = outputSourceIds;
+  edit = await author('PUT', `/edits/${edit.id}/draft`, {
+    expected_revision_id: revision.id,
+    expected_draft_version: edit.draft_version,
+    draft,
+  });
+  revision = await author(
+    'POST',
+    `/edits/${edit.id}/commit`,
+    { expected_revision_id: revision.id, expected_draft_version: edit.draft_version },
+    201,
+  );
+  await author(
+    'POST',
+    `/report-revisions/${revision.id}/outputs`,
+    { expected_revision_id: revision.id },
+    202,
+  );
+  const outputs = await until(async () => {
+    const list = (await author('GET', `/report-revisions/${revision.id}/outputs`)).items;
+    return list.length === 2 && list;
+  }, 'PDF outputs');
+  const review = await author(
+    'POST',
+    `/reports/${reportId}/review-requests`,
+    { expected_revision_id: revision.id, output_ids: outputs.map((x) => x.id) },
+    201,
+  );
+  return { started, revision, review };
+}
+
 export async function prepareFixture(base, runId, directory) {
   base = validateIsolation(base, runId);
   const identity = await fetch(`${base}/test/isolation`, {
@@ -133,92 +235,36 @@ export async function prepareFixture(base, runId, directory) {
     { kind: 'pc', purpose: 'output', device_id: device, locator: randomUUID() },
     201,
   );
-  const started = await author(
-    'POST',
-    '/workflows',
-    { template_id: dashboard.templates[0].id, source_ids: [], input_modes: ['direct'] },
-    201,
-  );
-  const run = started.run.id;
-  const bytes = Buffer.from('격리 인수 시험: 주간 업무 보고서');
-  const item = await author(
-    'POST',
-    `/runs/${run}/inputs`,
-    { source_kind: 'direct', client_filename: 'fixture.txt' },
-    201,
-  );
-  const upload = await author(
-    'POST',
-    '/uploads',
+  const followups = [
     {
-      purpose: 'input',
-      size_bytes: bytes.length,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-      filename: 'fixture.txt',
-      media_type: 'text/plain',
-      run_id: run,
-      input_id: item.id,
-    },
-    201,
-  );
-  await author('PUT', `/uploads/${upload.id}/content`, bytes);
-  await author('POST', `/inputs/${item.id}/upload`, { upload_id: upload.id }, 202);
-  await author('POST', `/runs/${run}/input-selection/complete`, { input_modes: ['direct'] });
-  const reportId = await until(async () => {
-    const w = await author('GET', `/workflows/${started.workflow.id}`);
-    const r = await author('GET', `/runs/${run}`);
-    return r.status === 'editing' && w.latest_report_id;
-  }, 'report generation');
-  let revision = (await author('GET', `/reports/${reportId}`)).current_revision;
-  await author('PUT', `/reports/${reportId}/reviewer`, {
-    reviewer_id: actors.reviewer.id,
-    expected_revision_id: revision.id,
-  });
-  let edit = await author(
-    'POST',
-    `/reports/${reportId}/edits`,
-    { expected_revision_id: revision.id, observed_review_id: null, observed_approval_id: null },
-    201,
-  );
-  const draft = edit.draft;
-  draft.delivery_config.recipients = [
-    {
-      email: 'recipient@example.test',
-      address_kind: 'to',
-      recipient_role: 'recipient',
-      visible_section_ids: ['summary'],
-      attachment_ref_ids: [],
-      required_recipient: true,
+      action_key: 'delivery-result',
+      description: '검토 결과 등록',
+      assignee_id: actors.assignee.id,
+      deadline_at: new Date(Date.now() + 86_400_000).toISOString(),
+      judge_id: null,
+      conditions: {
+        rule_key: 'delivery',
+        description: '결과 설명으로 증빙',
+        required_information: [],
+        allow_links: false,
+        rule_parameters: { require_link: false, require_description: true },
+      },
     },
   ];
-  draft.delivery_config.output_source_ids = [output.id];
-  edit = await author('PUT', `/edits/${edit.id}/draft`, {
-    expected_revision_id: revision.id,
-    expected_draft_version: edit.draft_version,
-    draft,
+  // This separate pending evidence survives the submission test for the same assignee.
+  followups.push({
+    ...followups[0],
+    action_key: 'notify-assignee',
+    description: '공지 확인 기록',
+    conditions: { ...followups[0].conditions, description: '공지 확인 기록 제출' },
   });
-  revision = await author(
-    'POST',
-    `/edits/${edit.id}/commit`,
-    { expected_revision_id: revision.id, expected_draft_version: edit.draft_version },
-    201,
-  );
-  await author(
-    'POST',
-    `/report-revisions/${revision.id}/outputs`,
-    { expected_revision_id: revision.id },
-    202,
-  );
-  const outputs = await until(async () => {
-    const list = (await author('GET', `/report-revisions/${revision.id}/outputs`)).items;
-    return list.length === 2 && list;
-  }, 'PDF outputs');
-  const review = await author(
-    'POST',
-    `/reports/${reportId}/review-requests`,
-    { expected_revision_id: revision.id, output_ids: outputs.map((x) => x.id) },
-    201,
-  );
+  const templateId = dashboard.templates[0].id;
+  const { started, revision, review } = await prepareAssignedReview(author, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups,
+    outputSourceIds: [output.id],
+  });
   const approval = await reviewer(
     'POST',
     `/review-requests/${review.id}/approve`,
@@ -246,6 +292,12 @@ export async function prepareFixture(base, runId, directory) {
   const status = await author('GET', `/approvals/${approval.id}/delivery`);
   if (status.storage[0]?.status !== 'unknown' || (await author('GET', '/dashboard')).active_run)
     throw new Error('PC unknown / 빈 활성 슬롯 확인 실패');
+  const pending = await prepareAssignedReview(actors.judge.request, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups: [],
+    outputSourceIds: [],
+  });
   // Device must be kept active for explicit read-only reconciliation in browser tests.
   // A heartbeat helper is part of the fixture runner, not a provider success claim.
   mkdirSync(directory, { recursive: false, mode: 0o700 });
@@ -253,6 +305,8 @@ export async function prepareFixture(base, runId, directory) {
     E2E_BASE_URL: base,
     E2E_INPUT_SOURCE_ID: source.id,
     E2E_PC_WORKFLOW_ID: started.workflow.id,
+    E2E_APPROVAL_ID: approval.id,
+    E2E_PENDING_REVIEW_ID: pending.review.id,
     E2E_PC_DEVICE_ID: device,
     E2E_LOCAL_TEST_LOGIN: '1',
     E2E_ALLOW_MUTATIONS: '1',
@@ -280,10 +334,14 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (process.argv.includes('--run')) {
     const { spawn } = await import('node:child_process');
     const interval = setInterval(() => void fixture.heartbeat().catch(() => {}), 20000);
-    const child = spawn('npm', ['run', 'test:e2e'], {
-      env: { ...process.env, ...fixture.env },
-      stdio: 'inherit',
-    });
+    const child = spawn(
+      'npm',
+      ['run', 'test:e2e', '--', '--grep-invert', 'ops-(admin|auth|support)[.]spec'],
+      {
+        env: { ...process.env, ...fixture.env },
+        stdio: 'inherit',
+      },
+    );
     await new Promise((resolve) => {
       child.on('exit', (code) => {
         clearInterval(interval);

@@ -3,20 +3,34 @@ import https from 'node:https';
 
 const backend = new URL(process.env.BACKEND_URL || 'http://host.docker.internal:8000');
 const frontend = new URL(process.env.FRONTEND_URL || 'http://frontend:3000');
+const operator = process.env.APP_SURFACE === 'operator';
+const sharedPaths = new Set(['/api/v1/health', '/api/v1/me']);
+const documentation = new Set(['/docs', '/redoc', '/openapi.json']);
 const server = http.createServer((req, res) => {
   const path = req.url || '/';
-  const pathname = new URL(path, 'http://local').pathname;
+  let pathname;
+  try {
+    pathname =
+      decodeURIComponent(new URL(path, 'http://local').pathname).replace(/\/+$/, '') || '/';
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
+  const api = pathname === '/api/v1' || pathname.startsWith('/api/v1/');
+  const opsApi = pathname === '/api/v1/ops' || pathname.startsWith('/api/v1/ops/');
+  if (
+    documentation.has(pathname) ||
+    (operator
+      ? api && !opsApi && !sharedPaths.has(pathname)
+      : opsApi || pathname === '/ops' || pathname.startsWith('/ops/'))
+  ) {
+    res.writeHead(404, { 'cache-control': 'no-store' }).end();
+    return;
+  }
   const testLogin =
     process.env.ENABLE_TEST_LOGIN === 'true' &&
     ['/test/session', '/test/isolation'].includes(pathname);
-  const target =
-    pathname === '/api/v1' ||
-    pathname.startsWith('/api/v1/') ||
-    pathname === '/docs' ||
-    pathname === '/openapi.json' ||
-    testLogin
-      ? backend
-      : frontend;
+  const target = api || testLogin ? backend : frontend;
   const proxy = (target.protocol === 'https:' ? https : http).request(
     {
       protocol: target.protocol,

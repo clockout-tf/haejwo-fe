@@ -1,0 +1,195 @@
+.personal-templates-anchor {
+  scroll-margin-top: 88px;
+}
+.personal-templates-toolbar,
+.template-card-heading,
+.template-card-actions,
+.personal-template-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.personal-templates-toolbar {
+  margin-bottom: 16px;
+}
+.personal-templates-toolbar p {
+  margin: 0;
+}
+.personal-template-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+.personal-template-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: color-mix(in srgb, var(--surface) 95%, var(--selection-bg));
+}
+.template-card-heading {
+  align-items: flex-start;
+}
+.template-card-heading h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.template-card-kicker,
+.template-card-version {
+  margin: 0 0 5px;
+  color: var(--secondary-text);
+  font-size: 0.83rem;
+}
+.template-card-version {
+  margin-top: 8px;
+}
+.template-state {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 82%, var(--line));
+  color: var(--secondary-text);
+  font-size: 0.78rem;
+}
+.template-state.is-active {
+  background: color-mix(in srgb, var(--success, #348060) 12%, var(--surface));
+  color: var(--success, #348060);
+}
+.template-card-fields {
+  display: grid;
+  gap: 1px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 4px 10px;
+  margin: 10px 0 14px;
+  border-radius: var(--button-radius);
+  background: color-mix(in srgb, var(--surface) 78%, var(--line));
+  list-style: none;
+}
+.template-card-fields li {
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.template-card-fields li:last-child {
+  border-bottom: 0;
+}
+.template-version-list {
+  display: grid;
+  gap: 5px;
+  margin-top: auto;
+}
+.template-version-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--button-radius);
+  background: var(--surface);
+  font-size: 0.84rem;
+}
+.template-card-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+.template-wizard-progress {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.template-wizard-progress span {
+  flex: 1;
+  padding: 9px 10px;
+  border-radius: var(--button-radius);
+  background: color-mix(in srgb, var(--surface) 85%, var(--line));
+  color: var(--secondary-text);
+  font-size: 0.9rem;
+}
+.template-wizard-progress .current {
+  background: color-mix(in srgb, var(--selection-bg) 70%, var(--surface));
+  color: var(--text);
+  font-weight: 700;
+}
+.template-wizard-step,
+.template-wizard-step label {
+  display: grid;
+  gap: 8px;
+}
+.template-wizard-step {
+  gap: 14px;
+}
+.template-wizard-step p {
+  margin: 0;
+}
+.template-wizard-step label {
+  min-width: 0;
+  font-weight: 650;
+}
+.template-wizard-step input,
+.template-wizard-step select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.template-section-editor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
+}
+.template-mapping-list {
+  display: grid;
+  gap: 10px;
+  max-height: 280px;
+  overflow: auto;
+}
+.template-mapping-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+}
+.template-mapping-row legend {
+  padding: 0 5px;
+  font-weight: 700;
+}
+.template-file-field input[type="file"] {
+  padding: 8px;
+  border: 1px dashed var(--line);
+  border-radius: var(--button-radius);
+}
+.personal-template-form-actions {
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+@media (max-width: 600px) {
+  .personal-templates-toolbar,
+  .template-card-heading {
+    align-items: flex-start;
+  }
+  .personal-templates-toolbar {
+    flex-direction: column;
+  }
+  .template-card-actions > button {
+    flex: 1 1 auto;
+  }
+  .template-mapping-row {
+    gap: 7px;
+    padding: 9px;
+  }
+}
