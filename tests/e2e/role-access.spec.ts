@@ -15,7 +15,7 @@ async function openMain(page: Page) {
 }
 
 async function openReceived(page: Page) {
-  await page.getByRole('button', { name: '수신 보고서·증빙·원본 보기' }).click();
+  await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
   const panel = page
     .getByRole('heading', { name: '수신 보고서', exact: true })
     .locator('..')
@@ -43,7 +43,7 @@ test.describe('팀 밖 사용자', () => {
     await expect(received.getByText('항목이 없습니다.')).toBeVisible();
     await page.goto('/review');
     await expect(page.getByRole('heading', { name: '내게 배정된 검토' })).toBeVisible();
-    await expect(page.getByText('항목이 없습니다.')).toBeVisible();
+    await expect(page.getByText('현재 배정된 검토가 없습니다.')).toBeVisible();
   });
 
   test('팀 관리 화면은 권한 없음만 보여주고 관리 API를 호출하지 않는다', async ({ page }) => {
