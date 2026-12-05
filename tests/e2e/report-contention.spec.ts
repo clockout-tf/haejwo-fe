@@ -87,7 +87,7 @@ test.describe
     }) => {
       const { context, page: review } = await openReview(browser);
       try {
-        await review.getByRole('button', { name: title }).click();
+        await review.getByRole('link', { name: title }).click();
         await expect(
           review.getByText('작성자가 수정 중입니다. 미확정 변경은 승인할 수 없습니다.'),
         ).toBeVisible();
@@ -151,7 +151,7 @@ test.describe
       try {
         await expect(review.getByRole('heading', { name: '내게 배정된 검토' })).toBeVisible();
         await expect(review.getByRole('status')).toHaveCount(0);
-        await expect(review.getByRole('button', { name: title })).toHaveCount(0);
+        await expect(review.getByRole('link', { name: title })).toHaveCount(0);
       } finally {
         await context.close();
       }
@@ -170,7 +170,7 @@ test.describe
 
       const { context, page: review } = await openReview(browser);
       try {
-        await review.getByRole('button', { name: title }).click();
+        await review.getByRole('link', { name: title }).click();
         await expect(review.getByText('먼저 저장한 탭의 내용').first()).toBeVisible();
         await expect(review.getByRole('button', { name: '승인 및 전달' })).toBeEnabled();
       } finally {
@@ -184,7 +184,7 @@ test.describe
       await startEditing(page);
       const { context, page: review } = await openReview(browser);
       try {
-        await review.getByRole('button', { name: title }).click();
+        await review.getByRole('link', { name: title }).click();
         const approve = review.getByRole('button', { name: '승인 및 전달' });
         await expect(approve).toBeEnabled();
         review.once('dialog', (dialog) => dialog.accept());
