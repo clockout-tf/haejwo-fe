@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.1. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.2 (commit 87d1b3063e759625cd5a53aa33e711f4b1f3b5df). Do not edit.
 export type Nickname = { "nickname": (string) | (null) };
 export type NicknameInput = { "nickname": string };
 export type ReviewerLookup = { "user_id": string; "nickname": string };
