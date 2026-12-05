@@ -1,18 +1,46 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
+import { call } from '@/shared/api/client';
 import { teamListData, useOpsTeams } from './api';
 import { OpsQueryState } from './OpsAccess';
 import { OpsEmpty, OpsPanel } from './OpsUi';
 import styles from './service-ops.module.css';
+import { StorageSummary } from './UsageSummary';
 
 export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
-  const teams = useOpsTeams(true);
+  const teams = useOpsTeams(true, true);
+  const usage = useQuery({
+    queryKey: ['getOpsUsage', {}, { scope: 'service' }],
+    queryFn: ({ signal }) => call('getOpsUsage', { query: { scope: 'service' }, signal }),
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
   const { items, totalCount } = teamListData(teams);
   const activeCount = items.filter((team) => team.status === 'active').length;
   const retiredCount = items.filter((team) => team.status === 'retired').length;
+  const unadministeredCount = items.filter(
+    (team) => team.status === 'active' && team.active_admin_count === 0,
+  ).length;
+  const earliestPurge = items
+    .filter((team) => team.status === 'retired')
+    .map((team) => team.purge_due_at)
+    .filter((date): date is string => date !== null)
+    .sort((first, second) => Date.parse(first) - Date.parse(second))[0];
 
   return (
     <section className={styles.content} aria-label="서비스 운영 개요">
+      <button
+        className={styles.secondaryButton}
+        type="button"
+        onClick={() => {
+          void teams.refetch();
+          void usage.refetch();
+        }}
+      >
+        개요 새로고침
+      </button>
       <div className={styles.metrics}>
         <article className={styles.metric}>
           <span>전체 팀</span>
@@ -51,9 +79,14 @@ export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
       </OpsQueryState>
 
       <div className={styles.grid}>
+        <OpsPanel title="서비스 저장량" sub="서비스 전체의 집계와 물리 저장량을 구분합니다.">
+          <OpsQueryState query={usage}>
+            {usage.data && <StorageSummary value={usage.data} />}
+          </OpsQueryState>
+        </OpsPanel>
         <OpsPanel
           title="팀 현황"
-          sub="전체 수는 활성 및 삭제 대기 팀을 포함한 서버 total_count입니다."
+          sub="전체 팀 수는 서버 기준이며, 아래 현황은 불러온 목록 기준입니다."
         >
           {items.length ? (
             <div className={styles.summaryRows}>
@@ -64,6 +97,18 @@ export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
               <div>
                 <span>불러온 삭제 대기 팀</span>
                 <strong>{retiredCount}개</strong>
+              </div>
+              <div>
+                <span>관리자가 없는 활성 팀</span>
+                <strong>{unadministeredCount}개</strong>
+              </div>
+              <div>
+                <span>가장 빠른 삭제 예정일</span>
+                <strong>
+                  {earliestPurge
+                    ? `${new Date(earliestPurge).toLocaleString('ko-KR', { timeZone: 'UTC' })} UTC`
+                    : '없음'}
+                </strong>
               </div>
             </div>
           ) : (

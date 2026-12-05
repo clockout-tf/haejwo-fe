@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
 import type { OpsTeam, OpsTeamMember, OpsUserLookupResult } from '@/shared/api/generated/types';
 
-export function useOpsTeams(enabled: boolean) {
+export function useOpsTeams(enabled: boolean, manualRefresh = false) {
   return useInfiniteQuery({
     queryKey: ['listOpsTeams', 'service-ops'],
     queryFn: ({ signal, pageParam }) =>
@@ -12,6 +12,8 @@ export function useOpsTeams(enabled: boolean) {
     enabled,
     retry: false,
     staleTime: 0,
+    refetchOnWindowFocus: !manualRefresh,
+    refetchOnReconnect: !manualRefresh,
   });
 }
 

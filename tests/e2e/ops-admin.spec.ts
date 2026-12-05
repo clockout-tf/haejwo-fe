@@ -67,6 +67,10 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     const teamName = `E2E 운영팀 ${Date.now()}`;
     await page.goto('/');
     await expect(page.locator('main h1').last()).toHaveText('서비스 운영');
+    const overview = page.getByRole('region', { name: '서비스 운영 개요' });
+    await expect(overview.getByText('논리 사용량')).toBeVisible();
+    await expect(overview.getByText('예약 사용량')).toBeVisible();
+    await expect(overview.getByText('물리 저장량', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: '팀과 소속' }).click();
 
     await page.getByLabel('팀 이름').fill(teamName);
