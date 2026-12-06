@@ -8,7 +8,7 @@ import { acquireLease, releaseLease } from '@/shared/browser/storage';
 import { ThemeIcon, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { Empty, Panel, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
-import { nextActiveWarning } from './policy';
+import { dueWarningCount, nextActiveWarning } from './policy';
 
 const names: Record<Request['kind'], string> = {
   review: '보고서 검토',
@@ -19,15 +19,86 @@ const names: Record<Request['kind'], string> = {
   backup: '백업',
   deletion_warning: '삭제 예정',
 };
-export function RequestList({ items, onOpen }: { items: Request[]; onOpen: (r: Request) => void }) {
+
+function soundPermissionKey(userId: string) {
+  return `haejwo.reminder.sound:${userId}`;
+}
+
+function hasSoundPermission(userId: string) {
+  try {
+    return sessionStorage.getItem(soundPermissionKey(userId)) === 'enabled';
+  } catch {
+    return false;
+  }
+}
+
+export function ReminderSoundSettings() {
+  const user = useSession();
+  const [enabled, setEnabled] = useState(false);
+  const [error, setError] = useState('');
+  const userId = user?.id;
+  useEffect(() => setEnabled(Boolean(userId && hasSoundPermission(userId))), [userId]);
+
+  async function toggleSound() {
+    if (!userId) return;
+    setError('');
+    try {
+      if (enabled) {
+        sessionStorage.removeItem(soundPermissionKey(userId));
+        setEnabled(false);
+        return;
+      }
+      const audio = new AudioContext();
+      try {
+        await audio.resume();
+        if (audio.state !== 'running') throw new Error('audio unavailable');
+        sessionStorage.setItem(soundPermissionKey(userId), 'enabled');
+        setEnabled(true);
+      } finally {
+        await audio.close();
+      }
+    } catch {
+      setError('알림음을 설정하지 못했습니다. 브라우저의 소리 설정을 확인해 주세요.');
+    }
+  }
+
+  return (
+    <section aria-label="이 탭의 알림음">
+      <button type="button" className="secondary" onClick={() => void toggleSound()}>
+        {enabled ? '알림음 이 탭에서 끄기' : '알림음 사용 허용'}
+      </button>
+      <p className="muted">화면을 이동한 뒤 첫 조작부터 이 탭의 알림음을 사용할 수 있습니다.</p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+export function RequestList({
+  items,
+  onOpen,
+  showAll = false,
+  title,
+}: {
+  items: Request[];
+  onOpen: (r: Request) => void;
+  showAll?: boolean;
+  title?: string;
+}) {
   const action = useAction();
   const openCount = items.filter((r) => r.status === 'open').length;
   const [expanded, setExpanded] = useState(false);
-  const displayed = expanded ? items : items.slice(0, 3);
+  const displayed = expanded || showAll ? items : items.slice(0, 3);
   return (
-    <Panel title="내 체크리스트" sub={`미처리 ${openCount}건`}>
+    <Panel
+      title={title ?? (showAll ? '확인할 요청' : '내 체크리스트')}
+      sub={`미처리 ${openCount}건`}
+      action={showAll ? undefined : <a href="/?view=checklist">전체 보기</a>}
+    >
       {displayed.map((r) => (
-        <div key={r.id} className="checklist-entry">
+        <div key={r.id} className="checklist-entry" data-request-id={r.id}>
           <span className="check-symbol" aria-hidden="true">
             {r.status === 'completed' ? '✓' : r.status === 'closed' ? '−' : ''}
           </span>
@@ -68,7 +139,7 @@ export function RequestList({ items, onOpen }: { items: Request[]; onOpen: (r: R
           </button>
         </div>
       ))}
-      {items.length > 3 && (
+      {!showAll && items.length > 3 && (
         <button
           type="submit"
           className="text-button"
@@ -99,7 +170,13 @@ function Preference({ id }: { id: string }) {
     <p>간격 조회 중</p>
   );
 }
-export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
+export function NotificationCard({
+  onOpen,
+  showControls = true,
+}: {
+  onOpen: (r: Request) => void;
+  showControls?: boolean;
+}) {
   const user = useSession();
   const device = useDevice();
   const sync = useApi('getSync');
@@ -115,9 +192,30 @@ export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
   const action = useAction();
   const latest = useRef({ sync, settings, absences, enabled });
   latest.current = { sync, settings, absences, enabled };
+  const userId = user?.id;
   useEffect(() => {
     if (sync.data) offset.current = Date.parse(sync.data.server_time) - Date.now();
   }, [sync.data]);
+  useEffect(() => {
+    if (!userId || !hasSoundPermission(userId)) return;
+    const unlock = () => {
+      try {
+        ctx.current ??= new AudioContext();
+        void ctx.current
+          .resume()
+          .then(() => setEnabled(ctx.current?.state === 'running'))
+          .catch(() => setEnabled(false));
+      } catch {
+        setEnabled(false);
+      }
+    };
+    document.addEventListener('pointerdown', unlock, { once: true });
+    document.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+    };
+  }, [userId]);
   const stop = useCallback(() => {
     if (tone.current) {
       try {
@@ -140,11 +238,32 @@ export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
     },
     [stop],
   );
-  const show = useCallback((r?: Request) => {
-    current.current = r;
-    setShown(r);
-  }, []);
-  const userId = user?.id;
+  const show = useCallback(
+    (r?: Request, notificationCount = 0) => {
+      current.current = r;
+      setShown(r);
+      if (r && userId && notificationCount > 0) {
+        document.dispatchEvent(
+          new CustomEvent('haejwo:due-reminder', {
+            detail: {
+              userId,
+              notificationCount,
+              requestId: r.id,
+              deadline: r.deadline_at,
+              now: Date.now() + offset.current,
+            },
+          }),
+        );
+      }
+    },
+    [userId],
+  );
+  const dueRequests = (sync.data?.requests || []).filter(
+    (request) =>
+      request.status === 'open' &&
+      request.next_notify_at !== null &&
+      Date.parse(request.next_notify_at) <= Date.now() + offset.current,
+  );
   useEffect(() => {
     if (!userId || !device) {
       show();
@@ -227,7 +346,7 @@ export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
         const marker = req.next_notify_at;
         if (!marker) return;
         seen.current.set(req.id, marker);
-        show(req);
+        show(req, dueWarningCount(requests, now));
         if (
           enabled &&
           settings.data.sound_enabled &&
@@ -277,28 +396,47 @@ export function NotificationCard({ onOpen }: { onOpen: (r: Request) => void }) {
   );
   return (
     <>
-      <button
-        type="submit"
-        className="secondary"
-        onClick={() => {
-          if (!enabled) {
-            try {
-              ctx.current ??= new AudioContext();
-              void ctx.current
-                .resume()
-                .then(() => setEnabled(true))
-                .catch(() => setEnabled(false));
-            } catch {
-              setEnabled(false);
+      {showControls && (
+        <>
+          <button
+            type="button"
+            className="secondary"
+            aria-label={`알림 보기, 실제 미처리 알림 ${dueRequests.length}건`}
+            disabled={dueRequests.length === 0}
+            onClick={() =>
+              document.dispatchEvent(
+                new CustomEvent('haejwo:due-reminder', {
+                  detail: { userId, notificationCount: dueRequests.length },
+                }),
+              )
             }
-          } else {
-            stop();
-            setEnabled(false);
-          }
-        }}
-      >
-        {enabled ? '알림음 이 탭에서 끄기' : '알림음 사용 허용'}
-      </button>
+          >
+            🔔 알림 보기 {dueRequests.length > 0 && `(${dueRequests.length})`}
+          </button>
+          <button
+            type="submit"
+            className="secondary"
+            onClick={() => {
+              if (!enabled) {
+                try {
+                  ctx.current ??= new AudioContext();
+                  void ctx.current
+                    .resume()
+                    .then(() => setEnabled(true))
+                    .catch(() => setEnabled(false));
+                } catch {
+                  setEnabled(false);
+                }
+              } else {
+                stop();
+                setEnabled(false);
+              }
+            }}
+          >
+            {enabled ? '알림음 이 탭에서 끄기' : '알림음 사용 허용'}
+          </button>
+        </>
+      )}
       {shown && (
         <div className="overlay" role="alertdialog" aria-label="업무 리마인드">
           <section className="panel">

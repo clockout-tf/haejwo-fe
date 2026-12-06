@@ -1,5 +1,5 @@
+import type { OperationId, Operations } from '@/shared/api/generated/types';
 import { ApiError, call, type TypedOptions } from './client';
-import type { OperationId, Operations } from './generated/types';
 
 export type ListOperation = {
   [K in OperationId]: Operations[K]['data'] extends { items: unknown[]; next_cursor: string | null }

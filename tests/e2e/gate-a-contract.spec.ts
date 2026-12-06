@@ -8,7 +8,7 @@ test.describe('위임 계약의 실제 화면 연결', () => {
     await page.goto('/');
     const skip = page.getByRole('button', { name: '건너뛰기' });
     if (await skip.isVisible()) await skip.click();
-    await page.getByRole('button', { name: '업무 시작', exact: true }).click();
+    await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
     const automatic = page.getByRole('checkbox', { name: /자동 수집/ });
     // 이 시험은 빈 활성 슬롯과 자동 수집 폴더가 등록된 작성자 fixture를 사용한다.
     await expect(automatic).toBeVisible();

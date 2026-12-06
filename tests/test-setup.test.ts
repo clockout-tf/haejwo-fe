@@ -9,9 +9,9 @@ describe('Vitest 설정과 생성 계약', () => {
   });
 
   it('test_생성_계약은_타입이_있는_모듈로_operation과_스키마를_함께_제공한다', () => {
-    const meta = contract.operations.listOpsTeams;
+    const meta = contract.operations.getMe;
     expect(meta.method).toBe('GET');
-    expect(meta.path).toBe('/ops/teams');
-    expect(contract.schemas.OpsTeamList?.required).toContain('total_count');
+    expect(meta.path).toBe('/me');
+    expect(contract.schemas.User?.required).toContain('id');
   });
 });

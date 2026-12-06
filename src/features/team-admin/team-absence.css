@@ -1,0 +1,97 @@
+.team-absence-workspace {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.75fr) minmax(0, 1.5fr);
+  gap: 20px;
+  align-items: start;
+}
+.team-absence-member-list,
+.team-absence-periods {
+  min-width: 0;
+}
+.team-absence-member-list h3,
+.team-absence-periods h3 {
+  margin: 0 0 12px;
+}
+.team-absence-member-list ul,
+.team-absence-periods ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team-absence-member {
+  display: grid;
+  width: 100%;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.team-absence-member.is-selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 15%, transparent);
+}
+.team-absence-member:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.team-absence-member-name {
+  font-weight: 750;
+}
+.team-absence-member small {
+  overflow-wrap: anywhere;
+  color: var(--secondary-text);
+  font-size: 11px;
+}
+.team-absence-exclusion {
+  width: fit-content;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.team-absence-exclusion.is-excluded {
+  background: color-mix(in srgb, #b44a50 11%, var(--surface));
+  color: #9e3c43;
+}
+.team-absence-entry {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.team-absence-entry-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.team-absence-entry-heading p {
+  margin: 5px 0 2px;
+}
+.team-absence-entry-heading small {
+  color: var(--secondary-text);
+  font-size: 12px;
+}
+.team-absence-entry details > summary {
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+.team-absence-entry details .stack {
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .team-absence-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

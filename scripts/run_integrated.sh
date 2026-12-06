@@ -8,6 +8,8 @@ back="$(cd "$back" && pwd)"
 command -v docker >/dev/null || { echo 'Docker Engine 및 Compose가 필요합니다.' >&2; exit 1; }
 export HAEJWO_NETWORK="${HAEJWO_NETWORK:-haejwo-local-integration}"
 export FRONTEND_PORT="${FRONTEND_PORT:-3000}"
+export OPERATOR_FRONTEND_PORT="${OPERATOR_FRONTEND_PORT:-3150}"
+export OPERATOR_ORIGIN="http://localhost:$OPERATOR_FRONTEND_PORT"
 export PORT="${BACKEND_PORT:-8000}"
 export ORIGIN="http://localhost:$FRONTEND_PORT"
 export BACKEND_URL="http://haejwo-api:8000"
@@ -19,4 +21,5 @@ docker network inspect "$HAEJWO_NETWORK" >/dev/null 2>&1 || docker network creat
 (cd "$back" && docker compose -p "$backend_project" up --build -d --wait)
 (cd "$front" && docker compose -p "$frontend_project" up --build -d --wait)
 curl -fsS "$ORIGIN/api/v1/health"
+curl -fsS "$OPERATOR_ORIGIN/api/v1/health"
 printf '\n로컬 테스트 앱: %s\n가상 계정 메뉴로 로그인하세요.\n' "$ORIGIN"

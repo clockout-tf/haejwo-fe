@@ -77,37 +77,14 @@ async function until(fn, label, milliseconds = 120000) {
   throw new Error(`fixture wait timeout: ${label}`);
 }
 
-export async function prepareFixture(base, runId, directory) {
-  base = await verifyIsolatedServer(base, runId);
-  const actors = {};
-  for (const role of ['author', 'reviewer', 'recipient', 'admin', 'assignee', 'judge', 'outsider'])
-    actors[role] = await login(base, role);
-  const author = actors.author.request,
-    reviewer = actors.reviewer.request;
-  const dashboard = await author('GET', '/dashboard');
-  if (dashboard.active_run || (await author('GET', '/workflows')).items.length)
-    throw new Error('업무가 없는 새 격리 fixture만 허용합니다. 기존 자료를 삭제하지 않습니다.');
-  const integrations = (await author('GET', '/integrations')).items;
-  const google = integrations.find((x) => x.provider === 'google' && x.status === 'active');
-  if (!google) throw new Error('가상 Google 연동 누락');
-  const source = await author(
-    'POST',
-    '/sources',
-    { kind: 'drive', purpose: 'input', integration_id: google.id, locator: 'test-folder' },
-    201,
-  );
-  const device = randomUUID();
-  await author('POST', '/devices/heartbeat', { device_id: device });
-  const output = await author(
-    'POST',
-    '/sources',
-    { kind: 'pc', purpose: 'output', device_id: device, locator: randomUUID() },
-    201,
-  );
+async function prepareAssignedReview(
+  author,
+  { templateId, reviewerId, outputSourceIds, followups },
+) {
   const started = await author(
     'POST',
     '/workflows',
-    { template_id: dashboard.templates[0].id, source_ids: [], input_modes: ['direct'] },
+    { template_id: templateId, source_ids: [], input_modes: ['direct'] },
     201,
   );
   const run = started.run.id;
@@ -136,13 +113,21 @@ export async function prepareFixture(base, runId, directory) {
   await author('POST', `/inputs/${item.id}/upload`, { upload_id: upload.id }, 202);
   await author('POST', `/runs/${run}/input-selection/complete`, { input_modes: ['direct'] });
   const reportId = await until(async () => {
-    const w = await author('GET', `/workflows/${started.workflow.id}`);
-    const r = await author('GET', `/runs/${run}`);
-    return r.status === 'editing' && w.latest_report_id;
+    const runState = await author('GET', `/runs/${run}`);
+    if (runState.status === 'blocked') {
+      const { items } = await author('GET', `/runs/${run}/jobs`);
+      const failed = items.find((job) => job.status === 'failed');
+      throw new Error(
+        `격리 보고서 생성 중단: ${failed?.kind ?? runState.blocked_stage} (${failed?.error_code ?? 'unknown'})`,
+      );
+    }
+    if (runState.status !== 'editing') return false;
+    const workflow = await author('GET', `/workflows/${started.workflow.id}`);
+    return workflow.latest_report_id;
   }, 'report generation');
   let revision = (await author('GET', `/reports/${reportId}`)).current_revision;
   await author('PUT', `/reports/${reportId}/reviewer`, {
-    reviewer_id: actors.reviewer.id,
+    reviewer_id: reviewerId,
     expected_revision_id: revision.id,
   });
   let edit = await author(
@@ -152,6 +137,7 @@ export async function prepareFixture(base, runId, directory) {
     201,
   );
   const draft = edit.draft;
+  draft.body.followups = followups;
   draft.delivery_config.recipients = [
     {
       email: 'recipient@example.test',
@@ -162,7 +148,7 @@ export async function prepareFixture(base, runId, directory) {
       required_recipient: true,
     },
   ];
-  draft.delivery_config.output_source_ids = [output.id];
+  draft.delivery_config.output_source_ids = outputSourceIds;
   edit = await author('PUT', `/edits/${edit.id}/draft`, {
     expected_revision_id: revision.id,
     expected_draft_version: edit.draft_version,
@@ -190,6 +176,66 @@ export async function prepareFixture(base, runId, directory) {
     { expected_revision_id: revision.id, output_ids: outputs.map((x) => x.id) },
     201,
   );
+  return { started, revision, review };
+}
+
+export async function prepareFixture(base, runId, directory) {
+  base = await verifyIsolatedServer(base, runId);
+  const actors = {};
+  for (const role of ['author', 'reviewer', 'recipient', 'admin', 'assignee', 'judge', 'outsider'])
+    actors[role] = await login(base, role);
+  const author = actors.author.request,
+    reviewer = actors.reviewer.request;
+  const dashboard = await author('GET', '/dashboard');
+  if (dashboard.active_run || (await author('GET', '/workflows')).items.length)
+    throw new Error('업무가 없는 새 격리 fixture만 허용합니다. 기존 자료를 삭제하지 않습니다.');
+  const integrations = (await author('GET', '/integrations')).items;
+  const google = integrations.find((x) => x.provider === 'google' && x.status === 'active');
+  if (!google) throw new Error('가상 Google 연동 누락');
+  const source = await author(
+    'POST',
+    '/sources',
+    { kind: 'drive', purpose: 'input', integration_id: google.id, locator: 'test-folder' },
+    201,
+  );
+  const device = randomUUID();
+  await author('POST', '/devices/heartbeat', { device_id: device });
+  const output = await author(
+    'POST',
+    '/sources',
+    { kind: 'pc', purpose: 'output', device_id: device, locator: randomUUID() },
+    201,
+  );
+  const followups = [
+    {
+      action_key: 'delivery-result',
+      description: '검토 결과 등록',
+      assignee_id: actors.assignee.id,
+      deadline_at: new Date(Date.now() + 86_400_000).toISOString(),
+      judge_id: null,
+      conditions: {
+        rule_key: 'delivery',
+        description: '결과 설명으로 증빙',
+        required_information: [],
+        allow_links: false,
+        rule_parameters: { require_link: false, require_description: true },
+      },
+    },
+  ];
+  // This separate pending evidence survives the submission test for the same assignee.
+  followups.push({
+    ...followups[0],
+    action_key: 'notify-assignee',
+    description: '공지 확인 기록',
+    conditions: { ...followups[0].conditions, description: '공지 확인 기록 제출' },
+  });
+  const templateId = dashboard.templates[0].id;
+  const { started, revision, review } = await prepareAssignedReview(author, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups,
+    outputSourceIds: [output.id],
+  });
   const approval = await reviewer(
     'POST',
     `/review-requests/${review.id}/approve`,
@@ -217,6 +263,12 @@ export async function prepareFixture(base, runId, directory) {
   const status = await author('GET', `/approvals/${approval.id}/delivery`);
   if (status.storage[0]?.status !== 'unknown' || (await author('GET', '/dashboard')).active_run)
     throw new Error('PC unknown / 빈 활성 슬롯 확인 실패');
+  const pending = await prepareAssignedReview(actors.judge.request, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups: [],
+    outputSourceIds: [],
+  });
   // Device must be kept active for explicit read-only reconciliation in browser tests.
   // A heartbeat helper is part of the fixture runner, not a provider success claim.
   mkdirSync(directory, { recursive: false, mode: 0o700 });
@@ -224,6 +276,8 @@ export async function prepareFixture(base, runId, directory) {
     E2E_BASE_URL: base,
     E2E_INPUT_SOURCE_ID: source.id,
     E2E_PC_WORKFLOW_ID: started.workflow.id,
+    E2E_APPROVAL_ID: approval.id,
+    E2E_PENDING_REVIEW_ID: pending.review.id,
     E2E_PC_DEVICE_ID: device,
     E2E_LOCAL_TEST_LOGIN: '1',
     E2E_ALLOW_MUTATIONS: '1',
@@ -251,10 +305,14 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (process.argv.includes('--run')) {
     const { spawn } = await import('node:child_process');
     const interval = setInterval(() => void fixture.heartbeat().catch(() => {}), 20000);
-    const child = spawn('npm', ['run', 'test:e2e'], {
-      env: { ...process.env, ...fixture.env },
-      stdio: 'inherit',
-    });
+    const child = spawn(
+      'npm',
+      ['run', 'test:e2e', '--', '--grep-invert', 'ops-(admin|auth|support)[.]spec'],
+      {
+        env: { ...process.env, ...fixture.env },
+        stdio: 'inherit',
+      },
+    );
     await new Promise((resolve) => {
       child.on('exit', (code) => {
         clearInterval(interval);

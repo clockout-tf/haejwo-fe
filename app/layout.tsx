@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Providers from './providers';
 import './globals.css';
+import './workdesk.css';
+import './workdesk-themes.css';
 export const metadata: Metadata = {
   title: '해줘 | 업무 보고 자동화',
   description: '녹음과 업무 자료로 보고서를 준비하고 검토·전달합니다.',
