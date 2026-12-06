@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import type { ReceivedList } from '@/shared/api/generated/types';
+import { verifyIsolatedServer } from './support/isolation';
 
 const approval = process.env.E2E_APPROVAL_ID;
 const recipient = process.env.E2E_RECIPIENT_STATE;
@@ -9,11 +11,31 @@ test.describe('승인한 업무의 전달과 증빙', () => {
     test.skip(!approval || process.env.E2E_ALLOW_MUTATIONS !== '1', '새 격리 승인 건 필요');
   });
 
-  test('수신자는 받은 보고서를 열고 직접 수신을 확인한다', async ({ browser }) => {
-    test.skip(!recipient, '수신자 테스트 세션 필요');
+  test('참조자는 공개된 승인본만 확인하고 전체 보고서 접근은 차단된다', async ({ browser }) => {
+    test.skip(!recipient || !process.env.E2E_REPORT_ID, '참조자 승인본 fixture 필요');
+    const base = await verifyIsolatedServer(
+      process.env.E2E_BASE_URL || 'http://localhost:3000',
+      process.env.HAEJWO_E2E_RUN_ID,
+    );
     const context = await browser.newContext({ storageState: recipient });
     try {
       const page = await context.newPage();
+      const currentUser = await page.request.get(`${base}/api/v1/me`);
+      expect(currentUser.ok()).toBe(true);
+      expect((await currentUser.json()).data.email).toBe('recipient@example.test');
+
+      const receivedResponse = await page.request.get(`${base}/api/v1/received-reports?limit=100`);
+      expect(receivedResponse.ok()).toBe(true);
+      const received = (await receivedResponse.json()).data as ReceivedList;
+      const report = received.items.find((item) => item.approval_id === approval);
+      expect(report, '참조자에게 승인된 전달본이 있어야 합니다.').toBeTruthy();
+      expect(report?.permitted_attachments).toHaveLength(0);
+
+      const fullReportResponse = await page.request.get(
+        `${base}/api/v1/reports/${process.env.E2E_REPORT_ID}`,
+      );
+      expect([403, 404]).toContain(fullReportResponse.status());
+
       await page.goto('/');
       await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
       const panel = page
@@ -56,6 +78,74 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       await expect(panel.getByText('승인된 업무의 결과를 전달했습니다.')).toBeVisible();
     } finally {
       await context.close();
+    }
+  });
+
+  test('담당자 제출을 별도 판정자가 확인하고 최종 상태를 확정한다', async ({ browser }) => {
+    const judgeState = process.env.E2E_JUDGE_STATE;
+    test.skip(!assignee || !judgeState, '담당자와 독립 판정자 세션 필요');
+    await verifyIsolatedServer(
+      process.env.E2E_BASE_URL || 'http://localhost:3000',
+      process.env.HAEJWO_E2E_RUN_ID,
+    );
+    const assigneeContext = await browser.newContext({ storageState: assignee });
+    const judgeContext = await browser.newContext({ storageState: judgeState });
+    try {
+      const submitter = await assigneeContext.newPage();
+      await submitter.goto('/');
+      await submitter.getByRole('link', { name: '받은 보고서·증빙' }).click();
+      const submitPanel = submitter
+        .getByRole('heading', { name: '후속 업무 증빙' })
+        .locator('..')
+        .locator('..');
+      await submitPanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
+      await submitPanel
+        .getByLabel('설명', { exact: true })
+        .fill('격리 업무의 증빙 자료를 제출했습니다.');
+      const submissionResponse = submitter.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          /\/evidence-tasks\/[^/]+\/submissions$/.test(response.url()),
+      );
+      await submitPanel.getByRole('button', { name: '증빙 제출' }).click();
+      expect((await submissionResponse).ok()).toBe(true);
+
+      const judge = await judgeContext.newPage();
+      await judge.goto('/');
+      await judge.getByRole('link', { name: '받은 보고서·증빙' }).click();
+      const judgePanel = judge
+        .getByRole('heading', { name: '후속 업무 증빙' })
+        .locator('..')
+        .locator('..');
+      await judgePanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
+      const submission = judgePanel
+        .locator('.item')
+        .filter({ hasText: '격리 업무의 증빙 자료를 제출했습니다.' })
+        .last();
+      await expect(
+        submission.getByText('격리 업무의 증빙 자료를 제출했습니다.').first(),
+      ).toBeVisible();
+      await submission.getByLabel(/처리 결과/).selectOption('satisfied');
+      await submission.getByLabel('사유').fill('제출 내용을 확인했습니다.');
+      const decisionResponse = judge.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          /\/evidence-tasks\/[^/]+\/decisions$/.test(response.url()),
+      );
+      judge.once('dialog', (dialog) => dialog.accept());
+      await submission.getByRole('button', { name: '독립 증빙 판정' }).click();
+      expect((await decisionResponse).ok()).toBe(true);
+      await judge.reload();
+      await judge.getByRole('link', { name: '받은 보고서·증빙' }).click();
+      const refreshedPanel = judge
+        .getByRole('heading', { name: '후속 업무 증빙' })
+        .locator('..')
+        .locator('..');
+      await refreshedPanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
+      await expect(refreshedPanel.getByText('충족', { exact: true }).first()).toBeVisible();
+    } finally {
+      await assigneeContext.close();
+      await judgeContext.close();
     }
   });
 });

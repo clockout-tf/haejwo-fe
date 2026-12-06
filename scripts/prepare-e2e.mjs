@@ -140,9 +140,17 @@ async function prepareAssignedReview(
   draft.body.followups = followups;
   draft.delivery_config.recipients = [
     {
-      email: 'recipient@example.test',
+      email: 'assignee@example.test',
       address_kind: 'to',
       recipient_role: 'recipient',
+      visible_section_ids: ['summary'],
+      attachment_ref_ids: [],
+      required_recipient: true,
+    },
+    {
+      email: 'recipient@example.test',
+      address_kind: 'cc',
+      recipient_role: 'reference',
       visible_section_ids: ['summary'],
       attachment_ref_ids: [],
       required_recipient: true,
@@ -166,9 +174,10 @@ async function prepareAssignedReview(
     { expected_revision_id: revision.id },
     202,
   );
+  const expectedOutputCount = draft.delivery_config.recipients.length + 1;
   const outputs = await until(async () => {
     const list = (await author('GET', `/report-revisions/${revision.id}/outputs`)).items;
-    return list.length === 2 && list;
+    return list.length === expectedOutputCount && list;
   }, 'PDF outputs');
   const review = await author(
     'POST',
@@ -176,7 +185,7 @@ async function prepareAssignedReview(
     { expected_revision_id: revision.id, output_ids: outputs.map((x) => x.id) },
     201,
   );
-  return { started, revision, review };
+  return { started, reportId, revision, review };
 }
 
 export async function prepareFixture(base, runId, directory) {
@@ -221,6 +230,20 @@ export async function prepareFixture(base, runId, directory) {
         rule_parameters: { require_link: false, require_description: true },
       },
     },
+    {
+      action_key: 'independent-evidence-review',
+      description: '격리 E2E 독립 증빙 판정',
+      assignee_id: actors.assignee.id,
+      deadline_at: new Date(Date.now() + 86_400_000).toISOString(),
+      judge_id: actors.judge.id,
+      conditions: {
+        rule_key: 'manual',
+        description: '격리 E2E 독립 증빙 판정',
+        required_information: [],
+        allow_links: false,
+        rule_parameters: {},
+      },
+    },
   ];
   // This separate pending evidence survives the submission test for the same assignee.
   followups.push({
@@ -230,7 +253,7 @@ export async function prepareFixture(base, runId, directory) {
     conditions: { ...followups[0].conditions, description: '공지 확인 기록 제출' },
   });
   const templateId = dashboard.templates[0].id;
-  const { started, revision, review } = await prepareAssignedReview(author, {
+  const { started, reportId, revision, review } = await prepareAssignedReview(author, {
     templateId,
     reviewerId: actors.reviewer.id,
     followups,
@@ -277,6 +300,7 @@ export async function prepareFixture(base, runId, directory) {
     E2E_INPUT_SOURCE_ID: source.id,
     E2E_PC_WORKFLOW_ID: started.workflow.id,
     E2E_APPROVAL_ID: approval.id,
+    E2E_REPORT_ID: reportId,
     E2E_PENDING_REVIEW_ID: pending.review.id,
     E2E_PC_DEVICE_ID: device,
     E2E_LOCAL_TEST_LOGIN: '1',
