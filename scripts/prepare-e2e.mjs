@@ -77,6 +77,25 @@ async function until(fn, label, milliseconds = 120000) {
   throw new Error(`fixture wait timeout: ${label}`);
 }
 
+async function findSourceFileRef(author, revision) {
+  const sourceVersionIds = new Set(
+    revision.body.sections.flatMap((section) =>
+      section.source_refs
+        .filter((source) => source.kind === 'document')
+        .map((source) => source.version_id),
+    ),
+  );
+  if (!sourceVersionIds.size) throw new Error('비공개 첨부에 사용할 원본 문서 근거가 없습니다.');
+
+  const documents = (await author('GET', '/documents?limit=100')).items;
+  for (const document of documents) {
+    const versions = (await author('GET', `/documents/${document.id}/versions?limit=100`)).items;
+    const version = versions.find((item) => sourceVersionIds.has(item.id) && item.file);
+    if (version) return version.file;
+  }
+  throw new Error('보고서 근거 문서의 실제 파일 참조를 찾지 못했습니다.');
+}
+
 async function prepareAssignedReview(
   author,
   { templateId, reviewerId, outputSourceIds, followups },
@@ -126,6 +145,7 @@ async function prepareAssignedReview(
     return workflow.latest_report_id;
   }, 'report generation');
   let revision = (await author('GET', `/reports/${reportId}`)).current_revision;
+  const privateAttachment = await findSourceFileRef(author, revision);
   await author('PUT', `/reports/${reportId}/reviewer`, {
     reviewer_id: reviewerId,
     expected_revision_id: revision.id,
@@ -138,13 +158,23 @@ async function prepareAssignedReview(
   );
   const draft = edit.draft;
   draft.body.followups = followups;
+  const summarySection = draft.body.sections.find((section) => section.id === 'summary');
+  if (!summarySection) throw new Error('공개 요약 항목이 보고서에 없습니다.');
+  draft.body.sections.push({
+    ...summarySection,
+    id: 'private-details',
+    order: draft.body.sections.length + 1,
+    title: '비공개 내부 참고',
+    text: '격리 테스트 전용 비공개 항목입니다.',
+  });
+  draft.delivery_config.attachment_ref_ids = [privateAttachment.id];
   draft.delivery_config.recipients = [
     {
       email: 'assignee@example.test',
       address_kind: 'to',
       recipient_role: 'recipient',
       visible_section_ids: ['summary'],
-      attachment_ref_ids: [],
+      attachment_ref_ids: [privateAttachment.id],
       required_recipient: true,
     },
     {
@@ -185,7 +215,7 @@ async function prepareAssignedReview(
     { expected_revision_id: revision.id, output_ids: outputs.map((x) => x.id) },
     201,
   );
-  return { started, reportId, revision, review };
+  return { started, reportId, revision, review, privateAttachment };
 }
 
 export async function prepareFixture(base, runId, directory) {
@@ -253,12 +283,15 @@ export async function prepareFixture(base, runId, directory) {
     conditions: { ...followups[0].conditions, description: '공지 확인 기록 제출' },
   });
   const templateId = dashboard.templates[0].id;
-  const { started, reportId, revision, review } = await prepareAssignedReview(author, {
-    templateId,
-    reviewerId: actors.reviewer.id,
-    followups,
-    outputSourceIds: [output.id],
-  });
+  const { started, reportId, revision, review, privateAttachment } = await prepareAssignedReview(
+    author,
+    {
+      templateId,
+      reviewerId: actors.reviewer.id,
+      followups,
+      outputSourceIds: [output.id],
+    },
+  );
   const approval = await reviewer(
     'POST',
     `/review-requests/${review.id}/approve`,
@@ -301,6 +334,7 @@ export async function prepareFixture(base, runId, directory) {
     E2E_PC_WORKFLOW_ID: started.workflow.id,
     E2E_APPROVAL_ID: approval.id,
     E2E_REPORT_ID: reportId,
+    E2E_PRIVATE_ATTACHMENT_ID: privateAttachment.id,
     E2E_PENDING_REVIEW_ID: pending.review.id,
     E2E_PC_DEVICE_ID: device,
     E2E_LOCAL_TEST_LOGIN: '1',
