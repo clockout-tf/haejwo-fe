@@ -88,6 +88,70 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     await expect.poll(() => requests.usage).toBe(3);
   });
 
+  test('여러 페이지의 활성 팀과 삭제 대기 팀을 구분해 집계한다', async ({ page }) => {
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+    let envelope: Record<string, unknown> | undefined;
+    await page.route('**/api/v1/ops/teams*', async (route) => {
+      const cursor = new URL(route.request().url()).searchParams.get('cursor');
+      if (!envelope) {
+        const response = await route.fetch();
+        envelope = await response.json();
+      }
+      const first = {
+        id: '00000000-0000-4000-8000-000000000001',
+        name: '활성 팀',
+        status: 'active',
+        purge_due_at: null,
+        active_member_count: 2,
+        active_admin_count: 1,
+        revision: 1,
+      };
+      const second = {
+        id: '00000000-0000-4000-8000-000000000002',
+        name: '삭제 대기 팀',
+        status: 'retired',
+        purge_due_at: '2030-01-02T00:00:00Z',
+        active_member_count: 0,
+        active_admin_count: 0,
+        revision: 1,
+      };
+      const third = {
+        id: '00000000-0000-4000-8000-000000000003',
+        name: '관리자 없는 팀',
+        status: 'active',
+        purge_due_at: null,
+        active_member_count: 1,
+        active_admin_count: 0,
+        revision: 1,
+      };
+      await route.fulfill({
+        json: {
+          ...envelope,
+          data: {
+            total_count: 3,
+            items: cursor ? [second, third] : [first],
+            next_cursor: cursor ? null : 'next',
+          },
+        },
+      });
+    });
+    await page.goto('/');
+    const metric = (label: string) => page.locator('article').filter({ hasText: label });
+    await expect(metric('전체 팀')).toContainText('3개');
+    await expect(metric('현재 불러온 팀')).toContainText('1개');
+    await expect(metric('현재 페이지 분포')).toContainText('1 / 0');
+    await page.getByRole('button', { name: '팀 목록 더 불러오기' }).click();
+    await expect(metric('현재 불러온 팀')).toContainText('3개');
+    await expect(metric('현재 페이지 분포')).toContainText('2 / 1');
+    await expect(page.getByText('목록 끝까지 조회했습니다.')).toBeVisible();
+    const panel = page.getByRole('heading', { name: '팀 현황' }).locator('xpath=../..');
+    await expect(panel.getByText('관리자 0명 활성 팀').locator('..')).toContainText('1개');
+    await expect(panel.getByText('불러온 삭제 대기 팀').locator('..')).toContainText('1개');
+    await expect(panel.getByText('불러온 팀 중 가장 빠른 삭제 예정일').locator('..')).toContainText(
+      '2030',
+    );
+  });
+
   test('팀 목록이 로딩될 때와 정상적으로 비어 있을 때를 구분한다', async ({ page }) => {
     test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
     let releaseResponse = () => {};
