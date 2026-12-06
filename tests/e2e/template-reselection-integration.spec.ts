@@ -1,15 +1,61 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { assertVirtualActor } from './report-isolation';
+import { assertIsolatedApiContainer, type DockerApiContainer } from './support/docker-isolation';
+import { verifyIsolatedServer } from './support/isolation';
 
 const project = process.env.E2E_PR139_PROJECT;
 const composeFile = process.env.E2E_PR139_COMPOSE_FILE;
 const authorState = process.env.E2E_AUTHOR_STATE;
+const runId = process.env.HAEJWO_E2E_RUN_ID;
 test.skip(!project || !composeFile || !authorState, '격리 PR #139 DB와 작성자 세션 필요');
 test.use({ storageState: authorState });
 
+function isolatedApiContainer(projectName: string, composePath: string, expectedRunId: string) {
+  if (projectName !== `${expectedRunId}-api`) {
+    throw new Error('Docker 프로젝트가 현재 격리 실행 ID와 일치하지 않습니다.');
+  }
+
+  const containerId = execFileSync(
+    'docker',
+    [
+      'compose',
+      '--project-name',
+      projectName,
+      '--env-file',
+      '/dev/null',
+      '-f',
+      composePath,
+      'ps',
+      '-q',
+      'api',
+    ],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  ).trim();
+  if (!/^[a-f0-9]{12,64}$/i.test(containerId)) {
+    throw new Error('격리 API 컨테이너를 하나로 특정하지 못했습니다.');
+  }
+
+  const container = JSON.parse(
+    execFileSync('docker', ['inspect', containerId, '--format', '{{json .}}'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  ) as DockerApiContainer;
+  assertIsolatedApiContainer(container, containerId, projectName, expectedRunId);
+
+  return containerId;
+}
+
 test('실제 백엔드의 대기 회차에 선택한 양식을 적용한다', async ({ page }) => {
-  await page.goto('/');
+  const baseUrl = process.env.E2E_BASE_URL || '';
+  const verifiedBase = await verifyIsolatedServer(baseUrl, runId);
+  const identity = await page.request.get(`${verifiedBase}/api/v1/me`, { maxRedirects: 0 });
+  expect(identity.status(), '격리된 작성자 세션을 확인합니다.').toBe(200);
+  assertVirtualActor('author', (await identity.json()).data);
+  const apiContainer = isolatedApiContainer(project || '', composeFile || '', runId || '');
+  await page.goto(verifiedBase);
   const docx = readFileSync('tests/fixtures/personal-template.docx').toString('base64');
   const setup = await page.evaluate(async (encoded) => {
     const me = await fetch('/api/v1/me');
@@ -86,22 +132,7 @@ test('실제 백엔드의 대기 회차에 선택한 양식을 적용한다', as
     return { scheduleId: schedule.id as string, replacementId: replacement.id as string };
   }, docx);
   const seed = `import secrets, sys\nfrom datetime import timedelta\nfrom app.core.config import Config\nfrom app.platform.database.store import UnitOfWork,create_engine\ne=create_engine(Config(_env_file=None).database_url)\nwith e.begin() as c:\n u=UnitOfWork(c); u.add('schedule_occurrences',schedule_id=sys.argv[1],scheduled_at=u.timestamp-timedelta(minutes=1),timezone='UTC',period_start=u.timestamp-timedelta(days=1),period_end=u.timestamp-timedelta(minutes=1),registration_order=secrets.randbits(48),status='queued',schedule_version=1)\ne.dispose()`;
-  execFileSync('docker', [
-    'compose',
-    '--project-name',
-    project || '',
-    '--env-file',
-    '/dev/null',
-    '-f',
-    composeFile || '',
-    'exec',
-    '-T',
-    'api',
-    'python',
-    '-c',
-    seed,
-    setup.scheduleId,
-  ]);
+  execFileSync('docker', ['exec', '-i', apiContainer, 'python', '-c', seed, setup.scheduleId]);
   await page.goto('/mypage?section=report');
   const schedule = page.locator('.item').filter({ hasText: 'daily · 09:00 · UTC' }).last();
   await schedule.getByRole('button', { name: '일정 설정 / 회차' }).click();
