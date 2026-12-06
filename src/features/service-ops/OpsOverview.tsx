@@ -10,6 +10,7 @@ import { StorageSummary } from './UsageSummary';
 export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
   const teams = useOpsTeams(true);
   const usage = useOpsServiceUsage();
+  const teamsLoading = teams.isPending || (teams.isFetching && !teams.isFetchingNextPage);
   const { items, totalCount } = teamListData(teams);
   const { activeCount, retiredCount, activeWithoutAdminCount, earliestPurgeAt } =
     summarizeTeams(items);
@@ -28,31 +29,36 @@ export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
       >
         {teams.isFetching || usage.isFetching ? '새로고침 중…' : '개요 새로고침'}
       </button>
-      <div className={styles.metrics}>
-        <article className={styles.metric}>
-          <span>전체 팀</span>
-          <strong>
-            {totalCount === undefined ? '—' : `${totalCount.toLocaleString('ko-KR')}개`}
-          </strong>
-          <small>활성 및 삭제 대기 팀 · 서버 응답 기준</small>
-        </article>
-        <article className={styles.metric}>
-          <span>현재 불러온 팀</span>
-          <strong>{items.length.toLocaleString('ko-KR')}개</strong>
-          <small>
-            {teams.hasNextPage ? '더 불러올 팀이 있습니다.' : '목록 끝까지 조회했습니다.'}
-          </small>
-        </article>
-        <article className={styles.metric}>
-          <span>현재 페이지 분포</span>
-          <strong>
-            {activeCount} / {retiredCount}
-          </strong>
-          <small>활성 / 삭제 대기 팀 · 불러온 목록 기준</small>
-        </article>
-      </div>
+      <OpsQueryState
+        query={{
+          ...teams,
+          isPending: teamsLoading,
+        }}
+      >
+        <div className={styles.metrics}>
+          <article className={styles.metric}>
+            <span>전체 팀</span>
+            <strong>
+              {totalCount === undefined ? '—' : `${totalCount.toLocaleString('ko-KR')}개`}
+            </strong>
+            <small>활성 및 삭제 대기 팀 · 서버 응답 기준</small>
+          </article>
+          <article className={styles.metric}>
+            <span>현재 불러온 팀</span>
+            <strong>{items.length.toLocaleString('ko-KR')}개</strong>
+            <small>
+              {teams.hasNextPage ? '더 불러올 팀이 있습니다.' : '목록 끝까지 조회했습니다.'}
+            </small>
+          </article>
+          <article className={styles.metric}>
+            <span>현재 페이지 분포</span>
+            <strong>
+              {activeCount} / {retiredCount}
+            </strong>
+            <small>활성 / 삭제 대기 팀 · 불러온 목록 기준</small>
+          </article>
+        </div>
 
-      <OpsQueryState query={teams}>
         {teams.hasNextPage && (
           <button
             className={styles.secondaryButton}
@@ -77,36 +83,38 @@ export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
       </OpsQueryState>
 
       <div className={styles.grid}>
-        <OpsPanel
-          title="팀 현황"
-          sub="전체 수는 활성 및 삭제 대기 팀을 포함한 서버 total_count입니다."
-        >
-          {items.length ? (
-            <div className={styles.summaryRows}>
-              <div>
-                <span>불러온 활성 팀</span>
-                <strong>{activeCount}개</strong>
+        {!teamsLoading && !teams.error && (
+          <OpsPanel
+            title="팀 현황"
+            sub="전체 수는 활성 및 삭제 대기 팀을 포함한 서버 total_count입니다."
+          >
+            {items.length ? (
+              <div className={styles.summaryRows}>
+                <div>
+                  <span>불러온 활성 팀</span>
+                  <strong>{activeCount}개</strong>
+                </div>
+                <div>
+                  <span>불러온 삭제 대기 팀</span>
+                  <strong>{retiredCount}개</strong>
+                </div>
+                <div>
+                  <span>관리자 0명 활성 팀</span>
+                  <strong>{activeWithoutAdminCount}개</strong>
+                </div>
+                <div>
+                  <span>불러온 팀 중 가장 빠른 삭제 예정일</span>
+                  <strong>{formatOpsDateTime(earliestPurgeAt)}</strong>
+                </div>
               </div>
-              <div>
-                <span>불러온 삭제 대기 팀</span>
-                <strong>{retiredCount}개</strong>
-              </div>
-              <div>
-                <span>관리자 0명 활성 팀</span>
-                <strong>{activeWithoutAdminCount}개</strong>
-              </div>
-              <div>
-                <span>불러온 팀 중 가장 빠른 삭제 예정일</span>
-                <strong>{formatOpsDateTime(earliestPurgeAt)}</strong>
-              </div>
-            </div>
-          ) : (
-            <OpsEmpty text="팀 목록이 비어 있습니다." />
-          )}
-          <button className={styles.primaryButton} type="button" onClick={onManageTeams}>
-            팀·소속 관리
-          </button>
-        </OpsPanel>
+            ) : (
+              <OpsEmpty text="팀 목록이 비어 있습니다." />
+            )}
+            <button className={styles.primaryButton} type="button" onClick={onManageTeams}>
+              팀·소속 관리
+            </button>
+          </OpsPanel>
+        )}
         <OpsPanel title="감사와 권한 경계">
           <p className={styles.copy}>
             운영 조회·변경·거부는 서버에서 감사됩니다. 감사 저장이 실패하면 서버가 조회를 차단하고

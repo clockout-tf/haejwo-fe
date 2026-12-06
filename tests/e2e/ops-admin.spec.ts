@@ -88,6 +88,121 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     await expect.poll(() => requests.usage).toBe(3);
   });
 
+  test('팀 목록이 로딩될 때와 정상적으로 비어 있을 때를 구분한다', async ({ page }) => {
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+    let releaseResponse = () => {};
+    const responseReady = new Promise<void>((resolve) => {
+      releaseResponse = resolve;
+    });
+    await page.route('**/api/v1/ops/teams*', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await responseReady;
+      body.data.items = [];
+      body.data.total_count = 0;
+      body.data.next_cursor = null;
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('main h1').last()).toHaveText('서비스 운영', { timeout: 15_000 });
+    await expect(page.getByText('불러오는 중…').first()).toBeVisible();
+    await expect(page.getByText('팀 목록이 비어 있습니다.')).toHaveCount(0);
+    releaseResponse();
+    await expect(page.getByText('팀 목록이 비어 있습니다.')).toBeVisible();
+    await expect(page.getByText('목록 끝까지 조회했습니다.')).toBeVisible();
+  });
+
+  test('팀 조회 실패와 새로고침 실패에 기존 집계를 표시하지 않는다', async ({ page }) => {
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+    await page.goto('/');
+    await expect(page.locator('main h1').last()).toHaveText('서비스 운영', { timeout: 15_000 });
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '팀 현황' })).toBeVisible();
+
+    await page.route('**/api/v1/ops/teams*', (route) => route.fulfill({ status: 503, body: '{}' }));
+    await page.getByRole('button', { name: '개요 새로고침' }).click();
+    await expect(
+      page.getByRole('region', { name: '서비스 운영 개요' }).getByRole('alert'),
+    ).toBeVisible();
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('목록 끝까지 조회했습니다.')).toHaveCount(0);
+    await expect(page.getByText('팀 목록이 비어 있습니다.')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '팀 현황' })).toHaveCount(0);
+    await page.reload();
+    await expect(
+      page.getByRole('region', { name: '서비스 운영 개요' }).getByRole('alert'),
+    ).toBeVisible();
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('팀 목록이 비어 있습니다.')).toHaveCount(0);
+  });
+
+  test('저장량 조회 권한이 회수되면 표시 중인 운영 집계를 제거한다', async ({ page }) => {
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: '서비스 저장량' })).toBeVisible();
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toBeVisible();
+    const findOpsCacheSize = () =>
+      page.evaluate(() => {
+        type QueryClient = {
+          getQueryCache: () => {
+            getAll: () => { queryKey: unknown[]; state: { data: unknown } }[];
+          };
+        };
+        type Fiber = { return: Fiber | null; memoizedProps?: { client?: QueryClient } };
+        const element = document.querySelector('main');
+        const key =
+          element && Object.keys(element).find((name) => name.startsWith('__reactFiber$'));
+        let fiber = element && key ? (Reflect.get(element, key) as Fiber | null) : null;
+        while (fiber) {
+          const client = fiber.memoizedProps?.client;
+          if (typeof client?.getQueryCache === 'function') {
+            const store = window as Window & { opsTestClient?: QueryClient };
+            store.opsTestClient = client;
+            return client
+              .getQueryCache()
+              .getAll()
+              .filter(
+                (query) =>
+                  ['listOpsTeams', 'getOpsUsage'].includes(String(query.queryKey[0])) &&
+                  query.state.data !== undefined,
+              ).length;
+          }
+          fiber = fiber.return;
+        }
+        throw new Error('운영 쿼리 캐시를 찾지 못했습니다.');
+      });
+    expect(await findOpsCacheSize()).toBeGreaterThanOrEqual(2);
+    await page.route('**/api/v1/ops/usage*', (route) => route.fulfill({ status: 403, body: '{}' }));
+    await page.getByRole('button', { name: '개요 새로고침' }).click();
+    await expect(
+      page.getByRole('heading', { name: '서비스 운영 권한이 회수되었습니다.' }),
+    ).toBeVisible();
+    await expect(page.getByText('운영 조회 결과를 화면과 캐시에서 제거했습니다.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '서비스 저장량' })).toHaveCount(0);
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const store = window as Window & {
+            opsTestClient?: {
+              getQueryCache: () => {
+                getAll: () => { queryKey: unknown[]; state: { data: unknown } }[];
+              };
+            };
+          };
+          return store.opsTestClient
+            ?.getQueryCache()
+            .getAll()
+            .filter(
+              (query) =>
+                ['listOpsTeams', 'getOpsUsage'].includes(String(query.queryKey[0])) &&
+                query.state.data !== undefined,
+            ).length;
+        }),
+      )
+      .toBe(0);
+  });
+
   test('팀 등록·정확 이메일 소속 변경·사용량 조회·팀 제거', async ({ page }) => {
     test.skip(
       !opsState || !operator || !member || process.env.E2E_OPS_ALLOW_MUTATIONS !== '1',
