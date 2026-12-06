@@ -1,4 +1,7 @@
-// Generated from haejwo-docs openapi.yaml v1.13.1. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
+export type TeamMemberLookupInput = { "email": string };
+export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
+export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
 export type Nickname = { "nickname": (string) | (null) };
 export type NicknameInput = { "nickname": string };
 export type ReviewerLookup = { "user_id": string; "nickname": string };
@@ -284,6 +287,8 @@ export interface Operations {
   getRequest: { path: { "request_id": string }; query: Record<string, never>; body: undefined; data: Request };
   listConfirmations: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: ConfirmationList };
   requestCorrection: { path: { "confirmation_id": string }; query: Record<string, never>; body: CorrectionInput; data: CorrectionRequest };
+  adminLookupMember: { path: { "org_id": string }; query: Record<string, never>; body: TeamMemberLookupInput; data: TeamMemberLookupResult };
+  adminAddTeamMember: { path: { "org_id": string; "user_id": string }; query: Record<string, never>; body: TeamMemberAddInput; data: TeamMemberLookupResult };
   adminListTeamMembers: { path: { "org_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: AdminTeamMemberList };
   adminListTeamAbsences: { path: { "org_id": string; "user_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: AbsenceList };
   adminConfirmations: { path: { "org_id": string }; query: { "classification"?: string; "cursor"?: string; "limit"?: number }; body: undefined; data: ConfirmationList };

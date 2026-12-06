@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.1. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -283,14 +283,27 @@ export const contract: Contract<OperationId> = {
       "pathParams": [
         "ticket_id"
       ],
-      "queryParams": [],
+      "queryParams": [
+        {
+          "name": "purpose",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "team_creation"
+            ]
+          },
+          "description": "팀 생성 신청 처리 시 작성자 UUID 조회 목적"
+        }
+      ],
       "body": {},
       "contentType": "",
       "responseType": "application/json",
       "csrf": false,
       "idempotency": false,
       "responseSchema": {
-        "$ref": "#/components/schemas/SupportTicket"
+        "$ref": "#/components/schemas/OpsSupportTicket"
       },
       "uiErrorAction": ""
     },
@@ -2837,6 +2850,47 @@ export const contract: Contract<OperationId> = {
       },
       "uiErrorAction": "정정 대상 기록과 제출 상태를 확인한다."
     },
+    "adminLookupMember": {
+      "method": "POST",
+      "path": "/admin/organizations/{org_id}/members/lookup",
+      "summary": "팀 관리자의 정확한 이메일 가입자 조회",
+      "pathParams": [
+        "org_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TeamMemberLookupInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/TeamMemberLookupResult"
+      },
+      "uiErrorAction": ""
+    },
+    "adminAddTeamMember": {
+      "method": "PUT",
+      "path": "/admin/organizations/{org_id}/members/{user_id}",
+      "summary": "팀 관리자의 일반 멤버 등록",
+      "pathParams": [
+        "org_id",
+        "user_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TeamMemberAddInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/TeamMemberLookupResult"
+      },
+      "uiErrorAction": ""
+    },
     "adminListTeamMembers": {
       "method": "GET",
       "path": "/admin/organizations/{org_id}/members",
@@ -3797,6 +3851,104 @@ export const contract: Contract<OperationId> = {
     }
   },
   "schemas": {
+    "TeamMemberLookupInput": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "additionalProperties": false
+    },
+    "TeamMemberAddInput": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "expected_state": {
+          "type": "string",
+          "enum": [
+            "absent",
+            "inactive",
+            "member"
+          ]
+        }
+      },
+      "required": [
+        "expected_revision",
+        "expected_state"
+      ],
+      "additionalProperties": false
+    },
+    "TeamMemberLookupResult": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "membership_state": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "absent",
+            "inactive",
+            "member",
+            "admin",
+            null
+          ]
+        },
+        "team_revision": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "user_id",
+        "membership_state",
+        "team_revision"
+      ],
+      "additionalProperties": false
+    },
+    "TeamMemberLookupResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/TeamMemberLookupResult"
+        },
+        "request_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "server_time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "state_version": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "data",
+        "request_id",
+        "server_time"
+      ],
+      "additionalProperties": false
+    },
     "Nickname": {
       "type": "object",
       "properties": {
@@ -3960,6 +4112,47 @@ export const contract: Contract<OperationId> = {
     "SupportTicket": {
       "type": "object",
       "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "answered"
+          ]
+        },
+        "replies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SupportReply"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "body",
+        "status",
+        "replies"
+      ],
+      "additionalProperties": false
+    },
+    "OpsSupportTicket": {
+      "type": "object",
+      "properties": {
+        "requester_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "문의 작성자의 계정 UUID"
+        },
         "id": {
           "type": "string",
           "format": "uuid"

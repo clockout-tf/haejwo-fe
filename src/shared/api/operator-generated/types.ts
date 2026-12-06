@@ -1,4 +1,8 @@
-// Generated from haejwo-docs openapi.yaml v1.13.1. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
+export type TeamMemberLookupInput = { "email": string };
+export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
+export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
+export type TeamMemberLookupResponse = { "data": TeamMemberLookupResult; "request_id": string; "server_time": string; "state_version"?: number };
 export type Nickname = { "nickname": (string) | (null) };
 export type NicknameInput = { "nickname": string };
 export type ReviewerLookup = { "user_id": string; "nickname": string };
@@ -9,6 +13,7 @@ export type SupportInput = { "type": string; "body": string };
 export type SupportReplyInput = { "body": string };
 export type SupportReply = { "id": string; "body": string; "delivery_status": "pending" | "sending" | "accepted" | "failed" | "unknown" };
 export type SupportTicket = { "id": string; "type": string; "body": string; "status": "open" | "answered"; "replies": Array<SupportReply> };
+export type OpsSupportTicket = { "requester_id"?: string; "id": string; "type": string; "body": string; "status": "open" | "answered"; "replies": Array<SupportReply> };
 export type SupportList = { "items": Array<SupportTicket>; "next_cursor": (string) | (null) };
 export type Empty = Record<string, unknown>;
 export type Error = { "code": string; "message": string; "request_id": string; "retryable": boolean; "details"?: Record<string, unknown>; "origin": "client" | "backend" | "external_service" | "network" | "undetermined"; "resolution_owner": "user" | "frontend" | "backend" | "external_service" | "operator" | "undetermined"; "stage": "authentication" | "settings" | "scheduling" | "input_collection" | "upload" | "extraction" | "recording" | "transcription" | "generation" | "check" | "editing" | "review" | "delivery" | "storage" | "evidence" | "reminder" | "backup" | "deletion" | "other"; "external_result": "not_applicable" | "not_started" | "accepted" | "confirmed_failure" | "unknown"; "resolution_role"?: ("account_owner" | "author" | "report_reviewer" | "evidence_assignee" | "evidence_reviewer" | "recipient" | "administrator") | (null) };
@@ -206,7 +211,7 @@ export interface Operations {
   listSupportTickets: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: SupportList };
   getSupportTicket: { path: { "ticket_id": string }; query: Record<string, never>; body: undefined; data: SupportTicket };
   listOpsSupportTickets: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: SupportList };
-  getOpsSupportTicket: { path: { "ticket_id": string }; query: Record<string, never>; body: undefined; data: SupportTicket };
+  getOpsSupportTicket: { path: { "ticket_id": string }; query: { "purpose"?: "team_creation" }; body: undefined; data: OpsSupportTicket };
   createOpsSupportReply: { path: { "ticket_id": string }; query: Record<string, never>; body: SupportReplyInput; data: SupportReply };
   startOpsGoogleLogin: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Redirect };
   completeOpsGoogleLogin: { path: Record<string, never>; query: { "code"?: string; "state": string; "error"?: string }; body: undefined; data: Empty };
@@ -308,6 +313,8 @@ export interface Operations {
   getRequest: { path: { "request_id": string }; query: Record<string, never>; body: undefined; data: Request };
   listConfirmations: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: ConfirmationList };
   requestCorrection: { path: { "confirmation_id": string }; query: Record<string, never>; body: CorrectionInput; data: CorrectionRequest };
+  adminLookupMember: { path: { "org_id": string }; query: Record<string, never>; body: TeamMemberLookupInput; data: TeamMemberLookupResult };
+  adminAddTeamMember: { path: { "org_id": string; "user_id": string }; query: Record<string, never>; body: TeamMemberAddInput; data: TeamMemberLookupResult };
   adminListTeamMembers: { path: { "org_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: AdminTeamMemberList };
   adminListTeamAbsences: { path: { "org_id": string; "user_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: AbsenceList };
   adminConfirmations: { path: { "org_id": string }; query: { "classification"?: string; "cursor"?: string; "limit"?: number }; body: undefined; data: ConfirmationList };

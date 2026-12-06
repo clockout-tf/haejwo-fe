@@ -7,6 +7,7 @@
   python3 scripts/generate_api_contract.py <openapi.yaml> --operator --check # 운영자 계약 검사
 """
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ METHODS = ('get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace')
 OUT_DIR = Path(__file__).resolve().parent.parent / 'src' / 'shared' / 'api' / 'generated'
 OPERATOR_OUT_DIR = Path(__file__).resolve().parent.parent / 'src' / 'shared' / 'api' / 'operator-generated'
 OPS_PREFIX = '/ops/'
+SOURCE_METADATA = Path(__file__).with_name('openapi-source.json')
 
 
 def load(path):
@@ -214,8 +216,15 @@ def build_contract_ts(contract, header):
 
 
 def generate(source, include_operator=False):
+    metadata = json.loads(SOURCE_METADATA.read_text(encoding='utf-8'))
+    digest = hashlib.sha256(Path(source).read_bytes()).hexdigest()
+    if digest != metadata['sha256']:
+        raise ValueError('OpenAPI 원본이 기준 문서와 다릅니다. scripts/openapi-source.json을 갱신하세요.')
     doc = load(source)
-    header = f'// Generated from haejwo-docs openapi.yaml v{doc["info"]["version"]}. Do not edit.'
+    header = (
+        f'// Generated from haejwo-docs openapi.yaml v{doc["info"]["version"]} '
+        f'(commit {metadata["revision"]}). Do not edit.'
+    )
     contract = build_contract(doc, include_operator)
     return {
         'contract.ts': build_contract_ts(contract, header),
@@ -234,7 +243,11 @@ def main(argv):
     include_operator = '--operator' in flags
     checking = '--check' in flags
     out_dir = OPERATOR_OUT_DIR if include_operator else OUT_DIR
-    outputs = generate(argv[0], include_operator)
+    try:
+        outputs = generate(argv[0], include_operator)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
     if checking:
         stale = [
             name
