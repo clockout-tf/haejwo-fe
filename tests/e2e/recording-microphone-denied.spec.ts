@@ -1,0 +1,131 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { verifyIsolatedServer } from './support/isolation';
+
+const authorState = process.env.E2E_AUTHOR_STATE;
+const runId = process.env.HAEJWO_E2E_RUN_ID;
+const backendProject = process.env.HAEJWO_BACKEND_PROJECT;
+
+test.use({ storageState: authorState || { cookies: [], origins: [] } });
+
+test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 수 있다', async ({ page, baseURL }) => {
+  test.skip(
+    !authorState || process.env.E2E_ALLOW_MUTATIONS !== '1',
+    '격리 실행과 가상 작성자 세션이 필요합니다.',
+  );
+
+  const base = await verifyIsolatedServer(baseURL || '', runId);
+  if (!runId || backendProject !== `${runId}-api`)
+    throw new Error('백엔드 프로젝트가 격리 실행 ID와 일치하지 않습니다.');
+
+  const identity = await page.request.get(`${base}/api/v1/me`, { maxRedirects: 0 });
+  expect(identity.status()).toBe(200);
+  const user = (await identity.json()).data;
+  expect(user.email).toBe('author@example.test');
+  expect(user.id).toBeTruthy();
+
+  const dashboardResponse = await page.request.get(`${base}/api/v1/dashboard`, {
+    maxRedirects: 0,
+  });
+  expect(dashboardResponse.status()).toBe(200);
+  expect((await dashboardResponse.json()).data.active_run).toBeNull();
+
+  const recordingRequests: string[] = [];
+  page.on('request', (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (
+      /\/api\/v1\/runs\/[^/]+\/recordings$/.test(pathname) ||
+      /\/api\/v1\/recordings\/[^/]+\/chunks\/\d+$/.test(pathname)
+    )
+      recordingRequests.push(`${request.method()} ${pathname}`);
+  });
+
+  let createdRunId: string | undefined;
+  let testError: unknown;
+  let cleanupError: unknown;
+  try {
+    // Headless Chromium reports no audio device; model only the browser's denial exception.
+    await page.addInitScript(() => {
+      const testState = window as Window & { microphoneRequestCount?: number };
+      testState.microphoneRequestCount = 0;
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        configurable: true,
+        value: () => {
+          testState.microphoneRequestCount = (testState.microphoneRequestCount ?? 0) + 1;
+          return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+        },
+      });
+    });
+    await page.goto('/');
+
+    const skipGuide = page.getByRole('button', { name: '건너뛰기' });
+    if (await skipGuide.isVisible()) await skipGuide.click();
+    await page.getByRole('button', { name: '녹음으로 시작' }).click();
+    const workflowStarted = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/workflows' &&
+        response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: '선택한 업무 시작' }).click();
+    const created = await workflowStarted;
+    expect(created.ok()).toBe(true);
+    createdRunId = ((await created.json()).data as { run?: { id?: string } }).run?.id;
+    expect(createdRunId, '테스트가 만든 업무 ID를 확인합니다.').toBeTruthy();
+
+    const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
+    if (!(await recordingMode.isChecked())) await recordingMode.check();
+    await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
+    const startButton = page.getByRole('button', { name: '녹음 시작' });
+    await startButton.click();
+
+    const permissionError = page
+      .locator('.error[role="alert"]')
+      .filter({ hasText: '마이크 권한이 거부되었습니다.' });
+    await expect(permissionError).toContainText('마이크 권한이 거부되었습니다.');
+    await expect(permissionError).toContainText(
+      '브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도하세요.',
+    );
+    await expect(startButton).toBeEnabled();
+    await startButton.click();
+    await expect(permissionError).toContainText('마이크 권한이 거부되었습니다.');
+    await expect(startButton).toBeEnabled();
+    expect(
+      await page.evaluate(
+        () => (window as Window & { microphoneRequestCount?: number }).microphoneRequestCount,
+      ),
+    ).toBe(2);
+    expect(recordingRequests).toEqual([]);
+  } catch (error) {
+    testError = error;
+  }
+
+  try {
+    const dashboard = await page.request.get(`${base}/api/v1/dashboard`);
+    if (!dashboard.ok()) throw new Error('테스트 실행 후 작성자 슬롯을 확인하지 못했습니다.');
+    const activeRun = (await dashboard.json()).data.active_run as { id?: string } | null;
+    if (activeRun?.id && activeRun.id !== createdRunId) {
+      throw new Error('작성자 슬롯이 테스트 생성 업무와 달라 정리를 중단했습니다.');
+    }
+    if (activeRun?.id && createdRunId) {
+      const csrfResponse = await page.request.get(`${base}/api/v1/me`);
+      const csrf = csrfResponse.headers()['x-csrf-token'];
+      if (!csrfResponse.ok() || !csrf) throw new Error('테스트 실행을 정리할 세션이 없습니다.');
+      const ended = await page.request.post(`${base}/api/v1/runs/${createdRunId}/end`, {
+        data: {},
+        headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': randomUUID() },
+      });
+      if (!ended.ok()) throw new Error('마이크 권한 E2E가 만든 미승인 업무를 정리하지 못했습니다.');
+    }
+  } catch (error) {
+    cleanupError = error;
+  }
+
+  if (testError && cleanupError) {
+    throw new AggregateError(
+      [testError, cleanupError],
+      '마이크 권한 시나리오와 정리가 모두 실패했습니다.',
+    );
+  }
+  if (testError) throw testError;
+  if (cleanupError) throw cleanupError;
+});

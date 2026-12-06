@@ -183,9 +183,18 @@ export function RecordingPanel({
       typeof MediaRecorder === 'undefined' ||
       !MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
     )
-      throw new ApiError('WebM/Opus 녹음을 지원하는 Chrome/Edge 및 마이크 권한이 필요합니다.');
+      throw new ApiError('Chrome의 WebM/Opus 녹음 기능과 마이크 권한이 필요합니다.');
     const uid = user.id;
-    const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let media: MediaStream;
+    try {
+      media = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotAllowedError')
+        throw new ApiError(
+          '마이크 권한이 거부되었습니다. 브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도하세요.',
+        );
+      throw error;
+    }
     stream.current = media;
     try {
       await call('heartbeatDevice', { body: { device_id: device } });
