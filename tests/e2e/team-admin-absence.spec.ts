@@ -82,25 +82,27 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     createdStartAt = createdAbsence.start_at;
     expect(createdAbsenceId).not.toBe('');
 
-    await admin.page.goto('/admin');
     const membersResponse = admin.page.waitForResponse(
       (response) =>
         response.url().includes(`/api/v1/admin/organizations/${orgId}/members`) &&
         response.request().method() === 'GET',
     );
+    const absencesResponse = admin.page.waitForResponse(
+      (response) =>
+        response.url().includes(`/users/${authorUserId}/absences`) &&
+        response.request().method() === 'GET',
+    );
+    await admin.page.goto('/admin');
     await expect(admin.page.getByRole('heading', { name: '팀 구성원·부재 관리' })).toBeVisible();
     const members = await (await membersResponse).json();
     expect(
       (members.data.items as Array<{ user_id: string }>).map((member) => member.user_id),
     ).toContain(authorUserId);
 
-    const absencesResponse = admin.page.waitForResponse(
-      (response) =>
-        response.url().includes(`/users/${authorUserId}/absences`) &&
-        response.request().method() === 'GET',
-    );
     const authorChoice = admin.page.getByRole('button', { name: new RegExp(authorUserId) });
-    await authorChoice.click();
+    if ((await authorChoice.getAttribute('aria-pressed')) !== 'true') {
+      await authorChoice.click();
+    }
     const absences = await (await absencesResponse).json();
     const absenceItems = absences.data.items as Array<{ id: string }>;
     const createdAbsenceIndex = absenceItems.findIndex(
