@@ -206,11 +206,13 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
 function ChangeImpacts({
   doc,
   versions,
+  isComparing,
   onReport,
   onCompare,
 }: {
   doc: Document;
   versions: DocumentVersion[];
+  isComparing: boolean;
   onReport?: (id: string) => void;
   onCompare: (leftId: string, rightId: string) => void;
 }) {
@@ -224,6 +226,7 @@ function ChangeImpacts({
           key={impact.revision_id}
           impact={impact}
           versions={versions}
+          isComparing={isComparing}
           onReport={onReport}
           onCompare={onCompare}
         />
@@ -235,11 +238,13 @@ function ChangeImpacts({
 function ChangeImpactCard({
   impact,
   versions,
+  isComparing,
   onReport,
   onCompare,
 }: {
   impact: ChangeImpact;
   versions: DocumentVersion[];
+  isComparing: boolean;
   onReport?: (id: string) => void;
   onCompare: (leftId: string, rightId: string) => void;
 }) {
@@ -270,6 +275,7 @@ function ChangeImpactCard({
               type="submit"
               className="secondary"
               key={version.id}
+              disabled={isComparing}
               onClick={() => onCompare(version.id, impact.latest_version_id)}
             >
               v{version.version_no}와 현재 버전 비교
@@ -296,21 +302,23 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   const compareVersions = (leftId: string, rightId: string) => {
     setLeft(leftId);
     setRight(rightId);
-    void action.run(async () =>
-      setDiff(
-        await call('diffDocument', {
-          path: { document_id: doc.id },
-          query: { left_id: leftId, right_id: rightId },
-        }),
-      ),
-    );
+    setDiff(undefined);
+    void action.run(async () => {
+      const result = await call('diffDocument', {
+        path: { document_id: doc.id },
+        query: { left_id: leftId, right_id: rightId },
+      });
+      setDiff(result);
+    });
   };
+  const currentDiff = diff?.left_id === left && diff.right_id === right ? diff : undefined;
   return (
     <div className="subtle">
       <h3>{doc.title}</h3>
       <ChangeImpacts
         doc={doc}
         versions={versions.data?.items || []}
+        isComparing={action.busy}
         onReport={onReport}
         onCompare={compareVersions}
       />
@@ -368,7 +376,9 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
               {String(label)} 버전
               <select
                 value={String(value)}
+                disabled={action.busy}
                 onChange={(e) => {
+                  setDiff(undefined);
                   if (typeof set === 'function') set(e.target.value);
                 }}
               >
@@ -390,7 +400,15 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
           비교
         </button>
       </QueryState>
-      {diff && <VersionChanges diff={diff} />}
+      {currentDiff && (
+        <>
+          <p className="notice">
+            v{versions.data?.items.find((version) => version.id === left)?.version_no ?? '?'} → v
+            {versions.data?.items.find((version) => version.id === right)?.version_no ?? '?'}
+          </p>
+          <VersionChanges diff={currentDiff} />
+        </>
+      )}
       <Result error={action.error} notice={action.notice} />
     </div>
   );
