@@ -3,23 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-
-export function validateIsolation(base, runId) {
-  const url = new URL(base);
-  if (
-    url.protocol !== 'http:' ||
-    !['localhost', '127.0.0.1'].includes(url.hostname) ||
-    url.pathname !== '/' ||
-    url.search ||
-    url.hash ||
-    url.username ||
-    url.password ||
-    !url.port ||
-    !/^haejwo-e2e-[a-z0-9]{12,32}$/.test(runId || '')
-  )
-    throw new Error('격리된 loopback 테스트 환경과 실행 ID가 필요합니다.');
-  return url.origin;
-}
+import { verifyIsolatedServer } from '../tests/e2e/support/isolation.ts';
 
 async function login(base, role) {
   const response = await fetch(`${base}/test/session?email=${role}%40example.test`, {
@@ -196,20 +180,7 @@ async function prepareAssignedReview(
 }
 
 export async function prepareFixture(base, runId, directory) {
-  base = validateIsolation(base, runId);
-  const identity = await fetch(`${base}/test/isolation`, {
-    headers: { 'X-Test-Key': 'local-test-only' },
-    redirect: 'error',
-  });
-  if (!identity.ok || (await identity.json()).run_id !== runId)
-    throw new Error('실행 ID가 일치하는 전용 서버만 허용합니다.');
-  const health = await fetch(`${base}/api/v1/health`);
-  if (
-    !health.ok ||
-    (await health.json()).data?.status !== 'ok' ||
-    health.headers.get('x-haejwo-mock')
-  )
-    throw new Error('실제 테스트 API health 확인 실패');
+  base = await verifyIsolatedServer(base, runId);
   const actors = {};
   for (const role of ['author', 'reviewer', 'recipient', 'admin', 'assignee', 'judge', 'outsider'])
     actors[role] = await login(base, role);

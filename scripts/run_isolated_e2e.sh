@@ -18,6 +18,10 @@ export BACKEND_PORT="${E2E_BACKEND_PORT:-8100}"
 export E2E_BASE_URL="http://localhost:$FRONTEND_PORT"
 export E2E_ALLOW_MUTATIONS=1
 export E2E_FIXTURE_DIR="$PWD/.e2e"
+export HAEJWO_BACKEND_DIR="$(cd "${HAEJWO_BACKEND_DIR:-../backend}" && pwd)"
+# The schedule integration test writes a queued occurrence only to this fresh backend stack.
+export E2E_PR139_PROJECT="$HAEJWO_BACKEND_PROJECT"
+export E2E_PR139_COMPOSE_FILE="$HAEJWO_BACKEND_DIR/compose.yaml"
 # Port collisions must fail before creating fixture data.
 node --input-type=module - "$FRONTEND_PORT" "$BACKEND_PORT" "$OPERATOR_FRONTEND_PORT" <<'JS'
 import net from 'node:net';
