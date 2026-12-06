@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result } from '@/shared/ui';
+import { ServiceStatus } from './ServiceStatus';
 import { TicketContents } from './TicketContents';
 
 export function MemberSupport() {
@@ -17,6 +18,7 @@ export function MemberSupport() {
   return (
     <main className="workspace">
       <h1>고객 문의</h1>
+      <ServiceStatus />
       <Panel title="문의 남기기">
         <form
           onSubmit={(event) => {

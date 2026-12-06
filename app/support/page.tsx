@@ -1,5 +1,5 @@
 import { SessionGate } from '@/features/auth';
-import { MemberSupport } from '@/features/support/MemberSupport';
+import { MemberSupport, ServiceStatus } from '@/features/support';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +20,7 @@ export default function SupportPage() {
               <p>문의 이메일은 준비 중입니다. 로그인하면 서비스에서 문의를 남길 수 있습니다.</p>
             )}
           </section>
+          <ServiceStatus />
         </main>
       }
     >
