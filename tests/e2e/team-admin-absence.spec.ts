@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { type Browser, type BrowserContextOptions, expect, request, test } from '@playwright/test';
 import { assertDistinctActors, assertVirtualActor } from './report-isolation';
 import {
+  assertNoFixtureNotifications,
   type ConfirmationBoundaryFixture,
   createConfirmationBoundaryFixture,
+  readConfirmationAudit,
   removeConfirmationBoundaryFixture,
 } from './support/confirmation-boundary-fixture';
 import { verifyIsolatedServer } from './support/isolation';
@@ -150,6 +152,8 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     const confirmationItems = confirmations.data.items as Array<{
       id: string;
       user_id: string;
+      opportunity_at: string | null;
+      classification: string;
     }>;
     expect(Array.isArray(confirmationItems)).toBe(true);
     expect(
@@ -174,6 +178,80 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
       name: '알림 확인 기록',
     });
     await expect(confirmationList.locator('li')).toHaveCount(confirmationItems.length);
+
+    const correctionReasonById = new Map([
+      [confirmationFixture.confirmationIds[1], '검토 결과 미확인으로 정정'],
+      [confirmationFixture.confirmationIds[2], '정책상 평가 제외로 정정'],
+    ]);
+    for (const [confirmationId, classification] of [
+      [confirmationFixture.confirmationIds[1], 'unconfirmed'],
+      [confirmationFixture.confirmationIds[2], 'excluded'],
+    ] as const) {
+      const confirmation = confirmationItems.find((item) => item.id === confirmationId);
+      expect(confirmation?.opportunity_at).toBeTruthy();
+      const opportunityLabel = await admin.page.evaluate(
+        (opportunityAt) => new Date(opportunityAt).toLocaleString('ko-KR'),
+        confirmation?.opportunity_at || '',
+      );
+      const row = confirmationList.locator('li').filter({ hasText: opportunityLabel });
+      await expect(row).toHaveCount(1);
+      await row.getByText('사실 정정', { exact: true }).click();
+      await row.getByLabel(/요청별 사용자 확인/).selectOption(classification);
+      const correctionReason = correctionReasonById.get(confirmationId) || '';
+      await row.getByLabel('사유').fill(correctionReason);
+      const decisionResponse = admin.page.waitForResponse(
+        (response) =>
+          response
+            .url()
+            .endsWith(
+              `/api/v1/admin/organizations/${orgId}/confirmations/${confirmationId}/decisions`,
+            ) && response.request().method() === 'POST',
+      );
+      admin.page.once('dialog', (dialog) => dialog.accept());
+      await row.getByRole('button', { name: '정정 기록 저장' }).click();
+      const decision = await decisionResponse;
+      expect(decision.status()).toBe(200);
+      expect((await decision.json()).data.classification).toBe(classification);
+      await expect(row.locator(`[data-state="${classification}"]`)).toBeVisible();
+    }
+
+    const finalConfirmationsResponse = await admin.context.request.get(
+      `/api/v1/admin/organizations/${orgId}/confirmations?limit=100`,
+    );
+    expect(finalConfirmationsResponse.ok()).toBe(true);
+    const finalItems = (await finalConfirmationsResponse.json()).data.items as Array<{
+      id: string;
+      classification: string;
+    }>;
+    const finalById = new Map(finalItems.map((item) => [item.id, item.classification]));
+    expect(finalById.get(confirmationFixture.confirmationIds[0])).toBe('confirmed');
+    expect(finalById.get(confirmationFixture.confirmationIds[1])).toBe('unconfirmed');
+    expect(finalById.get(confirmationFixture.confirmationIds[2])).toBe('excluded');
+    expect(finalById.has(confirmationFixture.confirmationIds[3])).toBe(false);
+    assertNoFixtureNotifications(
+      {
+        runId: runId || '',
+        project: backendProject || '',
+        composeFile: backendComposeFile || '',
+      },
+      confirmationFixture,
+    );
+
+    const correctionAudits = readConfirmationAudit(
+      {
+        runId: runId || '',
+        project: backendProject || '',
+        composeFile: backendComposeFile || '',
+      },
+      confirmationFixture,
+      [...correctionReasonById.keys()],
+    );
+    for (const audit of correctionAudits) {
+      expect(audit.corrected_by).toBe(adminUserId);
+      expect(audit.correction_reason).toBe(correctionReasonById.get(audit.id));
+      expect(audit.classification).toBe(finalById.get(audit.id));
+    }
+    expect(correctionAudits).toHaveLength(correctionReasonById.size);
 
     const authorChoice = admin.page.getByRole('button', {
       name: new RegExp(authorUserId),

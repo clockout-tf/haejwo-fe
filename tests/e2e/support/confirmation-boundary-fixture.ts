@@ -7,8 +7,8 @@ export type ConfirmationBoundaryFixture = {
   otherOrgId: string;
   otherOrgName: string;
   outsiderUserId: string;
-  requestIds: [string, string];
-  confirmationIds: [string, string];
+  requestIds: [string, string, string, string];
+  confirmationIds: [string, string, string, string];
   membershipId: string;
 };
 
@@ -72,7 +72,7 @@ function getContainerId(database: IsolatedDatabase, service: 'api' | 'postgres')
 }
 
 function executeFixtureSql(containerId: string, sql: string) {
-  execFileSync(
+  return execFileSync(
     'docker',
     [
       'exec',
@@ -85,11 +85,63 @@ function executeFixtureSql(containerId: string, sql: string) {
       'haejwo',
       '-X',
       '-q',
+      '-A',
+      '-t',
       '-v',
       'ON_ERROR_STOP=1',
     ],
     { encoding: 'utf8', input: sql, stdio: ['pipe', 'pipe', 'pipe'] },
   );
+}
+
+export type ConfirmationAudit = {
+  id: string;
+  classification: string;
+  correction_reason: string | null;
+  corrected_by: string | null;
+};
+
+export function readConfirmationAudit(
+  database: IsolatedDatabase,
+  fixture: ConfirmationBoundaryFixture,
+  confirmationIds: string[],
+): ConfirmationAudit[] {
+  if (confirmationIds.some((id) => !fixture.confirmationIds.includes(id))) {
+    throw new Error('fixture가 소유한 확인 기록만 조회할 수 있습니다.');
+  }
+  const containerId = getContainerId(database, 'postgres');
+  if (containerId !== fixture.postgresContainerId) {
+    throw new Error('Postgres 컨테이너가 바뀌어 감사 기록 조회를 중단했습니다.');
+  }
+  const quotedIds = confirmationIds.map((id) => `'${id}'`).join(',');
+  const result = executeFixtureSql(
+    containerId,
+    `SELECT COALESCE(json_agg(json_build_object(
+      'id', id,
+      'classification', classification,
+      'correction_reason', correction_reason,
+      'corrected_by', corrected_by
+    ))::text, '[]') FROM confirmation_records WHERE id IN (${quotedIds});`,
+  );
+  return JSON.parse(result.trim()) as ConfirmationAudit[];
+}
+
+export function assertNoFixtureNotifications(
+  database: IsolatedDatabase,
+  fixture: ConfirmationBoundaryFixture,
+) {
+  const containerId = getContainerId(database, 'postgres');
+  if (containerId !== fixture.postgresContainerId) {
+    throw new Error('Postgres 컨테이너가 바뀌어 알림 기록 조회를 중단했습니다.');
+  }
+  const requestIds = fixture.requestIds.map((id) => `'${id}'`).join(',');
+  const result = executeFixtureSql(
+    containerId,
+    `SELECT count(*) FROM notification_deliveries WHERE request_id IN (${requestIds});`,
+  ).trim();
+  if (result !== '0') {
+    throw new Error(`fixture 요청에 알림 발송 기록 ${result}건이 생성됐습니다.`);
+  }
 }
 
 export function createConfirmationBoundaryFixture(
@@ -104,8 +156,8 @@ export function createConfirmationBoundaryFixture(
     otherOrgId: randomUUID(),
     otherOrgName: `E2E 외부 팀 ${database.runId}`,
     outsiderUserId: requireUuid(outsiderUserId, '다른 조직 사용자 ID'),
-    requestIds: [randomUUID(), randomUUID()],
-    confirmationIds: [randomUUID(), randomUUID()],
+    requestIds: [randomUUID(), randomUUID(), randomUUID(), randomUUID()],
+    confirmationIds: [randomUUID(), randomUUID(), randomUUID(), randomUUID()],
     membershipId: randomUUID(),
   };
   const safeAuthorId = requireUuid(authorUserId, '작성자 ID');
@@ -122,12 +174,16 @@ INSERT INTO org_memberships (id, org_id, user_id, is_admin, active, created_at, 
 VALUES ('${fixture.membershipId}', '${fixture.otherOrgId}', '${fixture.outsiderUserId}', false, true, now(), now());
 INSERT INTO requests (id, target_user_id, workflow_id, kind, subject_id, request_key, status, deadline_at, next_notify_at, completed_at, close_reason, warning_kind, created_at, expires_at, access_state)
 VALUES
-  ('${fixture.requestIds[0]}', '${safeAuthorId}', NULL, 'deletion_warning', '${authorSubjectId}', '${fixtureKey}-author', 'open', NULL, now(), NULL, NULL, 'recovery', now(), now() + interval '90 days', 'active'),
-  ('${fixture.requestIds[1]}', '${fixture.outsiderUserId}', NULL, 'deletion_warning', '${outsiderSubjectId}', '${fixtureKey}-outsider', 'open', NULL, now(), NULL, NULL, 'recovery', now(), now() + interval '90 days', 'active');
+  ('${fixture.requestIds[0]}', '${safeAuthorId}', NULL, 'deletion_warning', '${authorSubjectId}', '${fixtureKey}-author-confirmed', 'closed', NULL, NULL, NULL, NULL, 'recovery', now(), now() + interval '90 days', 'active'),
+  ('${fixture.requestIds[1]}', '${safeAuthorId}', NULL, 'deletion_warning', '${authorSubjectId}', '${fixtureKey}-author-unconfirmed', 'closed', NULL, NULL, NULL, NULL, 'recovery', now(), now() + interval '90 days', 'active'),
+  ('${fixture.requestIds[2]}', '${safeAuthorId}', NULL, 'deletion_warning', '${authorSubjectId}', '${fixtureKey}-author-excluded', 'closed', NULL, NULL, NULL, NULL, 'recovery', now(), now() + interval '90 days', 'active'),
+  ('${fixture.requestIds[3]}', '${fixture.outsiderUserId}', NULL, 'deletion_warning', '${outsiderSubjectId}', '${fixtureKey}-outsider', 'closed', NULL, NULL, NULL, NULL, 'recovery', now(), now() + interval '90 days', 'active');
 INSERT INTO confirmation_records (id, request_id, user_id, opportunity_at, confirmed_at, classification, exclusion_reason, correction_reason, corrected_by, corrected_at, confirmation_kind, created_at, expires_at, access_state)
 VALUES
-  ('${fixture.confirmationIds[0]}', '${fixture.requestIds[0]}', '${safeAuthorId}', now(), now(), 'confirmed', NULL, NULL, NULL, NULL, 'explicit', now(), now() + interval '90 days', 'active'),
-  ('${fixture.confirmationIds[1]}', '${fixture.requestIds[1]}', '${fixture.outsiderUserId}', now(), now(), 'confirmed', NULL, NULL, NULL, NULL, 'explicit', now(), now() + interval '90 days', 'active');
+  ('${fixture.confirmationIds[0]}', '${fixture.requestIds[0]}', '${safeAuthorId}', now() - interval '4 days', now() - interval '3 days', 'confirmed', NULL, NULL, NULL, NULL, 'explicit', now(), now() + interval '90 days', 'active'),
+  ('${fixture.confirmationIds[1]}', '${fixture.requestIds[1]}', '${safeAuthorId}', now() - interval '2 days', NULL, 'unavailable', NULL, NULL, NULL, NULL, NULL, now(), now() + interval '90 days', 'active'),
+  ('${fixture.confirmationIds[2]}', '${fixture.requestIds[2]}', '${safeAuthorId}', now() - interval '1 day', NULL, 'unavailable', NULL, NULL, NULL, NULL, NULL, now(), now() + interval '90 days', 'active'),
+  ('${fixture.confirmationIds[3]}', '${fixture.requestIds[3]}', '${fixture.outsiderUserId}', now() - interval '1 day', now(), 'confirmed', NULL, NULL, NULL, NULL, 'explicit', now(), now() + interval '90 days', 'active');
 COMMIT;`,
   );
   return fixture;
@@ -145,13 +201,13 @@ export function removeConfirmationBoundaryFixture(
     currentContainerId,
     `BEGIN;
 DO $$ BEGIN
-  IF (SELECT count(*) FROM confirmation_records WHERE id IN ('${fixture.confirmationIds[0]}', '${fixture.confirmationIds[1]}')) <> 2 THEN RAISE EXCEPTION 'confirmation fixture rows missing'; END IF;
-  IF (SELECT count(*) FROM requests WHERE id IN ('${fixture.requestIds[0]}', '${fixture.requestIds[1]}')) <> 2 THEN RAISE EXCEPTION 'request fixture rows missing'; END IF;
+  IF (SELECT count(*) FROM confirmation_records WHERE id IN ('${fixture.confirmationIds[0]}', '${fixture.confirmationIds[1]}', '${fixture.confirmationIds[2]}', '${fixture.confirmationIds[3]}')) <> 4 THEN RAISE EXCEPTION 'confirmation fixture rows missing'; END IF;
+  IF (SELECT count(*) FROM requests WHERE id IN ('${fixture.requestIds[0]}', '${fixture.requestIds[1]}', '${fixture.requestIds[2]}', '${fixture.requestIds[3]}')) <> 4 THEN RAISE EXCEPTION 'request fixture rows missing'; END IF;
   IF (SELECT count(*) FROM org_memberships WHERE id = '${fixture.membershipId}' AND org_id = '${fixture.otherOrgId}' AND user_id = '${fixture.outsiderUserId}') <> 1 THEN RAISE EXCEPTION 'membership fixture row missing'; END IF;
   IF (SELECT count(*) FROM organizations WHERE id = '${fixture.otherOrgId}' AND name = '${fixture.otherOrgName}') <> 1 THEN RAISE EXCEPTION 'organization fixture row missing'; END IF;
 END $$;
-DELETE FROM confirmation_records WHERE id IN ('${fixture.confirmationIds[0]}', '${fixture.confirmationIds[1]}');
-DELETE FROM requests WHERE id IN ('${fixture.requestIds[0]}', '${fixture.requestIds[1]}');
+DELETE FROM confirmation_records WHERE id IN ('${fixture.confirmationIds[0]}', '${fixture.confirmationIds[1]}', '${fixture.confirmationIds[2]}', '${fixture.confirmationIds[3]}');
+DELETE FROM requests WHERE id IN ('${fixture.requestIds[0]}', '${fixture.requestIds[1]}', '${fixture.requestIds[2]}', '${fixture.requestIds[3]}');
 DELETE FROM org_memberships WHERE id = '${fixture.membershipId}';
 DELETE FROM organizations WHERE id = '${fixture.otherOrgId}';
 COMMIT;`,
