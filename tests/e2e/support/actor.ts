@@ -13,7 +13,7 @@ import type {
   User,
   Workflow,
 } from '@/shared/api/generated/types';
-import { verifyIsolatedServer } from '../../../scripts/prepare-e2e.mjs';
+import { verifyIsolatedServer } from './isolation';
 
 export type Actor = {
   id: string;
