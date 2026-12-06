@@ -19,7 +19,7 @@ export default function SupportPage() {
         )}
       </section>
       <ServiceStatus />
-      <SessionGate>
+      <SessionGate signedOut={null}>
         <MemberSupport />
       </SessionGate>
     </div>

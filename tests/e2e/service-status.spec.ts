@@ -22,6 +22,7 @@ async function expectPublicSupportVisible(page: Page) {
   await expect(page.getByRole('heading', { name: '서비스 상태' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '문의 남기기' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '내 문의' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '해줘 시작하기' })).toHaveCount(0);
 }
 
 function monitorMemberTicketApi(page: Page) {
@@ -40,7 +41,8 @@ test('고객 지원 화면에서 실제 서버의 서비스 상태를 확인한�
   );
   await page.goto('/support', { waitUntil: 'domcontentloaded' });
   expect((await health).status()).toBe(200);
-  await expect(page.locator('.theme-mascot')).toBeVisible();
+  const statusPanel = page.getByRole('heading', { name: '서비스 상태' }).locator('xpath=../..');
+  await expect(statusPanel.locator('.theme-mascot')).toBeVisible();
   await expect(page.getByText('서비스가 정상적으로 응답하고 있습니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '상태 다시 확인' })).toBeVisible();
 });
@@ -98,6 +100,7 @@ test('서비스 상태 조회 실패 후 사용자가 다시 확인하면 정상
 
   await page.goto('/support');
 
+  await expectPublicSupportVisible(page);
   await expect(page.getByText(/현재 서비스 상태를 확인할 수 없습니다/)).toBeVisible();
   expect(healthRequests).toBe(1);
   const recovered = page.waitForResponse(
