@@ -14,7 +14,7 @@ import {
   VersionChanges,
 } from '@/shared/ui';
 import { keyed } from '@/shared/ui/keys';
-import { summarizeDocumentImpact } from './documentImpactSummary';
+import { comparableDocumentVersions, summarizeDocumentImpact } from './documentImpactSummary';
 import { addDirectInput } from './upload';
 
 type ChangeImpact = NonNullable<Document['change_impacts']>[number];
@@ -245,12 +245,9 @@ function ChangeImpactCard({
 }) {
   const revision = useApi('getRevision', { path: { revision_id: impact.revision_id } });
   const summary = summarizeDocumentImpact(impact, versions, revision.data);
-  const beforeId = impact.used_version_ids[0];
-  const beforeVersionExists = versions.some((version) => version.id === beforeId);
+  const comparisonVersions = comparableDocumentVersions(impact, versions);
   const latestVersionExists = versions.some((version) => version.id === impact.latest_version_id);
-  const canCompare = Boolean(
-    beforeId && beforeVersionExists && latestVersionExists && beforeId !== impact.latest_version_id,
-  );
+  const canCompare = latestVersionExists && comparisonVersions.length > 0;
 
   return (
     <div className="item">
@@ -267,14 +264,22 @@ function ChangeImpactCard({
             보고서 열기
           </button>
         )}
-        <button
-          type="submit"
-          className="secondary"
-          disabled={!canCompare}
-          onClick={() => canCompare && onCompare(beforeId, impact.latest_version_id)}
-        >
-          변경 전후 비교
-        </button>
+        {canCompare ? (
+          comparisonVersions.map((version) => (
+            <button
+              type="submit"
+              className="secondary"
+              key={version.id}
+              onClick={() => onCompare(version.id, impact.latest_version_id)}
+            >
+              v{version.version_no}와 현재 버전 비교
+            </button>
+          ))
+        ) : (
+          <button type="submit" className="secondary" disabled>
+            변경 전후 비교
+          </button>
+        )}
       </div>
     </div>
   );

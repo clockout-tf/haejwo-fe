@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeDocumentImpact } from '../src/features/document/documentImpactSummary';
+import {
+  comparableDocumentVersions,
+  summarizeDocumentImpact,
+} from '../src/features/document/documentImpactSummary';
 import type { Document, DocumentVersion, Revision } from '../src/shared/api/generated/types';
 
 const documentVersion = (id: string, version_no: number): DocumentVersion => ({
@@ -47,6 +50,22 @@ describe('원본 변경 영향 요약', () => {
     expect(summary.latestVersion).toBe('버전 확인 중');
     expect(summary.affectedSections).toEqual(['2개 항목']);
     expect(summary.followups).toEqual(['1개 후속 업무']);
+  });
+
+  it('한 보고서가 여러 과거 원본을 사용했다면 모두 비교 대상으로 돌려준다', () => {
+    const multipleVersionsImpact = {
+      ...impact,
+      used_version_ids: ['version-used-id', 'version-used-second-id', 'version-latest-id'],
+    };
+    const versions = [
+      documentVersion('version-used-id', 2),
+      documentVersion('version-used-second-id', 3),
+      documentVersion('version-latest-id', 4),
+    ];
+
+    expect(comparableDocumentVersions(multipleVersionsImpact, versions)).toEqual(
+      versions.slice(0, 2),
+    );
   });
 });
 

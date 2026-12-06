@@ -10,6 +10,17 @@ export type DocumentImpactSummary = {
   followups: string[];
 };
 
+export function comparableDocumentVersions(
+  impact: ChangeImpact,
+  versions: DocumentVersion[],
+): DocumentVersion[] {
+  const versionsById = new Map(versions.map((version) => [version.id, version]));
+  return impact.used_version_ids.flatMap((id) => {
+    const version = versionsById.get(id);
+    return version && id !== impact.latest_version_id ? [version] : [];
+  });
+}
+
 export function summarizeDocumentImpact(
   impact: ChangeImpact,
   versions: DocumentVersion[],
