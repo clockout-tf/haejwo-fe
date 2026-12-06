@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { call } from '@/shared/api/client';
 import type { OpsTeam, OpsTeamMember, OpsUserLookupResult } from '@/shared/api/generated/types';
 
@@ -12,6 +12,19 @@ export function useOpsTeams(enabled: boolean) {
     enabled,
     retry: false,
     staleTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+export function useOpsServiceUsage() {
+  return useQuery({
+    queryKey: ['getOpsUsage', {}, { scope: 'service' }],
+    queryFn: ({ signal }) => call('getOpsUsage', { query: { scope: 'service' }, signal }),
+    retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

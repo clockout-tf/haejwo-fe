@@ -1,18 +1,33 @@
 'use client';
 
-import { teamListData, useOpsTeams } from './api';
+import { teamListData, useOpsServiceUsage, useOpsTeams } from './api';
+import { formatOpsDateTime, summarizeTeams } from './format';
 import { OpsQueryState } from './OpsAccess';
 import { OpsEmpty, OpsPanel } from './OpsUi';
 import styles from './service-ops.module.css';
+import { StorageSummary } from './UsageSummary';
 
 export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
   const teams = useOpsTeams(true);
+  const usage = useOpsServiceUsage();
   const { items, totalCount } = teamListData(teams);
-  const activeCount = items.filter((team) => team.status === 'active').length;
-  const retiredCount = items.filter((team) => team.status === 'retired').length;
+  const { activeCount, retiredCount, activeWithoutAdminCount, earliestPurgeAt } =
+    summarizeTeams(items);
+
+  function refreshOverview() {
+    void Promise.all([teams.refetch(), usage.refetch()]);
+  }
 
   return (
     <section className={styles.content} aria-label="서비스 운영 개요">
+      <button
+        className={styles.secondaryButton}
+        type="button"
+        disabled={teams.isFetching || usage.isFetching}
+        onClick={refreshOverview}
+      >
+        {teams.isFetching || usage.isFetching ? '새로고침 중…' : '개요 새로고침'}
+      </button>
       <div className={styles.metrics}>
         <article className={styles.metric}>
           <span>전체 팀</span>
@@ -50,6 +65,17 @@ export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
         )}
       </OpsQueryState>
 
+      <OpsQueryState query={usage}>
+        {usage.data && (
+          <OpsPanel
+            title="서비스 저장량"
+            sub={`기준 시각 ${formatOpsDateTime(usage.data.as_of)} · 서비스 전체 집계`}
+          >
+            <StorageSummary value={usage.data} />
+          </OpsPanel>
+        )}
+      </OpsQueryState>
+
       <div className={styles.grid}>
         <OpsPanel
           title="팀 현황"
@@ -64,6 +90,14 @@ export function OpsOverview({ onManageTeams }: { onManageTeams: () => void }) {
               <div>
                 <span>불러온 삭제 대기 팀</span>
                 <strong>{retiredCount}개</strong>
+              </div>
+              <div>
+                <span>관리자 0명 활성 팀</span>
+                <strong>{activeWithoutAdminCount}개</strong>
+              </div>
+              <div>
+                <span>불러온 팀 중 가장 빠른 삭제 예정일</span>
+                <strong>{formatOpsDateTime(earliestPurgeAt)}</strong>
               </div>
             </div>
           ) : (

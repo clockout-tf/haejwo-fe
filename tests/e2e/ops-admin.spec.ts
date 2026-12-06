@@ -54,6 +54,40 @@ test.describe('서비스 운영 origin 분리', () => {
 test.describe('실제 서비스 운영 통합 흐름', () => {
   test.use({ storageState: opsState || { cookies: [], origins: [] } });
 
+  test('개요는 수동 새로고침과 재진입 때만 운영 데이터를 다시 요청한다', async ({ page }) => {
+    test.setTimeout(60_000);
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+
+    const requests = { teams: 0, usage: 0 };
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') return;
+      const path = new URL(request.url()).pathname;
+      if (path === '/api/v1/ops/teams') requests.teams += 1;
+      if (path === '/api/v1/ops/usage') requests.usage += 1;
+    });
+
+    await page.goto('/');
+    await expect(page.locator('main h1').last()).toHaveText('서비스 운영');
+    await expect.poll(() => requests.teams).toBe(1);
+    await expect.poll(() => requests.usage).toBe(1);
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(31_000);
+    expect(requests).toEqual({ teams: 1, usage: 1 });
+
+    await page.getByRole('button', { name: '개요 새로고침' }).click();
+    await expect.poll(() => requests.teams).toBe(2);
+    await expect.poll(() => requests.usage).toBe(2);
+    await expect(page.getByRole('button', { name: '개요 새로고침' })).toBeEnabled();
+
+    await page.reload();
+    await expect.poll(() => requests.teams).toBe(3);
+    await expect.poll(() => requests.usage).toBe(3);
+  });
+
   test('팀 등록·정확 이메일 소속 변경·사용량 조회·팀 제거', async ({ page }) => {
     test.skip(
       !opsState || !operator || !member || process.env.E2E_OPS_ALLOW_MUTATIONS !== '1',
@@ -67,6 +101,8 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     const teamName = `E2E 운영팀 ${Date.now()}`;
     await page.goto('/');
     await expect(page.locator('main h1').last()).toHaveText('서비스 운영');
+    await expect(page.getByRole('heading', { name: '서비스 저장량' })).toBeVisible();
+    await expect(page.getByText('물리 저장량', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: '팀과 소속' }).click();
 
     await page.getByLabel('팀 이름').fill(teamName);
@@ -98,6 +134,13 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     );
     await page.getByRole('button', { name: '소속 등록' }).click();
     await expect(page.getByRole('row').filter({ hasText: memberId })).toContainText('구성원');
+
+    await page.getByRole('tab', { name: '개요' }).click();
+    await expect(page.getByText('관리자 0명 활성 팀', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('불러온 팀 중 가장 빠른 삭제 예정일', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('tab', { name: '팀과 소속' }).click();
 
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: '팀 제거' }).click();
