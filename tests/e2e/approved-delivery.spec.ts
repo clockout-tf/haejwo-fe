@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { EvidenceTask, ReceivedList, Report, User } from '@/shared/api/generated/types';
+import { assertIsolatedApiContainer, type DockerApiContainer } from './support/docker-isolation';
 import { verifyIsolatedServer } from './support/isolation';
 
 const approval = process.env.E2E_APPROVAL_ID;
@@ -9,24 +11,47 @@ const recipient = process.env.E2E_RECIPIENT_STATE;
 const assignee = process.env.E2E_ASSIGNEE_STATE;
 const privateAttachmentId = process.env.E2E_PRIVATE_ATTACHMENT_ID;
 
-function extractPdfText(pdf: Buffer): string {
+function isolatedApiContainerId(): string {
   const runId = process.env.HAEJWO_E2E_RUN_ID;
   const project = process.env.HAEJWO_BACKEND_PROJECT;
-  if (!runId || project !== `${runId}-api`)
-    throw new Error('PDF 추출은 검증된 격리 백엔드 프로젝트에서만 실행합니다.');
+  const backendDir = process.env.HAEJWO_BACKEND_DIR;
+  if (!runId || !project || !backendDir || project !== `${runId}-api`)
+    throw new Error('PDF 검증에 격리 실행 ID와 백엔드 Compose 설정이 필요합니다.');
+  const composeFile = join(backendDir, 'compose.yaml');
 
-  const container = `${project}-api-1`;
-  const actualProject = execFileSync(
+  const containerId = execFileSync(
     'docker',
-    ['inspect', '--format={{index .Config.Labels "com.docker.compose.project"}}', container],
-    { encoding: 'utf8' },
+    [
+      'compose',
+      '--project-name',
+      project,
+      '--env-file',
+      '/dev/null',
+      '-f',
+      composeFile,
+      'ps',
+      '-q',
+      'api',
+    ],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   ).trim();
-  if (actualProject !== project)
-    throw new Error('PDF 추출기 컨테이너가 격리 실행에 속하지 않습니다.');
+  if (!/^[a-f0-9]{12,64}$/i.test(containerId))
+    throw new Error('격리 API 컨테이너를 하나로 특정하지 못했습니다.');
 
+  const container = JSON.parse(
+    execFileSync('docker', ['inspect', containerId, '--format', '{{json .}}'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  ) as DockerApiContainer;
+  assertIsolatedApiContainer(container, containerId, project, runId);
+  return containerId;
+}
+
+function extractPdfText(pdf: Buffer, containerId: string): string {
   const script =
     "from io import BytesIO; import sys; from pypdf import PdfReader; document = PdfReader(BytesIO(sys.stdin.buffer.read())); print('\\n'.join(page.extract_text() or '' for page in document.pages))";
-  return execFileSync('docker', ['exec', '-i', container, 'python', '-c', script], {
+  return execFileSync('docker', ['exec', '-i', containerId, 'python', '-c', script], {
     encoding: 'utf8',
     input: pdf,
   });
@@ -138,6 +163,7 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       '작성자·참조자와 승인 보고서 fixture 필요',
     );
     const base = await verifyTestServer();
+    const apiContainerId = isolatedApiContainerId();
     const recipientContext = await browser.newContext({ storageState: recipient });
     const authorContext = await browser.newContext({ storageState: author });
     try {
@@ -175,7 +201,7 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       expect(pdfResponse.ok()).toBe(true);
       const pdf = await pdfResponse.body();
       expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
-      const pdfText = extractPdfText(pdf).replace(/\s+/g, ' ');
+      const pdfText = extractPdfText(pdf, apiContainerId).replace(/\s+/g, ' ');
       expect(pdfText).toContain(summaryText.replace(/\s+/g, ' '));
       expect(pdfText).not.toContain(privateText.replace(/\s+/g, ' '));
     } finally {
