@@ -54,6 +54,219 @@ test.describe('서비스 운영 origin 분리', () => {
 test.describe('실제 서비스 운영 통합 흐름', () => {
   test.use({ storageState: opsState || { cookies: [], origins: [] } });
 
+  test('개요는 수동 새로고침과 재진입 때만 운영 데이터를 다시 요청한다', async ({ page }) => {
+    test.setTimeout(60_000);
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+
+    const requests = { teams: 0, usage: 0 };
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') return;
+      const path = new URL(request.url()).pathname;
+      if (path === '/api/v1/ops/teams') requests.teams += 1;
+      if (path === '/api/v1/ops/usage') requests.usage += 1;
+    });
+
+    await page.goto('/');
+    await expect(page.locator('main h1').last()).toHaveText('서비스 운영');
+    await expect.poll(() => requests.teams).toBe(1);
+    await expect.poll(() => requests.usage).toBe(1);
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(31_000);
+    expect(requests).toEqual({ teams: 1, usage: 1 });
+
+    await page.getByRole('button', { name: '개요 새로고침' }).click();
+    await expect.poll(() => requests.teams).toBe(2);
+    await expect.poll(() => requests.usage).toBe(2);
+    await expect(page.getByRole('button', { name: '개요 새로고침' })).toBeEnabled();
+
+    await page.reload();
+    await expect.poll(() => requests.teams).toBe(3);
+    await expect.poll(() => requests.usage).toBe(3);
+  });
+
+  test('여러 페이지의 활성 팀과 삭제 대기 팀을 구분해 집계한다', async ({ page }) => {
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+    let envelope: Record<string, unknown> | undefined;
+    await page.route('**/api/v1/ops/teams*', async (route) => {
+      const cursor = new URL(route.request().url()).searchParams.get('cursor');
+      if (!envelope) {
+        const response = await route.fetch();
+        envelope = await response.json();
+      }
+      const first = {
+        id: '00000000-0000-4000-8000-000000000001',
+        name: '활성 팀',
+        status: 'active',
+        purge_due_at: null,
+        active_member_count: 2,
+        active_admin_count: 1,
+        revision: 1,
+      };
+      const second = {
+        id: '00000000-0000-4000-8000-000000000002',
+        name: '삭제 대기 팀',
+        status: 'retired',
+        purge_due_at: '2030-01-02T00:00:00Z',
+        active_member_count: 0,
+        active_admin_count: 0,
+        revision: 1,
+      };
+      const third = {
+        id: '00000000-0000-4000-8000-000000000003',
+        name: '관리자 없는 팀',
+        status: 'active',
+        purge_due_at: null,
+        active_member_count: 1,
+        active_admin_count: 0,
+        revision: 1,
+      };
+      await route.fulfill({
+        json: {
+          ...envelope,
+          data: {
+            total_count: 3,
+            items: cursor ? [second, third] : [first],
+            next_cursor: cursor ? null : 'next',
+          },
+        },
+      });
+    });
+    await page.goto('/');
+    const metric = (label: string) => page.locator('article').filter({ hasText: label });
+    await expect(metric('전체 팀')).toContainText('3개');
+    await expect(metric('현재 불러온 팀')).toContainText('1개');
+    await expect(metric('현재 페이지 분포')).toContainText('1 / 0');
+    await page.getByRole('button', { name: '팀 목록 더 불러오기' }).click();
+    await expect(metric('현재 불러온 팀')).toContainText('3개');
+    await expect(metric('현재 페이지 분포')).toContainText('2 / 1');
+    await expect(page.getByText('목록 끝까지 조회했습니다.')).toBeVisible();
+    const panel = page.getByRole('heading', { name: '팀 현황' }).locator('xpath=../..');
+    await expect(panel.getByText('관리자 0명 활성 팀').locator('..')).toContainText('1개');
+    await expect(panel.getByText('불러온 삭제 대기 팀').locator('..')).toContainText('1개');
+    await expect(panel.getByText('불러온 팀 중 가장 빠른 삭제 예정일').locator('..')).toContainText(
+      '2030',
+    );
+  });
+
+  test('팀 목록이 로딩될 때와 정상적으로 비어 있을 때를 구분한다', async ({ page }) => {
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+    let releaseResponse = () => {};
+    const responseReady = new Promise<void>((resolve) => {
+      releaseResponse = resolve;
+    });
+    await page.route('**/api/v1/ops/teams*', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await responseReady;
+      body.data.items = [];
+      body.data.total_count = 0;
+      body.data.next_cursor = null;
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('main h1').last()).toHaveText('서비스 운영', { timeout: 15_000 });
+    await expect(page.getByText('불러오는 중…').first()).toBeVisible();
+    await expect(page.getByText('팀 목록이 비어 있습니다.')).toHaveCount(0);
+    releaseResponse();
+    await expect(page.getByText('팀 목록이 비어 있습니다.')).toBeVisible();
+    await expect(page.getByText('목록 끝까지 조회했습니다.')).toBeVisible();
+  });
+
+  test('팀 조회 실패와 새로고침 실패에 기존 집계를 표시하지 않는다', async ({ page }) => {
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+    await page.goto('/');
+    await expect(page.locator('main h1').last()).toHaveText('서비스 운영', { timeout: 15_000 });
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '팀 현황' })).toBeVisible();
+
+    await page.route('**/api/v1/ops/teams*', (route) => route.fulfill({ status: 503, body: '{}' }));
+    await page.getByRole('button', { name: '개요 새로고침' }).click();
+    await expect(
+      page.getByRole('region', { name: '서비스 운영 개요' }).getByRole('alert'),
+    ).toBeVisible();
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('목록 끝까지 조회했습니다.')).toHaveCount(0);
+    await expect(page.getByText('팀 목록이 비어 있습니다.')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '팀 현황' })).toHaveCount(0);
+    await page.reload();
+    await expect(
+      page.getByRole('region', { name: '서비스 운영 개요' }).getByRole('alert'),
+    ).toBeVisible();
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('팀 목록이 비어 있습니다.')).toHaveCount(0);
+  });
+
+  test('저장량 조회 권한이 회수되면 표시 중인 운영 집계를 제거한다', async ({ page }) => {
+    test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: '서비스 저장량' })).toBeVisible();
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toBeVisible();
+    const findOpsCacheSize = () =>
+      page.evaluate(() => {
+        type QueryClient = {
+          getQueryCache: () => {
+            getAll: () => { queryKey: unknown[]; state: { data: unknown } }[];
+          };
+        };
+        type Fiber = { return: Fiber | null; memoizedProps?: { client?: QueryClient } };
+        const element = document.querySelector('main');
+        const key =
+          element && Object.keys(element).find((name) => name.startsWith('__reactFiber$'));
+        let fiber = element && key ? (Reflect.get(element, key) as Fiber | null) : null;
+        while (fiber) {
+          const client = fiber.memoizedProps?.client;
+          if (typeof client?.getQueryCache === 'function') {
+            const store = window as Window & { opsTestClient?: QueryClient };
+            store.opsTestClient = client;
+            return client
+              .getQueryCache()
+              .getAll()
+              .filter(
+                (query) =>
+                  ['listOpsTeams', 'getOpsUsage'].includes(String(query.queryKey[0])) &&
+                  query.state.data !== undefined,
+              ).length;
+          }
+          fiber = fiber.return;
+        }
+        throw new Error('운영 쿼리 캐시를 찾지 못했습니다.');
+      });
+    expect(await findOpsCacheSize()).toBeGreaterThanOrEqual(2);
+    await page.route('**/api/v1/ops/usage*', (route) => route.fulfill({ status: 403, body: '{}' }));
+    await page.getByRole('button', { name: '개요 새로고침' }).click();
+    await expect(
+      page.getByRole('heading', { name: '서비스 운영 권한이 회수되었습니다.' }),
+    ).toBeVisible();
+    await expect(page.getByText('운영 조회 결과를 화면과 캐시에서 제거했습니다.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '서비스 저장량' })).toHaveCount(0);
+    await expect(page.getByText('현재 불러온 팀', { exact: true })).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const store = window as Window & {
+            opsTestClient?: {
+              getQueryCache: () => {
+                getAll: () => { queryKey: unknown[]; state: { data: unknown } }[];
+              };
+            };
+          };
+          return store.opsTestClient
+            ?.getQueryCache()
+            .getAll()
+            .filter(
+              (query) =>
+                ['listOpsTeams', 'getOpsUsage'].includes(String(query.queryKey[0])) &&
+                query.state.data !== undefined,
+            ).length;
+        }),
+      )
+      .toBe(0);
+  });
+
   test('팀 등록·정확 이메일 소속 변경·사용량 조회·팀 제거', async ({ page }) => {
     test.skip(
       !opsState || !operator || !member || process.env.E2E_OPS_ALLOW_MUTATIONS !== '1',
@@ -67,6 +280,8 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     const teamName = `E2E 운영팀 ${Date.now()}`;
     await page.goto('/');
     await expect(page.locator('main h1').last()).toHaveText('서비스 운영');
+    await expect(page.getByRole('heading', { name: '서비스 저장량' })).toBeVisible();
+    await expect(page.getByText('물리 저장량', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: '팀과 소속' }).click();
 
     await page.getByLabel('팀 이름').fill(teamName);
@@ -98,6 +313,13 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     );
     await page.getByRole('button', { name: '소속 등록' }).click();
     await expect(page.getByRole('row').filter({ hasText: memberId })).toContainText('구성원');
+
+    await page.getByRole('tab', { name: '개요' }).click();
+    await expect(page.getByText('관리자 0명 활성 팀', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('불러온 팀 중 가장 빠른 삭제 예정일', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('tab', { name: '팀과 소속' }).click();
 
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: '팀 제거' }).click();
