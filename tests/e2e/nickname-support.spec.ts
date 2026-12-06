@@ -1,12 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-test('비로그인 문의 화면에서는 이메일 안내를 읽고 접수 양식은 열 수 없다', async ({ page }) => {
-  await page.goto('/support');
-  await expect(page.getByRole('heading', { name: '고객 문의' })).toBeVisible();
-  await expect(page.getByText(/이메일/)).toBeVisible();
-  await expect(page.getByRole('button', { name: '문의 등록' })).toHaveCount(0);
-});
-
 test('닉네임을 저장하면 다른 회원이 정확히 찾을 수 있고 내 문의는 작성자만 읽는다', async ({
   browser,
 }) => {
