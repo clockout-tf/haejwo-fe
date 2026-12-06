@@ -1,11 +1,36 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-import type { EvidenceTask, ReceivedList, User } from '@/shared/api/generated/types';
+import type { EvidenceTask, ReceivedList, Report, User } from '@/shared/api/generated/types';
 import { verifyIsolatedServer } from './support/isolation';
 
 const approval = process.env.E2E_APPROVAL_ID;
+const author = process.env.E2E_AUTHOR_STATE;
 const recipient = process.env.E2E_RECIPIENT_STATE;
 const assignee = process.env.E2E_ASSIGNEE_STATE;
 const privateAttachmentId = process.env.E2E_PRIVATE_ATTACHMENT_ID;
+
+function extractPdfText(pdf: Buffer): string {
+  const runId = process.env.HAEJWO_E2E_RUN_ID;
+  const project = process.env.HAEJWO_BACKEND_PROJECT;
+  if (!runId || project !== `${runId}-api`)
+    throw new Error('PDF 추출은 검증된 격리 백엔드 프로젝트에서만 실행합니다.');
+
+  const container = `${project}-api-1`;
+  const actualProject = execFileSync(
+    'docker',
+    ['inspect', '--format={{index .Config.Labels "com.docker.compose.project"}}', container],
+    { encoding: 'utf8' },
+  ).trim();
+  if (actualProject !== project)
+    throw new Error('PDF 추출기 컨테이너가 격리 실행에 속하지 않습니다.');
+
+  const script =
+    "from io import BytesIO; import sys; from pypdf import PdfReader; document = PdfReader(BytesIO(sys.stdin.buffer.read())); print('\\n'.join(page.extract_text() or '' for page in document.pages))";
+  return execFileSync('docker', ['exec', '-i', container, 'python', '-c', script], {
+    encoding: 'utf8',
+    input: pdf,
+  });
+}
 
 async function verifyTestServer() {
   return verifyIsolatedServer(
@@ -104,6 +129,58 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       await expect(panel.getByText('수신 확인 완료', { exact: false }).first()).toBeVisible();
     } finally {
       await context.close();
+    }
+  });
+
+  test('참조자 PDF에는 공개 요약만 포함하고 비공개 참고는 제외한다', async ({ browser }) => {
+    test.skip(
+      !author || !recipient || !process.env.E2E_REPORT_ID,
+      '작성자·참조자와 승인 보고서 fixture 필요',
+    );
+    const base = await verifyTestServer();
+    const recipientContext = await browser.newContext({ storageState: recipient });
+    const authorContext = await browser.newContext({ storageState: author });
+    try {
+      const recipientPage = await recipientContext.newPage();
+      const recipientUser = await getVirtualUser(recipientPage, 'recipient@example.test');
+      const authorPage = await authorContext.newPage();
+      const authorUser = await getVirtualUser(authorPage, 'author@example.test');
+      expect(authorUser.id).not.toBe(recipientUser.id);
+
+      const reportResponse = await authorPage.request.get(
+        `${base}/api/v1/reports/${process.env.E2E_REPORT_ID}`,
+      );
+      expect(reportResponse.ok()).toBe(true);
+      const revision = ((await reportResponse.json()).data as Report).current_revision;
+      expect(revision).toBeTruthy();
+      const summaryText = revision?.body.sections.find((section) => section.id === 'summary')?.text;
+      const privateText = revision?.body.sections.find(
+        (section) => section.id === 'private-details',
+      )?.text;
+      if (!summaryText || !privateText)
+        throw new Error('PDF 검증 fixture에 공개 요약과 비공개 참고가 모두 필요합니다.');
+
+      const receivedResponse = await recipientPage.request.get(
+        `${base}/api/v1/received-reports?limit=100`,
+      );
+      expect(receivedResponse.ok()).toBe(true);
+      const received = (await receivedResponse.json()).data as ReceivedList;
+      const deliveredReport = received.items.find((item) => item.approval_id === approval);
+      expect(deliveredReport, '참조자에게 승인된 전달본이 있어야 합니다.').toBeTruthy();
+      expect(deliveredReport?.revision_id).toBe(revision?.id);
+
+      const pdfResponse = await recipientPage.request.get(
+        `${base}/api/v1/files/${deliveredReport?.pdf.id}`,
+      );
+      expect(pdfResponse.ok()).toBe(true);
+      const pdf = await pdfResponse.body();
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+      const pdfText = extractPdfText(pdf).replace(/\s+/g, ' ');
+      expect(pdfText).toContain(summaryText.replace(/\s+/g, ' '));
+      expect(pdfText).not.toContain(privateText.replace(/\s+/g, ' '));
+    } finally {
+      await recipientContext.close();
+      await authorContext.close();
     }
   });
 
