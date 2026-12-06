@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.2 (commit 87d1b3063e759625cd5a53aa33e711f4b1f3b5df). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -2687,6 +2687,47 @@ export const contract: Contract<OperationId> = {
       },
       "uiErrorAction": "정정 대상 기록과 제출 상태를 확인한다."
     },
+    "adminLookupMember": {
+      "method": "POST",
+      "path": "/admin/organizations/{org_id}/members/lookup",
+      "summary": "팀 관리자의 정확한 이메일 가입자 조회",
+      "pathParams": [
+        "org_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TeamMemberLookupInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/TeamMemberLookupResult"
+      },
+      "uiErrorAction": ""
+    },
+    "adminAddTeamMember": {
+      "method": "PUT",
+      "path": "/admin/organizations/{org_id}/members/{user_id}",
+      "summary": "팀 관리자의 일반 멤버 등록",
+      "pathParams": [
+        "org_id",
+        "user_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TeamMemberAddInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/TeamMemberLookupResult"
+      },
+      "uiErrorAction": ""
+    },
     "adminListTeamMembers": {
       "method": "GET",
       "path": "/admin/organizations/{org_id}/members",
@@ -3403,6 +3444,78 @@ export const contract: Contract<OperationId> = {
     }
   },
   "schemas": {
+    "TeamMemberLookupInput": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "additionalProperties": false
+    },
+    "TeamMemberAddInput": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "expected_state": {
+          "type": "string",
+          "enum": [
+            "absent",
+            "inactive",
+            "member"
+          ]
+        }
+      },
+      "required": [
+        "expected_revision",
+        "expected_state"
+      ],
+      "additionalProperties": false
+    },
+    "TeamMemberLookupResult": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "membership_state": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "absent",
+            "inactive",
+            "member",
+            "admin",
+            null
+          ]
+        },
+        "team_revision": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "user_id",
+        "membership_state",
+        "team_revision"
+      ],
+      "additionalProperties": false
+    },
     "Nickname": {
       "type": "object",
       "properties": {
