@@ -22,7 +22,7 @@ export type Actor = {
   dispose: () => Promise<void>;
 };
 
-type ActorRole = 'admin' | 'reviewer';
+type ActorRole = 'admin' | 'reviewer' | 'author';
 
 export async function actor(storageState: string, expectedRole: ActorRole): Promise<Actor> {
   const base = await verifyIsolatedServer(
