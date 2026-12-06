@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { SpanStatusCode, trace } from '@opentelemetry/api';
+import { context, SpanStatusCode, trace } from '@opentelemetry/api';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import {
   BasicTracerProvider,
@@ -8,7 +8,7 @@ import {
 } from '@opentelemetry/sdk-trace-base';
 import { OTLPHttpJsonTraceExporter } from '@vercel/otel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onRequestError } from '../instrumentation';
+import { onRequestError, register } from '../instrumentation';
 import { getOtlpTraceConfig } from '../src/shared/observability/otlp-trace-config';
 import { SanitizingSpanExporter } from '../src/shared/observability/sanitizing-span-exporter';
 
@@ -171,6 +171,30 @@ describe('Next.js 서버 오류 계측', () => {
     expect(getOtlpTraceConfig({})).toBeNull();
   });
 
+  it('잘못된 endpoint와 지원하지 않는 protocol은 계측을 비활성화한다', () => {
+    expect(getOtlpTraceConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: 'file:///tmp/traces' })).toBeNull();
+    expect(
+      getOtlpTraceConfig({
+        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'http://127.0.0.1:4318/v1/traces',
+        OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: 'grpc',
+      }),
+    ).toBeNull();
+  });
+
+  it('잘못된 OTLP 설정에서도 애플리케이션 초기화는 계속된다', async () => {
+    vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', 'file:///tmp/traces');
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await expect(register()).resolves.toBeUndefined();
+    expect(warning).toHaveBeenCalledWith('OTLP configuration is invalid; telemetry is disabled.');
+
+    vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', '');
+    vi.stubEnv('OTEL_EXPORTER_OTLP_TRACES_ENDPOINT', 'http://127.0.0.1:4318/v1/traces');
+    vi.stubEnv('OTEL_EXPORTER_OTLP_TRACES_PROTOCOL', 'grpc');
+    await expect(register()).resolves.toBeUndefined();
+    expect(warning).toHaveBeenCalledTimes(2);
+  });
+
   it('실제 OTLP 수신기에는 허용된 속성만 전달한다', async () => {
     let receivedPayload = '';
     const receiver = createServer((request, response) => {
@@ -211,4 +235,70 @@ describe('Next.js 서버 오류 계측', () => {
       );
     }
   });
+
+  it('register 자동 계측은 traceState 없이 인증된 OTLP protobuf를 전송한다', async () => {
+    let receivedPath = '';
+    let receivedAuthorization = '';
+    let receivedContentType = '';
+    let receivedPayload = Buffer.alloc(0);
+    const receiver = createServer((request, response) => {
+      if (request.url === '/probe') {
+        response.writeHead(204).end();
+        return;
+      }
+      receivedPath = request.url ?? '';
+      receivedAuthorization = request.headers.authorization ?? '';
+      receivedContentType = request.headers['content-type'] ?? '';
+      const chunks: Buffer[] = [];
+      request.on('data', (chunk: Buffer) => chunks.push(chunk));
+      request.on('end', () => {
+        receivedPayload = Buffer.concat(chunks);
+        response.writeHead(200).end();
+      });
+    });
+    await new Promise<void>((resolve) => receiver.listen(0, '127.0.0.1', resolve));
+
+    const address = receiver.address();
+    if (!address || typeof address === 'string') throw new Error('Receiver did not bind');
+    const endpoint = `http://127.0.0.1:${address.port}/v1/traces`;
+    const traceId = '0123456789abcdef0123456789abcdef';
+    const traceState = {
+      get: () => undefined,
+      set: () => traceState,
+      unset: () => traceState,
+      serialize: () => 'private=trace-state-sentinel',
+    };
+
+    vi.stubEnv('OTEL_EXPORTER_OTLP_TRACES_ENDPOINT', endpoint);
+    vi.stubEnv('OTEL_EXPORTER_OTLP_TRACES_PROTOCOL', 'http/protobuf');
+    vi.stubEnv('OTEL_EXPORTER_OTLP_TRACES_HEADERS', 'authorization=Bearer collector-test-token');
+    vi.stubEnv('OTEL_BSP_SCHEDULE_DELAY', '100');
+    trace.disable();
+
+    try {
+      await register();
+      const parentContext = trace.setSpanContext(context.active(), {
+        traceId,
+        spanId: '0123456789abcdef',
+        traceFlags: 1,
+        traceState,
+      });
+      await context.with(parentContext, () => fetch(`http://127.0.0.1:${address.port}/probe`));
+
+      for (let attempt = 0; attempt < 50 && receivedPayload.length === 0; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+
+      expect(receivedPath).toBe('/v1/traces');
+      expect(receivedAuthorization).toBe('Bearer collector-test-token');
+      expect(receivedContentType).toContain('application/x-protobuf');
+      expect(receivedPayload.includes(Buffer.from(traceId, 'hex'))).toBe(true);
+      expect(receivedPayload.toString('utf8')).not.toContain('private=trace-state-sentinel');
+      expect(receivedPayload.toString('utf8')).not.toContain('collector-test-token');
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        receiver.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  }, 15000);
 });

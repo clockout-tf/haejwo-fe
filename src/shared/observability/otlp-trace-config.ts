@@ -3,14 +3,13 @@ type Environment = Record<string, string | undefined>;
 export type OtlpTraceConfig = {
   endpoint: string;
   headers: Record<string, string>;
-  protocol: string;
+  protocol: 'http/json' | 'http/protobuf';
 };
 
-export function hasOtlpTraceEndpoint(environment: Environment = process.env): boolean {
-  return Boolean(
-    environment.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?.trim() ||
-      environment.OTEL_EXPORTER_OTLP_ENDPOINT?.trim(),
-  );
+const SUPPORTED_PROTOCOLS = new Set<OtlpTraceConfig['protocol']>(['http/json', 'http/protobuf']);
+
+function isSupportedProtocol(value: string): value is OtlpTraceConfig['protocol'] {
+  return SUPPORTED_PROTOCOLS.has(value as OtlpTraceConfig['protocol']);
 }
 
 function parseHeaders(value: string | undefined): Record<string, string> {
@@ -27,8 +26,29 @@ function parseHeaders(value: string | undefined): Record<string, string> {
   return headers;
 }
 
-function endpointWithTracePath(endpoint: string): string {
-  const url = new URL(endpoint);
+function isSupportedEndpoint(url: URL): boolean {
+  return (
+    (url.protocol === 'http:' || url.protocol === 'https:') &&
+    Boolean(url.hostname) &&
+    !url.username &&
+    !url.password
+  );
+}
+
+function validateEndpoint(endpoint: string): string | null {
+  try {
+    const url = new URL(endpoint);
+    return isSupportedEndpoint(url) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function endpointWithTracePath(endpoint: string): string | null {
+  const validatedEndpoint = validateEndpoint(endpoint);
+  if (!validatedEndpoint) return null;
+
+  const url = new URL(validatedEndpoint);
   const basePath = url.pathname.replace(/\/+$/, '');
   url.pathname = `${basePath}/v1/traces`;
   return url.toString();
@@ -37,8 +57,18 @@ function endpointWithTracePath(endpoint: string): string {
 export function getOtlpTraceConfig(environment: Environment = process.env): OtlpTraceConfig | null {
   const traceEndpoint = environment.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?.trim();
   const baseEndpoint = environment.OTEL_EXPORTER_OTLP_ENDPOINT?.trim();
-  const endpoint = traceEndpoint || (baseEndpoint ? endpointWithTracePath(baseEndpoint) : null);
+  const endpoint = traceEndpoint
+    ? validateEndpoint(traceEndpoint)
+    : baseEndpoint
+      ? endpointWithTracePath(baseEndpoint)
+      : null;
   if (!endpoint) return null;
+
+  const protocol =
+    environment.OTEL_EXPORTER_OTLP_TRACES_PROTOCOL?.trim() ||
+    environment.OTEL_EXPORTER_OTLP_PROTOCOL?.trim() ||
+    'http/protobuf';
+  if (!isSupportedProtocol(protocol)) return null;
 
   return {
     endpoint,
@@ -46,9 +76,6 @@ export function getOtlpTraceConfig(environment: Environment = process.env): Otlp
       ...parseHeaders(environment.OTEL_EXPORTER_OTLP_HEADERS),
       ...parseHeaders(environment.OTEL_EXPORTER_OTLP_TRACES_HEADERS),
     },
-    protocol:
-      environment.OTEL_EXPORTER_OTLP_TRACES_PROTOCOL?.trim() ||
-      environment.OTEL_EXPORTER_OTLP_PROTOCOL?.trim() ||
-      'http/protobuf',
+    protocol,
   };
 }

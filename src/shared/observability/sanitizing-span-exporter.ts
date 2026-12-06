@@ -77,7 +77,10 @@ function sanitizeSpan(span: ReadableSpan): ReadableSpan {
   return {
     ...span,
     name: typeof method === 'string' ? `http.${method.toLowerCase()}` : 'frontend.operation',
-    spanContext: () => span.spanContext(),
+    spanContext: () => {
+      const { traceId, spanId, traceFlags } = span.spanContext();
+      return { traceId, spanId, traceFlags };
+    },
     attributes,
     status: { code: span.status.code },
     events: [],
