@@ -1,10 +1,13 @@
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { CheckInput, CheckList, Dashboard } from '@/shared/api/generated/types';
 import { type Actor, actor, createPendingReview } from './support/actor';
 
 // #17 보고서 임시 저장·재검수·승인 경합. 작성자는 기존 fixture와 슬롯이 겹치지 않는 팀 관리자 계정이다.
 const authorState = process.env.E2E_ADMIN_STATE;
 const reviewerState = process.env.E2E_REVIEWER_STATE;
 const title = `경합 시나리오 ${Date.now()}`;
+let reportId: string;
+let revisionId: string;
 
 async function openOwnReport(page: Page) {
   await page.goto('/');
@@ -40,8 +43,14 @@ async function openReview(browser: Browser) {
   const context = await browser.newContext({ storageState: reviewerState });
   const page = await context.newPage();
   await dismissReminders(page);
+  const dashboardResponsePromise = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      response.request().method() === 'GET' && url.pathname.endsWith('/api/v1/dashboard')
+    );
+  });
   await page.goto('/review');
-  return { context, page };
+  return { context, page, dashboardResponse: await dashboardResponsePromise };
 }
 
 test.describe
@@ -60,7 +69,9 @@ test.describe
       if (!authorState || !reviewerState) return;
       author = await actor(authorState);
       reviewer = await actor(reviewerState);
-      await createPendingReview(author, reviewer.id, title);
+      const fixture = await createPendingReview(author, reviewer.id, title);
+      reportId = fixture.reportId;
+      revisionId = fixture.revisionId;
       authorContext = await browser.newContext({ storageState: authorState });
       page = await authorContext.newPage();
       await dismissReminders(page);
@@ -132,12 +143,41 @@ test.describe
 
     test('저장된 임시본만 재검수하고 결과를 그 임시본 기준으로 보여준다', async () => {
       const box = editor(page);
+      const recheckRequestPromise = page.waitForRequest((request) => {
+        return (
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith(`/api/v1/reports/${reportId}/rechecks`)
+        );
+      });
+      const candidateListResponsePromise = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'GET' &&
+          url.pathname.endsWith(`/api/v1/report-revisions/${revisionId}/checks`) &&
+          url.searchParams.has('draft_version')
+        );
+      });
       await box.getByRole('button', { name: '임시본 재검수' }).click();
       await expect(box.getByText('저장된 임시본 재검수 요청을 접수했습니다.')).toBeVisible();
+      const recheckRequest = await recheckRequestPromise;
+      const { edit_session_id: editSessionId, expected_draft_version: draftVersion } =
+        recheckRequest.postDataJSON() as CheckInput;
+      expect(editSessionId).toBeTruthy();
+      expect(Number.isInteger(draftVersion)).toBe(true);
       test.setTimeout(90_000);
-      await expect(box.getByRole('heading', { name: /^임시 저장본 \d+ 검수 후보$/ })).toBeVisible({
-        timeout: 60_000,
-      });
+      await expect(
+        box.getByRole('heading', {
+          name: `임시 저장본 ${draftVersion} 검수 후보`,
+          exact: true,
+        }),
+      ).toBeVisible({ timeout: 60_000 });
+      const candidateListResponse = await candidateListResponsePromise;
+      expect(candidateListResponse.ok()).toBe(true);
+      const candidateListUrl = new URL(candidateListResponse.url());
+      expect(candidateListUrl.searchParams.get('edit_session_id')).toBe(editSessionId);
+      expect(candidateListUrl.searchParams.get('draft_version')).toBe(String(draftVersion));
+      const candidateList = (await candidateListResponse.json()) as { data: CheckList };
+      expect(Array.isArray(candidateList.data.items)).toBe(true);
     });
 
     test('새 정식 버전을 확정하면 이전 버전 검토 요청은 검토 대기에서 사라진다', async ({
@@ -147,11 +187,15 @@ test.describe
       await expect(page.getByRole('heading', { name: '보고서 직접 편집' })).toHaveCount(0);
       await expect(page.getByText('먼저 저장한 탭의 내용').first()).toBeVisible();
 
-      const { context, page: review } = await openReview(browser);
+      const { context, page: review, dashboardResponse } = await openReview(browser);
       try {
+        expect(dashboardResponse.ok()).toBe(true);
+        const dashboard = (await dashboardResponse.json()) as { data?: Dashboard };
+        expect(Array.isArray(dashboard.data?.review_pending)).toBe(true);
+        expect(dashboard.data?.review_pending.map((item) => item.title)).not.toContain(title);
         await expect(review.getByRole('heading', { name: '내게 배정된 검토' })).toBeVisible();
         await expect(review.getByRole('status')).toHaveCount(0);
-        await expect(review.getByRole('link', { name: title })).toHaveCount(0);
+        await expect(review.getByRole('button', { name: title, exact: true })).toHaveCount(0);
       } finally {
         await context.close();
       }

@@ -1,6 +1,7 @@
 /** 격리 E2E 전용: 테스트 세션 파일로 실제 API를 호출해 시나리오 자료를 만든다. */
 import { createHash, randomUUID } from 'node:crypto';
 import { type APIRequestContext, request } from '@playwright/test';
+import { verifyIsolatedServer } from '../../../scripts/prepare-e2e.mjs';
 import type {
   Dashboard,
   EditSession,
@@ -22,7 +23,10 @@ export type Actor = {
 };
 
 export async function actor(storageState: string): Promise<Actor> {
-  const base = process.env.E2E_BASE_URL || 'http://localhost:3000';
+  const base = await verifyIsolatedServer(
+    process.env.E2E_BASE_URL || 'http://localhost:3000',
+    process.env.HAEJWO_E2E_RUN_ID,
+  );
   const api = await request.newContext({
     baseURL: base,
     storageState,

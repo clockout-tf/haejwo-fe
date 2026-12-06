@@ -21,6 +21,24 @@ export function validateIsolation(base, runId) {
   return url.origin;
 }
 
+export async function verifyIsolatedServer(base, runId) {
+  base = validateIsolation(base, runId);
+  const identity = await fetch(`${base}/test/isolation`, {
+    headers: { 'X-Test-Key': 'local-test-only' },
+    redirect: 'error',
+  });
+  if (!identity.ok || (await identity.json()).run_id !== runId)
+    throw new Error('실행 ID가 일치하는 전용 서버만 허용합니다.');
+  const health = await fetch(`${base}/api/v1/health`);
+  if (
+    !health.ok ||
+    (await health.json()).data?.status !== 'ok' ||
+    health.headers.get('x-haejwo-mock')
+  )
+    throw new Error('실제 테스트 API health 확인 실패');
+  return base;
+}
+
 async function login(base, role) {
   const response = await fetch(`${base}/test/session?email=${role}%40example.test`, {
     method: 'POST',
@@ -94,20 +112,7 @@ async function until(fn, label, milliseconds = 120000) {
 }
 
 export async function prepareFixture(base, runId, directory) {
-  base = validateIsolation(base, runId);
-  const identity = await fetch(`${base}/test/isolation`, {
-    headers: { 'X-Test-Key': 'local-test-only' },
-    redirect: 'error',
-  });
-  if (!identity.ok || (await identity.json()).run_id !== runId)
-    throw new Error('실행 ID가 일치하는 전용 서버만 허용합니다.');
-  const health = await fetch(`${base}/api/v1/health`);
-  if (
-    !health.ok ||
-    (await health.json()).data?.status !== 'ok' ||
-    health.headers.get('x-haejwo-mock')
-  )
-    throw new Error('실제 테스트 API health 확인 실패');
+  base = await verifyIsolatedServer(base, runId);
   const actors = {};
   for (const role of ['author', 'reviewer', 'recipient', 'admin', 'assignee', 'judge', 'outsider'])
     actors[role] = await login(base, role);
