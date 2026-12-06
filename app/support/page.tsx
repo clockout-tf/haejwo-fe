@@ -4,7 +4,7 @@ import { MemberSupport, ServiceStatus } from '@/features/support';
 export const dynamic = 'force-dynamic';
 
 export default function SupportPage() {
-  const email = process.env.SUPPORT_EMAIL?.trim();
+  const email = process.env.SUPPORT_EMAIL?.trim() || 'haejwo.help@gmail.com';
   return (
     <div className="wide policy-document">
       <a href="/">해줘 홈</a>

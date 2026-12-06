@@ -59,4 +59,4 @@ python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml --check  # 
 
 로컬 통합 환경에서 회원 앱은 `FRONTEND_PORT`(기본 3000), 운영 콘솔은 `OPERATOR_FRONTEND_PORT`(기본 3150)를 사용합니다. 격리 E2E는 새 테스트 계정에 한시적으로 운영 권한을 부여하고 검사가 끝나면 회수합니다.
 
-공개 문의 화면 `/support`는 배포 환경의 `SUPPORT_EMAIL`을 비로그인 방문자에게 안내합니다. 주소가 정해지지 않으면 준비 중으로 표시합니다. 로그인 회원은 본인의 문의와 답변을 조회할 수 있습니다.
+공개 문의 화면 `/support`는 `SUPPORT_EMAIL` 환경 변수 값 또는 기본 주소 `haejwo.help@gmail.com`을 비로그인 방문자에게 안내합니다. 로그인 회원은 본인의 문의와 답변을 조회할 수 있습니다.

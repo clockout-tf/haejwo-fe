@@ -47,6 +47,19 @@ test('고객 지원 화면에서 실제 서버의 서비스 상태를 확인한�
   await expect(page.getByRole('button', { name: '상태 다시 확인' })).toBeVisible();
 });
 
+test('공개 문의 화면이 기본 이메일 또는 환경 설정 이메일을 안내한다', async ({ page }) => {
+  const expectedEmail = process.env.SUPPORT_EMAIL?.trim() || 'haejwo.help@gmail.com';
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
+  );
+  await interceptHealth(page);
+
+  await page.goto('/support');
+
+  const contact = page.getByRole('link', { name: expectedEmail });
+  await expect(contact).toHaveAttribute('href', `mailto:${expectedEmail}`);
+});
+
 test('내 정보 조회가 서버 오류여도 공개 문의와 서비스 상태를 볼 수 있다', async ({ page }) => {
   const memberRequests = monitorMemberTicketApi(page);
   await page.route('**/api/v1/me', (route) =>
