@@ -272,6 +272,18 @@ export async function prepareFixture(base, runId, directory) {
   // Device must be kept active for explicit read-only reconciliation in browser tests.
   // A heartbeat helper is part of the fixture runner, not a provider success claim.
   mkdirSync(directory, { recursive: false, mode: 0o700 });
+  const commandsFixture = resolve(directory, 'pc-commands.json');
+  writeFileSync(
+    commandsFixture,
+    JSON.stringify({
+      run_id: runId,
+      commands: commands.map((command, index) => ({
+        ...command,
+        status: index === 0 ? 'unknown' : command.status,
+      })),
+    }),
+    { mode: 0o600, flag: 'wx' },
+  );
   const env = {
     E2E_BASE_URL: base,
     E2E_INPUT_SOURCE_ID: source.id,
@@ -279,6 +291,7 @@ export async function prepareFixture(base, runId, directory) {
     E2E_APPROVAL_ID: approval.id,
     E2E_PENDING_REVIEW_ID: pending.review.id,
     E2E_PC_DEVICE_ID: device,
+    E2E_PC_COMMANDS_FIXTURE: commandsFixture,
     E2E_LOCAL_TEST_LOGIN: '1',
     E2E_ALLOW_MUTATIONS: '1',
   };
