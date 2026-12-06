@@ -1,0 +1,161 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import {
+  assertExecutionRunId,
+  assertVirtualActor,
+  validateReportTestTarget,
+} from './report-isolation';
+
+const authorState = process.env.E2E_AUTHOR_STATE;
+const runId = process.env.HAEJWO_E2E_RUN_ID || '';
+const backendProject = process.env.HAEJWO_BACKEND_PROJECT || '';
+
+async function localRecordKeys(page: Page, userId: string, kind: string) {
+  return page.evaluate(
+    async ({ expectedUserId, expectedKind }) => {
+      const request = indexedDB.open('haejwo-browser-v1', 1);
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const rows = await new Promise<Array<{ key: string; userId: string; kind: string }>>(
+        (resolve, reject) => {
+          const transaction = database.transaction('records', 'readonly');
+          const query = transaction.objectStore('records').getAll();
+          query.onsuccess = () => resolve(query.result);
+          query.onerror = () => reject(query.error);
+        },
+      );
+      database.close();
+      return rows
+        .filter((row) => row.userId === expectedUserId && row.kind === expectedKind)
+        .map((row) => row.key);
+    },
+    { expectedUserId: userId, expectedKind: kind },
+  );
+}
+
+test.use({
+  storageState: authorState || { cookies: [], origins: [] },
+  launchOptions: {
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  },
+});
+
+test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한다', async ({ page, baseURL }) => {
+  test.setTimeout(60_000);
+  if (process.env.E2E_ALLOW_MUTATIONS !== '1' || !authorState) {
+    throw new Error('격리 실행과 가상 작성자 세션이 필요합니다.');
+  }
+
+  const base = validateReportTestTarget(baseURL || '', runId, backendProject);
+  const isolation = await page.request.get(new URL('/test/isolation', base).toString(), {
+    headers: { 'X-Test-Key': 'local-test-only' },
+    maxRedirects: 0,
+  });
+  expect(isolation.status()).toBe(200);
+  assertExecutionRunId((await isolation.json()).run_id, runId);
+
+  const identity = await page.request.get(new URL('/api/v1/me', base).toString(), {
+    maxRedirects: 0,
+  });
+  expect(identity.status()).toBe(200);
+  const userId = assertVirtualActor('author', (await identity.json()).data);
+  await page.context().grantPermissions(['microphone'], { origin: base.origin });
+
+  let blockedChunkUploads = 0;
+  await page.route('**/api/v1/recordings/*/chunks/*', (route) => {
+    blockedChunkUploads += 1;
+    return route.abort();
+  });
+  await page.goto('/');
+  const skipGuide = page.getByRole('button', { name: '건너뛰기' });
+  if (await skipGuide.isVisible()) await skipGuide.click();
+  await page.getByRole('button', { name: '녹음으로 시작' }).click();
+  await page.getByRole('button', { name: '선택한 업무 시작' }).click();
+
+  const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
+  if (!(await recordingMode.isChecked())) await recordingMode.check();
+  await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
+  const started = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      /\/api\/v1\/runs\/[^/]+\/recordings$/.test(response.url()),
+  );
+  await page.getByRole('button', { name: '녹음 시작' }).click();
+  const startResponse = await started;
+  expect(startResponse.status()).toBe(201);
+  const recordingId = ((await startResponse.json()).data as { id: string }).id;
+
+  await expect
+    .poll(
+      async () => {
+        const keys = await localRecordKeys(page, userId, 'audio');
+        return keys.filter((key) => key.startsWith(`${userId}:audio:${recordingId}:`));
+      },
+      { timeout: 15_000 },
+    )
+    .not.toHaveLength(0);
+
+  await page.getByRole('button', { name: '녹음 종료' }).click();
+  const recoveryButton = page.getByRole('button', { name: '저장 구간 복구' });
+  await expect(recoveryButton).toBeVisible();
+  const localAudioKeysBeforeReload = await localRecordKeys(page, userId, 'audio');
+  const expectedSequences = localAudioKeysBeforeReload
+    .filter((key) => key.startsWith(`${userId}:audio:${recordingId}:`))
+    .map((key) => Number(key.split(':').at(-1)))
+    .sort((a, b) => a - b);
+  expect(expectedSequences.length).toBeGreaterThan(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: '저장 구간 복구' })).toBeVisible();
+  const localAudioKeysAfterReload = await localRecordKeys(page, userId, 'audio');
+  const persistedSequences = localAudioKeysAfterReload
+    .filter((key) => key.startsWith(`${userId}:audio:${recordingId}:`))
+    .map((key) => Number(key.split(':').at(-1)))
+    .sort((a, b) => a - b);
+  expect(persistedSequences).toEqual(expectedSequences);
+  expect(blockedChunkUploads).toBeGreaterThan(0);
+
+  const serverBeforeRecovery = await page.request.get(
+    new URL(`/api/v1/recordings/${recordingId}`, base).toString(),
+    { maxRedirects: 0 },
+  );
+  expect(serverBeforeRecovery.ok()).toBe(true);
+  expect((await serverBeforeRecovery.json()).data.received_sequences).toEqual([]);
+  await page.unroute('**/api/v1/recordings/*/chunks/*');
+
+  const recovered = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().includes(`/api/v1/recordings/${recordingId}/chunks/`),
+  );
+  await page.getByRole('button', { name: '저장 구간 복구' }).click();
+  expect((await recovered).ok()).toBe(true);
+  await expect(
+    page.getByText('저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인하세요.'),
+  ).toBeVisible();
+
+  const serverState = await page.request.get(
+    new URL(`/api/v1/recordings/${recordingId}`, base).toString(),
+    { maxRedirects: 0 },
+  );
+  expect(serverState.ok()).toBe(true);
+  const recording = (await serverState.json()).data;
+  expect(recording.status).toBe('ready');
+  expect([...recording.received_sequences].sort((a: number, b: number) => a - b)).toEqual(
+    expectedSequences,
+  );
+  expect(recording.missing_ranges).toEqual([]);
+  await expect
+    .poll(async () => {
+      const keys = await localRecordKeys(page, userId, 'audio');
+      return keys.filter((key) => key.startsWith(`${userId}:audio:${recordingId}:`));
+    })
+    .toHaveLength(0);
+  await expect
+    .poll(async () => {
+      const keys = await localRecordKeys(page, userId, 'recording');
+      return keys.filter((key) => key === `${userId}:recording:${recordingId}`);
+    })
+    .toHaveLength(0);
+});
