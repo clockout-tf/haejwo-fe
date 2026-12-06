@@ -26,6 +26,7 @@ services:
       FRONTEND_URL: http://frontend:3000
       PORT: "3000"
       ENABLE_TEST_LOGIN: "false"
+      EXTERNAL_PROTO: https
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]
@@ -46,6 +47,7 @@ services:
       FRONTEND_URL: http://operator-frontend:3000
       APP_SURFACE: operator
       ENABLE_TEST_LOGIN: "false"
+      EXTERNAL_PROTO: https
     ports: ["127.0.0.1:${HAEJWO_OPERATOR_FRONTEND_PORT:-3150}:3000"]
     networks: [operator_application]
     depends_on: [operator-frontend]
