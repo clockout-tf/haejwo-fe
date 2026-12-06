@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { ApiError, call } from '@/shared/api/client';
-import type { Document, VersionDiff } from '@/shared/api/generated/types';
+import type { Document, DocumentVersion, VersionDiff } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import {
   Empty,
@@ -14,7 +14,10 @@ import {
   VersionChanges,
 } from '@/shared/ui';
 import { keyed } from '@/shared/ui/keys';
+import { comparableDocumentVersions, summarizeDocumentImpact } from './documentImpactSummary';
 import { addDirectInput } from './upload';
+
+type ChangeImpact = NonNullable<Document['change_impacts']>[number];
 
 export { PcAgent, PcFolders } from './PcFolders';
 export { uploadFile } from './upload';
@@ -200,29 +203,91 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
     </Panel>
   );
 }
-function ChangeImpacts({ doc, onReport }: { doc: Document; onReport?: (id: string) => void }) {
+function ChangeImpacts({
+  doc,
+  versions,
+  isComparing,
+  onReport,
+  onCompare,
+}: {
+  doc: Document;
+  versions: DocumentVersion[];
+  isComparing: boolean;
+  onReport?: (id: string) => void;
+  onCompare: (leftId: string, rightId: string) => void;
+}) {
   if (!doc.change_impacts?.length) return null;
   return (
     <section className="notice">
       <h4>원본 변경 영향 후보</h4>
       <p>이전 버전의 보고서 내용과 승인은 그대로 유지됩니다. 변경 내용을 직접 확인하세요.</p>
       {doc.change_impacts.map((impact) => (
-        <div key={impact.revision_id} className="item">
-          <p>
-            보고서 {impact.report_id} · 버전 {impact.revision_id}
-          </p>
-          <p>
-            영향 항목 {impact.section_ids.join(', ') || '없음'} · 후속 업무{' '}
-            {impact.followup_keys.join(', ') || '없음'}
-          </p>
-          {onReport && (
-            <button type="submit" className="secondary" onClick={() => onReport(impact.report_id)}>
-              보고서 열기
-            </button>
-          )}
-        </div>
+        <ChangeImpactCard
+          key={impact.revision_id}
+          impact={impact}
+          versions={versions}
+          isComparing={isComparing}
+          onReport={onReport}
+          onCompare={onCompare}
+        />
       ))}
     </section>
+  );
+}
+
+function ChangeImpactCard({
+  impact,
+  versions,
+  isComparing,
+  onReport,
+  onCompare,
+}: {
+  impact: ChangeImpact;
+  versions: DocumentVersion[];
+  isComparing: boolean;
+  onReport?: (id: string) => void;
+  onCompare: (leftId: string, rightId: string) => void;
+}) {
+  const revision = useApi('getRevision', { path: { revision_id: impact.revision_id } });
+  const summary = summarizeDocumentImpact(impact, versions, revision.data);
+  const comparisonVersions = comparableDocumentVersions(impact, versions);
+  const latestVersionExists = versions.some((version) => version.id === impact.latest_version_id);
+  const canCompare = latestVersionExists && comparisonVersions.length > 0;
+
+  return (
+    <div className="item">
+      <p>
+        {revision.isError ? '보고서 버전 정보 확인 불가' : summary.report} · 사용 원본{' '}
+        {summary.usedVersions} → 현재 {summary.latestVersion}
+      </p>
+      <p>
+        변경 항목: {summary.affectedSections.join(', ')} · 후속 업무: {summary.followups.join(', ')}
+      </p>
+      <div className="row">
+        {onReport && (
+          <button type="submit" className="secondary" onClick={() => onReport(impact.report_id)}>
+            보고서 열기
+          </button>
+        )}
+        {canCompare ? (
+          comparisonVersions.map((version) => (
+            <button
+              type="submit"
+              className="secondary"
+              key={version.id}
+              disabled={isComparing}
+              onClick={() => onCompare(version.id, impact.latest_version_id)}
+            >
+              v{version.version_no}와 현재 버전 비교
+            </button>
+          ))
+        ) : (
+          <button type="submit" className="secondary" disabled>
+            변경 전후 비교
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: string) => void }) {
@@ -234,10 +299,29 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
   const [diff, setDiff] = useState<VersionDiff>();
+  const compareVersions = (leftId: string, rightId: string) => {
+    setLeft(leftId);
+    setRight(rightId);
+    setDiff(undefined);
+    void action.run(async () => {
+      const result = await call('diffDocument', {
+        path: { document_id: doc.id },
+        query: { left_id: leftId, right_id: rightId },
+      });
+      setDiff(result);
+    });
+  };
+  const currentDiff = diff?.left_id === left && diff.right_id === right ? diff : undefined;
   return (
     <div className="subtle">
       <h3>{doc.title}</h3>
-      <ChangeImpacts doc={doc} onReport={onReport} />
+      <ChangeImpacts
+        doc={doc}
+        versions={versions.data?.items || []}
+        isComparing={action.busy}
+        onReport={onReport}
+        onCompare={compareVersions}
+      />
       <button
         type="submit"
         className="secondary"
@@ -292,7 +376,9 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
               {String(label)} 버전
               <select
                 value={String(value)}
+                disabled={action.busy}
                 onChange={(e) => {
+                  setDiff(undefined);
                   if (typeof set === 'function') set(e.target.value);
                 }}
               >
@@ -309,21 +395,20 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
         <button
           type="submit"
           disabled={!left || !right || left === right || action.busy}
-          onClick={() =>
-            void action.run(async () =>
-              setDiff(
-                await call('diffDocument', {
-                  path: { document_id: doc.id },
-                  query: { left_id: left, right_id: right },
-                }),
-              ),
-            )
-          }
+          onClick={() => compareVersions(left, right)}
         >
           비교
         </button>
       </QueryState>
-      {diff && <VersionChanges diff={diff} />}
+      {currentDiff && (
+        <>
+          <p className="notice">
+            v{versions.data?.items.find((version) => version.id === left)?.version_no ?? '?'} → v
+            {versions.data?.items.find((version) => version.id === right)?.version_no ?? '?'}
+          </p>
+          <VersionChanges diff={currentDiff} />
+        </>
+      )}
       <Result error={action.error} notice={action.notice} />
     </div>
   );
