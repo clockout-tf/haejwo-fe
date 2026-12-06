@@ -1,0 +1,31 @@
+.content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.content > img {
+  display: block;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .content {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .content > img {
+    flex-basis: 52px;
+    width: 52px;
+    height: 48px;
+  }
+}

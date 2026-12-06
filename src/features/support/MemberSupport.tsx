@@ -16,7 +16,6 @@ export function MemberSupport() {
   const create = useAction();
   return (
     <main className="workspace">
-      <h1>고객 문의</h1>
       <Panel title="문의 남기기">
         <form
           onSubmit={(event) => {
