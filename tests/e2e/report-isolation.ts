@@ -1,4 +1,4 @@
-export type TestActorRole = 'author' | 'reviewer' | 'recipient';
+export type TestActorRole = 'author' | 'reviewer' | 'recipient' | 'admin';
 
 export function validateReportTestTarget(
   baseUrl: string,
@@ -39,6 +39,6 @@ export function assertVirtualActor(
 
 export function assertDistinctActors(userIds: string[]): void {
   if (new Set(userIds).size !== userIds.length) {
-    throw new Error('작성자·검토자·수신자는 서로 다른 가상 계정이어야 합니다.');
+    throw new Error('격리 테스트 계정은 서로 달라야 합니다.');
   }
 }

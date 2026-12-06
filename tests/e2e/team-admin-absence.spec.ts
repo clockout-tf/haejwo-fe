@@ -1,8 +1,11 @@
 import { type Browser, type BrowserContextOptions, expect, test } from '@playwright/test';
+import { assertDistinctActors, assertVirtualActor } from './report-isolation';
+import { verifyIsolatedServer } from './support/isolation';
 
 const adminState = process.env.E2E_ADMIN_STATE;
 const memberState = process.env.E2E_AUTHOR_STATE;
 const baseURL = process.env.E2E_BASE_URL;
+const runId = process.env.HAEJWO_E2E_RUN_ID;
 const absenceLabels = {
   vacation: '휴가',
   annual_leave: '연차',
@@ -11,7 +14,7 @@ const absenceLabels = {
   unspecified: '미지정',
 } as const;
 
-async function openAccount(browser: Browser, storageState: string) {
+async function openAccount(browser: Browser, storageState: string, baseURL: string) {
   const context = await browser.newContext({
     storageState: storageState as NonNullable<BrowserContextOptions['storageState']>,
     baseURL,
@@ -22,14 +25,32 @@ async function openAccount(browser: Browser, storageState: string) {
 test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고 테스트 기록을 삭제한다', async ({
   browser,
 }) => {
-  test.skip(!adminState || !memberState, '격리 팀 관리자와 작성자 세션 필요');
+  test.skip(
+    !adminState || !memberState || !baseURL || !runId || process.env.E2E_ALLOW_MUTATIONS !== '1',
+    '격리 팀 관리자·작성자 세션과 변경 허용이 필요합니다.',
+  );
 
-  const author = await openAccount(browser, memberState || '');
-  const admin = await openAccount(browser, adminState || '');
+  const base = await verifyIsolatedServer(baseURL || '', runId);
+  const author = await openAccount(browser, memberState || '', base);
+  const admin = await openAccount(browser, adminState || '', base);
   let createdAbsenceId = '';
   let createdStartAt = '';
 
   try {
+    const authorIdentityResponse = await author.context.request.get('/api/v1/me');
+    expect(authorIdentityResponse.ok(), '격리 작성자 계정을 확인합니다.').toBe(true);
+    const authorUserId = assertVirtualActor('author', (await authorIdentityResponse.json()).data);
+
+    const adminIdentityResponse = await admin.context.request.get('/api/v1/me');
+    expect(adminIdentityResponse.ok(), '격리 팀 관리자 계정을 확인합니다.').toBe(true);
+    const adminIdentity = (await adminIdentityResponse.json()).data;
+    const adminUserId = assertVirtualActor('admin', adminIdentity);
+    assertDistinctActors([authorUserId, adminUserId]);
+    const adminOrgIds = adminIdentity.admin_org_ids;
+    expect(Array.isArray(adminOrgIds), '팀 관리자 조직 목록을 확인합니다.').toBe(true);
+    const orgId = adminOrgIds[0] as string | undefined;
+    expect(orgId, '팀 관리자에게 격리 조직이 배정되어야 합니다.').toBeTruthy();
+
     const unauthorizedCalls: string[] = [];
     author.page.on('request', (request) => {
       if (new URL(request.url()).pathname.startsWith('/api/v1/admin/')) {
@@ -40,12 +61,7 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     await expect(author.page.getByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
     expect(unauthorizedCalls).toEqual([]);
 
-    const authorMeResponse = author.page.waitForResponse(
-      (response) => response.url().endsWith('/api/v1/me') && response.request().method() === 'GET',
-    );
     await author.page.goto('/mypage?section=retention');
-    const authorMe = (await authorMeResponse).json();
-    const authorUserId = (await authorMe).data.id as string;
 
     const now = new Date();
     now.setDate(now.getDate() + 7);
@@ -66,14 +82,7 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     createdStartAt = createdAbsence.start_at;
     expect(createdAbsenceId).not.toBe('');
 
-    const adminMeResponse = admin.page.waitForResponse(
-      (response) => response.url().endsWith('/api/v1/me') && response.request().method() === 'GET',
-    );
     await admin.page.goto('/admin');
-    const adminMe = (await adminMeResponse).json();
-    const orgId = ((await adminMe).data.admin_org_ids as string[])[0];
-    expect(orgId).toBeTruthy();
-
     const membersResponse = admin.page.waitForResponse(
       (response) =>
         response.url().includes(`/api/v1/admin/organizations/${orgId}/members`) &&
