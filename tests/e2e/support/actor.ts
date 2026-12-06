@@ -1,7 +1,6 @@
 /** 격리 E2E 전용: 테스트 세션 파일로 실제 API를 호출해 시나리오 자료를 만든다. */
 import { createHash, randomUUID } from 'node:crypto';
 import { type APIRequestContext, request } from '@playwright/test';
-import { verifyIsolatedServer } from '../../../scripts/prepare-e2e.mjs';
 import type {
   Dashboard,
   EditSession,
@@ -14,6 +13,7 @@ import type {
   User,
   Workflow,
 } from '@/shared/api/generated/types';
+import { verifyIsolatedServer } from '../../../scripts/prepare-e2e.mjs';
 
 export type Actor = {
   id: string;
@@ -22,7 +22,9 @@ export type Actor = {
   dispose: () => Promise<void>;
 };
 
-export async function actor(storageState: string): Promise<Actor> {
+type ActorRole = 'admin' | 'reviewer';
+
+export async function actor(storageState: string, expectedRole: ActorRole): Promise<Actor> {
   const base = await verifyIsolatedServer(
     process.env.E2E_BASE_URL || 'http://localhost:3000',
     process.env.HAEJWO_E2E_RUN_ID,
@@ -34,8 +36,11 @@ export async function actor(storageState: string): Promise<Actor> {
   });
   const me = await api.get('/api/v1/me');
   const csrf = me.headers()['x-csrf-token'];
-  const id = ((await me.json()) as { data?: User }).data?.id;
-  if (!me.ok() || !csrf || !id) throw new Error(`테스트 세션 확인 실패: ${me.status()}`);
+  const user = ((await me.json()) as { data?: User }).data;
+  if (!me.ok() || !csrf || !user?.id || user.email !== `${expectedRole}@example.test`) {
+    await api.dispose();
+    throw new Error(`격리 역할 검증 실패: ${expectedRole}`);
+  }
   const call = async <T>(
     method: string,
     path: string,
@@ -67,7 +72,7 @@ export async function actor(storageState: string): Promise<Actor> {
     }
     return ((await response.json()) as { data: T }).data;
   };
-  return { id, api, call, dispose: () => api.dispose() };
+  return { id: user.id, api, call, dispose: () => api.dispose() };
 }
 
 export async function until<T>(

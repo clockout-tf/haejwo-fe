@@ -45,9 +45,7 @@ async function openReview(browser: Browser) {
   await dismissReminders(page);
   const dashboardResponsePromise = page.waitForResponse((response) => {
     const url = new URL(response.url());
-    return (
-      response.request().method() === 'GET' && url.pathname.endsWith('/api/v1/dashboard')
-    );
+    return response.request().method() === 'GET' && url.pathname.endsWith('/api/v1/dashboard');
   });
   await page.goto('/review');
   return { context, page, dashboardResponse: await dashboardResponsePromise };
@@ -67,8 +65,8 @@ test.describe
       );
       test.setTimeout(180_000);
       if (!authorState || !reviewerState) return;
-      author = await actor(authorState);
-      reviewer = await actor(reviewerState);
+      author = await actor(authorState, 'admin');
+      reviewer = await actor(reviewerState, 'reviewer');
       const fixture = await createPendingReview(author, reviewer.id, title);
       reportId = fixture.reportId;
       revisionId = fixture.revisionId;
@@ -195,7 +193,7 @@ test.describe
         expect(dashboard.data?.review_pending.map((item) => item.title)).not.toContain(title);
         await expect(review.getByRole('heading', { name: '내게 배정된 검토' })).toBeVisible();
         await expect(review.getByRole('status')).toHaveCount(0);
-        await expect(review.getByRole('button', { name: title, exact: true })).toHaveCount(0);
+        await expect(review.getByRole('link', { name: title, exact: true })).toHaveCount(0);
       } finally {
         await context.close();
       }
