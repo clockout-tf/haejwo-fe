@@ -1,8 +1,58 @@
-import { expect, test } from '@playwright/test';
+import { type APIRequestContext, type Browser, expect, test } from '@playwright/test';
+import {
+  assertDistinctActors,
+  assertExecutionRunId,
+  assertVirtualActor,
+  type TestActorRole,
+  validateReportTestTarget,
+} from './report-isolation';
 
 const author = process.env.E2E_AUTHOR_STATE;
 const reviewer = process.env.E2E_REVIEWER_STATE;
 const recipient = process.env.E2E_RECIPIENT_STATE;
+const testKey = 'local-test-only';
+
+async function verifyIsolatedActors(
+  browser: Browser,
+  baseURL: string | undefined,
+  authorRequest: APIRequestContext,
+) {
+  const runId = process.env.HAEJWO_E2E_RUN_ID || '';
+  const backendProject = process.env.HAEJWO_BACKEND_PROJECT || '';
+  if (!baseURL) throw new Error('격리 프런트엔드 주소가 없습니다.');
+  const base = validateReportTestTarget(baseURL, runId, backendProject);
+  if (!author || !reviewer || !recipient) {
+    throw new Error('격리된 작성자·검토자·수신자 세션이 필요합니다.');
+  }
+
+  const isolation = await authorRequest.get(new URL('/test/isolation', base).toString(), {
+    headers: { 'X-Test-Key': testKey },
+    maxRedirects: 0,
+  });
+  expect(isolation.status()).toBe(200);
+  assertExecutionRunId((await isolation.json()).run_id, runId);
+
+  const identities: string[] = [];
+  const actors: Array<[TestActorRole, string]> = [
+    ['author', author],
+    ['reviewer', reviewer],
+    ['recipient', recipient],
+  ];
+  for (const [role, state] of actors) {
+    const context = await browser.newContext({ storageState: state });
+    try {
+      const response = await context.request.get(new URL('/api/v1/me', base).toString(), {
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(200);
+      identities.push(assertVirtualActor(role, (await response.json()).data));
+    } finally {
+      await context.close();
+    }
+  }
+  assertDistinctActors(identities);
+}
+
 test('test_인증_없이_업무_접근_차단', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
@@ -21,6 +71,7 @@ test.describe('실제 통합 환경 · 작성자', () => {
       process.env.E2E_ALLOW_MUTATIONS !== '1' || !reviewer || !recipient,
       '격리된 작성자·검토자·수신자 세션이 필요합니다.',
     );
+    await verifyIsolatedActors(browser, baseURL, page.request);
     const reviewerContext = await browser.newContext({ storageState: reviewer });
     const recipientContext = await browser.newContext({ storageState: recipient });
     try {
