@@ -1,28 +1,30 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { assertIsolatedApiComposeTarget } from './support/docker-isolation';
 import { verifyIsolatedServer } from './support/isolation';
 
 const authorState = process.env.E2E_AUTHOR_STATE;
 const runId = process.env.HAEJWO_E2E_RUN_ID;
 const backendProject = process.env.HAEJWO_BACKEND_PROJECT;
+const backendComposeFile = process.env.E2E_PR139_COMPOSE_FILE;
 
 test.use({ storageState: authorState || { cookies: [], origins: [] } });
 
 test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 수 있다', async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
   test.skip(
     !authorState || process.env.E2E_ALLOW_MUTATIONS !== '1',
     '격리 실행과 가상 작성자 세션이 필요합니다.',
   );
 
   const base = await verifyIsolatedServer(baseURL || '', runId);
-  if (!runId || backendProject !== `${runId}-api`)
-    throw new Error('백엔드 프로젝트가 격리 실행 ID와 일치하지 않습니다.');
+  assertIsolatedApiComposeTarget(backendProject || '', runId || '', backendComposeFile || '');
 
   const identity = await page.request.get(`${base}/api/v1/me`, { maxRedirects: 0 });
   expect(identity.status()).toBe(200);
   const user = (await identity.json()).data;
   expect(user.email).toBe('author@example.test');
-  expect(user.id).toBeTruthy();
+  expect(user.id).toMatch(/^[a-f0-9-]{36}$/i);
 
   const dashboardResponse = await page.request.get(`${base}/api/v1/dashboard`, {
     maxRedirects: 0,
@@ -30,17 +32,20 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
   expect(dashboardResponse.status()).toBe(200);
   expect((await dashboardResponse.json()).data.active_run).toBeNull();
 
-  const recordingRequests: string[] = [];
+  const recordingRequests: Array<{ method: string; pathname: string }> = [];
   page.on('request', (request) => {
     const pathname = new URL(request.url()).pathname;
     if (
       /\/api\/v1\/runs\/[^/]+\/recordings$/.test(pathname) ||
       /\/api\/v1\/recordings\/[^/]+\/chunks\/\d+$/.test(pathname)
     )
-      recordingRequests.push(`${request.method()} ${pathname}`);
+      recordingRequests.push({ method: request.method(), pathname });
   });
 
   let createdRunId: string | undefined;
+  let createdRecordingId: string | undefined;
+  let duplicateChunkStatus: number | undefined;
+  let duplicateChunkSequences: number[] | undefined;
   let testError: unknown;
   let cleanupError: unknown;
   try {
@@ -52,9 +57,31 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
         configurable: true,
         value: () => {
           testState.microphoneRequestCount = (testState.microphoneRequestCount ?? 0) + 1;
-          return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+          if (testState.microphoneRequestCount === 1)
+            return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+          const audioContext = new AudioContext();
+          const oscillator = audioContext.createOscillator();
+          const destination = audioContext.createMediaStreamDestination();
+          oscillator.connect(destination);
+          oscillator.start();
+          (testState as Window & { testAudioContext?: AudioContext }).testAudioContext =
+            audioContext;
+          return Promise.resolve(destination.stream);
         },
       });
+    });
+    await page.route('**/api/v1/recordings/*/chunks/*', async (route) => {
+      const response = await route.fetch();
+      if (duplicateChunkStatus === undefined) {
+        const duplicate = await route.fetch();
+        duplicateChunkStatus = duplicate.status();
+        if (duplicate.ok()) {
+          const body = await duplicate.json();
+          duplicateChunkSequences = (body.data as { received_sequences: number[] })
+            .received_sequences;
+        }
+      }
+      await route.fulfill({ response });
     });
     await page.goto('/');
 
@@ -71,6 +98,12 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
     expect(created.ok()).toBe(true);
     createdRunId = ((await created.json()).data as { run?: { id?: string } }).run?.id;
     expect(createdRunId, '테스트가 만든 업무 ID를 확인합니다.').toBeTruthy();
+    await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
+    await expect(page.locator('#active-panel').getByText('자료 확보 중')).toBeVisible();
+    await page.screenshot({
+      path: '/private/tmp/haejwo-issue55-e2e/recording-active-workflow.png',
+      fullPage: true,
+    });
 
     const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
     if (!(await recordingMode.isChecked())) await recordingMode.check();
@@ -86,20 +119,107 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
       '브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도하세요.',
     );
     await expect(startButton).toBeEnabled();
+    expect(recordingRequests).toEqual([]);
+
+    const startRecording = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === `/api/v1/runs/${createdRunId}/recordings`,
+    );
     await startButton.click();
-    await expect(permissionError).toContainText('마이크 권한이 거부되었습니다.');
-    await expect(startButton).toBeEnabled();
+    const started = await startRecording;
+    expect(started.status()).toBe(201);
+    createdRecordingId = ((await started.json()).data as { id: string }).id;
+    expect(createdRecordingId).toMatch(/^[a-f0-9-]{36}$/i);
     expect(
       await page.evaluate(
         () => (window as Window & { microphoneRequestCount?: number }).microphoneRequestCount,
       ),
     ).toBe(2);
-    expect(recordingRequests).toEqual([]);
+
+    const firstChunkRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'PUT' &&
+        new URL(request.url()).pathname.startsWith(
+          `/api/v1/recordings/${createdRecordingId}/chunks/`,
+        ),
+    );
+    const firstChunkResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname.startsWith(
+          `/api/v1/recordings/${createdRecordingId}/chunks/`,
+        ),
+    );
+    const chunkRequest = await firstChunkRequest;
+    const chunkResponse = await firstChunkResponse;
+    expect(chunkResponse.status()).toBe(200);
+    expect(await chunkRequest.postDataBuffer()).toBeTruthy();
+    expect(duplicateChunkStatus).toBe(200);
+    expect(duplicateChunkSequences).toEqual([0]);
+
+    const finish = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === `/api/v1/recordings/${createdRecordingId}/finish`,
+    );
+    await page.getByRole('button', { name: '녹음 종료' }).click();
+    expect((await finish).ok()).toBe(true);
+    const recordingResponse = await page.request.get(
+      `${base}/api/v1/recordings/${createdRecordingId}`,
+    );
+    expect(recordingResponse.ok()).toBe(true);
+    const recording = (await recordingResponse.json()).data;
+    expect(recording.status).toBe('ready');
+    expect(recording.received_sequences[0]).toBe(0);
+    expect(recording.received_sequences).toEqual(
+      recording.received_sequences.map((_: number, index: number) => index),
+    );
+    expect(recording.missing_ranges).toEqual([]);
+    expect(recordingRequests).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          method: 'POST',
+          pathname: `/api/v1/runs/${createdRunId}/recordings`,
+        }),
+        expect.objectContaining({
+          method: 'PUT',
+          pathname: `/api/v1/recordings/${createdRecordingId}/chunks/0`,
+        }),
+      ]),
+    );
   } catch (error) {
     testError = error;
   }
 
   try {
+    if (createdRecordingId) {
+      const recordingResponse = await page.request.get(
+        `${base}/api/v1/recordings/${createdRecordingId}`,
+      );
+      if (recordingResponse.ok()) {
+        const recording = (await recordingResponse.json()).data as { status?: string };
+        if (recording.status === 'recording' || recording.status === 'uploading') {
+          const csrfResponse = await page.request.get(`${base}/api/v1/me`);
+          const csrf = csrfResponse.headers()['x-csrf-token'];
+          if (!csrfResponse.ok() || !csrf)
+            throw new Error('테스트 녹음을 중단할 세션을 확인하지 못했습니다.');
+          const interrupted = await page.request.post(
+            `${base}/api/v1/recordings/${createdRecordingId}/interrupt`,
+            {
+              data: {},
+              headers: {
+                Origin: new URL(base).origin,
+                'X-CSRF-Token': csrf,
+                'X-Haejwo-User': user.id,
+                'Idempotency-Key': randomUUID(),
+              },
+            },
+          );
+          if (!interrupted.ok()) throw new Error('테스트 녹음 정리에 실패했습니다.');
+        }
+      }
+    }
     const dashboard = await page.request.get(`${base}/api/v1/dashboard`);
     if (!dashboard.ok()) throw new Error('테스트 실행 후 작성자 슬롯을 확인하지 못했습니다.');
     const activeRun = (await dashboard.json()).data.active_run as { id?: string } | null;
@@ -112,7 +232,12 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
       if (!csrfResponse.ok() || !csrf) throw new Error('테스트 실행을 정리할 세션이 없습니다.');
       const ended = await page.request.post(`${base}/api/v1/runs/${createdRunId}/end`, {
         data: {},
-        headers: { 'X-CSRF-Token': csrf, 'Idempotency-Key': randomUUID() },
+        headers: {
+          Origin: new URL(base).origin,
+          'X-CSRF-Token': csrf,
+          'X-Haejwo-User': user.id,
+          'Idempotency-Key': randomUUID(),
+        },
       });
       if (!ended.ok()) throw new Error('마이크 권한 E2E가 만든 미승인 업무를 정리하지 못했습니다.');
     }
