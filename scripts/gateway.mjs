@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 
@@ -8,17 +9,32 @@ const externalProto = process.env.EXTERNAL_PROTO || 'http';
 if (!['http', 'https'].includes(externalProto)) {
   throw new Error('EXTERNAL_PROTO must be http or https');
 }
-const securityHeaders = {
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
-};
+function createSecurityHeaders(nonce) {
+  const headers = {
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
+    'content-security-policy': [
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    ].join('; '),
+  };
+
+  if (externalProto === 'https') {
+    headers['strict-transport-security'] = 'max-age=300';
+  }
+
+  return headers;
+}
 const sharedPaths = new Set(['/api/v1/health', '/api/v1/me']);
 const documentation = new Set(['/docs', '/redoc', '/openapi.json']);
 const server = http.createServer((req, res) => {
+  const nonce = randomBytes(16).toString('base64');
+  const headers = createSecurityHeaders(nonce);
   if (process.env.ENABLE_TEST_LOGIN !== 'true') {
-    for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
+    for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
   }
   const path = req.url || '/';
   let pathname;
@@ -55,12 +71,20 @@ const server = http.createServer((req, res) => {
         ...req.headers,
         'x-forwarded-host': req.headers.host || '',
         'x-forwarded-proto': externalProto,
+        ...(!api && !testLogin
+          ? {
+              'content-security-policy': headers['content-security-policy'],
+              'x-nonce': nonce,
+            }
+          : {}),
       },
     },
     (upstream) => {
       const headers = { ...upstream.headers };
+      delete headers.server;
+      delete headers['x-powered-by'];
       if (process.env.ENABLE_TEST_LOGIN !== 'true') {
-        Object.assign(headers, securityHeaders);
+        Object.assign(headers, createSecurityHeaders(nonce));
       }
       res.writeHead(upstream.statusCode || 502, headers);
       upstream.pipe(res);
