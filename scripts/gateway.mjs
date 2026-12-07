@@ -33,9 +33,7 @@ const documentation = new Set(['/docs', '/redoc', '/openapi.json']);
 const server = http.createServer((req, res) => {
   const nonce = randomBytes(16).toString('base64');
   const headers = createSecurityHeaders(nonce);
-  if (process.env.ENABLE_TEST_LOGIN !== 'true') {
-    for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
-  }
+  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
   const path = req.url || '/';
   let pathname;
   try {
@@ -83,9 +81,7 @@ const server = http.createServer((req, res) => {
       const headers = { ...upstream.headers };
       delete headers.server;
       delete headers['x-powered-by'];
-      if (process.env.ENABLE_TEST_LOGIN !== 'true') {
-        Object.assign(headers, createSecurityHeaders(nonce));
-      }
+      Object.assign(headers, createSecurityHeaders(nonce));
       res.writeHead(upstream.statusCode || 502, headers);
       upstream.pipe(res);
     },

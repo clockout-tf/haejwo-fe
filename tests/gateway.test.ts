@@ -17,6 +17,7 @@ async function listen(server: Server): Promise<number> {
 async function startGateway(
   externalProto: 'http' | 'https',
   appSurface?: 'operator',
+  enableTestLogin = false,
 ): Promise<{ process: ChildProcess; url: string }> {
   const portReservation = createServer();
   const gatewayPort = await listen(portReservation);
@@ -31,7 +32,7 @@ async function startGateway(
       HOST: '127.0.0.1',
       BACKEND_URL: `http://127.0.0.1:${upstreamPort}`,
       FRONTEND_URL: `http://127.0.0.1:${upstreamPort}`,
-      ENABLE_TEST_LOGIN: 'false',
+      ENABLE_TEST_LOGIN: String(enableTestLogin),
       EXTERNAL_PROTO: externalProto,
       ...(appSurface ? { APP_SURFACE: appSurface } : {}),
     },
@@ -144,6 +145,33 @@ describe('운영 게이트웨이', () => {
       expect(response.headers.get('strict-transport-security')).toBe('max-age=300');
       expect(response.headers.get('server')).toBeNull();
       expect(response.headers.get('x-powered-by')).toBeNull();
+    } finally {
+      await stopGateway(started.process);
+    }
+  });
+
+  it('테스트 로그인이 켜져도 CSP를 적용한다', async () => {
+    const started = await startGateway('https', undefined, true);
+    try {
+      const sessionResponse = await fetch(`${started.url}/test/session`, { method: 'POST' });
+      expect(sessionResponse.status).toBe(200);
+      expect(sessionResponse.headers.get('content-security-policy')).toContain(
+        "frame-ancestors 'none'",
+      );
+
+      const response = await fetch(`${started.url}/`);
+      const contentSecurityPolicy = response.headers.get('content-security-policy') ?? '';
+      const body = (await response.json()) as {
+        contentSecurityPolicy: string;
+        nonce: string;
+      };
+
+      expect(contentSecurityPolicy).toMatch(
+        /script-src 'self' 'nonce-[A-Za-z0-9+/]+=*' 'strict-dynamic'/,
+      );
+      expect(contentSecurityPolicy).toBe(body.contentSecurityPolicy);
+      expect(contentSecurityPolicy).toContain(`'nonce-${body.nonce}'`);
+      expect(response.headers.get('strict-transport-security')).toBe('max-age=300');
     } finally {
       await stopGateway(started.process);
     }
