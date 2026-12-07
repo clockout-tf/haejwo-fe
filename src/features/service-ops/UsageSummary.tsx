@@ -1,5 +1,6 @@
 import type { OpsUsage, OpsUserAiUsage } from '@/shared/api/operator-generated/types';
 import { formatOpsBytes, formatOpsDateTime } from './format';
+import { OpsCat } from './OpsBrand';
 import styles from './service-ops.module.css';
 
 function usdMicros(value: number): string {
@@ -84,5 +85,42 @@ export function AiSummary({ value }: { value: OpsUserAiUsage }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+type ServiceUsage = Extract<OpsUsage, { scope: 'service' }>;
+
+/** 개요의 서비스 저장량 카드. 물리 저장량을 확인할 수 없으면 0이 아니라 미확인으로 보여 준다. */
+export function StorageCards({ value }: { value: ServiceUsage }) {
+  const physical = value.physical;
+  return (
+    <div className={styles.storageCards}>
+      {physical.status === 'available' ? (
+        <div className={styles.storageCard}>
+          <span>물리 저장량</span>
+          <strong>{formatOpsBytes(physical.bytes)}</strong>
+          <small>측정 {formatOpsDateTime(physical.as_of)} · 예약량 미포함</small>
+        </div>
+      ) : (
+        <div className={styles.storageCardMissing}>
+          <OpsCat size={64} />
+          <div>
+            <span>물리 저장량</span>
+            <strong>미확인</strong>
+            <small>실제 파일 크기를 아직 확인하지 못했어요. 0이라는 뜻은 아니에요.</small>
+          </div>
+        </div>
+      )}
+      <div className={styles.storageCard}>
+        <span>논리 사용량</span>
+        <strong>{formatOpsBytes(value.storage.used_bytes)}</strong>
+        <small>개인별 사용량 합계</small>
+      </div>
+      <div className={styles.storageCard}>
+        <span>예약 사용량</span>
+        <strong>{formatOpsBytes(value.storage.reserved_bytes)}</strong>
+        <small>업로드 예약 · 사용량과 별도</small>
+      </div>
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import type { OpsUserLookupResult } from '@/shared/api/generated/types';
 import { useApi } from '@/shared/api/hooks';
 import { ExactEmailLookup } from './ExactEmailLookup';
 import { OpsQueryState } from './OpsAccess';
+import { OpsDateInput } from './OpsDateInput';
 import { OpsPanel } from './OpsUi';
 import styles from './service-ops.module.css';
 import { AiSummary } from './UsageSummary';
@@ -108,28 +109,24 @@ export function AiUsagePanel() {
         </p>
       )}
       <div className={styles.usageControls}>
-        <label>
-          시작일 (UTC)
-          <input
-            type="date"
-            min={startOfUtcDay(earliest)}
-            max={today}
-            value={period.start}
-            onChange={(event) =>
-              setPeriod((current) => ({ ...current, start: event.target.value }))
-            }
-          />
-        </label>
-        <label>
-          종료 경계 (UTC, 미포함)
-          <input
-            type="date"
-            min={startOfUtcDay(earliest)}
-            max={today}
-            value={period.end}
-            onChange={(event) => setPeriod((current) => ({ ...current, end: event.target.value }))}
-          />
-        </label>
+        <OpsDateInput
+          label="시작일 (UTC)"
+          min={startOfUtcDay(earliest)}
+          max={today}
+          value={period.start}
+          rangeStart={period.start}
+          rangeEnd={period.end}
+          onChange={(start) => setPeriod((current) => ({ ...current, start }))}
+        />
+        <OpsDateInput
+          label="종료 경계 (UTC, 미포함)"
+          min={startOfUtcDay(earliest)}
+          max={today}
+          value={period.end}
+          rangeStart={period.start}
+          rangeEnd={period.end}
+          onChange={(end) => setPeriod((current) => ({ ...current, end }))}
+        />
         <button
           className={styles.primaryButton}
           type="button"

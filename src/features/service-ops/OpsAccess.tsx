@@ -5,6 +5,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { ApiError } from '@/shared/api/client';
 import type { User } from '@/shared/api/generated/types';
 import { formatErrorOwner } from '@/shared/ui/errorOwner';
+import { OpsCat } from './OpsBrand';
 import styles from './service-ops.module.css';
 
 type OpsAccess = { reportError: (error: unknown) => void };
@@ -31,6 +32,7 @@ function AccessDenied({
 }) {
   return (
     <main className={styles.denied}>
+      <OpsCat size={72} />
       <p className={styles.eyebrow}>서비스 운영</p>
       <h1>{revoked ? '서비스 운영 권한이 회수되었습니다.' : '접근 권한이 없습니다.'}</h1>
       <p>

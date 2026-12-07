@@ -6,7 +6,7 @@ import {
   formatOpsDateTime,
   summarizeTeams,
 } from '../src/features/service-ops/format';
-import { StorageSummary } from '../src/features/service-ops/UsageSummary';
+import { StorageCards, StorageSummary } from '../src/features/service-ops/UsageSummary';
 import type { OpsTeam } from '../src/shared/api/operator-generated/types';
 
 describe('서비스 운영 표시 함수', () => {
@@ -83,5 +83,40 @@ describe('서비스 운영 표시 함수', () => {
       activeWithoutAdminCount: 1,
       earliestPurgeAt: '2027-03-01T01:00:00+02:00',
     });
+  });
+});
+
+describe('개요 서비스 저장량 카드', () => {
+  const base = {
+    scope: 'service' as const,
+    as_of: '2026-12-06T00:00:00.000Z',
+    storage: { used_bytes: 2048, reserved_bytes: 0 },
+  };
+
+  it('물리 저장량을 확인할 수 없으면 0 대신 미확인 카드로 보여 준다', () => {
+    const markup = renderToStaticMarkup(
+      createElement(StorageCards, {
+        value: { ...base, physical: { status: 'unavailable', bytes: null, as_of: null } },
+      }),
+    );
+    expect(markup).toContain('물리 저장량</span><strong>미확인</strong>');
+    expect(markup).toContain('0이라는 뜻은 아니에요');
+    expect(markup).not.toMatch(/물리 저장량<\/span><strong>0/);
+  });
+
+  it('물리·논리·예약 저장량을 서로 더하지 않고 각각 카드로 보여 준다', () => {
+    const markup = renderToStaticMarkup(
+      createElement(StorageCards, {
+        value: {
+          ...base,
+          physical: { status: 'available', bytes: 1024, as_of: '2026-12-06T00:00:00.000Z' },
+        },
+      }),
+    );
+    expect(markup).toContain('물리 저장량');
+    expect(markup).toContain('<strong>1 KB</strong>');
+    expect(markup).toContain('<strong>2 KB</strong>');
+    expect(markup).toContain('<strong>0 B</strong>');
+    expect(markup).not.toContain('3 KB');
   });
 });

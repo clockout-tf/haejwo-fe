@@ -2,6 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { OpsCat } from '@/features/service-ops/OpsBrand';
 import { ServiceOps } from '@/features/service-ops/ServiceOps';
 import { ApiError, call, resetApi } from '@/shared/api/client';
 import { useAction, useApi } from '@/shared/api/hooks';
@@ -50,7 +51,7 @@ export default function OperatorSessionGate() {
     return (
       <main className="operator-login" aria-live="polite">
         <div className="operator-brand">
-          <span aria-hidden="true">ㅎ</span> 해줘 <small>내부 운영</small>
+          <OpsCat size={36} /> 해줘 <small>내부 운영</small>
         </div>
         <p role="status">안전하게 운영 계정을 확인하고 있어요.</p>
       </main>
@@ -60,10 +61,10 @@ export default function OperatorSessionGate() {
     return (
       <main className="operator-login">
         <div className="operator-brand">
-          <span aria-hidden="true">ㅎ</span> 해줘 <small>내부 운영</small>
+          <OpsCat size={36} /> 해줘 <small>내부 운영</small>
         </div>
         <section className="operator-login-card" aria-labelledby="operator-login-title">
-          <p className="eyebrow">SERVICE OPERATIONS</p>
+          <p className="eyebrow ops-label">Service Operations</p>
           <h1 id="operator-login-title">운영자 로그인</h1>
           <p>승인된 서비스 운영 계정으로만 접속할 수 있습니다.</p>
           {loginNotice && (
@@ -90,7 +91,7 @@ export default function OperatorSessionGate() {
     return (
       <main className="operator-login">
         <div className="operator-brand">
-          <span aria-hidden="true">ㅎ</span> 해줘 <small>내부 운영</small>
+          <OpsCat size={36} /> 해줘 <small>내부 운영</small>
         </div>
         <section className="operator-login-card" role="alert">
           <h1>운영 계정을 확인하지 못했습니다.</h1>
@@ -106,7 +107,7 @@ export default function OperatorSessionGate() {
     return (
       <main className="operator-login">
         <div className="operator-brand">
-          <span aria-hidden="true">ㅎ</span> 해줘 <small>내부 운영</small>
+          <OpsCat size={36} /> 해줘 <small>내부 운영</small>
         </div>
         <section className="operator-login-card" role="alert">
           <p className="eyebrow">접근 권한 없음</p>
@@ -129,25 +130,13 @@ export default function OperatorSessionGate() {
       <a className="operator-skip" href="#operator-main">
         본문으로 건너뛰기
       </a>
-      <header className="operator-toolbar">
-        <a className="operator-brand" href="/" aria-label="해줘 내부 운영 홈">
-          <span aria-hidden="true">ㅎ</span> 해줘 <small>내부 운영</small>
-        </a>
-        <div className="operator-account">
-          <span>{user.display_name}</span>
-          <span className="operator-role">서비스 운영자</span>
-          <button type="button" disabled={logout.busy} onClick={() => void signOut()}>
-            {logout.busy ? '로그아웃 중…' : '로그아웃'}
-          </button>
-        </div>
-      </header>
       {logout.error && (
         <p className="error operator-logout-error" role="alert">
           로그아웃에 실패했습니다. 다시 시도하세요.
         </p>
       )}
       <div id="operator-main" tabIndex={-1}>
-        <ServiceOps user={user} onSignOut={() => void signOut()} />
+        <ServiceOps user={user} signingOut={logout.busy} onSignOut={() => void signOut()} />
       </div>
     </>
   );
