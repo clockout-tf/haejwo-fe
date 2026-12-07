@@ -7,7 +7,7 @@ const runId = process.env.HAEJWO_E2E_RUN_ID;
 
 test.use({ storageState: authorState || { cookies: [], origins: [] } });
 
-test('사용자는 상단 가이드에서 안내를 진행하고 건너뛴 뒤 다시 열 수 있다', async ({
+test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건너뛴 뒤 상단 가이드로 다시 열 수 있다', async ({
   page,
   baseURL,
 }) => {
@@ -21,7 +21,8 @@ test('사용자는 상단 가이드에서 안내를 진행하고 건너뛴 뒤 �
     maxRedirects: 0,
   });
   expect(initialSettings.status()).toBe(200);
-  const initialStep = (await initialSettings.json()).data.guide_progress.step;
+  const initialProgress = (await initialSettings.json()).data.guide_progress;
+  const initialStep: number = initialProgress.step;
   const stepTitles = ['작업 공간', '업무 흐름', '새 업무', '내 체크리스트', '검토와 기본값'];
 
   const writes: Array<{ path: string; body?: unknown }> = [];
@@ -34,12 +35,27 @@ test('사용자는 상단 가이드에서 안내를 진행하고 건너뛴 뒤 �
     });
   });
 
+  const guide = page.getByRole('dialog');
+  if (!initialProgress.completed && !initialProgress.skipped) {
+    // AT-21: 완료·건너뛰기 기록이 없는 신규 사용자는 첫 접속에서 가이드가 자동으로 열린다.
+    await page.goto(`${base}/`);
+    await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: stepTitles[initialStep - 1] })).toBeVisible();
+    await guide.getByRole('button', { name: '건너뛰기' }).click();
+    await expect(guide).toHaveCount(0);
+    const skipped = await page.request.get(`${base}/api/v1/settings`, { maxRedirects: 0 });
+    expect(skipped.status()).toBe(200);
+    expect((await skipped.json()).data.guide_progress).toMatchObject({
+      step: initialStep,
+      completed: false,
+      skipped: true,
+    });
+  }
+
   await page.goto(`${base}/`);
   await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(guide).toHaveCount(0);
   await page.getByRole('link', { name: '가이드', exact: true }).click();
-
-  const guide = page.getByRole('dialog');
   await expect(guide.getByRole('heading', { name: stepTitles[initialStep - 1] })).toBeVisible();
   for (let step = initialStep; step > 1; step -= 1) {
     await guide.getByRole('button', { name: '이전' }).click();
