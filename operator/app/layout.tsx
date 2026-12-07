@@ -4,6 +4,8 @@ import '../../app/globals.css';
 import './operator.css';
 import { OperatorProviders } from '../providers';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: '해줘 내부 운영',
   description: '승인된 서비스 운영 담당자 전용 콘솔',
