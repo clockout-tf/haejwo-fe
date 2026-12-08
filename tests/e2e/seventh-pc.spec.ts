@@ -2,7 +2,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import type { DeliverySummary, PcCommand, SourceList } from '@/shared/api/generated/types';
+import type {
+  DeliverySummary,
+  PcCommand,
+  PcCommandList,
+  SourceList,
+} from '@/shared/api/generated/types';
 import { assertVirtualActor } from './report-isolation';
 import { verifyIsolatedServer } from './support/isolation';
 
@@ -145,11 +150,29 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
     );
     expect(seededFile).toEqual({ sha256: expectedSha256, size: expectedSize });
 
+    // 성공한 수령만 센다. 보류 중 중단된 수령 시도는 명령 결과를 바꾸지 않는다.
     const claimedCommandIds: string[] = [];
-    page.on('request', (request) => {
-      const match = new URL(request.url()).pathname.match(/\/pc-commands\/([^/]+)\/claim$/);
-      if (request.method() === 'POST' && match) claimedCommandIds.push(match[1]);
+    page.on('response', (response) => {
+      const match = new URL(response.url()).pathname.match(/\/pc-commands\/([^/]+)\/claim$/);
+      if (response.request().method() === 'POST' && match && response.ok())
+        claimedCommandIds.push(match[1]);
     });
+    // 백엔드 자동 대조(불명확 후 30초)가 대조 명령을 먼저 만들 수 있다. 브라우저 PC 에이전트가
+    // 화면 확인 전에 그 명령을 끝내면 수동 요청 버튼이 사라지므로, 수동 경로를 확인할 때까지 수령을 보류한다.
+    const claimRoute = '**/api/v1/pc-commands/*/claim';
+    await page.route(claimRoute, (route) => route.abort());
+    const pendingChecks = async () => {
+      const response = await page.request.get(
+        `${base}/api/v1/devices/${expectedDeviceId}/commands`,
+      );
+      expect(response.status()).toBe(200);
+      return ((await response.json()).data as PcCommandList).items.filter(
+        (command) =>
+          command.job_id === storageTask.job_id &&
+          command.action === 'check' &&
+          ['pending', 'claimed'].includes(command.status),
+      );
+    };
     await page.goto('/');
     const skip = page.getByRole('button', { name: '건너뛰기' });
     if (await skip.isVisible()) await skip.click();
@@ -166,14 +189,29 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
     await expect(storage).toHaveCount(1);
     await expect(storage.getByRole('button', { name: '실패 단계 복구' })).toHaveCount(0);
 
-    const requested = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        response.url().includes(`/api/v1/jobs/${storageTask.job_id}/reconcile`),
-    );
-    await storage.getByRole('button', { name: '읽기 대조 요청' }).click();
-    expect((await requested).status()).toBe(202);
-    await expect(page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.')).toBeVisible();
+    const autoQueued = (await pendingChecks()).length;
+    expect(autoQueued, '자동 대조 명령은 하나만 대기해야 합니다.').toBeLessThanOrEqual(1);
+    test.info().annotations.push({
+      type: 'pc-reconciliation-path',
+      description: autoQueued ? '자동 대조 명령이 먼저 대기 중' : '수동 요청으로 대조 명령 생성',
+    });
+    if (!autoQueued) {
+      // 수동 경로: 화면의 읽기 대조 요청이 대조 명령을 만든다.
+      const requested = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().includes(`/api/v1/jobs/${storageTask.job_id}/reconcile`),
+      );
+      await storage.getByRole('button', { name: '읽기 대조 요청' }).click();
+      expect((await requested).status()).toBe(202);
+      await expect(page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.')).toBeVisible();
+    }
+    // 자동 경로든 수동 경로든 대조 명령은 하나만 대기한다.
+    await expect.poll(async () => (await pendingChecks()).length).toBe(1);
+
+    // 수령 보류를 풀고 다시 열어 PC 에이전트가 즉시 남은 명령을 처리하게 한다.
+    await page.unroute(claimRoute);
+    await page.reload();
 
     await expect
       .poll(

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { localChromiumOnly, remoteBrowser } from './support/browser-conditions';
 import { assertIsolatedApiComposeTarget } from './support/docker-isolation';
 import { verifyIsolatedServer } from './support/isolation';
 
@@ -16,6 +17,7 @@ test.use({
 });
 
 test('저장 공간이 부족하면 청크를 전송하지 않고 녹음을 중단한다', async ({ page, baseURL }) => {
+  test.skip(remoteBrowser, localChromiumOnly);
   test.setTimeout(60_000);
   if (process.env.E2E_ALLOW_MUTATIONS !== '1' || !authorState) {
     throw new Error('격리 실행과 가상 작성자 세션이 필요합니다.');

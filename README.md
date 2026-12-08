@@ -14,6 +14,8 @@ sh scripts/run_integrated.sh
 
 호스트 개발은 Node 26.13.1과 npm 12.2.3을 사용합니다. `npm ci`, `npm run dev`, `npm run check`, `npm run typecheck`, `npm run test`, `npm run build`를 사용할 수 있습니다. `npm run test`는 `tests/*.test.ts` 단위·계약 테스트(Vitest)만 실행합니다. 브라우저 E2E는 `sh scripts/run_isolated_e2e.sh --isolated`로 별도 테스트 자원을 사용합니다.
 
+녹음 E2E(`recording-*.spec.ts`)는 Playwright가 직접 실행한 로컬 Chromium에서만 동작합니다. 가상 마이크는 Chromium 실행 인자(`--use-fake-device-for-media-stream`)로 켜고, 브라우저 종료 복구 검증은 로컬 Chromium 프로세스와 영속 프로필을 직접 재시작하기 때문입니다. `PW_TEST_CONNECT_WS_ENDPOINT`로 원격 브라우저에 연결하면 이 테스트들은 사유와 함께 건너뜁니다. 녹음·예약 회차 테스트는 만든 업무와 녹음을 실패 시에도 정리해 공유 작성자 계정의 활성 업무 슬롯을 비웁니다.
+
 ## Mock API로 화면 개발 (백엔드 없이)
 
 ```sh
