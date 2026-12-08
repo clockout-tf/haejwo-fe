@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { type BrowserContext, expect, test } from '@playwright/test';
 import type {
   DeliverySummary,
   PcCommand,
@@ -21,9 +21,10 @@ const commandFixturePath = process.env.E2E_PC_COMMANDS_FIXTURE;
 test.use({ storageState: authorState || { cookies: [], origins: [] } });
 test.setTimeout(300000);
 
-test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과와 해시를 확인한다', async ({
+test('불명확 PC 저장을 실제 파일로 대조하고, 오래된 화면의 대조 요청은 최신 결과로 안내한다', async ({
   page,
   baseURL,
+  browser,
 }) => {
   test.skip(
     !authorState || !runId || !workflowId || !approvalId || !deviceId || !commandFixturePath,
@@ -97,6 +98,7 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>test setup</title>' }),
   );
 
+  let staleContext: BrowserContext | undefined;
   try {
     await page.goto(setupPath);
     const seededFile = await page.evaluate(
@@ -217,6 +219,40 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
       }
     }
     test.info().annotations.push({ type: 'pc-reconciliation-path', description: path });
+    // #57: 대조 명령이 대기 중이면 화면이 진행 상태를 보여 주고 중복 요청을 막는다.
+    await expect(storage.locator('[data-reconciliation="queued"]')).toContainText(
+      '읽기 대조가 대기 중입니다.',
+    );
+    await expect(storage.getByRole('button', { name: '읽기 대조 요청' })).toBeDisabled();
+
+    // #57: 대조 명령이 생기기 전 상태로 멈춘 다른 화면을 만든다. 동기화·실시간 이벤트를 막아
+    // 스스로 갱신하지 못하게 하고, PC 명령·기기 요청도 막아 이 화면은 PC 처리에 끼어들지 않는다.
+    staleContext = await browser.newContext({ storageState: authorState, baseURL });
+    const stale = await staleContext.newPage();
+    for (const blocked of [
+      '**/api/v1/sync',
+      '**/api/v1/events',
+      '**/api/v1/devices/**',
+      '**/api/v1/pc-commands/**',
+    ])
+      await stale.route(blocked, (route) => route.abort());
+    await stale.goto('/');
+    const staleSkip = stale.getByRole('button', { name: '건너뛰기' });
+    if (await staleSkip.isVisible()) await staleSkip.click();
+    await stale
+      .getByRole('navigation', { name: '업무 메뉴' })
+      .getByRole('link', { name: '업무 이력' })
+      .click();
+    await stale
+      .locator('.item')
+      .filter({ hasText: expectedWorkflowId.slice(0, 8) })
+      .getByRole('button', { name: '보고서', exact: true })
+      .click();
+    const staleStorage = stale.getByTestId('storage-task').filter({
+      has: stale.getByRole('button', { name: '읽기 대조 요청' }),
+    });
+    await expect(staleStorage.locator('[data-reconciliation="unknown"]')).toBeVisible();
+    await expect(staleStorage.getByRole('button', { name: '읽기 대조 요청' })).toBeEnabled();
     // 자동 경로든 수동 경로든 대조 명령은 하나만 대기한다.
     await expect.poll(async () => (await pendingChecks()).length).toBe(1);
 
@@ -242,6 +278,21 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
         { timeout: 90000, intervals: [1000, 3000, 5000] },
       )
       .toBe(true);
+
+    // #57: 자동 대조가 끝난 뒤 오래된 화면에서 요청하면 서버는 409로 거절하고,
+    // 화면은 오류 대신 다시 조회한 최신 결과를 보여 준다. 새 대조 명령은 생기지 않는다.
+    const staleRequest = stale.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().includes(`/api/v1/jobs/${storageTask.job_id}/reconcile`),
+    );
+    await staleStorage.getByRole('button', { name: '읽기 대조 요청' }).click();
+    expect((await staleRequest).status()).toBe(409);
+    const staleResult = stale.locator('[data-reconciliation="confirmed"]');
+    await expect(staleResult).toContainText('자동 대조가 먼저 처리되었습니다.');
+    await expect(staleResult.getByRole('alert')).toHaveCount(0);
+    await expect(stale.getByRole('button', { name: '읽기 대조 요청' })).toHaveCount(0);
+    expect(await pendingChecks()).toHaveLength(0);
 
     const finalDeliveryResponse = await page.request.get(
       `${base}/api/v1/approvals/${expectedApprovalId}/delivery`,
@@ -299,6 +350,7 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
       expect(target?.size).toBe(command.target.size_bytes);
     }
   } finally {
+    await staleContext?.close().catch(() => undefined);
     await page
       .evaluate(async (directoryName) => {
         const root = await navigator.storage.getDirectory();
