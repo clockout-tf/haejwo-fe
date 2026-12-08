@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, type Page, test } from '@playwright/test';
 import { assertVirtualActor, validateReportTestTarget } from './report-isolation';
+import { localChromiumOnly, remoteBrowser } from './support/browser-conditions';
 import { assertIsolatedApiComposeTarget } from './support/docker-isolation';
 import { verifyIsolatedServer } from './support/isolation';
 
@@ -68,6 +69,7 @@ function isProcessRunning(processId: number): boolean {
 }
 
 test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복구한다', async ({ baseURL }) => {
+  test.skip(remoteBrowser, localChromiumOnly);
   test.setTimeout(120_000);
   if (process.env.E2E_ALLOW_MUTATIONS !== '1' || !authorState) {
     throw new Error('격리 실행과 가상 작성자 세션이 필요합니다.');
@@ -169,6 +171,9 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
     });
     page = context.pages()[0] || (await context.newPage());
     await context.grantPermissions(['microphone'], { origin: base.origin });
+    // 복원된 프로필에 공유 작성자 쿠키가 남아 있으면 /test/session이 그 세션을 폐기한다.
+    // 다른 시나리오가 쓰는 fixture 세션을 지키기 위해 쿠키를 비운 뒤 새 세션만 발급받는다.
+    await context.clearCookies();
     const loginResponse = await context.request.post(new URL('/test/session', base).toString(), {
       params: { email: 'author@example.test' },
       headers: { 'X-Test-Key': 'local-test-only' },
