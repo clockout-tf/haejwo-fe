@@ -1,8 +1,10 @@
-import type { Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import {
   assertExecutionRunId,
   assertVirtualActor,
+  type TestActorRole,
   validateReportTestTarget,
 } from './report-isolation';
 
@@ -36,6 +38,91 @@ async function localRecordKeys(page: Page, userId: string, kind: string) {
   );
 }
 
+async function verifyIsolatedActor(
+  page: Page,
+  base: URL,
+  expectedRunId: string,
+  role: TestActorRole,
+) {
+  const isolation = await page.request.get(new URL('/test/isolation', base).toString(), {
+    headers: { 'X-Test-Key': 'local-test-only' },
+    maxRedirects: 0,
+  });
+  expect(isolation.status()).toBe(200);
+  assertExecutionRunId((await isolation.json()).run_id, expectedRunId);
+
+  const identity = await page.request.get(new URL('/api/v1/me', base).toString(), {
+    maxRedirects: 0,
+  });
+  expect(identity.status()).toBe(200);
+  const csrfToken = identity.headers()['x-csrf-token'];
+  if (!csrfToken) throw new Error('테스트 계정 CSRF 토큰이 없습니다.');
+  return {
+    userId: assertVirtualActor(role, (await identity.json()).data),
+    csrfToken,
+  };
+}
+
+async function cleanupCreatedResources(
+  request: APIRequestContext,
+  base: URL,
+  csrfToken: string,
+  runId: string | null,
+  recordingId: string | null,
+) {
+  const failures: unknown[] = [];
+  const headers = () => ({
+    Origin: base.origin,
+    'X-CSRF-Token': csrfToken,
+    'Idempotency-Key': randomUUID(),
+  });
+
+  if (recordingId) {
+    try {
+      const response = await request.get(
+        new URL(`/api/v1/recordings/${recordingId}`, base).toString(),
+        { maxRedirects: 0 },
+      );
+      if (response.status() !== 404) {
+        if (!response.ok()) throw new Error('테스트 녹음 상태 조회 실패');
+        const recording = (await response.json()).data;
+        if (recording.status === 'recording' || recording.status === 'uploading') {
+          const interrupted = await request.post(
+            new URL(`/api/v1/recordings/${recordingId}/interrupt`, base).toString(),
+            { headers: headers(), data: {} },
+          );
+          if (!interrupted.ok()) throw new Error('테스트 녹음 중단 기록 실패');
+        }
+      }
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+
+  if (runId) {
+    try {
+      const response = await request.get(new URL(`/api/v1/runs/${runId}`, base).toString(), {
+        maxRedirects: 0,
+      });
+      if (response.status() !== 404) {
+        if (!response.ok()) throw new Error('테스트 업무 상태 조회 실패');
+        const run = (await response.json()).data;
+        if (run.status !== 'ended' && run.status !== 'approved') {
+          const ended = await request.post(new URL(`/api/v1/runs/${runId}/end`, base).toString(), {
+            headers: headers(),
+            data: {},
+          });
+          if (!ended.ok()) throw new Error('테스트 업무 종료 실패');
+        }
+      }
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+
+  if (failures.length) throw new Error(`테스트 리소스 정리 실패 (${failures.length}건).`);
+}
+
 test.use({
   storageState: authorState || { cookies: [], origins: [] },
   launchOptions: {
@@ -50,6 +137,7 @@ test('업무 이력에서 작성 실행을 열면 데스크 편집 화면으로 
   }
 
   const base = validateReportTestTarget(baseURL || '', runId, backendProject);
+  await verifyIsolatedActor(page, base, runId, 'author');
   await page.context().grantPermissions(['microphone'], { origin: base.origin });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -83,18 +171,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
   }
 
   const base = validateReportTestTarget(baseURL || '', runId, backendProject);
-  const isolation = await page.request.get(new URL('/test/isolation', base).toString(), {
-    headers: { 'X-Test-Key': 'local-test-only' },
-    maxRedirects: 0,
-  });
-  expect(isolation.status()).toBe(200);
-  assertExecutionRunId((await isolation.json()).run_id, runId);
-
-  const identity = await page.request.get(new URL('/api/v1/me', base).toString(), {
-    maxRedirects: 0,
-  });
-  expect(identity.status()).toBe(200);
-  const userId = assertVirtualActor('author', (await identity.json()).data);
+  const { userId } = await verifyIsolatedActor(page, base, runId, 'author');
   await page.context().grantPermissions(['microphone'], { origin: base.origin });
 
   let blockedChunkUploads = 0;
@@ -262,80 +339,90 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
     }
 
     const base = validateReportTestTarget(baseURL || '', runId, backendProject);
-    const identity = await page.request.get(new URL('/api/v1/me', base).toString(), {
-      maxRedirects: 0,
-    });
-    expect(identity.status()).toBe(200);
-    const userId = assertVirtualActor('assignee', (await identity.json()).data);
-    await page.context().grantPermissions(['microphone'], { origin: base.origin });
+    const { userId, csrfToken } = await verifyIsolatedActor(page, base, runId, 'assignee');
+    const apiRequest = page.request;
 
-    let blockedChunkUploads = 0;
-    await page.route('**/api/v1/recordings/*/chunks/*', (route) => {
-      blockedChunkUploads += 1;
-      return route.abort();
-    });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
-    const skipGuide = page.getByRole('button', { name: '건너뛰기' });
-    if (await skipGuide.isVisible()) await skipGuide.click();
-    await page.getByRole('button', { name: '녹음으로 시작' }).click();
-    await page.getByRole('button', { name: '선택한 업무 시작' }).click();
-    await expect.poll(async () => new URL(page.url()).searchParams.get('id')).toBeTruthy();
-    const activeRunId = new URL(page.url()).searchParams.get('id');
-    expect(activeRunId).toBeTruthy();
+    let createdRunId: string | null = null;
+    let createdRecordingId: string | null = null;
 
-    const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
-    if (!(await recordingMode.isChecked())) await recordingMode.check();
-    await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
-    const started = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        /\/api\/v1\/runs\/[^/]+\/recordings$/.test(response.url()),
-    );
-    await page.getByRole('button', { name: '녹음 시작' }).click();
-    const startResponse = await started;
-    expect(startResponse.status()).toBe(201);
-    const recordingId = ((await startResponse.json()).data as { id: string }).id;
-    await expect
-      .poll(
-        async () =>
-          (await localRecordKeys(page, userId, 'audio')).filter((key) =>
-            key.startsWith(`${userId}:audio:${recordingId}:`),
-          ).length,
-        { timeout: 15_000 },
-      )
-      .toBeGreaterThan(0);
+    try {
+      await page.context().grantPermissions(['microphone'], { origin: base.origin });
+      let blockedChunkUploads = 0;
+      await page.route('**/api/v1/recordings/*/chunks/*', (route) => {
+        blockedChunkUploads += 1;
+        return route.abort();
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/');
+      const skipGuide = page.getByRole('button', { name: '건너뛰기' });
+      if (await skipGuide.isVisible()) await skipGuide.click();
+      await page.getByRole('button', { name: '녹음으로 시작' }).click();
+      const workflowStarted = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' && /\/api\/v1\/workflows$/.test(response.url()),
+      );
+      await page.getByRole('button', { name: '선택한 업무 시작' }).click();
+      const workflowResponse = await workflowStarted;
+      expect(workflowResponse.status()).toBe(201);
+      createdRunId = ((await workflowResponse.json()).data as { run: { id: string } }).run.id;
+      await expect.poll(async () => new URL(page.url()).searchParams.get('id')).toBe(createdRunId);
+      const activeRunId = createdRunId;
 
-    await page.getByRole('link', { name: '내 체크리스트' }).click();
-    const openRequest = page.getByRole('button', { name: '업무 열기 →' }).first();
-    await expect(openRequest).toBeVisible();
-    await openRequest.click();
-    await expect(page.locator('#active-panel')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: '녹음 종료', includeHidden: true }),
-    ).toBeAttached();
-    const dashboardResponse = await page.request.get(
-      new URL('/api/v1/dashboard', base).toString(),
-      {
-        maxRedirects: 0,
-      },
-    );
-    expect(dashboardResponse.ok()).toBe(true);
-    expect((await dashboardResponse.json()).data.active_run.id).toBe(activeRunId);
-    await expect
-      .poll(
-        async () =>
-          (await localRecordKeys(page, userId, 'audio')).filter((key) =>
-            key.startsWith(`${userId}:audio:${recordingId}:`),
-          ).length,
-        { timeout: 15_000 },
-      )
-      .toBeGreaterThan(1);
+      const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
+      if (!(await recordingMode.isChecked())) await recordingMode.check();
+      await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
+      const started = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          /\/api\/v1\/runs\/[^/]+\/recordings$/.test(response.url()),
+      );
+      await page.getByRole('button', { name: '녹음 시작' }).click();
+      const startResponse = await started;
+      expect(startResponse.status()).toBe(201);
+      const recordingId = ((await startResponse.json()).data as { id: string }).id;
+      createdRecordingId = recordingId;
+      await expect
+        .poll(
+          async () =>
+            (await localRecordKeys(page, userId, 'audio')).filter((key) =>
+              key.startsWith(`${userId}:audio:${recordingId}:`),
+            ).length,
+          { timeout: 15_000 },
+        )
+        .toBeGreaterThan(0);
 
-    await page.getByRole('link', { name: '업무 데스크' }).click();
-    await page.getByRole('button', { name: /초안 작성/ }).click();
-    await expect(page.getByRole('button', { name: '녹음 종료' })).toBeVisible();
-    await page.getByRole('button', { name: '녹음 종료' }).click();
-    expect(blockedChunkUploads).toBeGreaterThan(0);
+      await page.getByRole('link', { name: '내 체크리스트' }).click();
+      const openRequest = page.getByRole('button', { name: '업무 열기 →' }).first();
+      await expect(openRequest).toBeVisible();
+      await openRequest.click();
+      await expect(page.locator('#active-panel')).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: '녹음 종료', includeHidden: true }),
+      ).toBeAttached();
+      const dashboardResponse = await page.request.get(
+        new URL('/api/v1/dashboard', base).toString(),
+        { maxRedirects: 0 },
+      );
+      expect(dashboardResponse.ok()).toBe(true);
+      expect((await dashboardResponse.json()).data.active_run.id).toBe(activeRunId);
+      await expect
+        .poll(
+          async () =>
+            (await localRecordKeys(page, userId, 'audio')).filter((key) =>
+              key.startsWith(`${userId}:audio:${recordingId}:`),
+            ).length,
+          { timeout: 15_000 },
+        )
+        .toBeGreaterThan(1);
+
+      await page.getByRole('link', { name: '업무 데스크' }).click();
+      await page.getByRole('button', { name: /초안 작성/ }).click();
+      await expect(page.getByRole('button', { name: '녹음 종료' })).toBeVisible();
+      await page.getByRole('button', { name: '녹음 종료' }).click();
+      expect(blockedChunkUploads).toBeGreaterThan(0);
+    } finally {
+      await page.close().catch(() => undefined);
+      await cleanupCreatedResources(apiRequest, base, csrfToken, createdRunId, createdRecordingId);
+    }
   });
 });
