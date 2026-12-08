@@ -1,4 +1,4 @@
-export type TestActorRole = 'author' | 'reviewer' | 'recipient' | 'admin' | 'outsider';
+export type TestActorRole = 'author' | 'reviewer' | 'recipient' | 'assignee' | 'admin' | 'outsider';
 
 export function validateReportTestTarget(
   baseUrl: string,

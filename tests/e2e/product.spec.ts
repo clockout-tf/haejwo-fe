@@ -6,6 +6,7 @@ import {
   type TestActorRole,
   validateReportTestTarget,
 } from './report-isolation';
+import { releaseActiveRun } from './support/actor';
 
 const author = process.env.E2E_AUTHOR_STATE;
 const reviewer = process.env.E2E_REVIEWER_STATE;
@@ -74,6 +75,8 @@ test.describe('실제 통합 환경 · 작성자', () => {
     await verifyIsolatedActors(browser, baseURL, page.request);
     const reviewerContext = await browser.newContext({ storageState: reviewer });
     const recipientContext = await browser.newContext({ storageState: recipient });
+    // 중간에 실패해도 공유 작성자 슬롯을 다음 시나리오에 넘기지 않도록 만든 업무를 기록해 정리한다.
+    let createdRunId: string | undefined;
     try {
       const recipientIdentity = await recipientContext.request.get(`${baseURL}/api/v1/me`);
       expect(recipientIdentity.status()).toBe(200);
@@ -99,7 +102,15 @@ test.describe('실제 통합 환경 · 작성자', () => {
         const box = page.getByRole('checkbox', { name: new RegExp(label) });
         if (await box.isChecked()) await box.uncheck();
       }
+      const workflowStarted = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/v1/workflows' &&
+          response.request().method() === 'POST',
+      );
       await page.getByRole('button', { name: '선택한 업무 시작', exact: true }).click();
+      const workflowResponse = await workflowStarted;
+      expect(workflowResponse.status()).toBe(201);
+      createdRunId = ((await workflowResponse.json()).data as { run?: { id?: string } }).run?.id;
       await page.getByLabel('직접 자료 입력').setInputFiles('tests/fixtures/report.txt');
       await page.getByLabel('선택 자료를 보고서').check();
       await page.getByRole('button', { name: /선택 파일 전송/ }).click();
@@ -163,8 +174,9 @@ test.describe('실제 통합 환경 · 작성자', () => {
       expect((await confirmed).ok()).toBe(true);
       await expect(received.getByText('수신 확인 완료').first()).toBeVisible();
     } finally {
-      await reviewerContext.close();
-      await recipientContext.close();
+      await reviewerContext.close().catch(() => undefined);
+      await recipientContext.close().catch(() => undefined);
+      await releaseActiveRun(author || '', 'author', createdRunId);
     }
   });
 });

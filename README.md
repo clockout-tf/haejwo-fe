@@ -14,6 +14,8 @@ sh scripts/run_integrated.sh
 
 호스트 개발은 Node 26.13.1과 npm 12.2.3을 사용합니다. `npm ci`, `npm run dev`, `npm run check`, `npm run typecheck`, `npm run test`, `npm run build`를 사용할 수 있습니다. `npm run test`는 `tests/*.test.ts` 단위·계약 테스트(Vitest)만 실행합니다. 브라우저 E2E는 `sh scripts/run_isolated_e2e.sh --isolated`로 별도 테스트 자원을 사용합니다.
 
+녹음 E2E(`recording-*.spec.ts`)는 Playwright가 직접 실행한 로컬 Chromium에서만 동작합니다. 가상 마이크는 Chromium 실행 인자(`--use-fake-device-for-media-stream`)로 켜고, 브라우저 종료 복구 검증은 로컬 Chromium 프로세스와 영속 프로필을 직접 재시작하기 때문입니다. `PW_TEST_CONNECT_WS_ENDPOINT`로 원격 브라우저에 연결하면 이 테스트들은 사유와 함께 건너뜁니다. 녹음·예약 회차 테스트는 만든 업무와 녹음을 실패 시에도 정리해 공유 작성자 계정의 활성 업무 슬롯을 비웁니다. PC 저장 E2E는 별도 기기·경로를 가진 수동 및 자동 대조 fixture를 사용하고, 실제 파일 해시와 서버 상태를 확인합니다.
+
 ## Mock API로 화면 개발 (백엔드 없이)
 
 ```sh
@@ -60,3 +62,28 @@ python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml --check  # 
 로컬 통합 환경에서 회원 앱은 `FRONTEND_PORT`(기본 3000), 운영 콘솔은 `OPERATOR_FRONTEND_PORT`(기본 3150)를 사용합니다. 격리 E2E는 새 테스트 계정에 한시적으로 운영 권한을 부여하고 검사가 끝나면 회수합니다.
 
 공개 문의 화면 `/support`는 `SUPPORT_EMAIL` 환경 변수 값 또는 기본 주소 `haejwo.help@gmail.com`을 비로그인 방문자에게 안내합니다. 로그인 회원은 본인의 문의와 답변을 조회할 수 있습니다.
+
+### 회원 앱 S3 정적 배포
+
+회원 앱은 S3·CloudFront 배포용 정적 export를 지원합니다. 고객 문의 이메일(`SUPPORT_EMAIL`)과 공개 마스코트 주소(`NEXT_PUBLIC_MASCOT_URL`)는 빌드 시점에 HTML과 JavaScript에 고정되므로 값을 변경하면 재빌드와 재배포가 필요합니다. 정적 빌드에서는 테스트 로그인이 비활성화됩니다.
+
+호스트에서 정적 파일을 생성합니다.
+
+```sh
+SUPPORT_EMAIL=haejwo.help@gmail.com npm run build:static
+```
+
+Docker로 생성할 때는 비어 있는 출력 디렉터리를 지정합니다.
+
+```sh
+docker build \
+  --target static-export \
+  --build-arg SUPPORT_EMAIL=haejwo.help@gmail.com \
+  --build-arg NEXT_PUBLIC_MASCOT_URL= \
+  --output type=local,dest=./out \
+  .
+```
+
+`out/` 전체를 S3 정적 파일 오리진에 배포합니다. CloudFront에서 회원 페이지 URL을 대응하는 `index.html` 객체로 연결하고 `/api/v1/*`는 동일 출처의 FastAPI 오리진으로 전달해야 합니다. API 캐시는 비활성화하고 인증 쿠키·CSRF·SSE 동작을 유지합니다. 정적 HTML에는 요청별 nonce를 사용할 수 없으므로 S3 배포용 CSP는 인라인 스크립트 hash를 포함한 보안·인프라팀의 승인 정책을 적용해야 합니다.
+
+기존 standalone Docker 실행 경로와 내부 운영자 앱은 별도로 유지됩니다.
