@@ -89,9 +89,11 @@ function Main() {
   function openCalendar() {
     const url = new URL(window.location.href);
     url.searchParams.set('view', 'calendar');
-    url.searchParams.delete('panel');
-    url.searchParams.delete('id');
-    url.searchParams.delete('modes');
+    if (selection.kind !== 'run') {
+      url.searchParams.delete('panel');
+      url.searchParams.delete('id');
+      url.searchParams.delete('modes');
+    }
     window.history.pushState({}, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
@@ -233,29 +235,34 @@ function Main() {
     library: '받은 보고서·증빙',
     calendar: '내 일정 달력',
   }[view];
-  const calendarWorkspace = view === 'calendar' && selection.kind === 'none';
+  const calendarWorkspace = view === 'calendar';
+  const activeRun = selection.kind === 'run';
+  const activeRunVisible = activeRun && view === 'desk';
+  const showBackgroundView = selection.kind === 'none' || (activeRun && !activeRunVisible);
+  const showDesk =
+    view === 'desk' && !activeRunVisible && (selection.kind !== 'review' || guideActive);
   return (
     <main className="workspace workdesk">
-      <div className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}>
-        {!calendarWorkspace && (
-          <div>
-            <h1>{viewTitle}</h1>
-          </div>
-        )}
-        <div className={calendarWorkspace ? 'calendar-status' : 'workspace-heading-right'}>
+      {!activeRunVisible && (
+        <div className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}>
           {!calendarWorkspace && (
-            <button type="button" className="today" onClick={openCalendar} aria-label="달력 열기">
-              {new Intl.DateTimeFormat('ko-KR', {
-                month: 'long',
-                day: 'numeric',
-                weekday: 'long',
-                year: 'numeric',
-                timeZone: settings.data?.timezone || user?.timezone || 'Asia/Seoul',
-              }).format(new Date())}
-            </button>
+            <div>
+              <h1>{viewTitle}</h1>
+            </div>
           )}
-          {view === 'desk' && (
-            <>
+          <div className={calendarWorkspace ? 'calendar-status' : 'workspace-heading-right'}>
+            {!calendarWorkspace && (
+              <button type="button" className="today" onClick={openCalendar} aria-label="달력 열기">
+                {new Intl.DateTimeFormat('ko-KR', {
+                  month: 'long',
+                  day: 'numeric',
+                  weekday: 'long',
+                  year: 'numeric',
+                  timeZone: settings.data?.timezone || user?.timezone || 'Asia/Seoul',
+                }).format(new Date())}
+              </button>
+            )}
+            {view === 'desk' && (
               <button
                 type="button"
                 className="personalization-trigger"
@@ -269,19 +276,19 @@ function Main() {
               >
                 <span aria-hidden="true">{editingLayout ? '✓' : '✎'}</span>
               </button>
-            </>
-          )}
-          <NotificationCard onOpen={openRequest} showControls={false} />
+            )}
+            <NotificationCard onOpen={openRequest} showControls={false} />
+          </div>
         </div>
-      </div>
-      <PcAgent />
+      )}
+      {!activeRunVisible && <PcAgent />}
       <QueryState query={dashboard}>
         {d && (
           <>
-            {view === 'checklist' && selection.kind === 'none' && (
+            {view === 'checklist' && showBackgroundView && (
               <RequestList items={d.checklist} onOpen={openRequest} showAll />
             )}
-            {calendarWorkspace && (
+            {view === 'calendar' && showBackgroundView && (
               <DeskCalendar
                 userId={userId}
                 timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
@@ -295,7 +302,7 @@ function Main() {
                 }
               />
             )}
-            {view === 'desk' && (selection.kind !== 'review' || guideActive) && (
+            {showDesk && (
               <>
                 <div className="dashboard-grid">
                   {cardOrder
@@ -467,7 +474,7 @@ function Main() {
               </>
             )}
             {selection.kind !== 'none' && (
-              <div id="active-panel">
+              <div id="active-panel" hidden={activeRun && !activeRunVisible}>
                 {selection.kind === 'run' && (
                   <RunPanel
                     key={selection.id}
@@ -529,7 +536,7 @@ function Main() {
                 )}
               </div>
             )}
-            {view === 'history' && selection.kind === 'none' && (
+            {view === 'history' && showBackgroundView && (
               <div id="workdesk-history">
                 <History
                   onRun={(id) => choose({ kind: 'run', id, modes: d.defaults.input_modes })}

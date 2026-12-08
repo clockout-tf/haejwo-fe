@@ -74,6 +74,20 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
   await page.getByRole('button', { name: '녹음으로 시작' }).click();
   await page.getByRole('button', { name: '선택한 업무 시작' }).click();
 
+  await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '업무 데스크' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '새 업무' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '검토 대기 업무' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '현재 기본값' })).toHaveCount(0);
+  await expect(page.locator('.workspace-heading')).toHaveCount(0);
+  await expect(page.locator('.dashboard-grid')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '달력 열기' })).toHaveCount(0);
+  await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.locator('.app-sidebar')).toBeVisible();
+  const activeRunId = new URL(page.url()).searchParams.get('id');
+  expect(new URL(page.url()).searchParams.get('panel')).toBe('run');
+  expect(activeRunId).toBeTruthy();
+
   const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
   if (!(await recordingMode.isChecked())) await recordingMode.check();
   await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
@@ -96,6 +110,41 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
       { timeout: 15_000 },
     )
     .not.toHaveLength(0);
+  const audioCountBeforeNavigation = (await localRecordKeys(page, userId, 'audio')).filter((key) =>
+    key.startsWith(`${userId}:audio:${recordingId}:`),
+  ).length;
+
+  await page.getByRole('link', { name: '내 체크리스트' }).click();
+  await expect(page.getByRole('heading', { name: '내 체크리스트', exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
+  await expect(page.locator('.workspace > .panel')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '작성 업무' })).not.toBeVisible();
+  await expect(page.getByRole('button', { name: '녹음 종료' })).not.toBeVisible();
+  await page.getByRole('link', { name: '업무 이력' }).click();
+  await expect(page.getByRole('heading', { name: '업무 이력', exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
+  await expect(page.locator('#workdesk-history')).toBeVisible();
+  await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
+  await expect(page.getByRole('heading', { name: '받은 보고서·증빙', exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
+  await expect(page.locator('.library-grid')).toBeVisible();
+  await page.getByRole('button', { name: '달력 열기' }).click();
+  await expect(page.getByRole('heading', { name: '내 일정 달력', exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
+  await expect(page.locator('.calendar-title')).toBeVisible();
+  await page.getByRole('link', { name: '내 체크리스트' }).click();
+  await page.getByRole('link', { name: '업무 데스크' }).click();
+  await expect(page.getByRole('button', { name: '녹음 종료' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '업무 데스크' })).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (await localRecordKeys(page, userId, 'audio')).filter((key) =>
+          key.startsWith(`${userId}:audio:${recordingId}:`),
+        ).length,
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(audioCountBeforeNavigation);
 
   await page.getByRole('button', { name: '녹음 종료' }).click();
   const recoveryButton = page.getByRole('button', { name: '저장 구간 복구' });
