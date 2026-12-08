@@ -2,7 +2,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { usePathname } from 'next/navigation';
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { DeskEffects, ThemePicker } from '@/features/personalization';
 import { call, onSessionExpired, resetApi } from '@/shared/api/client';
 import type { LoginStart, User } from '@/shared/api/generated/types';
@@ -289,9 +297,38 @@ export function SessionGate({
         </footer>
       </main>
     );
-  function selectView(view: string) {
+  function selectView(view: string, event: MouseEvent<HTMLAnchorElement>) {
+    const target = event.currentTarget.target;
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      (target !== '' && target !== '_self') ||
+      event.currentTarget.hasAttribute('download')
+    )
+      return;
+    const currentUrl = new URL(window.location.href);
+    const targetUrl = new URL(event.currentTarget.href);
+    if (currentUrl.pathname !== '/' || targetUrl.pathname !== '/') return;
+    event.preventDefault();
     setActiveView(view);
     setMobileNavigationOpen(false);
+    const preservesActiveRun = currentUrl.searchParams.get('panel') === 'run';
+    if (preservesActiveRun) {
+      for (const key of ['panel', 'id', 'modes']) {
+        const value = currentUrl.searchParams.get(key);
+        if (value) targetUrl.searchParams.set(key, value);
+      }
+    } else {
+      targetUrl.searchParams.delete('panel');
+      targetUrl.searchParams.delete('id');
+      targetUrl.searchParams.delete('modes');
+    }
+    window.history.pushState({}, '', targetUrl);
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }
   return (
     <Session.Provider value={user}>
@@ -357,14 +394,14 @@ export function SessionGate({
               <a
                 href="/"
                 aria-current={pathname === '/' && !activeView ? 'page' : undefined}
-                onClick={() => selectView('')}
+                onClick={(event) => selectView('', event)}
               >
                 <NavigationIcon name="PanelsTopLeft" /> 업무 데스크
               </a>
               <a
                 href="/?view=checklist"
                 aria-current={pathname === '/' && activeView === 'checklist' ? 'page' : undefined}
-                onClick={() => selectView('checklist')}
+                onClick={(event) => selectView('checklist', event)}
               >
                 <NavigationIcon name="ListChecks" /> 내 체크리스트
               </a>
@@ -378,7 +415,7 @@ export function SessionGate({
               <a
                 href="/?view=history"
                 aria-current={pathname === '/' && activeView === 'history' ? 'page' : undefined}
-                onClick={() => selectView('history')}
+                onClick={(event) => selectView('history', event)}
               >
                 <NavigationIcon name="History" /> 업무 이력
               </a>
@@ -388,7 +425,7 @@ export function SessionGate({
               <a
                 href="/?view=library"
                 aria-current={pathname === '/' && activeView === 'library' ? 'page' : undefined}
-                onClick={() => selectView('library')}
+                onClick={(event) => selectView('library', event)}
               >
                 <NavigationIcon name="MailOpen" /> 받은 보고서·증빙
               </a>
