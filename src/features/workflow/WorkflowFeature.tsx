@@ -390,11 +390,13 @@ export function RunPanel({
   initialModes,
   onReport,
   onClose,
+  onRecordingChange,
 }: {
   runId: string;
   initialModes: StartInput['input_modes'];
   onReport: (id: string) => void;
   onClose: () => void;
+  onRecordingChange: (active: boolean) => void;
 }) {
   const q = useApi('getRun', { path: { run_id: runId } });
   const workflow = useApi(
@@ -410,6 +412,10 @@ export function RunPanel({
   );
   const [recording, setRecording] = useState(false);
   const editable = q.data?.status === 'collecting' || q.data?.status === 'blocked';
+  function handleRecordingChange(active: boolean) {
+    setRecording(active);
+    onRecordingChange(active);
+  }
   return (
     <Panel title="작성 업무" sub="입력 준비 및 진행 상태">
       <button type="submit" className="secondary" onClick={onClose}>
@@ -448,7 +454,7 @@ export function RunPanel({
                   </label>
                 ))}
                 {chosen.includes('recording') && (
-                  <RecordingPanel runId={runId} onRecordingChange={setRecording} />
+                  <RecordingPanel runId={runId} onRecordingChange={handleRecordingChange} />
                 )}
                 {chosen.includes('direct') && (
                   <DirectUpload

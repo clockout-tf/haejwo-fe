@@ -211,32 +211,39 @@ export async function releaseRecordingRun(
   recordingId: string | undefined,
 ) {
   const owner = await actor(storageState, role);
-  // 녹음 정리가 실패해도 업무 종료는 시도하고, 실패한 단계를 모두 남긴다.
   const failures: unknown[] = [];
-  try {
-    if (recordingId) {
-      try {
-        const recording = await owner.call<{ status: string }>('GET', `/recordings/${recordingId}`);
-        if (recording.status === 'recording' || recording.status === 'uploading')
-          await owner.call('POST', `/recordings/${recordingId}/interrupt`, {});
-      } catch (error) {
-        failures.push(error);
-      }
-    }
+
+  if (recordingId) {
     try {
-      await endRunIfActive(owner, runId);
+      const recording = await owner.call<{ status: string }>('GET', '/recordings/' + recordingId);
+      if (recording.status === 'recording' || recording.status === 'uploading')
+        await owner.call('POST', '/recordings/' + recordingId + '/interrupt', {});
     } catch (error) {
       failures.push(error);
     }
-  } finally {
-    await owner.dispose();
   }
-  if (failures.length === 1) throw failures[0];
-  if (failures.length > 1)
-    throw new AggregateError(
-      failures,
-      `녹음 정리와 업무 종료가 모두 실패했습니다: recording ${recordingId}, run ${runId}`,
-    );
+
+  try {
+    await endRunIfActive(owner, runId);
+  } catch (error) {
+    failures.push(error);
+  }
+
+  try {
+    await owner.dispose();
+  } catch (error) {
+    failures.push(error);
+  }
+
+  if (failures.length) {
+    const details = failures
+      .map((error, index) => {
+        const message = error instanceof Error ? error.message : String(error);
+        return String(index + 1) + ': ' + message;
+      })
+      .join('; ');
+    throw new AggregateError(failures, `녹음 및 업무 정리 실패: ${details}`);
+  }
 }
 
 /** 시나리오가 만든 업무가 아직 활성 슬롯을 차지하면 종료한다. 다른 업무는 건드리지 않는다. */

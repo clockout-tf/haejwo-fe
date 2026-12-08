@@ -218,6 +218,70 @@ async function prepareAssignedReview(
   return { started, reportId, revision, review, privateAttachment };
 }
 
+async function preparePcStorageFixture(
+  author,
+  reviewer,
+  { templateId, reviewerId, followups, makeUnknown = true },
+) {
+  const deviceId = randomUUID();
+  await author('POST', '/devices/heartbeat', { device_id: deviceId });
+  const source = await author(
+    'POST',
+    '/sources',
+    { kind: 'pc', purpose: 'output', device_id: deviceId, locator: randomUUID() },
+    201,
+  );
+  const { started, reportId, revision, review, privateAttachment } = await prepareAssignedReview(
+    author,
+    { templateId, reviewerId, followups, outputSourceIds: [source.id] },
+  );
+  const approval = await reviewer(
+    'POST',
+    '/review-requests/' + review.id + '/approve',
+    { expected_revision_id: revision.id, expected_config_digest: review.config_digest },
+    201,
+  );
+  const commands = await until(async () => {
+    await author('POST', '/devices/heartbeat', { device_id: deviceId });
+    const list = (await author('GET', '/devices/' + deviceId + '/commands')).items.filter(
+      (command) => command.action === 'write',
+    );
+    return list.length === 3 && list;
+  }, 'PC write commands');
+  const firstWrite = commands[0];
+  if (!firstWrite) throw new Error('PC 저장 명령이 없습니다.');
+  if (makeUnknown) {
+    const claimed = await author('POST', '/pc-commands/' + firstWrite.id + '/claim', {
+      device_id: deviceId,
+    });
+    await author('POST', '/pc-commands/' + firstWrite.id + '/result', {
+      device_id: deviceId,
+      claim_token: claimed.claim_token,
+      outcome: 'unknown',
+      files: [],
+      error_code: 'RESULT_UNKNOWN',
+    });
+  }
+  const delivery = await author('GET', '/approvals/' + approval.id + '/delivery');
+  const storageTask = delivery.storage.find((task) => task.job_id === firstWrite.job_id);
+  if (
+    !storageTask ||
+    (makeUnknown && storageTask.status !== 'unknown') ||
+    (await author('GET', '/dashboard')).active_run
+  ) {
+    throw new Error('PC 저장 작업 / 빈 활성 슬롯 확인 실패');
+  }
+  return {
+    workflowId: started.workflow.id,
+    reportId,
+    approvalId: approval.id,
+    deviceId,
+    sourceId: source.id,
+    commands,
+    privateAttachment,
+  };
+}
+
 export async function prepareFixture(base, runId, directory) {
   base = await verifyIsolatedServer(base, runId);
   const actors = {};
@@ -235,14 +299,6 @@ export async function prepareFixture(base, runId, directory) {
     'POST',
     '/sources',
     { kind: 'drive', purpose: 'input', integration_id: google.id, locator: 'test-folder' },
-    201,
-  );
-  const device = randomUUID();
-  await author('POST', '/devices/heartbeat', { device_id: device });
-  const output = await author(
-    'POST',
-    '/sources',
-    { kind: 'pc', purpose: 'output', device_id: device, locator: randomUUID() },
     201,
   );
   const followups = [
@@ -283,73 +339,97 @@ export async function prepareFixture(base, runId, directory) {
     conditions: { ...followups[0].conditions, description: '공지 확인 기록 제출' },
   });
   const templateId = dashboard.templates[0].id;
-  const { started, reportId, revision, review, privateAttachment } = await prepareAssignedReview(
-    author,
-    {
-      templateId,
-      reviewerId: actors.reviewer.id,
-      followups,
-      outputSourceIds: [output.id],
-    },
-  );
-  const approval = await reviewer(
-    'POST',
-    `/review-requests/${review.id}/approve`,
-    { expected_revision_id: revision.id, expected_config_digest: review.config_digest },
-    201,
-  );
-  const commands = await until(async () => {
-    await author('POST', '/devices/heartbeat', { device_id: device });
-    const list = (await author('GET', `/devices/${device}/commands`)).items.filter(
-      (x) => x.action === 'write',
-    );
-    return list.length === 3 && list;
-  }, 'PC write commands');
-  // Simulate an ambiguous acknowledgement, not a real or successful disk write.
-  const claimed = await author('POST', `/pc-commands/${commands[0].id}/claim`, {
-    device_id: device,
+  const manual = await preparePcStorageFixture(author, reviewer, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups,
   });
-  await author('POST', `/pc-commands/${commands[0].id}/result`, {
-    device_id: device,
-    claim_token: claimed.claim_token,
-    outcome: 'unknown',
-    files: [],
-    error_code: 'RESULT_UNKNOWN',
-  });
-  const status = await author('GET', `/approvals/${approval.id}/delivery`);
-  if (status.storage[0]?.status !== 'unknown' || (await author('GET', '/dashboard')).active_run)
-    throw new Error('PC unknown / 빈 활성 슬롯 확인 실패');
   const pending = await prepareAssignedReview(actors.judge.request, {
     templateId,
     reviewerId: actors.reviewer.id,
     followups: [],
     outputSourceIds: [],
   });
-  // Device must be kept active for explicit read-only reconciliation in browser tests.
-  // A heartbeat helper is part of the fixture runner, not a provider success claim.
+  const automatic = await preparePcStorageFixture(author, reviewer, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups: [],
+    makeUnknown: false,
+  });
+  const failedReconciliation = await preparePcStorageFixture(author, reviewer, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups: [],
+  });
+  if (
+    manual.deviceId === automatic.deviceId ||
+    manual.sourceId === automatic.sourceId ||
+    manual.approvalId === automatic.approvalId ||
+    failedReconciliation.deviceId === manual.deviceId ||
+    failedReconciliation.deviceId === automatic.deviceId ||
+    failedReconciliation.sourceId === manual.sourceId ||
+    failedReconciliation.sourceId === automatic.sourceId ||
+    failedReconciliation.approvalId === manual.approvalId ||
+    failedReconciliation.approvalId === automatic.approvalId ||
+    failedReconciliation.workflowId === manual.workflowId ||
+    failedReconciliation.workflowId === automatic.workflowId ||
+    failedReconciliation.reportId === manual.reportId ||
+    failedReconciliation.reportId === automatic.reportId
+  ) {
+    throw new Error('수동·자동·실패 PC 저장 fixture가 분리되지 않았습니다.');
+  }
+  const manualCommandIds = new Set(manual.commands.map((command) => command.id));
+  if (automatic.commands.some((command) => manualCommandIds.has(command.id)))
+    throw new Error('수동·자동 PC 저장 fixture가 같은 명령을 사용합니다.');
+  const existingCommandIds = new Set([
+    ...manual.commands.map((command) => command.id),
+    ...automatic.commands.map((command) => command.id),
+  ]);
+  if (failedReconciliation.commands.some((command) => existingCommandIds.has(command.id)))
+    throw new Error('실패 대조 fixture가 기존 명령을 재사용합니다.');
   mkdirSync(directory, { recursive: false, mode: 0o700 });
-  const commandsFixture = resolve(directory, 'pc-commands.json');
+  const manualFixturePath = resolve(directory, 'pc-manual.json');
+  const automaticFixturePath = resolve(directory, 'pc-automatic.json');
+  const failedReconciliationFixturePath = resolve(directory, 'pc-failed-reconciliation.json');
+  const toFixture = (fixture, makeUnknown) => ({
+    run_id: runId,
+    workflowId: fixture.workflowId,
+    reportId: fixture.reportId,
+    approvalId: fixture.approvalId,
+    deviceId: fixture.deviceId,
+    sourceId: fixture.sourceId,
+    commands: fixture.commands.map((command, index) => ({
+      ...command,
+      status: makeUnknown && index === 0 ? 'unknown' : command.status,
+    })),
+  });
+  writeFileSync(manualFixturePath, JSON.stringify(toFixture(manual, true)), {
+    mode: 0o600,
+    flag: 'wx',
+  });
+  writeFileSync(automaticFixturePath, JSON.stringify(toFixture(automatic, false)), {
+    mode: 0o600,
+    flag: 'wx',
+  });
   writeFileSync(
-    commandsFixture,
-    JSON.stringify({
-      run_id: runId,
-      commands: commands.map((command, index) => ({
-        ...command,
-        status: index === 0 ? 'unknown' : command.status,
-      })),
-    }),
+    failedReconciliationFixturePath,
+    JSON.stringify(toFixture(failedReconciliation, true)),
     { mode: 0o600, flag: 'wx' },
   );
   const env = {
     E2E_BASE_URL: base,
     E2E_INPUT_SOURCE_ID: source.id,
-    E2E_PC_WORKFLOW_ID: started.workflow.id,
-    E2E_APPROVAL_ID: approval.id,
-    E2E_REPORT_ID: reportId,
-    E2E_PRIVATE_ATTACHMENT_ID: privateAttachment.id,
+    E2E_PC_WORKFLOW_ID: manual.workflowId,
+    E2E_APPROVAL_ID: manual.approvalId,
+    E2E_REPORT_ID: manual.reportId,
+    E2E_PRIVATE_ATTACHMENT_ID: manual.privateAttachment.id,
     E2E_PENDING_REVIEW_ID: pending.review.id,
-    E2E_PC_DEVICE_ID: device,
-    E2E_PC_COMMANDS_FIXTURE: commandsFixture,
+    E2E_PC_DEVICE_ID: manual.deviceId,
+    E2E_PC_SOURCE_ID: manual.sourceId,
+    E2E_PC_COMMANDS_FIXTURE: manualFixturePath,
+    E2E_PC_MANUAL_FIXTURE: manualFixturePath,
+    E2E_PC_AUTOMATIC_FIXTURE: automaticFixturePath,
+    E2E_PC_FAILED_RECONCILIATION_FIXTURE: failedReconciliationFixturePath,
     E2E_LOCAL_TEST_LOGIN: '1',
     E2E_ALLOW_MUTATIONS: '1',
   };
@@ -362,7 +442,16 @@ export async function prepareFixture(base, runId, directory) {
     mode: 0o600,
     flag: 'wx',
   });
-  return { env, heartbeat: () => author('POST', '/devices/heartbeat', { device_id: device }) };
+  return {
+    env,
+    heartbeat: async () => {
+      await Promise.all(
+        [manual.deviceId, automatic.deviceId, failedReconciliation.deviceId].map((deviceId) =>
+          author('POST', '/devices/heartbeat', { device_id: deviceId }),
+        ),
+      );
+    },
+  };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

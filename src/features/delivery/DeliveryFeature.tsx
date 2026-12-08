@@ -41,6 +41,8 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
   const sync = useApi('getSync', {}, watching && reconciling);
   if (!jobId || !watching) return null;
 
+  const latestStatus = job.data?.status ?? status;
+  const failed = latestStatus === 'failed' || latestStatus === 'blocked';
   const conflicted = action.error instanceof ApiError && action.error.status === 409;
   const view = reconciling
     ? reconciliationState(job.data, sync.data?.pending_pc_commands, conflicted)
@@ -54,7 +56,20 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
             ? '접수 여부 불명확 — 새 전송이나 저장 없이 읽기 대조만 요청합니다.'
             : '실패 원인을 확인한 후 안전한 복구만 가능합니다.')}
       </p>
-      {job.data?.error && !settled && <p>{job.data.error.message}</p>}
+      {job.data?.error && (
+        <div role={failed ? 'alert' : undefined}>
+          <p>
+            서버 오류 ({job.data.error.code}): {job.data.error.message}
+          </p>
+          {failed && (
+            <p>
+              {job.data.error.retryable
+                ? '서버가 허용한 실패 단계 복구를 요청할 수 있습니다. 아래 버튼을 사용하세요. 저장 전체를 다시 전송하지 않습니다.'
+                : '서버가 안전 복구를 허용하지 않았습니다. 저장을 다시 요청하지 말고 오류 코드와 원인을 담당자에게 전달하세요.'}
+            </p>
+          )}
+        </div>
+      )}
       {status === 'unknown' && !settled && (
         <button
           type="button"

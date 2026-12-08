@@ -126,3 +126,33 @@ test('서비스 상태 조회 실패 후 사용자가 다시 확인하면 정상
   await expect(page.getByText('서비스가 정상적으로 응답하고 있습니다.')).toBeVisible();
   expect(healthRequests).toBe(2);
 });
+
+test('공개 문의 화면을 직접 접속하고 새로고침해도 유지한다', async ({ page }) => {
+  const memberRequests = monitorMemberTicketApi(page);
+
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/json',
+      body: '{}',
+    }),
+  );
+
+  await interceptHealth(page);
+
+  for (const path of ['/support', '/support/']) {
+    await page.goto(path);
+
+    await expectPublicSupportVisible(page);
+
+    await expect(page.getByText('서비스가 정상적으로 응답하고 있습니다.')).toBeVisible();
+
+    await page.reload();
+
+    await expectPublicSupportVisible(page);
+
+    await expect(page.getByText('서비스가 정상적으로 응답하고 있습니다.')).toBeVisible();
+  }
+
+  expect(memberRequests).toEqual([]);
+});

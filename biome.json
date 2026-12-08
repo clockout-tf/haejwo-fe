@@ -3,6 +3,7 @@
     "includes": [
       "**",
       "!**/.next",
+      "!**/out",
       "!**/node_modules",
       "!**/docs",
       "!**/src/shared/api/generated",

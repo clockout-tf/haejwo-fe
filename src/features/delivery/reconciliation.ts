@@ -55,7 +55,7 @@ export function reconciliationState(
         phase: 'unknown',
         message: conflicted
           ? '대조 요청이 받아들여지지 않아 접수 여부가 여전히 불명확합니다. 아래 안내를 확인하세요.'
-          : '접수 여부 불명확 — 새 전송이나 저장 없이 읽기 대조만 요청합니다.',
+          : '저장 결과를 확인하지 못했습니다. 연결된 PC와 출력 폴더·파일을 확인한 뒤 읽기 대조만 다시 요청하세요. 새 저장은 보내지 않습니다.',
         canRequest: true,
       };
     }
