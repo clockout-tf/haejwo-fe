@@ -22,7 +22,7 @@ export type Actor = {
   dispose: () => Promise<void>;
 };
 
-type ActorRole = 'admin' | 'reviewer' | 'author';
+type ActorRole = 'admin' | 'reviewer' | 'author' | 'assignee' | 'recipient';
 
 export async function actor(storageState: string, expectedRole: ActorRole): Promise<Actor> {
   const base = await verifyIsolatedServer(
@@ -133,11 +133,28 @@ export async function createPendingReview(author: Actor, reviewerId: string, tit
   }, 'report generation');
   const current = (await author.call<Report>('GET', `/reports/${reportId}`)).current_revision;
   if (!current) throw new Error('생성된 정식 버전이 없습니다.');
-  let revision: Revision = current;
   await author.call('PUT', `/reports/${reportId}/reviewer`, {
     reviewer_id: reviewerId,
-    expected_revision_id: revision.id,
+    expected_revision_id: current.id,
   });
+  const submitted = await submitRevisionForReview(author, reportId, current, title);
+  return { ...submitted, workflowId: started.workflow.id, runId: run };
+}
+
+/** 반려된 보고서를 새 정식 버전으로 고쳐 같은 검토자에게 다시 요청한다. */
+export async function resubmitForReview(author: Actor, reportId: string, title: string) {
+  const current = (await author.call<Report>('GET', `/reports/${reportId}`)).current_revision;
+  if (!current) throw new Error('재요청할 정식 버전이 없습니다.');
+  return submitRevisionForReview(author, reportId, current, title);
+}
+
+async function submitRevisionForReview(
+  author: Actor,
+  reportId: string,
+  base: Revision,
+  title: string,
+) {
+  let revision = base;
   let edit = await author.call<EditSession>(
     'POST',
     `/reports/${reportId}/edits`,
