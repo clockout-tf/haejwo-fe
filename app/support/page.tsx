@@ -1,8 +1,6 @@
 import { SessionGate } from '@/features/auth';
 import { MemberSupport, ServiceStatus } from '@/features/support';
 
-export const dynamic = 'force-dynamic';
-
 export default function SupportPage() {
   const email = process.env.SUPPORT_EMAIL?.trim() || 'haejwo.help@gmail.com';
   return (
