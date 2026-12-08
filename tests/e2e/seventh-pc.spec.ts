@@ -191,10 +191,7 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
 
     const autoQueued = (await pendingChecks()).length;
     expect(autoQueued, '자동 대조 명령은 하나만 대기해야 합니다.').toBeLessThanOrEqual(1);
-    test.info().annotations.push({
-      type: 'pc-reconciliation-path',
-      description: autoQueued ? '자동 대조 명령이 먼저 대기 중' : '수동 요청으로 대조 명령 생성',
-    });
+    let path = autoQueued ? '자동 대조 명령이 먼저 대기 중' : '수동 요청으로 대조 명령 생성';
     if (!autoQueued) {
       // 수동 경로: 화면의 읽기 대조 요청이 대조 명령을 만든다.
       const requested = page.waitForResponse(
@@ -203,9 +200,23 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
           response.url().includes(`/api/v1/jobs/${storageTask.job_id}/reconcile`),
       );
       await storage.getByRole('button', { name: '읽기 대조 요청' }).click();
-      expect((await requested).status()).toBe(202);
-      await expect(page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.')).toBeVisible();
+      const status = (await requested).status();
+      expect([202, 409], `수동 대조 요청 응답 ${status}`).toContain(status);
+      if (status === 202) {
+        await expect(
+          page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.'),
+        ).toBeVisible();
+      } else {
+        // 확인 직후 자동 대조가 먼저 시작된 경합: 같은 작업의 자동 대조 명령이 있어야 한다.
+        path = '수동 요청 직전 자동 대조 시작(409)';
+        await expect
+          .poll(async () => (await pendingChecks()).length, {
+            message: '409를 받았다면 같은 작업의 자동 대조 명령이 있어야 합니다.',
+          })
+          .toBe(1);
+      }
     }
+    test.info().annotations.push({ type: 'pc-reconciliation-path', description: path });
     // 자동 경로든 수동 경로든 대조 명령은 하나만 대기한다.
     await expect.poll(async () => (await pendingChecks()).length).toBe(1);
 
