@@ -11,6 +11,7 @@
     "dev": "next dev",
     "dev:mock": "node mock/server.mjs",
     "build": "next build",
+    "build:static": "HAEJWO_STATIC_EXPORT=true NEXT_PUBLIC_LOCAL_TEST_LOGIN=false next build",
     "start": "next start",
     "check": "biome check .",
     "format": "biome format --write .",

@@ -43,6 +43,7 @@ type Selection =
       id: string;
     };
 type WorkdeskView = 'desk' | 'checklist' | 'history' | 'library' | 'calendar';
+type RunSelection = Extract<Selection, { kind: 'run' }>;
 
 function workdeskView(): WorkdeskView {
   const view = new URLSearchParams(window.location.search).get('view');
@@ -63,6 +64,8 @@ function Main() {
   const settings = useApi('getSettings');
   const action = useAction();
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
+  const [retainedRun, setRetainedRun] = useState<RunSelection | null>(null);
+  const recordingRunId = useRef<string | null>(null);
   const [view, setView] = useState<WorkdeskView | null>(null);
   const [schedule, setSchedule] = useState(false);
   const [library, setLibrary] = useState(false);
@@ -76,22 +79,39 @@ function Main() {
   const registerStartWorkflow = useCallback((open: () => void) => {
     startWorkflow.current = open;
   }, []);
+  function handleRecordingChange(runId: string, active: boolean) {
+    if (active) recordingRunId.current = runId;
+    else if (recordingRunId.current === runId) recordingRunId.current = null;
+  }
   function choose(next: Selection) {
     setSelection(next);
+    if (next.kind === 'run') {
+      setRetainedRun((current) =>
+        current && recordingRunId.current === current.id && current.id !== next.id ? current : next,
+      );
+      setView('desk');
+    } else if (!recordingRunId.current) {
+      setRetainedRun(null);
+    }
     if (next.kind === 'none') return;
     const url = new URL(window.location.href);
     url.searchParams.set('panel', next.kind);
     url.searchParams.set('id', next.id);
-    if (next.kind === 'run') url.searchParams.set('modes', next.modes.join(','));
-    else url.searchParams.delete('modes');
+    if (next.kind === 'run') {
+      url.searchParams.set('modes', next.modes.join(','));
+      url.searchParams.delete('view');
+    } else url.searchParams.delete('modes');
     window.history.pushState({ workdeskPanel: true }, '', url);
+    if (next.kind === 'run') window.dispatchEvent(new PopStateEvent('popstate'));
   }
   function openCalendar() {
     const url = new URL(window.location.href);
     url.searchParams.set('view', 'calendar');
-    url.searchParams.delete('panel');
-    url.searchParams.delete('id');
-    url.searchParams.delete('modes');
+    if (selection.kind !== 'run') {
+      url.searchParams.delete('panel');
+      url.searchParams.delete('id');
+      url.searchParams.delete('modes');
+    }
     window.history.pushState({}, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
@@ -158,6 +178,7 @@ function Main() {
       const id = params.get('id');
       if (!id || !kind || kind === 'none') {
         setSelection({ kind: 'none' });
+        if (!recordingRunId.current) setRetainedRun(null);
       } else if (
         ['run', 'report', 'review', 'receipt', 'evidence', 'backup', 'request'].includes(kind)
       ) {
@@ -172,17 +193,24 @@ function Main() {
           .filter((mode): mode is StartInput['input_modes'][number] =>
             supportedModes.includes(mode as StartInput['input_modes'][number]),
           );
-        setSelection(
-          restoredKind === 'run'
-            ? {
-                kind: 'run',
-                id,
-                modes: restoredModes.length
-                  ? restoredModes
-                  : dashboard.data?.defaults.input_modes || ['direct'],
-              }
-            : { kind: restoredKind, id },
-        );
+        if (restoredKind === 'run') {
+          const restoredRun = {
+            kind: 'run' as const,
+            id,
+            modes: restoredModes.length
+              ? restoredModes
+              : dashboard.data?.defaults.input_modes || ['direct'],
+          };
+          setSelection(restoredRun);
+          setRetainedRun((current) =>
+            current && recordingRunId.current === current.id && current.id !== id
+              ? current
+              : restoredRun,
+          );
+        } else {
+          setSelection({ kind: restoredKind, id });
+          if (!recordingRunId.current) setRetainedRun(null);
+        }
       }
     }
     restorePanel();
@@ -195,6 +223,7 @@ function Main() {
       return;
     }
     setSelection({ kind: 'none' });
+    if (!recordingRunId.current) setRetainedRun(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('panel');
     url.searchParams.delete('id');
@@ -233,16 +262,29 @@ function Main() {
     library: '받은 보고서·증빙',
     calendar: '내 일정 달력',
   }[view];
-  const calendarWorkspace = view === 'calendar' && selection.kind === 'none';
+  const calendarWorkspace = view === 'calendar';
+  const runSelectionIsRetained = selection.kind === 'run' && retainedRun?.id === selection.id;
+  const runSelectedInDesk = selection.kind === 'run' && view === 'desk';
+  const activeRunVisible = runSelectionIsRetained && view === 'desk';
+  const showBackgroundView =
+    selection.kind === 'none' || (selection.kind === 'run' && !runSelectedInDesk);
+  const showDesk =
+    view === 'desk' && !runSelectedInDesk && (selection.kind !== 'review' || guideActive);
   return (
     <main className="workspace workdesk">
-      <div className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}>
+      <div
+        className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}
+        hidden={activeRunVisible}
+      >
         {!calendarWorkspace && (
           <div>
             <h1>{viewTitle}</h1>
           </div>
         )}
-        <div className={calendarWorkspace ? 'calendar-status' : 'workspace-heading-right'}>
+        <div
+          className={calendarWorkspace ? 'calendar-status' : 'workspace-heading-right'}
+          data-testid="notification-runtime"
+        >
           {!calendarWorkspace && (
             <button type="button" className="today" onClick={openCalendar} aria-label="달력 열기">
               {new Intl.DateTimeFormat('ko-KR', {
@@ -255,33 +297,33 @@ function Main() {
             </button>
           )}
           {view === 'desk' && (
-            <>
-              <button
-                type="button"
-                className="personalization-trigger"
-                aria-pressed={editingLayout}
-                aria-label={editingLayout ? '배치 편집 완료' : '배치 편집'}
-                title={editingLayout ? '편집 완료' : '배치 편집'}
-                onClick={() => {
-                  setEditingLayout((editing) => !editing);
-                  setCardDropTarget(null);
-                }}
-              >
-                <span aria-hidden="true">{editingLayout ? '✓' : '✎'}</span>
-              </button>
-            </>
+            <button
+              type="button"
+              className="personalization-trigger"
+              aria-pressed={editingLayout}
+              aria-label={editingLayout ? '배치 편집 완료' : '배치 편집'}
+              title={editingLayout ? '편집 완료' : '배치 편집'}
+              onClick={() => {
+                setEditingLayout((editing) => !editing);
+                setCardDropTarget(null);
+              }}
+            >
+              <span aria-hidden="true">{editingLayout ? '✓' : '✎'}</span>
+            </button>
           )}
           <NotificationCard onOpen={openRequest} showControls={false} />
         </div>
       </div>
-      <PcAgent />
+      <div data-testid="pc-agent-runtime" hidden={activeRunVisible}>
+        <PcAgent />
+      </div>
       <QueryState query={dashboard}>
         {d && (
           <>
-            {view === 'checklist' && selection.kind === 'none' && (
+            {view === 'checklist' && showBackgroundView && (
               <RequestList items={d.checklist} onOpen={openRequest} showAll />
             )}
-            {calendarWorkspace && (
+            {view === 'calendar' && showBackgroundView && (
               <DeskCalendar
                 userId={userId}
                 timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
@@ -295,7 +337,7 @@ function Main() {
                 }
               />
             )}
-            {view === 'desk' && (selection.kind !== 'review' || guideActive) && (
+            {showDesk && (
               <>
                 <div className="dashboard-grid">
                   {cardOrder
@@ -466,17 +508,24 @@ function Main() {
                 )}
               </>
             )}
-            {selection.kind !== 'none' && (
+            {retainedRun && (
+              <div
+                id={activeRunVisible ? 'active-panel' : 'retained-run-panel'}
+                data-testid="retained-run-panel"
+                hidden={!activeRunVisible}
+              >
+                <RunPanel
+                  key={retainedRun.id}
+                  runId={retainedRun.id}
+                  initialModes={retainedRun.modes}
+                  onReport={(id) => choose({ kind: 'report', id })}
+                  onClose={close}
+                  onRecordingChange={(active) => handleRecordingChange(retainedRun.id, active)}
+                />
+              </div>
+            )}
+            {selection.kind !== 'none' && selection.kind !== 'run' && (
               <div id="active-panel">
-                {selection.kind === 'run' && (
-                  <RunPanel
-                    key={selection.id}
-                    runId={selection.id}
-                    initialModes={selection.modes}
-                    onReport={(id) => choose({ kind: 'report', id })}
-                    onClose={close}
-                  />
-                )}
                 {selection.kind === 'report' && (
                   <ReportPanel
                     key={selection.id}
@@ -529,7 +578,19 @@ function Main() {
                 )}
               </div>
             )}
-            {view === 'history' && selection.kind === 'none' && (
+            {selection.kind === 'run' && !runSelectionIsRetained && (
+              <div id="active-panel" hidden={view !== 'desk'}>
+                <RunPanel
+                  key={selection.id}
+                  runId={selection.id}
+                  initialModes={selection.modes}
+                  onReport={(id) => choose({ kind: 'report', id })}
+                  onClose={close}
+                  onRecordingChange={(active) => handleRecordingChange(selection.id, active)}
+                />
+              </div>
+            )}
+            {view === 'history' && showBackgroundView && (
               <div id="workdesk-history">
                 <History
                   onRun={(id) => choose({ kind: 'run', id, modes: d.defaults.input_modes })}
