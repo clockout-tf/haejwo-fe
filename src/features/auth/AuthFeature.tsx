@@ -65,7 +65,7 @@ export function SessionGate({
   children: ReactNode;
   signedOut?: ReactNode;
 }) {
-  const pathname = usePathname();
+  const pathname = usePathname().replace(/\/+$/, '') || '/';
   const query = useApi('getMe');
   const qc = useQueryClient();
   const [expired, setExpired] = useState(false);
@@ -78,7 +78,10 @@ export function SessionGate({
   const user = !expired && query.data?.status === 'active' ? query.data : null;
   useEffect(() => {
     const syncView = () => {
-      if (window.location.pathname !== pathname) return;
+      const currentPathname = window.location.pathname.replace(/\/+$/, '') || '/';
+
+      if (currentPathname !== pathname) return;
+
       setActiveView(new URLSearchParams(window.location.search).get('view') || '');
     };
     syncView();

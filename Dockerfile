@@ -25,6 +25,28 @@ ARG NEXT_PUBLIC_MASCOT_URL=
 ENV NEXT_PUBLIC_LOCAL_TEST_LOGIN=$NEXT_PUBLIC_LOCAL_TEST_LOGIN NEXT_PUBLIC_MASCOT_URL=$NEXT_PUBLIC_MASCOT_URL
 RUN npm run build
 
+# 회원 앱 S3 정적 배포용 빌드
+FROM deps AS static-build
+
+COPY . ./
+
+ARG SUPPORT_EMAIL=
+ARG NEXT_PUBLIC_MASCOT_URL=
+
+ENV SUPPORT_EMAIL=$SUPPORT_EMAIL
+ENV NEXT_PUBLIC_MASCOT_URL=$NEXT_PUBLIC_MASCOT_URL
+
+RUN npm run build:static \
+    && test -f out/index.html \
+    && test -f out/support/index.html \
+    && test -f out/privacy/index.html \
+    && test -f out/terms/index.html
+
+# 정적 배포 산출물 추출 전용
+FROM scratch AS static-export
+
+COPY --from=static-build /app/out/ /
+
 FROM deps AS operator-build
 COPY . ./
 RUN npm exec -- next build operator
