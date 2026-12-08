@@ -128,9 +128,15 @@ function Main() {
       });
   });
   // AT-21: remember how this page was entered before any effect rewrites the URL below.
-  const entryParams = useRef<URLSearchParams | null>(null);
+  const initialGuideIntent = useRef<boolean | undefined>(undefined);
   useEffect(() => {
-    entryParams.current ??= new URLSearchParams(window.location.search);
+    if (initialGuideIntent.current !== undefined) return;
+    const params = new URLSearchParams(window.location.search);
+    initialGuideIntent.current =
+      params.get('guide') !== '1' &&
+      !params.has('panel') &&
+      !params.has('request_id') &&
+      !params.has('view');
   }, []);
   // A notification link resolves only after SessionGate has authenticated this account.
   useEffect(() => {
@@ -144,6 +150,7 @@ function Main() {
   const guideAutoOpened = useRef(false);
   useEffect(() => {
     if (
+      initialGuideIntent.current !== true ||
       !user?.id ||
       !settings.data ||
       !dashboard.data ||
@@ -151,12 +158,6 @@ function Main() {
       guideAutoOpened.current
     )
       return;
-    // Notification and detail-panel entries keep the user's target in front; the tour waits.
-    const entry = entryParams.current ?? new URLSearchParams(window.location.search);
-    if (entry.get('guide') === '1' || entry.has('panel') || entry.has('request_id')) {
-      guideAutoOpened.current = true;
-      return;
-    }
     const progress = settings.data.guide_progress;
     guideAutoOpened.current = true;
     if (progress.completed || progress.skipped) return;
