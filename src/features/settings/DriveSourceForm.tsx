@@ -28,11 +28,15 @@ export function DriveSourceForm({
   loaded,
   loading,
   loadError,
+  pageLoadError,
+  retryPage,
 }: {
   integrations: Integration[];
   loaded: boolean;
   loading: boolean;
   loadError: boolean;
+  pageLoadError: boolean;
+  retryPage: () => void;
 }) {
   const action = useAction();
   const [purpose, setPurpose] = useState<DrivePurpose>('input');
@@ -80,11 +84,20 @@ export function DriveSourceForm({
           <input value={locator} onChange={(event) => setLocator(event.target.value)} required />
         </label>
         {!loaded && (
-          <p role="status">
-            {loadError
-              ? 'Google 연동 목록을 확인하지 못했습니다.'
-              : 'Google 연동 목록 전체를 확인 중입니다.'}
-          </p>
+          <>
+            <p role={loadError ? 'alert' : 'status'}>
+              {loadError
+                ? pageLoadError
+                  ? '추가 Google 연동 목록을 불러오지 못했습니다.'
+                  : 'Google 연동 목록을 확인하지 못했습니다.'
+                : 'Google 연동 목록 전체를 확인 중입니다.'}
+            </p>
+            {pageLoadError && (
+              <button type="button" onClick={retryPage} disabled={loading}>
+                추가 연동 목록 다시 불러오기
+              </button>
+            )}
+          </>
         )}
         {loaded && eligible.length === 0 && (
           <div>

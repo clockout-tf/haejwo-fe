@@ -101,9 +101,14 @@ export function Integrations({
     state: string;
   } | null>(null);
   useEffect(() => {
-    if ((section === 'all' || section === 'sources') && q.hasNextPage && !q.isFetchingNextPage)
+    if (
+      (section === 'all' || section === 'sources') &&
+      q.hasNextPage &&
+      !q.isFetchingNextPage &&
+      !q.isFetchNextPageError
+    )
       void q.fetchNextPage();
-  }, [q.fetchNextPage, q.hasNextPage, q.isFetchingNextPage, section]);
+  }, [q.fetchNextPage, q.hasNextPage, q.isFetchingNextPage, q.isFetchNextPageError, section]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code'),
@@ -192,6 +197,8 @@ export function Integrations({
             loaded={!q.isLoading && !q.isError && !q.hasNextPage}
             loading={q.isFetchingNextPage}
             loadError={q.isError}
+            pageLoadError={q.isFetchNextPageError}
+            retryPage={() => void q.fetchNextPage()}
           />
           <QueryState query={sources}>
             {sources.data?.items

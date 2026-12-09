@@ -276,6 +276,73 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
   }
 });
 
+test('추가 Google 연동 목록 실패 후에는 자동 재요청하지 않고 사용자가 재시도할 수 있다', async ({
+  browser,
+  baseURL,
+}) => {
+  test.skip(!authorState || !baseURL, '격리 작성자 세션과 통합 환경이 필요합니다.');
+  const context = await browser.newContext({ storageState: authorState, baseURL });
+  try {
+    const page = await context.newPage();
+    let additionalPageRequests = 0;
+    let retryRequested = false;
+
+    await page.route('**/api/v1/integrations**', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() !== 'GET' || url.pathname !== '/api/v1/integrations') {
+        await route.continue();
+        return;
+      }
+
+      if (!url.searchParams.has('cursor')) {
+        await route.fulfill({
+          json: apiEnvelope({
+            items: integrationPage('single').items,
+            next_cursor: 'fixture-next-page',
+          }),
+        });
+        return;
+      }
+
+      additionalPageRequests += 1;
+      if (!retryRequested) {
+        await route.fulfill({
+          status: 503,
+          json: apiError('INTERNAL_ERROR', '연동 목록을 불러오지 못했습니다.'),
+        });
+        return;
+      }
+
+      await route.fulfill({ json: apiEnvelope({ items: [], next_cursor: null }) });
+    });
+
+    await page.goto('/mypage?section=sources');
+    const registration = page.getByRole('region', { name: 'Google Drive 폴더 등록' });
+    const retry = registration.getByRole('button', { name: '추가 연동 목록 다시 불러오기' });
+    await expect(retry).toBeVisible();
+    await expect(
+      registration.getByText('추가 Google 연동 목록을 불러오지 못했습니다.'),
+    ).toBeVisible();
+    expect(additionalPageRequests).toBe(1);
+    await page.waitForTimeout(500);
+    expect(additionalPageRequests).toBe(1);
+
+    retryRequested = true;
+    await retry.click();
+    await expect(retry).toHaveCount(0);
+    await expect(
+      registration.getByText('추가 Google 연동 목록을 불러오지 못했습니다.'),
+    ).toHaveCount(0);
+    expect(additionalPageRequests).toBe(2);
+    const submit = registration.getByRole('button', { name: 'Drive 폴더 등록' });
+    await registration.getByLabel('Drive 폴더 주소 또는 ID').fill('retry-folder');
+    await expect(submit).toBeEnabled();
+  } finally {
+    await context.close();
+  }
+});
+
 test('격리 백엔드에서 실제 Drive 입력·출력 등록과 다른 계정 연결 거부를 확인한다', async ({
   browser,
   baseURL,
