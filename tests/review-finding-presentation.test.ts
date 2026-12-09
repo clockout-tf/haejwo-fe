@@ -1,13 +1,48 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { safetyWarningLabel } from '../src/features/review/findingPresentation';
+import { ReviewFindings } from '../src/features/review/ReviewFindings';
+import type { Finding } from '../src/shared/api/generated/types';
 
 describe('검토 Finding 표시', () => {
-  it('test_외부_링크_안전_경고를_구분한다', () => {
+  it('test_외부_링크_경고와_원문_참조를_기본_영역에_렌더한다', () => {
     expect(safetyWarningLabel('link_warning')).toBe('외부 링크 확인 필요');
+
+    const warning = finding('link_warning', '외부 링크를 검토하세요.', '외부 링크 · 3쪽');
+    const markup = renderFindings([warning]);
+
+    expect(markup).toContain('외부 링크 확인 필요');
+    expect(markup).toContain('외부 링크를 검토하세요.');
+    expect(markup).toContain('외부 링크 · 3쪽');
+    expect(markup).toContain('document-version-link-warning');
+    expect(markup).toContain('허용 원본 열기');
+    expect(markup.indexOf('외부 링크를 검토하세요.')).toBeLessThan(
+      markup.indexOf('<details class="review-check"><summary>AI 검수 후보'),
+    );
+    expect(markup).toContain('AI 검수 후보 <small>0개</small>');
   });
 
-  it('test_원문_AI_지시_안전_경고를_구분한다', () => {
+  it('test_원문_AI_지시_경고와_원문_참조를_기본_영역에_렌더한다', () => {
     expect(safetyWarningLabel('instruction_warning')).toBe('원문 AI 지시 인용');
+
+    const warning = finding(
+      'instruction_warning',
+      '원문에 AI 지시 문구가 포함되어 있습니다.',
+      '회의록 · 5쪽',
+    );
+    const markup = renderFindings([warning]);
+
+    expect(markup).toContain('원문 AI 지시 인용');
+    expect(markup).toContain('원문에 AI 지시 문구가 포함되어 있습니다.');
+    expect(markup).toContain('회의록 · 5쪽');
+    expect(markup).toContain('document-version-instruction-warning');
+    expect(markup).toContain('허용 원본 열기');
+    expect(markup.indexOf('원문에 AI 지시 문구가 포함되어 있습니다.')).toBeLessThan(
+      markup.indexOf('<details class="review-check"><summary>AI 검수 후보'),
+    );
+    expect(markup).toContain('AI 검수 후보 <small>0개</small>');
   });
 
   it('test_일반_AI_검수_후보는_안전_경고로_표시하지_않는다', () => {
@@ -16,4 +51,37 @@ describe('검토 Finding 표시', () => {
     expect(safetyWarningLabel('contradiction')).toBeUndefined();
     expect(safetyWarningLabel('uncertain')).toBeUndefined();
   });
+
+  it('test_일반_AI_검수_결과는_접힌_후보_영역에_렌더한다', () => {
+    const markup = renderFindings([finding('duplicate', '중복 후보입니다.', '보고서 2쪽')]);
+    const findingsStart = markup.indexOf('<details class="review-check"><summary>AI 검수 후보');
+
+    expect(findingsStart).toBeGreaterThanOrEqual(0);
+    expect(markup.indexOf('중복 후보입니다.')).toBeGreaterThan(findingsStart);
+    expect(markup.indexOf('중복 후보입니다.')).toBeLessThan(
+      markup.indexOf('</details>', findingsStart),
+    );
+    expect(markup).not.toContain('안전 경고 ·');
+  });
 });
+
+function renderFindings(findings: Finding[]): string {
+  const queryClient = new QueryClient();
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(ReviewFindings, { findings }),
+    ),
+  );
+}
+
+function finding(kind: Finding['kind'], message: string, locator: string): Finding {
+  const versionId = `document-version-${kind.replace('_', '-')}`;
+  return {
+    section_id: 'report-section-1',
+    kind,
+    message,
+    source_refs: [{ kind: 'document', version_id: versionId, locator }],
+  };
+}
