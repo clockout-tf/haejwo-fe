@@ -1,0 +1,122 @@
+'use client';
+import { type FormEvent, useState } from 'react';
+import { call } from '@/shared/api/client';
+import type { Integration } from '@/shared/api/generated/types';
+import { useAction } from '@/shared/api/hooks';
+import { Result } from '@/shared/ui';
+
+const DRIVE_READ_SCOPES = new Set(['drive_read', 'https://www.googleapis.com/auth/drive.readonly']);
+const DRIVE_WRITE_SCOPES = new Set(['drive_write', 'https://www.googleapis.com/auth/drive.file']);
+
+export type DrivePurpose = 'input' | 'output';
+
+export function eligibleDriveIntegrations(
+  integrations: Integration[],
+  purpose: DrivePurpose,
+): Integration[] {
+  const requiredScopes = purpose === 'input' ? DRIVE_READ_SCOPES : DRIVE_WRITE_SCOPES;
+  return integrations.filter(
+    (integration) =>
+      integration.provider === 'google' &&
+      integration.status === 'active' &&
+      integration.granted_scopes.some((scope) => requiredScopes.has(scope)),
+  );
+}
+
+export function DriveSourceForm({
+  integrations,
+  loaded,
+  loading,
+  loadError,
+}: {
+  integrations: Integration[];
+  loaded: boolean;
+  loading: boolean;
+  loadError: boolean;
+}) {
+  const action = useAction();
+  const [purpose, setPurpose] = useState<DrivePurpose>('input');
+  const [locator, setLocator] = useState('');
+  const eligible = loaded ? eligibleDriveIntegrations(integrations, purpose) : [];
+
+  async function requestConsent() {
+    const scope = purpose === 'input' ? 'drive_read' : 'drive_write';
+    const redirect = await call('startGoogleLogin', {
+      body: { requested_scopes: ['identity', scope], return_to: '/mypage' },
+    });
+    window.location.assign(redirect.authorization_url);
+  }
+
+  async function registerSource(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!loaded || eligible.length !== 1 || !locator.trim()) return;
+    await action.run(() =>
+      call('registerSource', {
+        body: {
+          kind: 'drive',
+          purpose,
+          integration_id: eligible[0].id,
+          locator: locator.trim(),
+        },
+      }),
+    );
+  }
+
+  return (
+    <section aria-label="Google Drive 폴더 등록" className="stack">
+      <form className="stack" onSubmit={(event) => void registerSource(event)}>
+        <label>
+          사용 목적
+          <select
+            value={purpose}
+            onChange={(event) => setPurpose(event.target.value as DrivePurpose)}
+          >
+            <option value="input">자료 입력</option>
+            <option value="output">보고서 저장</option>
+          </select>
+        </label>
+        <label>
+          Drive 폴더 주소 또는 ID
+          <input value={locator} onChange={(event) => setLocator(event.target.value)} required />
+        </label>
+        {!loaded && (
+          <p role="status">
+            {loadError
+              ? 'Google 연동 목록을 확인하지 못했습니다.'
+              : 'Google 연동 목록 전체를 확인 중입니다.'}
+          </p>
+        )}
+        {loaded && eligible.length === 0 && (
+          <div>
+            <p role="status">
+              {purpose === 'input'
+                ? '자료 입력에 사용할 활성 Google 연동과 Drive 읽기 동의가 필요합니다.'
+                : '보고서 저장에 사용할 활성 Google 연동과 Drive 저장 동의가 필요합니다.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void action.run(requestConsent)}
+              disabled={action.busy}
+            >
+              {purpose === 'input' ? 'Drive 읽기 동의' : 'Drive 저장 동의'}
+            </button>
+          </div>
+        )}
+        {loaded && eligible.length > 1 && (
+          <p role="status">
+            조건에 맞는 Google 연동이 여러 개입니다. 계정 설정에서 사용하지 않는 연동을 해제한 뒤
+            다시 등록하세요.
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={!loaded || eligible.length !== 1 || !locator.trim() || action.busy}
+        >
+          Drive 폴더 등록
+        </button>
+      </form>
+      {loading && <p role="status">추가 연동 정보를 불러오는 중입니다.</p>}
+      <Result error={action.error} notice={action.notice} />
+    </section>
+  );
+}
