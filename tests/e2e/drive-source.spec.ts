@@ -318,6 +318,13 @@ test('격리 백엔드에서 실제 Drive 입력·출력 등록과 다른 계정
       await expect(registration).toBeVisible();
       await registerThroughUi('input');
       await registerThroughUi('output');
+      await expect(
+        registration.getByText('서버 응답을 받았습니다. 최신 상태를 확인하세요.'),
+      ).toBeVisible();
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      const screenshotPath = '/private/tmp/haejwo-pr81-drive-source.png';
+      await page.screenshot({ path: screenshotPath, fullPage: true });
+      console.info(`격리 BE Drive 등록 데스크톱 캡처: ${screenshotPath}`);
 
       // 실제 BE는 요청 사용자 소유가 아닌 연결 ID를 404로 감춘다.
       const me = await author.api.get('/api/v1/me');
