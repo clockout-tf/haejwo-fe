@@ -90,7 +90,12 @@ export async function until<T>(
 }
 
 /** 작성자의 빈 활성 슬롯에서 보고서를 만들고 검토자에게 독립 검토를 요청한다. */
-export async function createPendingReview(author: Actor, reviewerId: string, title: string) {
+export async function createPendingReview(
+  author: Actor,
+  reviewerId: string,
+  title: string,
+  onRunCreated?: (runId: string) => void,
+) {
   const dashboard = await author.call<Dashboard>('GET', '/dashboard');
   if (dashboard.active_run) throw new Error('작성자 활성 업무가 비어 있어야 합니다.');
   const started = await author.call<StartResult>(
@@ -100,6 +105,7 @@ export async function createPendingReview(author: Actor, reviewerId: string, tit
     201,
   );
   const run = started.run.id;
+  onRunCreated?.(run);
   const bytes = Buffer.from(`격리 경합 시험: ${title}`);
   const item = await author.call<{ id: string }>(
     'POST',

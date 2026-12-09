@@ -51,20 +51,19 @@ async function rawStatus(owner: Actor, method: string, path: string, body?: unkn
   return { status: response.status(), code };
 }
 
-/** 시험이 만든 업무만 정리한다. 시작 전에 슬롯이 비어 있었으므로 지금 활성 업무는 이 시험의 것이다. */
-async function endCreatedRun(owner: Actor | undefined) {
-  if (!owner) return;
+/** 현재 활성 업무가 시험이 만든 run과 같을 때만 정리한다. */
+async function endCreatedRun(owner: Actor, runId: string) {
   const { active_run: activeRun } = await owner.call<Dashboard>('GET', '/dashboard');
-  if (!activeRun) return;
-  await owner.call('POST', `/runs/${activeRun.id}/end`, {});
+  if (activeRun?.id !== runId) return;
+  await owner.call('POST', `/runs/${runId}/end`, {});
 }
 
 /** 정리 실패는 모아서 알린다. 한 계정 정리가 실패해도 다른 계정은 정리한다. */
-async function releaseScenario(owners: Actor[]) {
+async function releaseScenario(runs: Array<{ owner: Actor; runId: string }>) {
   const failures: unknown[] = [];
-  for (const owner of owners) {
+  for (const { owner, runId } of runs) {
     try {
-      await endCreatedRun(owner);
+      await endCreatedRun(owner, runId);
     } catch (error) {
       failures.push(error);
     }
@@ -73,14 +72,17 @@ async function releaseScenario(owners: Actor[]) {
 }
 
 // 시간 초과로 본문이 중단돼도 정리는 반드시 실행되도록 afterEach에서 처리한다.
-const cleanup: { owners: Actor[]; actors: Actor[] } = { owners: [], actors: [] };
+const cleanup: {
+  runs: Array<{ owner: Actor; runId: string }>;
+  actors: Actor[];
+} = { runs: [], actors: [] };
 
 test.afterEach(async () => {
-  const { owners, actors } = cleanup;
-  cleanup.owners = [];
+  const { runs, actors } = cleanup;
+  cleanup.runs = [];
   cleanup.actors = [];
   try {
-    await releaseScenario(owners);
+    await releaseScenario(runs);
   } finally {
     await Promise.all(actors.map((owner) => owner.dispose()));
   }
@@ -115,13 +117,14 @@ test('진행 중인 자기 업무가 있어도 배정된 타인 보고서를 반
       { template_id: templates[0].id, source_ids: [], input_modes: ['direct'] },
       201,
     );
-    cleanup.owners.push(dual);
+    cleanup.runs.push({ owner: dual, runId: own.run.id });
     const ownBefore = (await dual.call<Dashboard>('GET', '/dashboard')).active_run;
     expect(ownBefore?.id, '겸임자 활성 업무').toBe(own.run.id);
 
     // And: 다른 사용자가 겸임자를 검토자로 지정해 검토를 요청했다.
-    cleanup.owners.unshift(requester);
-    const first = await createPendingReview(requester, dual.id, firstTitle);
+    const first = await createPendingReview(requester, dual.id, firstTitle, (runId) =>
+      cleanup.runs.push({ owner: requester, runId }),
+    );
 
     const page = await context.newPage();
     await dismissReminders(page);
