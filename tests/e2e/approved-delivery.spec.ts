@@ -143,15 +143,43 @@ test.describe('승인한 업무의 전달과 증빙', () => {
         .getByRole('heading', { name: '수신 보고서', exact: true })
         .locator('..')
         .locator('..');
-      await panel.getByRole('button').first().click();
-      const confirm = panel.getByRole('button', { name: '확인했습니다' });
-      const response = page.waitForResponse(
-        (r) => r.request().method() === 'POST' && r.url().endsWith('/confirm'),
-      );
-      await confirm.click();
-      expect((await response).ok()).toBe(true);
-      await expect(confirm).toBeDisabled();
-      await expect(panel.getByText('수신 확인 완료', { exact: false }).first()).toBeVisible();
+      // 같은 제목의 수신 보고서가 여러 개일 수 있으므로 상세의 승인 버전 식별자로 이 시험의 승인본을 고른다.
+      const target = report as NonNullable<typeof report>;
+      const rows = panel.locator('.item').filter({
+        has: page.getByRole('button', { name: target.title, exact: true }),
+      });
+      const detail = panel.locator('.subtle').filter({
+        has: page.getByRole('heading', { name: target.title, level: 3 }),
+      });
+      const revision = detail.locator('details.diagnostic-details code');
+      // 목록을 불러오기 전에 세면 0개가 되므로 첫 항목이 보일 때까지 기다린다.
+      await expect(rows.first()).toBeVisible();
+      const rowCount = await rows.count();
+      let row = -1;
+      for (let index = 0; index < rowCount && row < 0; index += 1) {
+        await rows.nth(index).getByRole('button', { name: target.title, exact: true }).click();
+        await expect(revision).toHaveCount(1);
+        if ((await revision.textContent())?.trim() === target.revision_id) row = index;
+      }
+      expect(row, '화면 수신 목록에 이 시험의 승인본이 있어야 합니다.').toBeGreaterThanOrEqual(0);
+
+      const confirm = detail.getByRole('button', { name: '확인했습니다' });
+      if (target.confirmed_at) {
+        // 같은 스택에서 다시 실행하면 이미 확인된 상태다. 재확인 없이 확인 상태 표시만 검증한다.
+        await expect(confirm).toBeDisabled();
+      } else {
+        await expect(confirm).toBeEnabled();
+        const response = page.waitForResponse(
+          (r) =>
+            r.request().method() === 'POST' &&
+            r.url().endsWith(`/received-reports/${target.recipient_id}/confirm`),
+        );
+        await confirm.click();
+        expect((await response).ok()).toBe(true);
+        await expect(confirm).toBeDisabled();
+      }
+      await expect(rows.nth(row)).toContainText('수신 확인 완료');
+      await expect(detail.locator('.receipt-record')).not.toContainText('미확인');
     } finally {
       await context.close();
     }
