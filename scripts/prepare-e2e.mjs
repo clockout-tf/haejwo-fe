@@ -356,19 +356,41 @@ export async function prepareFixture(base, runId, directory) {
     followups: [],
     makeUnknown: false,
   });
+  const failedReconciliation = await preparePcStorageFixture(author, reviewer, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups: [],
+  });
   if (
     manual.deviceId === automatic.deviceId ||
     manual.sourceId === automatic.sourceId ||
-    manual.approvalId === automatic.approvalId
+    manual.approvalId === automatic.approvalId ||
+    failedReconciliation.deviceId === manual.deviceId ||
+    failedReconciliation.deviceId === automatic.deviceId ||
+    failedReconciliation.sourceId === manual.sourceId ||
+    failedReconciliation.sourceId === automatic.sourceId ||
+    failedReconciliation.approvalId === manual.approvalId ||
+    failedReconciliation.approvalId === automatic.approvalId ||
+    failedReconciliation.workflowId === manual.workflowId ||
+    failedReconciliation.workflowId === automatic.workflowId ||
+    failedReconciliation.reportId === manual.reportId ||
+    failedReconciliation.reportId === automatic.reportId
   ) {
-    throw new Error('수동·자동 PC 저장 fixture가 분리되지 않았습니다.');
+    throw new Error('수동·자동·실패 PC 저장 fixture가 분리되지 않았습니다.');
   }
   const manualCommandIds = new Set(manual.commands.map((command) => command.id));
   if (automatic.commands.some((command) => manualCommandIds.has(command.id)))
     throw new Error('수동·자동 PC 저장 fixture가 같은 명령을 사용합니다.');
+  const existingCommandIds = new Set([
+    ...manual.commands.map((command) => command.id),
+    ...automatic.commands.map((command) => command.id),
+  ]);
+  if (failedReconciliation.commands.some((command) => existingCommandIds.has(command.id)))
+    throw new Error('실패 대조 fixture가 기존 명령을 재사용합니다.');
   mkdirSync(directory, { recursive: false, mode: 0o700 });
   const manualFixturePath = resolve(directory, 'pc-manual.json');
   const automaticFixturePath = resolve(directory, 'pc-automatic.json');
+  const failedReconciliationFixturePath = resolve(directory, 'pc-failed-reconciliation.json');
   const toFixture = (fixture, makeUnknown) => ({
     run_id: runId,
     workflowId: fixture.workflowId,
@@ -389,6 +411,11 @@ export async function prepareFixture(base, runId, directory) {
     mode: 0o600,
     flag: 'wx',
   });
+  writeFileSync(
+    failedReconciliationFixturePath,
+    JSON.stringify(toFixture(failedReconciliation, true)),
+    { mode: 0o600, flag: 'wx' },
+  );
   const env = {
     E2E_BASE_URL: base,
     E2E_INPUT_SOURCE_ID: source.id,
@@ -402,6 +429,7 @@ export async function prepareFixture(base, runId, directory) {
     E2E_PC_COMMANDS_FIXTURE: manualFixturePath,
     E2E_PC_MANUAL_FIXTURE: manualFixturePath,
     E2E_PC_AUTOMATIC_FIXTURE: automaticFixturePath,
+    E2E_PC_FAILED_RECONCILIATION_FIXTURE: failedReconciliationFixturePath,
     E2E_LOCAL_TEST_LOGIN: '1',
     E2E_ALLOW_MUTATIONS: '1',
   };
@@ -418,7 +446,7 @@ export async function prepareFixture(base, runId, directory) {
     env,
     heartbeat: async () => {
       await Promise.all(
-        [manual.deviceId, automatic.deviceId].map((deviceId) =>
+        [manual.deviceId, automatic.deviceId, failedReconciliation.deviceId].map((deviceId) =>
           author('POST', '/devices/heartbeat', { device_id: deviceId }),
         ),
       );
