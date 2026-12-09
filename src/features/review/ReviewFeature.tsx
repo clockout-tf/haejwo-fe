@@ -6,6 +6,7 @@ import type { VersionDiff } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, FileButton, Panel, QueryState, Result, Status, VersionChanges } from '@/shared/ui';
 import { keyed } from '@/shared/ui/keys';
+import { safetyWarningLabel } from './findingPresentation';
 
 export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void }) {
   const q = useApi('getReview', { path: { review_id: id } });
@@ -86,12 +87,22 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   <summary>
                     AI 검수 후보 <small>{d.findings.length}개</small>
                   </summary>
-                  {keyed(d.findings).map(({ value: f, key }) => (
-                    <div key={key} className="item">
-                      {f.message}
-                      <EvidenceRefs refs={f.source_refs} />
-                    </div>
-                  ))}
+                  {keyed(d.findings).map(({ value: f, key }) => {
+                    const warningLabel = safetyWarningLabel(f.kind);
+                    return (
+                      <div key={key} className="item">
+                        {warningLabel ? (
+                          <div className="notice" role="note" aria-label={warningLabel}>
+                            <strong>안전 경고 · {warningLabel}</strong>
+                            <p>{f.message}</p>
+                          </div>
+                        ) : (
+                          f.message
+                        )}
+                        <EvidenceRefs refs={f.source_refs} />
+                      </div>
+                    );
+                  })}
                   {!d.findings.length && <Empty text="표시할 검수 후보가 없습니다." />}
                 </details>
                 <details className="review-check" open>

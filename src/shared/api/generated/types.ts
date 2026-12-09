@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.5 (commit 87fab16ab70ba5ed992046ad4ef7a67727589368). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -89,7 +89,7 @@ export type EditChoice = { "choice": "continue" | "stop"; "expected_draft_versio
 export type EditHeartbeat = { "expected_revision_id": string; "expected_draft_version": number };
 export type CheckInput = { "revision_id": string; "edit_session_id"?: string; "expected_draft_version"?: number; "section_ids": Array<string> };
 export type ReportCheck = { "edit_session_id"?: string; "draft_version"?: number; "id": string; "revision_id": string; "kind": "initial" | "recheck"; "status": "pending" | "running" | "succeeded" | "failed" | "paused" | "cancelled"; "findings": Array<Finding> };
-export type Finding = { "section_id": string; "kind": "duplicate" | "missing" | "contradiction" | "uncertain"; "message": string; "source_refs": Array<SourceRef> };
+export type Finding = { "section_id": string; "kind": "duplicate" | "missing" | "contradiction" | "uncertain" | "link_warning" | "instruction_warning"; "message": string; "source_refs": Array<SourceRef> };
 export type ReviewerInput = { "reviewer_id": string; "expected_revision_id": string };
 export type ReviewCreate = { "expected_revision_id": string; "output_ids": Array<string> };
 export type ReviewDetail = { "review": ReviewSummary; "revision": Revision; "findings": Array<Finding>; "permitted_attachments": Array<FileRef>; "outputs": Array<Output>; "can_approve": boolean; "can_reject": boolean; "blocking_codes": Array<string> };
