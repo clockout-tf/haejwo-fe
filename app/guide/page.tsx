@@ -1,8 +1,8 @@
 'use client';
-import { SessionGate } from '@/features/auth';
 import { Guide } from '@/features/settings';
 import { useApi } from '@/shared/api/hooks';
 import { QueryState } from '@/shared/ui';
+import { MemberSessionGate } from '../member-session-gate';
 
 function GuidePage() {
   const settings = useApi('getSettings');
@@ -20,8 +20,8 @@ function GuidePage() {
 }
 export default function Page() {
   return (
-    <SessionGate>
+    <MemberSessionGate>
       <GuidePage />
-    </SessionGate>
+    </MemberSessionGate>
   );
 }

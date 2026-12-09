@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
-import { SessionGate, useSession } from '@/features/auth';
+import { useSession } from '@/features/auth';
 import { TeamAbsencePanel, useTeamMembers } from '@/features/team-admin';
 import type { Confirmation, Dictionary, DictionaryEntry } from '@/shared/api/generated/types';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import { MemberSessionGate } from '../member-session-gate';
 import './admin.css';
 
 function Admin() {
@@ -234,8 +235,8 @@ function Org({ id }: { id: string }) {
 }
 export default function Page() {
   return (
-    <SessionGate>
+    <MemberSessionGate>
       <Admin />
-    </SessionGate>
+    </MemberSessionGate>
   );
 }
