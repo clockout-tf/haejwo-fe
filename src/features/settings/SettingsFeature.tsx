@@ -4,12 +4,13 @@ import { useSession } from '@/features/auth';
 import { PcFolders } from '@/features/document';
 import { call } from '@/shared/api/client';
 import type { Absence } from '@/shared/api/generated/types';
-import { useAction, useApi } from '@/shared/api/hooks';
+import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { localDateTimeCandidates, localDateTimeValue } from './absence-time';
+import { DriveSourceForm } from './DriveSourceForm';
 import { ReportDefaultsForm } from './ReportDefaultsForm';
 
 const scopeLabels: Record<string, string> = {
@@ -88,7 +89,7 @@ export function Integrations({
 }: {
   section?: 'all' | 'account' | 'sources' | 'channels';
 } = {}) {
-  const q = useApi('listIntegrations');
+  const q = usePagedApi('listIntegrations');
   const sources = useApi('listSources');
   const channels = useApi('listChannels');
   const action = useAction();
@@ -99,6 +100,15 @@ export function Integrations({
     code: string;
     state: string;
   } | null>(null);
+  useEffect(() => {
+    if (
+      (section === 'all' || section === 'sources') &&
+      q.hasNextPage &&
+      !q.isFetchingNextPage &&
+      !q.isFetchNextPageError
+    )
+      void q.fetchNextPage();
+  }, [q.fetchNextPage, q.hasNextPage, q.isFetchingNextPage, q.isFetchNextPageError, section]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code'),
@@ -182,10 +192,13 @@ export function Integrations({
       {(section === 'all' || section === 'sources') && (
         <Panel title="자료 입력 및 저장 위치">
           <h3>Google Drive</h3>
-          <SchemaForm
-            op="registerSource"
-            initial={{ kind: 'drive', purpose: 'input' }}
-            label="Drive 폴더 등록"
+          <DriveSourceForm
+            integrations={q.data?.items || []}
+            loaded={!q.isLoading && !q.isError && !q.hasNextPage}
+            loading={q.isFetchingNextPage}
+            loadError={q.isError}
+            pageLoadError={q.isFetchNextPageError}
+            retryPage={() => void q.fetchNextPage()}
           />
           <QueryState query={sources}>
             {sources.data?.items
