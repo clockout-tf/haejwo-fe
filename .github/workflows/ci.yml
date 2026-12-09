@@ -18,7 +18,7 @@ jobs:
   verify:
     name: main 기준 설치·정적 검사·빌드
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -52,5 +52,13 @@ jobs:
       - name: TypeScript 검사
         run: npm run typecheck
 
+      - name: 단위·계약 테스트
+        run: npm run test
+
       - name: Next.js 빌드
         run: npm run build
+
+      - name: S3 배포용 정적 export 빌드
+        env:
+          SUPPORT_EMAIL: haejwo.help@gmail.com
+        run: npm run build:static
