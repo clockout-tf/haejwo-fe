@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ApiError, download } from '@/shared/api/client';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { ThemeMascot } from '@/shared/theme/ThemeProvider';
+import { formatErrorOwner } from './errorOwner';
 import { keyed } from './keys';
 export function ErrorState({ error }: { error: unknown }) {
   if (!error) return null;
@@ -18,7 +19,7 @@ export function ErrorState({ error }: { error: unknown }) {
       </strong>
       {info && (
         <small>
-          {info.code} · {info.stage} · 해결 담당: {info.resolution_owner}
+          {info.code} · {info.stage} · 해결 담당: {formatErrorOwner(info.resolution_owner)}
           <br />
           요청 ID {info.request_id}
           {info.external_result === 'unknown' && ' · 결과 불명확: 자동 재전송 금지'}

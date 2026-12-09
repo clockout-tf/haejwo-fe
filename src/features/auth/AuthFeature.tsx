@@ -2,15 +2,40 @@
 import { useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { usePathname } from 'next/navigation';
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { DeskEffects, ThemePicker } from '@/features/personalization';
 import { call, onSessionExpired, resetApi } from '@/shared/api/client';
-import type { LoginStart, SyncState, User } from '@/shared/api/generated/types';
+import type { LoginStart, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
-import { isRecord } from '@/shared/api/schema';
-import { reconcileLocalRecords } from '@/shared/browser/reconcile';
-import { deviceId, purgeAccount } from '@/shared/browser/storage';
+import { deviceId } from '@/shared/browser/storage';
 import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
+import { Sync } from './Sync';
+
+function NavigationIcon({ name }: { name: string }) {
+  return (
+    <svg
+      className="app-nav-icon"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <use href={`/desk-assets/icons.svg#${name}`} />
+    </svg>
+  );
+}
 
 const Session = createContext<User | null>(null);
 export const useSession = () => useContext(Session);
@@ -41,8 +66,14 @@ function loginReturnPath() {
     ? `/?request_id=${encodeURIComponent(requestId)}`
     : '/';
 }
-export function SessionGate({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+export function SessionGate({
+  children,
+  signedOut,
+}: {
+  children: ReactNode;
+  signedOut?: ReactNode;
+}) {
+  const pathname = usePathname().replace(/\/+$/, '') || '/';
   const query = useApi('getMe');
   const qc = useQueryClient();
   const [expired, setExpired] = useState(false);
@@ -50,7 +81,21 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const [scopes, setScopes] = useState<LoginStart['requested_scopes']>(['identity']);
   const [testRole, setTestRole] = useState('author');
   const prev = useRef<string | undefined>(undefined);
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const [activeView, setActiveView] = useState('');
   const user = !expired && query.data?.status === 'active' ? query.data : null;
+  useEffect(() => {
+    const syncView = () => {
+      const currentPathname = window.location.pathname.replace(/\/+$/, '') || '/';
+
+      if (currentPathname !== pathname) return;
+
+      setActiveView(new URLSearchParams(window.location.search).get('view') || '');
+    };
+    syncView();
+    window.addEventListener('popstate', syncView);
+    return () => window.removeEventListener('popstate', syncView);
+  }, [pathname]);
   useEffect(
     () =>
       onSessionExpired(() => {
@@ -76,6 +121,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         <p>안전하게 연결하고 있어요.</p>
       </main>
     );
+  if (!user && signedOut !== undefined) return <>{signedOut}</>;
   if (!user)
     return (
       <main className="login-page">
@@ -226,7 +272,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
                   onClick={() =>
                     void action.run(async () => {
                       await axios.post('/test/session', null, {
-                        params: { email: testRole + '@example.test' },
+                        params: { email: `${testRole}@example.test` },
                         headers: { 'X-Test-Key': 'local-test-only' },
                       });
                       resetApi();
@@ -241,43 +287,189 @@ export function SessionGate({ children }: { children: ReactNode }) {
             )}
           </section>
         </div>
-        <footer className="login-footer">© 해줘 · 업무에 집중할 시간을 돌려드립니다.</footer>
+        <footer className="login-footer">
+          <span>© 해줘 · 업무에 집중할 시간을 돌려드립니다.</span>
+          <nav aria-label="정책 문서">
+            <a href="/privacy">개인정보처리방침</a>
+            <a href="/terms">서비스 이용약관</a>
+            <a href="/support">고객 문의</a>
+          </nav>
+        </footer>
       </main>
     );
+  function selectView(view: string, event: MouseEvent<HTMLAnchorElement>) {
+    const target = event.currentTarget.target;
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      (target !== '' && target !== '_self') ||
+      event.currentTarget.hasAttribute('download')
+    )
+      return;
+    const currentUrl = new URL(window.location.href);
+    const targetUrl = new URL(event.currentTarget.href);
+    if (currentUrl.pathname !== '/' || targetUrl.pathname !== '/') return;
+    event.preventDefault();
+    setActiveView(view);
+    setMobileNavigationOpen(false);
+    const preservesActiveRun = currentUrl.searchParams.get('panel') === 'run';
+    if (preservesActiveRun) {
+      for (const key of ['panel', 'id', 'modes']) {
+        const value = currentUrl.searchParams.get(key);
+        if (value) targetUrl.searchParams.set(key, value);
+      }
+    } else {
+      targetUrl.searchParams.delete('panel');
+      targetUrl.searchParams.delete('id');
+      targetUrl.searchParams.delete('modes');
+    }
+    window.history.pushState({}, '', targetUrl);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
   return (
     <Session.Provider value={user}>
-      <Sync user={user} />
+      <Sync key={user.id} user={user} />
+      <DeskEffects userId={user.id} />
       <header className="app-header">
         <div className="header-inner">
           <a className="brand" href="/">
             <ThemeLogo />
             해줘
           </a>
-          <nav aria-label="주 메뉴">
-            <a href="/" aria-current={pathname === '/' ? 'page' : undefined}>
-              메인
+          <p className="header-breadcrumb">
+            <span>워크스페이스</span>
+            <span aria-hidden="true">›</span>
+            <strong>
+              {pathname.startsWith('/admin')
+                ? '팀 관리자'
+                : pathname.startsWith('/mypage')
+                  ? '마이페이지'
+                  : pathname.startsWith('/review')
+                    ? '검토 대기함'
+                    : activeView === 'calendar'
+                      ? '내 일정 달력'
+                      : activeView === 'checklist'
+                        ? '내 체크리스트'
+                        : activeView === 'history'
+                          ? '업무 이력'
+                          : activeView === 'library'
+                            ? '받은 보고서·증빙'
+                            : '업무 데스크'}
+            </strong>
+          </p>
+          <div className="header-actions">
+            <ThemePicker userId={user.id} />
+            <a className="header-guide-link" href="/?guide=1">
+              가이드
             </a>
-            <a href="/mypage" aria-current={pathname === '/mypage' ? 'page' : undefined}>
-              마이페이지
-            </a>
-            <a href="/guide" aria-current={pathname === '/guide' ? 'page' : undefined}>
-              사용 가이드
-            </a>
-            {user.is_org_admin && (
-              <a href="/admin" aria-current={pathname === '/admin' ? 'page' : undefined}>
-                관리자
+          </div>
+          <div className="account-menu">
+            <button
+              type="button"
+              className="mobile-navigation-toggle"
+              aria-expanded={mobileNavigationOpen}
+              aria-controls="app-navigation"
+              onClick={() => setMobileNavigationOpen((open) => !open)}
+            >
+              {mobileNavigationOpen ? '메뉴 닫기' : '메뉴'}
+            </button>
+          </div>
+        </div>
+      </header>
+      <div className="authenticated-layout">
+        <aside
+          id="app-navigation"
+          className={`app-sidebar${mobileNavigationOpen ? ' is-open' : ''}`}
+        >
+          <div className="workspace-label">
+            <span aria-hidden="true">●</span> 워크스페이스
+          </div>
+          <nav className="workspace-navigation" aria-label="업무 메뉴">
+            <section className="app-nav-group" aria-labelledby="nav-work-title">
+              <h2 id="nav-work-title">업무</h2>
+              <a
+                href="/"
+                aria-current={pathname === '/' && !activeView ? 'page' : undefined}
+                onClick={(event) => selectView('', event)}
+              >
+                <NavigationIcon name="PanelsTopLeft" /> 업무 데스크
               </a>
+              <a
+                href="/?view=checklist"
+                aria-current={pathname === '/' && activeView === 'checklist' ? 'page' : undefined}
+                onClick={(event) => selectView('checklist', event)}
+              >
+                <NavigationIcon name="ListChecks" /> 내 체크리스트
+              </a>
+              <a
+                href="/review"
+                aria-current={pathname.startsWith('/review') ? 'page' : undefined}
+                onClick={() => setMobileNavigationOpen(false)}
+              >
+                <NavigationIcon name="ClipboardCheck" /> 검토 대기함
+              </a>
+              <a
+                href="/?view=history"
+                aria-current={pathname === '/' && activeView === 'history' ? 'page' : undefined}
+                onClick={(event) => selectView('history', event)}
+              >
+                <NavigationIcon name="History" /> 업무 이력
+              </a>
+            </section>
+            <section className="app-nav-group" aria-labelledby="nav-data-title">
+              <h2 id="nav-data-title">자료</h2>
+              <a
+                href="/?view=library"
+                aria-current={pathname === '/' && activeView === 'library' ? 'page' : undefined}
+                onClick={(event) => selectView('library', event)}
+              >
+                <NavigationIcon name="MailOpen" /> 받은 보고서·증빙
+              </a>
+              <a href="/mypage?section=sources" onClick={() => setMobileNavigationOpen(false)}>
+                <NavigationIcon name="FolderInput" /> 자료 입력
+              </a>
+            </section>
+            <section className="app-nav-group" aria-labelledby="nav-settings-title">
+              <h2 id="nav-settings-title">설정</h2>
+              <a href="/mypage?section=report" onClick={() => setMobileNavigationOpen(false)}>
+                <NavigationIcon name="CalendarClock" /> 정기 보고 설정
+              </a>
+              <a
+                href="/mypage?section=report&focus=templates"
+                onClick={() => setMobileNavigationOpen(false)}
+              >
+                <NavigationIcon name="NotebookPen" /> 보고서 양식
+              </a>
+            </section>
+            {user.is_org_admin && (
+              <section className="app-nav-group" aria-labelledby="nav-admin-title">
+                <h2 id="nav-admin-title">관리</h2>
+                <a
+                  href="/admin"
+                  aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
+                  onClick={() => setMobileNavigationOpen(false)}
+                >
+                  <NavigationIcon name="UserRound" /> 팀 관리자
+                </a>
+              </section>
             )}
           </nav>
-          <div className="account-menu">
-            <span className="account-name">
+          <div className="sidebar-account">
+            <a href="/mypage" onClick={() => setMobileNavigationOpen(false)}>
               <span className="account-avatar" aria-hidden="true">
                 {user.display_name.slice(0, 1) || '해'}
               </span>
-              <span>{user.display_name} 님</span>
-            </span>
+              <span>
+                <strong>{user.display_name} 님</strong>
+                <small>마이페이지</small>
+              </span>
+            </a>
             <button
-              type="submit"
+              type="button"
               className="quiet"
               disabled={action.busy}
               onClick={() =>
@@ -293,89 +485,10 @@ export function SessionGate({ children }: { children: ReactNode }) {
               로그아웃
             </button>
           </div>
-        </div>
-      </header>
+        </aside>
+        <div className="authenticated-content">{children}</div>
+      </div>
       <Result error={action.error} notice="" />
-      {children}
     </Session.Provider>
   );
-}
-function Sync({ user }: { user: User }) {
-  const qc = useQueryClient();
-  useEffect(() => {
-    let alive = true;
-    let syncing = false;
-    let version = user.state_version;
-    const channel =
-      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`haejwo-${user.id}`) : null;
-    const refresh = (next: number, broadcast: boolean) => {
-      if (!alive || next <= version) return;
-      version = next;
-      void qc.invalidateQueries();
-      if (broadcast) channel?.postMessage({ state_version: next });
-    };
-    async function sync() {
-      if (!alive || syncing) return;
-      syncing = true;
-      try {
-        const data: SyncState = await call('getSync', { expectedUserId: user.id });
-        if (!alive) return;
-        refresh(data.state_version, true);
-        qc.setQueryData(['getSync', {}, {}], data);
-        void qc.invalidateQueries();
-        await reconcileLocalRecords(user.id, () => alive);
-      } catch {
-        /* 조회 오류는 개별 화면에서 표시하고 로컬 자료는 보존한다. */
-      } finally {
-        syncing = false;
-      }
-    }
-    const events = new EventSource('/api/v1/events');
-    events.onopen = () => void sync();
-    events.addEventListener('state_changed', (event) => {
-      try {
-        const data: unknown = JSON.parse(event.data);
-        if (isRecord(data) && typeof data.state_version === 'number')
-          refresh(data.state_version, true);
-      } catch {
-        /* 유효하지 않은 이벤트는 REST에서 복구 */
-      }
-    });
-    if (channel)
-      channel.onmessage = (event) => {
-        const data: unknown = event.data;
-        if (!isRecord(data)) return;
-        if (data.account_withdrawn === true) {
-          alive = false;
-          resetApi();
-          void qc.cancelQueries();
-          qc.clear();
-          events.close();
-          void purgeAccount(user.id, false)
-            .catch(() => {
-              window.alert(
-                '탈퇴는 확인됐지만 이 탭의 로컬 자료 정리를 완료하지 못했습니다. 브라우저의 사이트 저장소를 확인하세요.',
-              );
-            })
-            .finally(() => window.location.assign('/'));
-        } else if (typeof data.state_version === 'number') {
-          refresh(data.state_version, false);
-        }
-      };
-    const visible = () => {
-      if (!document.hidden) void sync();
-    };
-    document.addEventListener('visibilitychange', visible);
-    const timer = setInterval(() => {
-      if (!document.hidden) void sync();
-    }, 30000);
-    return () => {
-      alive = false;
-      events.close();
-      channel?.close();
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', visible);
-    };
-  }, [user.id, user.state_version, qc]);
-  return null;
 }

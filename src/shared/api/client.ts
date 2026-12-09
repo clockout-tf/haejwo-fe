@@ -1,27 +1,10 @@
 import axios from 'axios';
-import contract from './generated/contract.json';
-import type { Error as ErrorInfo, OperationId, Operations } from './generated/types';
-import { isRecord, type Schema, validate } from './schema';
+import { contract } from '@/shared/api/generated/contract';
+import type { Error as ErrorInfo, OperationId, Operations } from '@/shared/api/generated/types';
+import type { OperationMeta } from './contract-types';
+import { isRecord, validate } from './schema';
 
-interface Meta {
-  method: string;
-  path: string;
-  summary: string;
-  pathParams: string[];
-  queryParams: {
-    name: string;
-    required?: boolean;
-    schema: Schema;
-    description?: string;
-  }[];
-  body: Schema;
-  contentType: string;
-  responseType: string;
-  csrf: boolean;
-  idempotency: boolean;
-  responseSchema: Schema;
-  uiErrorAction: unknown;
-}
+type Meta = OperationMeta;
 export const operations: Record<OperationId, Meta> = contract.operations;
 export class ApiError extends Error {
   constructor(
@@ -72,6 +55,19 @@ export function onSessionExpired(fn: () => void): () => void {
     if (sessionListener === fn) sessionListener = undefined;
   };
 }
+// 계약이 응답 본문을 바이너리로 정의하면 media type(octet-stream, zip 등)과 무관하게 파일로 받는다.
+function isBinaryResponse(m: Meta): boolean {
+  return m.responseSchema.type === 'string' && m.responseSchema.format === 'binary';
+}
+// 파일 응답을 요청하면 브라우저는 JSON 오류 본문도 Blob으로 넘기므로 JSON으로 다시 읽는다.
+async function readErrorBody(body: unknown): Promise<unknown> {
+  if (!(body instanceof Blob)) return body;
+  try {
+    return JSON.parse(await body.text());
+  } catch {
+    return undefined;
+  }
+}
 export function pathFor(op: OperationId, path: Record<string, string | number> = {}): string {
   return operations[op].path.replace(/\{([^}]+)\}/g, (_, k: string) => {
     if (path[k] === undefined || path[k] === '')
@@ -100,6 +96,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     const errors = validate(m.body, opts.body ?? {});
     if (errors.length) throw new ApiError(errors.slice(0, 5).join('\n'));
   }
+  const binary = isBinaryResponse(m);
   try {
     const res = await http.request<unknown>({
       method: m.method,
@@ -108,11 +105,11 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
       data: opts.body ?? (m.contentType === 'application/json' ? {} : undefined),
       headers,
       signal: opts.signal,
-      responseType: m.responseType === 'application/octet-stream' ? 'blob' : 'json',
+      responseType: binary ? 'blob' : 'json',
       timeout: op === 'uploadContent' || op === 'putAudioChunk' ? 120_000 : 60_000,
     });
     if (generation !== epoch) throw new ApiError('계정이 변경되어 이전 응답을 폐기했습니다.');
-    if (m.responseType === 'application/octet-stream') {
+    if (binary) {
       if (!(res.data instanceof Blob)) throw new ApiError('파일 응답 형식 오류');
       return res.data;
     }
@@ -151,7 +148,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
         resetApi();
         sessionListener?.();
       }
-      const body: unknown = e.response?.data;
+      const body = await readErrorBody(e.response?.data);
       if (
         isRecord(body) &&
         isRecord(body.error) &&
@@ -176,11 +173,13 @@ export async function call<K extends OperationId>(
   return (await callRaw(op, opts)) as Operations[K]['data'];
 }
 export async function download(ref: { id: string; filename: string }): Promise<void> {
-  const blob = await call('downloadFile', { path: { file_ref_id: ref.id } });
+  saveBlob(await call('downloadFile', { path: { file_ref_id: ref.id } }), ref.filename);
+}
+export function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = ref.filename;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

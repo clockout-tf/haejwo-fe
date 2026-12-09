@@ -31,8 +31,21 @@ export function nextWarning<
     })[0];
 }
 
-// Server tick advances next_notify_at before publishing state_changed. Use the
-// changed schedule as a notification marker, not as proof the warning was seen.
+export function dueWarningCount<
+  T extends {
+    status: string;
+    next_notify_at: string | null;
+  },
+>(requests: T[], now: number) {
+  return requests.filter(
+    (request) =>
+      request.status === 'open' &&
+      request.next_notify_at !== null &&
+      Date.parse(request.next_notify_at) <= now,
+  ).length;
+}
+
+// Keep future reminders eligible on each tick and mark only the due marker shown.
 export function nextActiveWarning<
   T extends {
     id: string;
@@ -43,11 +56,11 @@ export function nextActiveWarning<
   },
 >(requests: T[], now: number, seen: Map<string, string>) {
   const candidates = requests.filter(
-    (r) => r.status === 'open' && r.next_notify_at !== null && seen.get(r.id) !== r.next_notify_at,
+    (r) =>
+      r.status === 'open' &&
+      r.next_notify_at !== null &&
+      Date.parse(r.next_notify_at) <= now &&
+      seen.get(r.id) !== r.next_notify_at,
   );
-  const selected = nextWarning(
-    candidates.map((r) => ({ ...r, next_notify_at: new Date(now).toISOString() })),
-    now,
-  );
-  return selected ? candidates.find((r) => r.id === selected.id) : undefined;
+  return nextWarning(candidates, now);
 }

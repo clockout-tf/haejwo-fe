@@ -1,0 +1,73 @@
+{
+  "documentation": "https://www.kirupa.com/design/",
+  "themeReference": "https://www.kirupa.com/design/themes.htm",
+  "palette": "Blue",
+  "mode": "Light, with Sci-Fi and Terminal Dark",
+  "pixelDisplayFont": "Press Start 2P from ROFL Platformer, distributed under the OFL",
+  "upstreamSha256": {
+    "https://www.kirupa.com/design/tokens.json": "5c5b86064284a93ae2d00807d16cc5c485d088110364b531c3dcc019dac1fe62",
+    "https://www.kirupa.com/ssi/newDesign/kirupa.css": "88bf50aa3289f595c5390883074677e521427283debb6e5a236dd4a268461172",
+    "https://www.kirupa.com/ssi/newDesign/styles/nature.css": "d1cc61e3b04069757f839cea9486c3961af49baa7244e44217430c4ee7d9a490",
+    "https://www.kirupa.com/ssi/newDesign/styles/scifi.css": "e7d95f01e4ea76fe67650ee3cf1fe2d61d006289e113b7b58e9760145d8750e7",
+    "https://www.kirupa.com/ssi/newDesign/styles/minimal.css": "08a44384dfa972cc1c8c8ce80a7b2101b89c3472ba8e71340881449a50e66ed9",
+    "https://www.kirupa.com/ssi/newDesign/styles/ukiyoe.css": "69229bb6478ed27de2c70ad43c82f009dbb346d36eb5bbe265e646078a2afe7c",
+    "https://www.kirupa.com/ssi/newDesign/styles/platformer.css": "6c3826647dec07f8d4830d127379767e764a07009b13709aaeaaaa825f5cd592",
+    "https://www.kirupa.com/ssi/newDesign/styles/terminal.css": "741479081b11f68918a89b9535e440bf0ea433d430317096ccd7f9f84c1ea5ba",
+    "https://www.kirupa.com/ssi/newDesign/styles/sketch.css": "b539640914bbf133e811b1ec8c0292cacebcbcb4e44e97aefa603aa6a901eb94",
+    "https://www.kirupa.com/ssi/newDesign/styles/3d.css": "72fad921c75858b238afbd56e1fb04422145ae553c0743743d114298ad5edce2"
+  },
+  "fonts": [
+    {
+      "font": "https://www.kirupa.com/fonts/chakra-petch-400-latin.woff2",
+      "license": "./fonts/chakrapetch-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/chakra-petch-700-latin.woff2",
+      "license": "./fonts/chakrapetch-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/nunito-latin-var.woff2",
+      "license": "./fonts/nunito-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/fraunces-soft-600-latin.woff2",
+      "license": "./fonts/fraunces-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/michroma-latin.woff2",
+      "license": "./fonts/michroma-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/share-tech-mono-latin.woff2",
+      "license": "./fonts/sharetechmono-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/inter-latin-var.woff2",
+      "license": "./fonts/inter-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/yuji-syuku-latin.woff2",
+      "license": "./fonts/yujisyuku-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/zen-old-mincho-400-latin.woff2",
+      "license": "./fonts/zenoldmincho-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/press-start-2p-latin.woff2",
+      "license": "./fonts/pressstart2p-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/geist-mono-latin-var.woff2",
+      "license": "./fonts/geistmono-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/architects-daughter-latin.woff2",
+      "license": "./fonts/architectsdaughter-OFL.txt"
+    },
+    {
+      "font": "https://www.kirupa.com/fonts/fredoka-latin-var.woff2",
+      "license": "./fonts/fredoka-OFL.txt"
+    }
+  ]
+}

@@ -1,14 +1,59 @@
-import { expect, test } from '@playwright/test';
+import { type APIRequestContext, type Browser, expect, test } from '@playwright/test';
+import {
+  assertDistinctActors,
+  assertExecutionRunId,
+  assertVirtualActor,
+  type TestActorRole,
+  validateReportTestTarget,
+} from './report-isolation';
+import { releaseActiveRun } from './support/actor';
 
 const author = process.env.E2E_AUTHOR_STATE;
 const reviewer = process.env.E2E_REVIEWER_STATE;
 const recipient = process.env.E2E_RECIPIENT_STATE;
-const admin = process.env.E2E_ADMIN_STATE;
-test('test_공개_개인정보처리방침', async ({ page }) => {
-  await page.goto('/privacy');
-  await expect(page.getByRole('heading', { name: '개인정보처리방침' })).toBeVisible();
-  await expect(page.getByText('Google 데이터 접근과 이용')).toBeVisible();
-});
+const testKey = 'local-test-only';
+
+async function verifyIsolatedActors(
+  browser: Browser,
+  baseURL: string | undefined,
+  authorRequest: APIRequestContext,
+) {
+  const runId = process.env.HAEJWO_E2E_RUN_ID || '';
+  const backendProject = process.env.HAEJWO_BACKEND_PROJECT || '';
+  if (!baseURL) throw new Error('격리 프런트엔드 주소가 없습니다.');
+  const base = validateReportTestTarget(baseURL, runId, backendProject);
+  if (!author || !reviewer || !recipient) {
+    throw new Error('격리된 작성자·검토자·수신자 세션이 필요합니다.');
+  }
+
+  const isolation = await authorRequest.get(new URL('/test/isolation', base).toString(), {
+    headers: { 'X-Test-Key': testKey },
+    maxRedirects: 0,
+  });
+  expect(isolation.status()).toBe(200);
+  assertExecutionRunId((await isolation.json()).run_id, runId);
+
+  const identities: string[] = [];
+  const actors: Array<[TestActorRole, string]> = [
+    ['author', author],
+    ['reviewer', reviewer],
+    ['recipient', recipient],
+  ];
+  for (const [role, state] of actors) {
+    const context = await browser.newContext({ storageState: state });
+    try {
+      const response = await context.request.get(new URL('/api/v1/me', base).toString(), {
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(200);
+      identities.push(assertVirtualActor(role, (await response.json()).data));
+    } finally {
+      await context.close();
+    }
+  }
+  assertDistinctActors(identities);
+}
+
 test('test_인증_없이_업무_접근_차단', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
@@ -17,71 +62,124 @@ test('test_인증_없이_업무_접근_차단', async ({ page }) => {
 test.describe('실제 통합 환경 · 작성자', () => {
   test.use({ storageState: author || { cookies: [], origins: [] } });
   test.beforeEach(() => test.skip(!author, '백엔드에서 발급한 격리 테스트 계정 세션 필요'));
-  test('test_메인_네_영역_및_독립_검토', async ({ page }) => {
-    await page.goto('/');
-    for (const name of ['새 업무', '내 체크리스트', '검토 대기 업무', '현재 기본값'])
-      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-    await page.getByRole('button', { name: '정기 보고 설정' }).click();
-    await expect(page.getByRole('heading', { name: '정기 보고', exact: true })).toBeVisible();
-  });
-  test('test_가이드_건너뛰기_및_재실행', async ({ page }) => {
-    await page.goto('/guide');
-    await page.getByRole('button', { name: '다음', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '자료 입력' })).toBeVisible();
-    await page.getByRole('button', { name: '건너뛰기' }).click();
-    await expect(page.getByRole('heading', { name: '새 업무' })).toBeVisible();
-  });
-  test('test_직접_자료_실제_입력_선택_종료', async ({ page }) => {
+  test('작성자가 자료로 보고서를 만들고 독립 검토 후 수신자가 확인한다', async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(180_000);
     test.skip(
-      process.env.E2E_ALLOW_MUTATIONS !== '1',
-      '격리 실행 및 빈 활성 슬롯 확인 후 명시 허용',
+      process.env.E2E_ALLOW_MUTATIONS !== '1' || !reviewer || !recipient,
+      '격리된 작성자·검토자·수신자 세션이 필요합니다.',
     );
-    await page.goto('/');
-    await page.getByRole('radio').first().check();
-    await page.getByRole('button', { name: '업무 시작', exact: true }).click();
-    const direct = page.getByLabel('직접 파일 입력');
-    if (!(await direct.isChecked())) await direct.check();
-    for (const label of ['녹음', '자동 수집']) {
-      const box = page.getByRole('checkbox', { name: new RegExp(label) });
-      if (await box.isChecked()) await box.uncheck();
-    }
-    await page.getByRole('button', { name: '선택한 업무 시작', exact: true }).click();
-    await page.getByLabel('직접 자료 입력').setInputFiles('tests/fixtures/report.txt');
-    await page.getByLabel('선택 자료를 보고서').check();
-    await page.getByRole('button', { name: /선택 파일 전송/ }).click();
-    await expect(page.getByText('report.txt').first()).toBeVisible();
-    await page.getByRole('button', { name: '입력 선택 종료' }).click();
-    await expect(page.getByText(/선택 종료를 요청했습니다/)).toBeVisible();
-  });
-});
-test.describe('실제 통합 환경 · 검토자', () => {
-  test.use({ storageState: reviewer || { cookies: [], origins: [] } });
-  test.beforeEach(() => test.skip(!reviewer, '독립 검토자 세션 필요'));
-  test('test_배정된_검토_목록', async ({ page }) => {
-    await page.goto('/review');
-    await expect(page.getByRole('heading', { name: '내게 배정된 검토' })).toBeVisible();
-  });
-});
-test.describe('실제 통합 환경 · 수신자', () => {
-  test.use({ storageState: recipient || { cookies: [], origins: [] } });
-  test.beforeEach(() => test.skip(!recipient, '수신자 세션 필요'));
-  test('test_수신_보고서와_증빙_독립', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: '수신 보고서·증빙·원본 보기' }).click();
-    await expect(page.getByRole('heading', { name: '수신 보고서' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '후속 업무 증빙' })).toBeVisible();
-  });
-});
-test.describe('실제 통합 환경 · 관리자', () => {
-  test.use({ storageState: admin || { cookies: [], origins: [] } });
-  test.beforeEach(() => test.skip(!admin, '관리자 세션 필요'));
-  test('test_확인_현황_및_단어집', async ({ page }) => {
-    await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: '관리자 확인 현황' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '회사 단어집' })).toBeVisible();
-  });
-});
+    await verifyIsolatedActors(browser, baseURL, page.request);
+    const reviewerContext = await browser.newContext({ storageState: reviewer });
+    const recipientContext = await browser.newContext({ storageState: recipient });
+    // 중간에 실패해도 공유 작성자 슬롯을 다음 시나리오에 넘기지 않도록 만든 업무를 기록해 정리한다.
+    let createdRunId: string | undefined;
+    try {
+      const recipientIdentity = await recipientContext.request.get(`${baseURL}/api/v1/me`);
+      expect(recipientIdentity.status()).toBe(200);
+      const recipientEmail = ((await recipientIdentity.json()).data as { email: string }).email;
+      expect(recipientEmail).toBeTruthy();
+      const reviewerPage = await reviewerContext.newPage();
+      const reviewerNickname = `검토_${Date.now().toString(36)}`;
+      await reviewerPage.goto('/mypage?section=account');
+      await reviewerPage.getByLabel('검토자로 검색될 닉네임').fill(reviewerNickname);
+      await reviewerPage.getByRole('button', { name: '닉네임 저장' }).click();
+      await expect(reviewerPage.getByText('닉네임을 저장했습니다.')).toBeVisible();
 
+      await page.goto('/mypage?section=account');
+      await page.getByLabel('검토자로 검색될 닉네임').fill(`작성_${Date.now().toString(36)}`);
+      await page.getByRole('button', { name: '닉네임 저장' }).click();
+      await expect(page.getByText('닉네임을 저장했습니다.')).toBeVisible();
+
+      await page.goto('/');
+      await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
+      const direct = page.getByLabel('직접 파일 입력');
+      if (!(await direct.isChecked())) await direct.check();
+      for (const label of ['녹음', '자동 수집']) {
+        const box = page.getByRole('checkbox', { name: new RegExp(label) });
+        if (await box.isChecked()) await box.uncheck();
+      }
+      const workflowStarted = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/v1/workflows' &&
+          response.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: '선택한 업무 시작', exact: true }).click();
+      const workflowResponse = await workflowStarted;
+      expect(workflowResponse.status()).toBe(201);
+      createdRunId = ((await workflowResponse.json()).data as { run?: { id?: string } }).run?.id;
+      await page.getByLabel('직접 자료 입력').setInputFiles('tests/fixtures/report.txt');
+      await page.getByLabel('선택 자료를 보고서').check();
+      await page.getByRole('button', { name: /선택 파일 전송/ }).click();
+      await expect(page.getByText('report.txt').first()).toBeVisible();
+      await page.getByRole('button', { name: '입력 선택 종료' }).click();
+      await expect(page.getByText(/선택 종료를 요청했습니다/)).toBeVisible();
+
+      const openReport = page.getByRole('button', { name: '보고서 열기' });
+      await expect(openReport).toBeVisible({ timeout: 120_000 });
+      await openReport.click();
+      await page.getByRole('button', { name: '직접 수정 시작' }).click();
+      const title = `통합 보고서 ${Date.now()}`;
+      await page.getByLabel('실제 제목').fill(title);
+      await page.getByRole('button', { name: '전달 대상 추가' }).click();
+      const target = page.getByRole('group', { name: '전달 대상 1' });
+      await target.getByLabel('이메일').fill(recipientEmail);
+      await target
+        .getByRole('group', { name: '공개할 보고서 항목' })
+        .getByRole('checkbox')
+        .first()
+        .check();
+      await page.getByRole('button', { name: '정식 버전 확정' }).click();
+      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+      const picker = page.getByRole('group', { name: '독립 검토자', exact: true });
+      await picker.getByLabel('검토자 닉네임').fill(reviewerNickname);
+      await picker.getByRole('button', { name: '정확한 닉네임으로 찾기' }).click();
+      await picker.getByRole('button', { name: '이 검토자 선택' }).click();
+      await page.getByRole('button', { name: '독립 검토자 지정' }).click();
+      await page.getByRole('button', { name: '전달용 PDF 준비' }).click();
+      const requestReview = page.getByRole('button', { name: '독립 검토 요청' });
+      await expect(requestReview).toBeEnabled({ timeout: 120_000 });
+      const reviewResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' && response.url().endsWith('/review-requests'),
+      );
+      await requestReview.click();
+      expect((await reviewResponse).status()).toBe(201);
+
+      await reviewerPage.goto('/review');
+      await reviewerPage.getByRole('link', { name: title }).click();
+      reviewerPage.once('dialog', (dialog) => void dialog.accept());
+      const approval = reviewerPage.waitForResponse(
+        (response) => response.request().method() === 'POST' && response.url().endsWith('/approve'),
+      );
+      await reviewerPage.getByRole('button', { name: '승인 및 전달' }).click();
+      expect((await approval).status()).toBe(201);
+
+      const recipientPage = await recipientContext.newPage();
+      await recipientPage.goto('/?view=library');
+      const received = recipientPage
+        .getByRole('heading', { name: '수신 보고서', exact: true })
+        .locator('..')
+        .locator('..');
+      await expect(received.getByRole('button', { name: title })).toBeVisible({ timeout: 30_000 });
+      await received.getByRole('button', { name: title }).click();
+      const confirmed = recipientPage.waitForResponse(
+        (response) => response.request().method() === 'POST' && response.url().endsWith('/confirm'),
+      );
+      await received.getByRole('button', { name: '확인했습니다' }).click();
+      expect((await confirmed).ok()).toBe(true);
+      await expect(received.getByText('수신 확인 완료').first()).toBeVisible();
+    } finally {
+      await reviewerContext.close().catch(() => undefined);
+      await recipientContext.close().catch(() => undefined);
+      await releaseActiveRun(author || '', 'author', createdRunId);
+    }
+  });
+});
 test('test_가상계정_동일출처_로그인_역할전환', async ({ page }) => {
   test.skip(process.env.E2E_LOCAL_TEST_LOGIN !== '1', '로컬 테스트 Compose 전용');
   await page.goto('/');

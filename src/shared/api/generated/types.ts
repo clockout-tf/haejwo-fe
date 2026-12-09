@@ -1,7 +1,20 @@
-// Generated from docs/openapi_v1.4.0.yaml. Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
+export type TeamMemberLookupInput = { "email": string };
+export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
+export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
+export type Nickname = { "nickname": (string) | (null) };
+export type NicknameInput = { "nickname": string };
+export type ReviewerLookup = { "user_id": string; "nickname": string };
+export type TemplateList = { "items": Array<PersonalTemplate>; "next_cursor": (string) | (null) };
+export type TemplateEnabled = { "enabled": boolean };
+export type TemplateUpload = { "metadata": string; "markdown": Blob; "docx": Blob };
+export type SupportInput = { "type": string; "body": string };
+export type SupportReply = { "id": string; "body": string; "delivery_status": "pending" | "sending" | "accepted" | "failed" | "unknown" };
+export type SupportTicket = { "id": string; "type": string; "body": string; "status": "open" | "answered"; "replies": Array<SupportReply> };
+export type SupportList = { "items": Array<SupportTicket>; "next_cursor": (string) | (null) };
 export type Empty = Record<string, unknown>;
 export type Error = { "code": string; "message": string; "request_id": string; "retryable": boolean; "details"?: Record<string, unknown>; "origin": "client" | "backend" | "external_service" | "network" | "undetermined"; "resolution_owner": "user" | "frontend" | "backend" | "external_service" | "operator" | "undetermined"; "stage": "authentication" | "settings" | "scheduling" | "input_collection" | "upload" | "extraction" | "recording" | "transcription" | "generation" | "check" | "editing" | "review" | "delivery" | "storage" | "evidence" | "reminder" | "backup" | "deletion" | "other"; "external_result": "not_applicable" | "not_started" | "accepted" | "confirmed_failure" | "unknown"; "resolution_role"?: ("account_owner" | "author" | "report_reviewer" | "evidence_assignee" | "evidence_reviewer" | "recipient" | "administrator") | (null) };
-export type User = { "id": string; "display_name": string; "email": string; "timezone": string; "status": "active" | "withdrawing" | "deleted"; "is_org_admin": boolean; "state_version": number; "admin_org_ids": Array<string> };
+export type User = { "id": string; "display_name": string; "email": string; "timezone": string; "status": "active" | "withdrawing" | "deleted"; "is_org_admin": boolean; "state_version": number; "admin_org_ids": Array<string>; "is_service_admin": boolean };
 export type LoginStart = { "return_to"?: string; "requested_scopes": Array<"identity" | "drive_read" | "drive_write" | "gmail_send"> };
 export type Redirect = { "authorization_url": string };
 export type Integration = { "id": string; "provider": string; "granted_scopes": Array<string>; "status": "active" | "reauth_required" | "revoked" | "disconnected" };
@@ -12,11 +25,14 @@ export type ReportDefaults = { "title_query"?: string; "template_id"?: string; "
 export type Settings = { "settings_version": number; "timezone": string; "defaults": ReportDefaults; "alarm_interval_min": number; "sound_enabled": boolean; "all_alerts_excluded": boolean; "deletion_default": "ask" | "source_only" | "include_derived"; "version_display": "numeric" | "text"; "guide_progress": GuideProgress };
 export type SettingsPatch = { "expected_settings_version": number; "timezone"?: string; "defaults"?: ReportDefaults; "alarm_interval_min"?: number; "sound_enabled"?: boolean; "deletion_default"?: "ask" | "source_only" | "include_derived"; "version_display"?: "numeric" | "text" };
 export type GuideProgress = { "step": number; "completed": boolean; "skipped": boolean };
+export type AdminTeamMember = { "user_id": string; "display_name": string; "all_alerts_excluded": boolean };
+export type AdminTeamMemberList = { "items": Array<AdminTeamMember>; "next_cursor": (string) | (null) };
 export type Absence = { "absence_type"?: "vacation" | "annual_leave" | "monthly_leave" | "half_day" | "unspecified"; "id": string; "start_at": string; "end_at": string; "timezone": string };
 export type AbsenceInput = { "absence_type"?: "vacation" | "annual_leave" | "monthly_leave" | "half_day" | "unspecified"; "start_at": string; "end_at": string; "timezone": string };
 export type Channel = { "id": string; "provider": "slack" | "discord"; "target_ref": string; "enabled": boolean; "status": string };
 export type ChannelInput = { "provider": "slack" | "discord"; "integration_id": string; "target_ref": string };
 export type Template = { "id": string; "template_key": string; "version": number; "title": string; "schema": Record<string, unknown> };
+export type PersonalTemplate = { "id": string; "template_key": string; "version": number; "title": string; "schema": Record<string, unknown>; "enabled": boolean };
 export type DeviceInput = { "device_id": string };
 export type Device = { "id": string; "last_seen_at": string };
 export type Workflow = { "id": string; "owner_id": string; "active_run_id": (string) | (null); "latest_report_id": (string) | (null); "created_at": string };
@@ -25,8 +41,8 @@ export type StartInput = { "title_query"?: string; "template_id": string; "sourc
 export type StartResult = { "workflow": Workflow; "run": Run };
 export type ScheduleInput = { "frequency": "daily" | "weekly" | "monthly"; "timezone": string; "local_time": string; "weekday"?: number; "month_day"?: number; "period_rule": Record<string, unknown>; "defaults": ReportDefaults; "enabled": boolean };
 export type Schedule = { "id": string; "schedule_version": number; "config": ScheduleInput };
-export type SchedulePatch = { "expected_schedule_version": number; "config": ScheduleInput };
-export type Occurrence = { "id": string; "schedule_id": (string) | (null); "scheduled_at": string; "period_start": string; "period_end": string; "status": "scheduled" | "queued" | "started" | "cancelled"; "workflow_id": (string) | (null) };
+export type SchedulePatch = { "expected_schedule_version": number; "apply_template_to_pending"?: boolean; "config": ScheduleInput };
+export type Occurrence = { "template_action_required"?: boolean; "id": string; "schedule_id": (string) | (null); "scheduled_at": string; "period_start": string; "period_end": string; "status": "scheduled" | "queued" | "started" | "cancelled"; "workflow_id": (string) | (null) };
 export type Request = { "id": string; "kind": "review" | "revision" | "receipt" | "evidence" | "input_recovery" | "backup" | "deletion_warning"; "subject_id": string; "status": "open" | "completed" | "closed"; "deadline_at": (string) | (null); "next_notify_at": (string) | (null); "allowed_action": string; "workflow_id": (string) | (null); "warning_kind": ("pdf" | "recovery") | (null); "acknowledged_at": (string) | (null); "completed_at": (string) | (null) };
 export type ReviewSummary = { "id": string; "workflow_id": string; "report_id": string; "revision_id": string; "title": string; "reviewer_id": (string) | (null); "editing": boolean; "requested_at": string; "status": "pending" | "approved" | "rejected" | "superseded" | "cancelled"; "config_digest": string; "output_ids": Array<string>; "decision_reason": (string) | (null); "rejected_section_ids": Array<string>; "decided_by": (string) | (null); "decided_at": (string) | (null) };
 export type Dashboard = { "active_run": (Run) | (null); "checklist": Array<Request>; "review_pending": Array<ReviewSummary>; "defaults": ReportDefaults; "templates": Array<Template> };
@@ -39,7 +55,7 @@ export type JobRef = { "job_id": string; "status": "pending" | "running" | "retr
 export type UploadInput = { "purpose": "input" | "backup" | "pc_result"; "size_bytes": number; "sha256"?: string; "filename": string; "media_type": string; "target_id"?: string; "run_id"?: string; "input_id"?: string };
 export type Upload = { "id": string; "status": "reserved" | "staged" | "committed" | "released" | "expired"; "reserved_bytes": number; "actual_bytes": (number) | (null); "sha256": (string) | (null); "expires_at": string; "purpose": "input" | "backup" | "pc_result"; "run_id": (string) | (null); "input_id": (string) | (null); "target_id": (string) | (null); "filename": string; "media_type": string; "declared_bytes": number };
 export type FileRef = { "id": string; "filename": string; "size_bytes": number; "sha256": string; "media_type": string; "expires_at": string };
-export type Document = { "change_impacts"?: Array<{ "report_id": string; "revision_id": string; "section_ids": Array<string>; "followup_keys": Array<string>; "used_version_ids": Array<string>; "latest_version_id": string }>; "id": string; "title": string; "latest_version_id": (string) | (null); "tracked": boolean; "source_id": (string) | (null) };
+export type Document = { "change_impacts"?: Array<{ "report_id": string; "revision_id": string; "section_ids": Array<string>; "followup_keys": Array<string>; "used_version_ids": Array<string>; "latest_version_id": string }>; "id": string; "title": string; "latest_version_id": (string) | (null); "tracked": boolean; "tracking_reason": ("pc_offline" | "permission_required" | "integration_disconnected" | "cannot_verify") | (null); "last_successful_check_at": (string) | (null); "source_id": (string) | (null) };
 export type DocumentVersion = { "id": string; "document_id": string; "version_no": number; "file": (FileRef) | (null); "parent_version_id": (string) | (null); "expires_at": string };
 export type TrackInput = { "tracked": boolean };
 export type VersionDiff = { "left_id": string; "right_id": string; "mode": "section" | "sentence" | "paragraph" | "line" | "metadata"; "changes": Array<DiffItem>; "limitation"?: string };
@@ -105,9 +121,12 @@ export type BackupCheckInput = { "revision_id": string; "source_ids": Array<stri
 export type BackupImport = { "pdf_upload_id": string; "json_upload_id": string; "manifest_upload_id": string; "conflict_choice"?: "use_imported" | "keep_existing" };
 export type BackupImportResult = { "status": "registered" | "conflict"; "report_id": (string) | (null); "revision_id": (string) | (null); "conflicting_revision_ids": Array<string> };
 export type DeletePreviewInput = { "target_kind": "document" | "report" | "file_ref" | "integration" | "source" | "account"; "target_id": string; "scope": "source_only" | "include_derived" | "connection_only" | "account" };
-export type DeleteImpact = { "id": string; "scope": string; "affected_resources": Array<DeleteResource>; "impact_digest": string; "requires_confirmation": boolean };
+export type DeleteImpact = { "id": string; "scope": string; "affected_resources": Array<DeleteResource>; "impact_digest": string; "requires_confirmation": boolean; "last_admin_teams": Array<LastAdminTeam> };
+export type LastAdminTeam = { "org_id": string; "name": string; "revision": number };
 export type DeleteResource = { "kind": string; "id": string; "access_effect": string };
-export type DeleteConfirm = { "impact_digest": string; "remember_scope": boolean; "confirmed": boolean };
+export type DeleteConfirm = { "impact_digest": string; "remember_scope": boolean; "confirmed": boolean; "team_dispositions"?: Array<TeamDisposition> };
+export type TeamDisposition = { "org_id": string; "expected_revision": number; "backup_choice": "acknowledged" | "skip"; "retention": "delete_now" | "retain_90d" };
+export type TeamBackupExport = { "impact_digest": string; "expected_revision": number };
 export type Deletion = { "id": string; "status": "pending" | "running" | "succeeded" | "failed"; "provider_revocation"?: "pending" | "revoked" | "unconfirmed" | "not_supported" };
 export type DisconnectInput = { "delete_collected_data": boolean; "impact_id"?: string; "impact_digest"?: string };
 export type Health = { "status": "ok" | "degraded" };
@@ -138,7 +157,6 @@ export type ConfirmationList = { "items": Array<Confirmation>; "next_cursor": (s
 export type DictionaryList = { "items": Array<Dictionary>; "next_cursor": (string) | (null) };
 export type BackupCheckList = { "items": Array<BackupCheck>; "next_cursor": (string) | (null) };
 export type PcCommandList = { "items": Array<PcCommand>; "next_cursor": (string) | (null) };
-export type DeliveryList = { "items": Array<DeliverySummary>; "next_cursor": (string) | (null) };
 export type JobList = { "items": Array<Job>; "next_cursor": (string) | (null) };
 export type UploadLink = { "upload_id": string };
 export type ReviewerAssignment = { "report_id": string; "reviewer_id": string; "revision_id": string; "pending_review_id": (string) | (null) };
@@ -149,7 +167,6 @@ export type ChannelConnection = { "status": "authorization_required" | "connecte
 export type ChannelConnectionCallback = { "provider": "slack" | "discord"; "code": string; "state": string };
 export type BackupList = { "items": Array<BackupPackage>; "next_cursor": (string) | (null) };
 export type EvidenceCondition = { "description": string; "required_information": Array<EvidenceFieldDefinition>; "allow_links": boolean; "rule_key": "delivery" | "gmail_send" | "receipt_confirmation" | "manual"; "rule_parameters": (EvidenceDeliveryParameters) | (EvidenceGmailParameters) | (EvidenceReceiptParameters) | (Empty) };
-export type ErrorResponse = { "error": Error };
 export type ConfirmedFollowup = { "action_key": string; "description": string; "assignee_id": string; "deadline_at": (string) | (null); "conditions": EvidenceCondition; "judge_id": (string) | (null); "source_refs"?: Array<SourceRef> };
 export type ConfirmedReportBody = { "sections": Array<ReportSection>; "followups": Array<ConfirmedFollowup> };
 export type ReviewApprove = { "expected_revision_id": string; "expected_config_digest": string };
@@ -163,6 +180,16 @@ export type WorkflowNotificationPreferencePatch = { "interval_min": (number) | (
 export type BackupPreservationInput = { "choice": "pdf_only"; "confirmed": true };
 export type BackupPreservationChoice = { "revision_id": string; "choice": "pdf_only"; "chosen_at": string };
 export interface Operations {
+  getMyNickname: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Nickname };
+  updateMyNickname: { path: Record<string, never>; query: Record<string, never>; body: NicknameInput; data: Nickname };
+  lookupReviewer: { path: Record<string, never>; query: { "nickname": string }; body: undefined; data: ReviewerLookup };
+  listMyTemplates: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: TemplateList };
+  createMyTemplate: { path: Record<string, never>; query: Record<string, never>; body: FormData; data: PersonalTemplate };
+  createMyTemplateVersion: { path: { "template_id": string }; query: Record<string, never>; body: FormData; data: PersonalTemplate };
+  setMyTemplateEnabled: { path: { "template_id": string }; query: Record<string, never>; body: TemplateEnabled; data: PersonalTemplate };
+  createSupportTicket: { path: Record<string, never>; query: Record<string, never>; body: SupportInput; data: SupportTicket };
+  listSupportTickets: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: SupportList };
+  getSupportTicket: { path: { "ticket_id": string }; query: Record<string, never>; body: undefined; data: SupportTicket };
   startGoogleLogin: { path: Record<string, never>; query: Record<string, never>; body: LoginStart; data: Redirect };
   completeGoogleLogin: { path: Record<string, never>; query: { "code"?: string; "state": string; "error"?: string }; body: undefined; data: unknown };
   logout: { path: Record<string, never>; query: Record<string, never>; body: Empty; data: Empty };
@@ -260,6 +287,10 @@ export interface Operations {
   getRequest: { path: { "request_id": string }; query: Record<string, never>; body: undefined; data: Request };
   listConfirmations: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: ConfirmationList };
   requestCorrection: { path: { "confirmation_id": string }; query: Record<string, never>; body: CorrectionInput; data: CorrectionRequest };
+  adminLookupMember: { path: { "org_id": string }; query: Record<string, never>; body: TeamMemberLookupInput; data: TeamMemberLookupResult };
+  adminAddTeamMember: { path: { "org_id": string; "user_id": string }; query: Record<string, never>; body: TeamMemberAddInput; data: TeamMemberLookupResult };
+  adminListTeamMembers: { path: { "org_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: AdminTeamMemberList };
+  adminListTeamAbsences: { path: { "org_id": string; "user_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: AbsenceList };
   adminConfirmations: { path: { "org_id": string }; query: { "classification"?: string; "cursor"?: string; "limit"?: number }; body: undefined; data: ConfirmationList };
   adminExclude: { path: { "org_id": string }; query: Record<string, never>; body: AdminExclude; data: Empty };
   adminCorrectAbsence: { path: { "org_id": string; "user_id": string; "absence_id": string }; query: Record<string, never>; body: AbsenceInput; data: Absence };
@@ -277,6 +308,7 @@ export interface Operations {
   previewDeletion: { path: Record<string, never>; query: Record<string, never>; body: DeletePreviewInput; data: DeleteImpact };
   confirmDeletion: { path: { "deletion_id": string }; query: Record<string, never>; body: DeleteConfirm; data: Deletion };
   getDeletion: { path: { "deletion_id": string }; query: Record<string, never>; body: undefined; data: Deletion };
+  exportTeamBackup: { path: { "deletion_id": string; "org_id": string }; query: Record<string, never>; body: TeamBackupExport; data: Blob };
   getSync: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: SyncState };
   streamEvents: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: string };
   getHealth: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Health };

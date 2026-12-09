@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import type { OperationId } from '@/shared/api/generated/types';
 import { call, type TypedOptions } from './client';
-import type { OperationId } from './generated/types';
 import { fetchPage, type ListOperation } from './pagination';
 export function useApi<K extends OperationId>(op: K, opts: TypedOptions<K> = {}, enabled = true) {
   return useQuery({

@@ -1,0 +1,23 @@
+{
+  "active_run": null,
+  "checklist": [],
+  "review_pending": [],
+  "defaults": {
+    "recipients": [],
+    "input_modes": ["direct"],
+    "input_source_ids": [],
+    "output_source_ids": []
+  },
+  "templates": [
+    {
+      "id": "3ca3e79f-d890-51a1-a4b3-0c5500a8a0b0",
+      "template_key": "test-weekly",
+      "version": 1,
+      "title": "주간 업무 보고서",
+      "schema": {
+        "title": "주간 업무 보고서",
+        "sections": ["summary"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,214 @@
+.admin-workdesk {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.admin-workdesk .workspace-heading {
+  align-items: flex-end;
+  padding: 18px 0 12px;
+  margin-bottom: 10px;
+}
+
+.admin-workdesk .workspace-heading h1 {
+  margin: 4px 0 7px;
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -0.04em;
+}
+
+.admin-workdesk .workspace-heading .eyebrow {
+  color: var(--primary);
+  font-weight: 750;
+}
+
+.admin-workdesk .admin-org {
+  flex: 0 0 250px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--card-radius) * 0.72);
+  background: var(--canvas);
+  font-weight: 700;
+}
+
+.admin-workdesk .admin-org select {
+  margin-top: 7px;
+}
+
+.admin-workdesk > .panel {
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 24px 28px;
+  border-radius: 20px;
+  box-shadow: none;
+}
+
+.admin-workdesk .panel-head {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.admin-workdesk .panel-head h2 {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+
+.team-admin-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-admin-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.team-admin-row:last-child {
+  border-bottom: 0;
+}
+
+.team-admin-row-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--primary) 14%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--selection-bg) 72%, var(--card-bg));
+  color: var(--primary);
+  font-size: 19px;
+}
+
+.team-admin-row-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 4px;
+}
+
+.team-admin-row-copy strong,
+.team-admin-row-copy small {
+  overflow-wrap: anywhere;
+}
+
+.team-admin-row-copy small {
+  color: var(--secondary-text);
+  font-size: 12px;
+}
+
+.admin-workdesk .panel-head small {
+  max-width: 560px;
+  line-height: 1.6;
+}
+
+.team-admin-badge {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--secondary-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.team-admin-badge.is-active {
+  border-color: #5b9575;
+  background: #edf7f0;
+  color: #24643c;
+}
+
+.team-admin-badge.is-warning {
+  border-color: #d6a351;
+  background: #fff4df;
+  color: #78480b;
+}
+
+.team-admin-row details,
+.team-admin-edit {
+  flex: 0 0 auto;
+}
+
+.team-admin-row details summary,
+.admin-workdesk .team-admin-edit summary {
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-workdesk .team-admin-edit summary {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}
+
+.team-admin-row details[open] {
+  flex-basis: 100%;
+}
+
+.team-admin-row details[open] > summary {
+  margin-bottom: 12px;
+}
+
+.team-admin-row-detail {
+  flex-wrap: wrap;
+}
+
+.team-admin-edit {
+  margin-top: 12px;
+}
+
+.team-admin-edit:not(:has(> summary:first-child)) {
+  margin-top: 0;
+}
+
+@media (max-width: 680px) {
+  .admin-workdesk .workspace-heading {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 12px 0 10px;
+  }
+
+  .admin-workdesk .admin-org {
+    flex-basis: auto;
+    max-width: none;
+  }
+
+  .admin-workdesk > .panel {
+    padding: 18px 16px;
+  }
+
+  .admin-workdesk .panel-head {
+    align-items: flex-start;
+  }
+
+  .team-admin-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .team-admin-row-copy {
+    flex-basis: calc(100% - 52px);
+  }
+
+  .team-admin-row > .status,
+  .team-admin-row > .team-admin-badge {
+    margin-left: 50px;
+  }
+
+  .team-admin-row details {
+    margin-left: 50px;
+  }
+}

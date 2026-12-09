@@ -1,0 +1,410 @@
+:root:is(
+    [data-theme="pixel"],
+    [data-theme="rofl-pixel"],
+    [data-theme="platformer"],
+    [data-theme="rofl-platformer"]
+  )
+  .workdesk
+  .panel {
+  border: 2px solid var(--edge);
+  box-shadow: var(--side-shadow);
+}
+:root:is(
+    [data-theme="pixel"],
+    [data-theme="rofl-pixel"],
+    [data-theme="platformer"],
+    [data-theme="rofl-platformer"]
+  )
+  .app-sidebar {
+  background-image: var(--pattern);
+  background-size: 16px 16px;
+}
+:root:is(
+    [data-theme="sci-fi"],
+    [data-theme="rofl-sci-fi"],
+    [data-theme="terminal"],
+    [data-theme="rofl-terminal"]
+  )
+  :is(.app-header, .app-sidebar, .workdesk .panel) {
+  border-color: var(--edge);
+  box-shadow: inset 2px 0 var(--primary);
+}
+:root:is([data-theme="sketch"], [data-theme="rofl-sketch"]) .workdesk {
+  background-image: var(--pattern);
+  background-size: 24px 24px;
+}
+:root:is([data-theme="sketch"], [data-theme="rofl-sketch"]) .workdesk .panel {
+  border: 2px solid var(--edge);
+  box-shadow: 2px 3px 0 var(--edge);
+}
+:root:is([data-theme="ukiyo-e"], [data-theme="rofl-ukiyo-e"]) .app-sidebar {
+  background-image: var(--pattern);
+}
+:root:is([data-theme="3d"], [data-theme="rofl-3d"]) .workdesk .panel {
+  box-shadow: var(--side-shadow);
+}
+:root[data-theme="rofl-3d"] .workdesk .desk-card > .panel {
+  border-radius: 26px;
+  box-shadow:
+    0 5px 0 var(--edge),
+    0 12px 24px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+:root[data-theme="rofl-platformer"] .workdesk .desk-card > .panel {
+  border-radius: 8px;
+  box-shadow: 0 5px 0 var(--edge);
+}
+:root:is([data-theme="minimal"], [data-theme="rofl-minimal"]) .workdesk .panel {
+  box-shadow: none;
+}
+
+/* Each preset has a distinct surface treatment while preserving its palette. */
+:root[data-theme="smooooth"] .workdesk {
+  background-image: radial-gradient(
+    circle at 100% 0,
+    color-mix(in srgb, var(--primary) 10%, transparent),
+    transparent 38%
+  );
+}
+:root[data-theme="rofl-smooooth"] .workdesk {
+  background-image:
+    radial-gradient(
+      circle at 15% 10%,
+      color-mix(in srgb, var(--primary) 13%, transparent),
+      transparent 34%
+    ),
+    radial-gradient(
+      circle at 85% 70%,
+      color-mix(in srgb, var(--primary) 8%, transparent),
+      transparent 30%
+    );
+}
+:root[data-theme="rofl-smooooth"] .desk-card > .panel {
+  border-radius: 28px;
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+:root[data-theme="pixel"] .workdesk {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 19px,
+      color-mix(in srgb, var(--primary) 7%, transparent) 19px 20px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 19px,
+      color-mix(in srgb, var(--primary) 7%, transparent) 19px 20px
+    );
+}
+:root[data-theme="rofl-pixel"] .workdesk {
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--primary) 7%, transparent) 0 8px,
+    transparent 8px 16px
+  );
+}
+:root[data-theme="rofl-pixel"] .desk-card > .panel {
+  box-shadow: 5px 5px 0 var(--edge);
+}
+:root[data-theme="sci-fi"] .workdesk {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--primary) 12%, transparent),
+    transparent 45%
+  );
+}
+:root[data-theme="rofl-sci-fi"] .workdesk {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 31px,
+    color-mix(in srgb, var(--primary) 9%, transparent) 31px 32px
+  );
+}
+:root[data-theme="rofl-sci-fi"] .desk-card > .panel {
+  border-radius: 0;
+  border-left: 4px solid var(--primary);
+}
+:root[data-theme="minimal"] .workdesk {
+  background-image: none;
+}
+:root[data-theme="rofl-minimal"] .workdesk {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--primary) 6%, transparent),
+    transparent 50%
+  );
+}
+:root[data-theme="rofl-minimal"] .desk-card > .panel {
+  border-radius: 0;
+  border-width: 0 0 1px;
+}
+:root[data-theme="ukiyo-e"] .workdesk {
+  background-image: radial-gradient(
+    ellipse at top right,
+    color-mix(in srgb, var(--primary) 11%, transparent),
+    transparent 50%
+  );
+}
+:root[data-theme="rofl-ukiyo-e"] .workdesk {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 35px,
+    color-mix(in srgb, var(--primary) 6%, transparent) 35px 36px
+  );
+}
+:root[data-theme="rofl-ukiyo-e"] .desk-card > .panel {
+  border-radius: 2px;
+  border: 1px solid var(--edge);
+}
+:root[data-theme="platformer"] .workdesk {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 14%, transparent),
+    transparent 38%
+  );
+}
+:root[data-theme="rofl-platformer"] .workdesk {
+  background-image: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--primary) 5%, transparent) 0 24px,
+    transparent 24px 48px
+  );
+}
+:root[data-theme="terminal"] .workdesk {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--primary) 4%, transparent) 3px 4px
+  );
+}
+:root[data-theme="rofl-terminal"] .workdesk {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 39px,
+    color-mix(in srgb, var(--primary) 6%, transparent) 39px 40px
+  );
+}
+:root[data-theme="rofl-terminal"] .desk-card > .panel {
+  border-radius: 0;
+  border-style: dashed;
+}
+:root[data-theme="sketch"] .desk-card > .panel {
+  border-radius: 12px 3px 14px 5px;
+}
+:root[data-theme="rofl-sketch"] .workdesk {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 27px,
+    color-mix(in srgb, var(--primary) 12%, transparent) 27px 28px
+  );
+}
+:root[data-theme="rofl-sketch"] .desk-card > .panel {
+  border-radius: 3px 14px 5px 12px;
+  box-shadow: 5px 5px 0 var(--edge);
+}
+:root[data-theme="3d"] .workdesk {
+  background-image: radial-gradient(
+    ellipse at 50% 0,
+    color-mix(in srgb, var(--primary) 14%, transparent),
+    transparent 55%
+  );
+}
+:root[data-theme="rofl-3d"] .workdesk {
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--primary) 16%, transparent),
+    transparent 50%
+  );
+}
+
+/* Match the original Platformer sky and block controls to the current UI. */
+:root[data-theme="rofl-platformer"] {
+  --canvas: #d8efff;
+  --selection-bg: #fff3c7;
+}
+:root[data-theme="rofl-platformer"] .workdesk {
+  background-color: #d8efff;
+  background-image: linear-gradient(180deg, #bfe4ff 0%, #eaf7ff 100%);
+}
+:root[data-theme="rofl-platformer"] .active-work {
+  border: 1px solid #e4ba54;
+  background: #fff3c7;
+}
+:root[data-theme="rofl-platformer"]
+  :is(.primary-wide, .dark-button, button[type="submit"]:not(.secondary)) {
+  color: #2c210b;
+  border: 2px solid var(--pfBlockLine);
+  border-radius: 3px;
+  background: var(--pfRivets), var(--pfGold);
+  box-shadow:
+    var(--pfBevel),
+    0 4px 0 var(--pfBlockLine);
+}
+:root[data-theme="rofl-platformer"]
+  :is(.primary-wide, .dark-button, button[type="submit"]:not(.secondary)):hover:not(:disabled) {
+  background: var(--pfGoldHi);
+}
+
+/* Graph paper uses crisp blue ink; hand drawing uses warm paper and pencil. */
+:root[data-theme="sketch"] .workdesk {
+  background-color: #eff7fc;
+  background-image:
+    linear-gradient(#bbd7ea 1px, transparent 1px),
+    linear-gradient(90deg, #bbd7ea 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-theme="sketch"] .desk-card > .panel {
+  border: 2px solid #416d91;
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 #8baec6;
+}
+:root[data-theme="sketch"] :is(.workdesk h1, .workdesk h2, .workdesk h3) {
+  color: #244f73;
+}
+:root[data-theme="rofl-sketch"] .workdesk {
+  background-color: #fcf4e5;
+  background-image:
+    linear-gradient(#e7d2b4 1px, transparent 1px),
+    linear-gradient(90deg, #e7d2b4 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+:root[data-theme="rofl-sketch"] .desk-card > .panel {
+  background: #fffdf6;
+  border: 2px dashed #765c4d;
+  border-radius: 8px 18px 9px 15px;
+  box-shadow: 4px 5px 0 #d9c6b0;
+}
+:root[data-theme="rofl-sketch"] :is(.workdesk h1, .workdesk h2, .workdesk h3) {
+  color: #60483b;
+}
+:root[data-theme="rofl-platformer"] {
+  --primary: #075a99;
+  --primary-hover: #064574;
+}
+:root[data-theme="rofl-platformer"] .desk-card[data-card="work"] .primary-wide {
+  background: var(--pfRivets), var(--pfGold);
+  color: #2c210b;
+}
+:root[data-theme="rofl-platformer"]
+  .desk-card[data-card="work"]
+  .primary-wide:hover:not(:disabled) {
+  background: var(--pfGoldHi);
+}
+:root[data-theme="sketch"] .active-work {
+  background: #e0eff9;
+}
+:root[data-theme="rofl-sketch"] .active-work {
+  background: #f6e9d5;
+}
+:root[data-theme="rofl-sketch"] .desk-card[data-card="work"] .primary-wide {
+  background: #795744;
+  color: #fffdf6;
+}
+
+/* User-selected theme typography. */
+:root[data-theme="smooooth"] {
+  --heading-font: "Jua", sans-serif;
+  --font-body: "Gowun Dodum", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-smooooth"] {
+  --heading-font: "Dongle", sans-serif;
+  --font-body: "Spoqa Han Sans Neo", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="pixel"] {
+  --heading-font: "Galmuri11", sans-serif;
+  --font-body: "Noto Sans KR", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-pixel"] {
+  --heading-font: "NeoDunggeunmo", sans-serif;
+  --font-body: "Nanum Gothic", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="sci-fi"] {
+  --heading-font: "Orbit", sans-serif;
+  --font-body: "IBM Plex Sans KR", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-sci-fi"] {
+  --heading-font: "Gugi", sans-serif;
+  --font-body: "Gothic A1", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="minimal"] {
+  --heading-font: "Pretendard", sans-serif;
+  --font-body: "Pretendard", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-minimal"] {
+  --heading-font: "SUIT", sans-serif;
+  --font-body: "SUIT", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="ukiyo-e"] {
+  --heading-font: "Song Myung", serif;
+  --font-body: "Noto Serif KR", serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-ukiyo-e"] {
+  --heading-font: "Yeon Sung", serif;
+  --font-body: "Gowun Batang", serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="platformer"] {
+  --heading-font: "DNFBitBitv2", sans-serif;
+  --font-body: "Wanted Sans", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-platformer"] {
+  --heading-font: "MapleStory", sans-serif;
+  --font-body: "Asta Sans", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="terminal"] {
+  --heading-font: "D2Coding", monospace;
+  --font-body: "D2Coding", monospace;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-terminal"] {
+  --heading-font: "Nanum Gothic Coding", monospace;
+  --font-body: "Nanum Gothic Coding", monospace;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="sketch"] {
+  --heading-font: "Nanum Pen Script", sans-serif;
+  --font-body: "Poor Story", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-sketch"] {
+  --heading-font: "Gamja Flower", sans-serif;
+  --font-body: "Gaegu", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="3d"] {
+  --heading-font: "Bagel Fat One", sans-serif;
+  --font-body: "NanumSquareRound", sans-serif;
+  --rofl-body: var(--font-body);
+}
+
+:root[data-theme="rofl-3d"] {
+  --heading-font: "Black Han Sans", sans-serif;
+  --font-body: "Sunflower", sans-serif;
+  --rofl-body: var(--font-body);
+}

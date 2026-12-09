@@ -21,12 +21,25 @@ test.describe('연동 해제 영향 확인', () => {
 test('이전 탭은 계정 교체 후 새 계정으로 자동 전환되지 않는다', async ({ page, context }) => {
   test.skip(process.env.E2E_LOCAL_TEST_LOGIN !== '1', '격리된 로컬 테스트 로그인만 허용');
   await page.goto('/');
+  const initialEvents = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/events' && response.status() === 200;
+  });
+  const initialSync = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/sync' && response.status() === 200;
+  });
   await page.getByText('로컬 가상 계정 (외부 연동 없음)', { exact: true }).click();
   await page.getByLabel('테스트 역할').selectOption('author');
   await page.getByRole('button', { name: '가상 계정 로그인' }).click();
   await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
+  await Promise.all([initialEvents, initialSync]);
   // Change the same browser's session through its real, test-only API.
   const other = await context.newPage();
+  const expiredSession = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/sync' && response.status() === 401;
+  });
   const login = await context.request.post('/test/session?email=reviewer%40example.test', {
     headers: { 'X-Test-Key': 'local-test-only' },
   });
@@ -34,6 +47,7 @@ test('이전 탭은 계정 교체 후 새 계정으로 자동 전환되지 않�
   await other.goto('/');
   await expect(other.getByText('검토자 님', { exact: true })).toBeVisible();
   await page.bringToFront();
-  await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible({ timeout: 40000 });
+  await expiredSession;
+  await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
   await expect(page.getByText('검토자 님', { exact: true })).toHaveCount(0);
 });
