@@ -28,17 +28,16 @@ let reviewer: Actor;
 let reviewerContext: BrowserContext;
 let reviewerPage: Page;
 let secondTab: Page;
-let createdAuthorRunId: string | undefined;
+const createdAuthorRunIds: string[] = [];
 let reviewerRunId: string | undefined;
 let reviewRequest: Request;
+let olderCreatedReviewRequest: Request;
 let reviewSyncResponse: Promise<Response>;
 let reviewId: string;
 let revisionId: string;
 let reviewTitle: string;
-let testReviewSummary: SyncState['review_pending'][number];
+let olderCreatedReviewSummary: SyncState['review_pending'][number];
 let baselineReviewIds = new Set<string>();
-let baselineReviewRequests: Request[] = [];
-let baselineReviewSummaries: SyncState['review_pending'] = [];
 let reviewCreationReady: () => void = () => {};
 const reviewCreationGate = new Promise<void>((resolve) => {
   reviewCreationReady = resolve;
@@ -226,7 +225,7 @@ test.describe
         !authorState || !reviewerState || !mutationAllowed,
         '격리 작성자·검토자 세션과 E2E_ALLOW_MUTATIONS=1이 필요합니다.',
       );
-      test.setTimeout(240_000);
+      test.setTimeout(360_000);
       if (!authorState || !reviewerState) return;
 
       author = await actor(authorState, authorRole);
@@ -238,15 +237,6 @@ test.describe
       const baseline = await reviewer.call<SyncState>('GET', '/sync');
       expect(baseline.review_pending.every((review) => review.status === 'pending')).toBe(true);
       baselineReviewIds = new Set(baseline.review_pending.map((review) => review.id));
-      baselineReviewSummaries = baseline.review_pending;
-      baselineReviewRequests = baseline.requests.filter(
-        (request) =>
-          request.kind === 'review' &&
-          request.status === 'open' &&
-          baseline.review_pending.some(
-            (review) => review.id === request.subject_id && review.status === 'pending',
-          ),
-      );
       const now = Date.now();
       test.skip(
         settings.all_alerts_excluded ||
@@ -288,10 +278,16 @@ test.describe
       author.call = async <T>(method: string, path: string, body?: unknown, expected?: number) => {
         const result = await callAuthor<T>(method, path, body, expected);
         if (method === 'POST' && path === '/workflows')
-          createdAuthorRunId = (result as StartResult).run.id;
+          createdAuthorRunIds.push((result as StartResult).run.id);
         return result;
       };
+      let olderCreated: Awaited<ReturnType<typeof createPendingReview>>;
       try {
+        olderCreated = await createPendingReview(author, reviewer.id, `${title} 이전 검토`);
+        const olderAuthorRunId = createdAuthorRunIds.at(-1);
+        if (!olderAuthorRunId)
+          throw new Error('E2E 이전 작성 업무 ID를 생성 시점에 기록하지 못했습니다.');
+        await releaseActiveRun(authorState, authorRole, olderAuthorRunId);
         created = await createPendingReview(author, reviewer.id, title);
       } catch (error) {
         reviewCreationReady();
@@ -302,22 +298,38 @@ test.describe
       revisionId = created.revisionId;
       reviewTitle = title;
       const authorDashboard = await author.call<Dashboard>('GET', '/dashboard');
+      const createdAuthorRunId = createdAuthorRunIds.at(-1);
       if (!createdAuthorRunId)
         throw new Error('E2E 작성 업무 ID를 생성 시점에 기록하지 못했습니다.');
       expect(authorDashboard.active_run?.id).toBe(createdAuthorRunId);
       const state = await reviewer.call<SyncState>('GET', '/sync');
-      const createdReviewSummary = state.review_pending.find(
+      const latestReviewSummary = state.review_pending.find(
         (review) => review.id === created.reviewId,
       );
-      if (!createdReviewSummary)
+      const olderReviewSummary = state.review_pending.find(
+        (review) => review.id === olderCreated.reviewId,
+      );
+      if (!latestReviewSummary || !olderReviewSummary)
         throw new Error('생성한 검토 요청의 대기 상태를 확인하지 못했습니다.');
-      testReviewSummary = createdReviewSummary;
+      if (
+        Date.parse(olderReviewSummary.requested_at) >= Date.parse(latestReviewSummary.requested_at)
+      )
+        throw new Error('생성한 두 검토 요청의 순서가 예상과 다릅니다.');
+      olderCreatedReviewSummary = olderReviewSummary;
       const request = state.requests.find(
         (item) =>
           item.kind === 'review' && item.status === 'open' && item.subject_id === created.reviewId,
       );
       if (!request) throw new Error('검토 요청의 열린 알림 항목을 확인하지 못했습니다.');
       reviewRequest = request;
+      const olderRequest = state.requests.find(
+        (item) =>
+          item.kind === 'review' &&
+          item.status === 'open' &&
+          item.subject_id === olderCreated.reviewId,
+      );
+      if (!olderRequest) throw new Error('이전 검토 요청의 열린 알림 항목을 확인하지 못했습니다.');
+      olderCreatedReviewRequest = olderRequest;
 
       const reviewerDashboard = await reviewer.call<Dashboard>('GET', '/dashboard');
       if (reviewerDashboard.active_run)
@@ -339,10 +351,11 @@ test.describe
         () => (reviewerContext ? closeReviewerContext(reviewerContext) : undefined),
         () => author?.dispose(),
         () => reviewer?.dispose(),
-        () =>
-          authorState && createdAuthorRunId
-            ? releaseActiveRun(authorState, authorRole, createdAuthorRunId)
-            : undefined,
+        ...(authorState
+          ? createdAuthorRunIds.map(
+              (runId) => () => releaseActiveRun(authorState, authorRole, runId),
+            )
+          : []),
         () =>
           reviewerState && reviewerRunId
             ? releaseActiveRun(reviewerState, 'reviewer', reviewerRunId)
@@ -392,7 +405,7 @@ test.describe
         !reviewId || !reviewerRunId || !reviewerState,
         '격리 검토와 검토자 업무가 필요합니다.',
       );
-      expect(reviewerRunId).not.toBe(createdAuthorRunId);
+      expect(reviewerRunId).not.toBe(createdAuthorRunIds.at(-1));
       const reviewerDashboard = await reviewer.call<Dashboard>('GET', '/dashboard');
       expect(reviewerDashboard.active_run?.id).toBe(reviewerRunId);
       const { context, page } = await openReviewerPage(browser);
@@ -416,39 +429,31 @@ test.describe
     });
 
     test('이미 처리된 최신 검토가 있어도 다른 열린 검토를 알린다', async ({ browser }) => {
-      test.skip(!reviewId || !testReviewSummary, '격리 검토 요청이 필요합니다.');
-      const olderReview = baselineReviewSummaries
-        .filter(
-          (review) =>
-            review.status === 'pending' &&
-            Date.parse(review.requested_at) < Date.parse(testReviewSummary.requested_at),
-        )
-        .sort((a, b) => Date.parse(a.requested_at) - Date.parse(b.requested_at))[0];
-      const olderRequest = baselineReviewRequests.find(
-        (request) => request.subject_id === olderReview?.id,
+      expect(reviewId).toBeTruthy();
+      const { context, page } = await openReviewerPage(
+        browser,
+        [olderCreatedReviewRequest],
+        async () => {
+          await expect
+            .poll(() =>
+              page.evaluate((id) => localStorage.getItem(`haejwo-device-${id}`), reviewer.id),
+            )
+            .toBeTruthy();
+          await seedCommittedNoticeClaim(page, reviewer.id, reviewRequest.id);
+        },
       );
-      test.skip(
-        !olderReview || !olderRequest,
-        '격리 검토자에게 더 오래된 열린 검토 요청이 필요합니다.',
-      );
-      if (!olderReview || !olderRequest) return;
-
-      const { context, page } = await openReviewerPage(browser, [olderRequest], async () => {
-        await expect
-          .poll(() =>
-            page.evaluate((id) => localStorage.getItem(`haejwo-device-${id}`), reviewer.id),
-          )
-          .toBeTruthy();
-        await seedCommittedNoticeClaim(page, reviewer.id, reviewRequest.id);
-      });
       try {
         const memberState = waitForMemberState(page);
         await page.goto('/mypage');
         await memberState;
         const dialog = await waitForReviewNotice(page);
         await dialog.getByRole('button', { name: '업무 열기' }).click();
-        await expect(page).toHaveURL(new RegExp(`[?&]panel=review(?:&|$).*id=${olderReview.id}`));
-        await expect(page.getByRole('heading', { name: olderReview.title })).toBeVisible({
+        await expect(page).toHaveURL(
+          new RegExp(`[?&]panel=review(?:&|$).*id=${olderCreatedReviewSummary.id}`),
+        );
+        await expect(
+          page.getByRole('heading', { name: olderCreatedReviewSummary.title }),
+        ).toBeVisible({
           timeout: 20_000,
         });
       } finally {
