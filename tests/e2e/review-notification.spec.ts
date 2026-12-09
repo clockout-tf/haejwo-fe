@@ -18,17 +18,20 @@ import { type Actor, actor, createPendingReview, releaseActiveRun } from './supp
 
 const authorState = process.env.E2E_AUTHOR_STATE || process.env.E2E_ADMIN_STATE;
 const authorRole: 'author' | 'admin' = process.env.E2E_AUTHOR_STATE ? 'author' : 'admin';
+const adminState = process.env.E2E_ADMIN_STATE;
 const reviewerState = process.env.E2E_REVIEWER_STATE;
 const mutationAllowed = process.env.E2E_ALLOW_MUTATIONS === '1';
 const REVIEW_DIALOG = '업무 리마인드';
 const REVIEW_HEADING = '보고서 검토 · 확인 필요';
 
 let author: Actor;
+let admin: Actor;
 let reviewer: Actor;
 let reviewerContext: BrowserContext;
 let reviewerPage: Page;
 let secondTab: Page;
 const createdAuthorRunIds: string[] = [];
+const createdAdminRunIds: string[] = [];
 let reviewerRunId: string | undefined;
 let reviewRequest: Request;
 let olderCreatedReviewRequest: Request;
@@ -222,13 +225,18 @@ test.describe
   .serial('회원 화면 검토 요청 알림', () => {
     test.beforeAll(async ({ browser }) => {
       test.skip(
-        !authorState || !reviewerState || !mutationAllowed,
-        '격리 작성자·검토자 세션과 E2E_ALLOW_MUTATIONS=1이 필요합니다.',
+        !authorState ||
+          !adminState ||
+          authorRole !== 'author' ||
+          !reviewerState ||
+          !mutationAllowed,
+        '격리 작성자·관리자·검토자 세션과 E2E_ALLOW_MUTATIONS=1이 필요합니다.',
       );
       test.setTimeout(360_000);
-      if (!authorState || !reviewerState) return;
+      if (!authorState || !adminState || authorRole !== 'author' || !reviewerState) return;
 
       author = await actor(authorState, authorRole);
+      admin = await actor(adminState, 'admin');
       reviewer = await actor(reviewerState, 'reviewer');
       const [settings, absences] = await Promise.all([
         reviewer.call<{ all_alerts_excluded: boolean }>('GET', '/settings'),
@@ -281,14 +289,17 @@ test.describe
           createdAuthorRunIds.push((result as StartResult).run.id);
         return result;
       };
+      const callAdmin = admin.call;
+      admin.call = async <T>(method: string, path: string, body?: unknown, expected?: number) => {
+        const result = await callAdmin<T>(method, path, body, expected);
+        if (method === 'POST' && path === '/workflows')
+          createdAdminRunIds.push((result as StartResult).run.id);
+        return result;
+      };
       let olderCreated: Awaited<ReturnType<typeof createPendingReview>>;
       try {
         olderCreated = await createPendingReview(author, reviewer.id, `${title} 이전 검토`);
-        const olderAuthorRunId = createdAuthorRunIds.at(-1);
-        if (!olderAuthorRunId)
-          throw new Error('E2E 이전 작성 업무 ID를 생성 시점에 기록하지 못했습니다.');
-        await releaseActiveRun(authorState, authorRole, olderAuthorRunId);
-        created = await createPendingReview(author, reviewer.id, title);
+        created = await createPendingReview(admin, reviewer.id, title);
       } catch (error) {
         reviewCreationReady();
         throw error;
@@ -298,10 +309,13 @@ test.describe
       revisionId = created.revisionId;
       reviewTitle = title;
       const authorDashboard = await author.call<Dashboard>('GET', '/dashboard');
-      const createdAuthorRunId = createdAuthorRunIds.at(-1);
-      if (!createdAuthorRunId)
+      const createdAuthorRunId = createdAuthorRunIds[0];
+      const createdAdminRunId = createdAdminRunIds[0];
+      if (!createdAuthorRunId || !createdAdminRunId)
         throw new Error('E2E 작성 업무 ID를 생성 시점에 기록하지 못했습니다.');
       expect(authorDashboard.active_run?.id).toBe(createdAuthorRunId);
+      const adminDashboard = await admin.call<Dashboard>('GET', '/dashboard');
+      expect(adminDashboard.active_run?.id).toBe(createdAdminRunId);
       const state = await reviewer.call<SyncState>('GET', '/sync');
       const latestReviewSummary = state.review_pending.find(
         (review) => review.id === created.reviewId,
@@ -311,6 +325,8 @@ test.describe
       );
       if (!latestReviewSummary || !olderReviewSummary)
         throw new Error('생성한 검토 요청의 대기 상태를 확인하지 못했습니다.');
+      expect(olderReviewSummary.status).toBe('pending');
+      expect(latestReviewSummary.status).toBe('pending');
       if (
         Date.parse(olderReviewSummary.requested_at) >= Date.parse(latestReviewSummary.requested_at)
       )
@@ -350,11 +366,15 @@ test.describe
       for (const cleanup of [
         () => (reviewerContext ? closeReviewerContext(reviewerContext) : undefined),
         () => author?.dispose(),
+        () => admin?.dispose(),
         () => reviewer?.dispose(),
         ...(authorState
           ? createdAuthorRunIds.map(
               (runId) => () => releaseActiveRun(authorState, authorRole, runId),
             )
+          : []),
+        ...(adminState
+          ? createdAdminRunIds.map((runId) => () => releaseActiveRun(adminState, 'admin', runId))
           : []),
         () =>
           reviewerState && reviewerRunId
