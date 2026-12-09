@@ -418,8 +418,10 @@ test.describe
         await page.close();
         const retryPage = await context.newPage();
         await suppressScheduledReminders(retryPage);
-        await expireNoticeClaim(retryPage, reviewer.id, reviewRequest.id);
         await retryPage.goto('/mypage');
+        await expect(reviewDialog(retryPage)).toHaveCount(0);
+        await expireNoticeClaim(retryPage, reviewer.id, reviewRequest.id);
+        await retryPage.reload();
         await waitForReviewNotice(retryPage);
       } finally {
         unblockReviewCheck();
