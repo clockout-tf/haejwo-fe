@@ -12,7 +12,10 @@ let revisionId: string;
 async function openOwnReport(page: Page) {
   await page.goto('/');
   const skip = page.getByRole('button', { name: '건너뛰기' });
-  await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
+  // 앞선 시나리오의 보고서 생성 직후에는 대시보드 응답이 기본 5초보다 늦을 수 있다.
+  await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   if (await skip.isVisible()) await skip.click();
   await page.getByRole('button', { name: '진행 중인 업무 열기 →' }).click();
   await page.getByRole('button', { name: '보고서 열기' }).click();

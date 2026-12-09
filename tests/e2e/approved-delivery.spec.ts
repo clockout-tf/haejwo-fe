@@ -240,7 +240,10 @@ test.describe('승인한 업무의 전달과 증빙', () => {
         .filter({ hasText: '결과 설명으로 증빙' })
         .first();
       await expect(satisfiedTaskRow.getByText('충족', { exact: true })).toBeVisible();
-      await expect(panel.getByText('승인된 업무의 결과를 전달했습니다.')).toBeVisible();
+      // 입력란(textarea)에 남은 같은 문구와 구분해 제출 결과 문단만 확인한다.
+      await expect(
+        panel.locator('p').filter({ hasText: '승인된 업무의 결과를 전달했습니다.' }),
+      ).toBeVisible();
     } finally {
       await context.close();
     }

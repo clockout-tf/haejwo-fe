@@ -271,7 +271,10 @@ test('새 비교 실패 시 이전 비교 결과를 제거한다', async ({ page
   finishFailure();
 
   expect((await secondResponsePromise).status()).toBe(503);
-  await expect(page.locator('.error[role="alert"]')).toContainText('서비스 응답 오류 (503)');
+  // 다른 카드의 오류 알림과 섞이지 않도록 비교 요청 실패 알림 하나만 확인한다.
+  await expect(
+    page.locator('.error[role="alert"]').filter({ hasText: '서비스 응답 오류 (503)' }),
+  ).toBeVisible();
   await expect(page.getByText('v2 → v4')).toHaveCount(0);
   await expect(page.getByText('비교 전 내용')).toHaveCount(0);
 });

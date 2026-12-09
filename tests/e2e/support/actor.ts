@@ -188,3 +188,80 @@ export async function createPendingReview(author: Actor, reviewerId: string, tit
   );
   return { reportId, revisionId: revision.id, reviewId: review.id };
 }
+
+/** 시작 전 작성자 활성 슬롯이 비어 있는지 확인한다. 앞선 시나리오가 남긴 업무를 원인과 함께 알린다. */
+export async function expectFreeSlot(storageState: string, role: ActorRole) {
+  const owner = await actor(storageState, role);
+  try {
+    const { active_run: activeRun } = await owner.call<Dashboard>('GET', '/dashboard');
+    if (activeRun)
+      throw new Error(
+        `앞선 시나리오가 ${role} 활성 업무를 남겼습니다: run ${activeRun.id} (${activeRun.status}/${activeRun.blocked_stage ?? '-'})`,
+      );
+  } finally {
+    await owner.dispose();
+  }
+}
+
+/** 녹음 시나리오가 만든 녹음과 업무를 성공·실패와 관계없이 정리해 활성 슬롯을 비운다. */
+export async function releaseRecordingRun(
+  storageState: string,
+  role: ActorRole,
+  runId: string | undefined,
+  recordingId: string | undefined,
+) {
+  const owner = await actor(storageState, role);
+  const failures: unknown[] = [];
+
+  if (recordingId) {
+    try {
+      const recording = await owner.call<{ status: string }>('GET', '/recordings/' + recordingId);
+      if (recording.status === 'recording' || recording.status === 'uploading')
+        await owner.call('POST', '/recordings/' + recordingId + '/interrupt', {});
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+
+  try {
+    await endRunIfActive(owner, runId);
+  } catch (error) {
+    failures.push(error);
+  }
+
+  try {
+    await owner.dispose();
+  } catch (error) {
+    failures.push(error);
+  }
+
+  if (failures.length) {
+    const details = failures
+      .map((error, index) => {
+        const message = error instanceof Error ? error.message : String(error);
+        return String(index + 1) + ': ' + message;
+      })
+      .join('; ');
+    throw new AggregateError(failures, `녹음 및 업무 정리 실패: ${details}`);
+  }
+}
+
+/** 시나리오가 만든 업무가 아직 활성 슬롯을 차지하면 종료한다. 다른 업무는 건드리지 않는다. */
+export async function releaseActiveRun(storageState: string, role: ActorRole, runId?: string) {
+  const owner = await actor(storageState, role);
+  try {
+    await endRunIfActive(owner, runId);
+  } finally {
+    await owner.dispose();
+  }
+}
+
+async function endRunIfActive(owner: Actor, runId: string | undefined) {
+  if (!runId) return;
+  const { active_run: activeRun } = await owner.call<Dashboard>('GET', '/dashboard');
+  if (activeRun?.id !== runId) return;
+  await owner.call('POST', `/runs/${runId}/end`, {});
+  const after = await owner.call<Dashboard>('GET', '/dashboard');
+  if (after.active_run?.id === runId)
+    throw new Error(`시나리오 업무를 정리하지 못했습니다: run ${runId}`);
+}
