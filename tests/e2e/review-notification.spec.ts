@@ -561,7 +561,7 @@ test.describe
             reason: '격리 알림 종료 상태 검증',
             section_ids: [rejectedSection],
           },
-          201,
+          200,
         );
 
         const closed = await openReviewerPage(browser);
