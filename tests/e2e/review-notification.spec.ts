@@ -33,17 +33,51 @@ let reviewSyncResponse: Promise<Response>;
 let reviewId: string;
 let revisionId: string;
 let reviewTitle: string;
+let baselineReviewIds = new Set<string>();
+let reviewCreationReady: () => void = () => {};
+const reviewCreationGate = new Promise<void>((resolve) => {
+  reviewCreationReady = resolve;
+});
 
 async function suppressScheduledReminders(page: Page) {
   await page.route('**/api/v1/sync', async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { data: SyncState };
+    if (!reviewId && body.data.review_pending.some((review) => !baselineReviewIds.has(review.id))) {
+      await reviewCreationGate;
+    }
     body.data.requests = body.data.requests.map((request) => ({
       ...request,
       next_notify_at: null,
     }));
+    body.data.requests = body.data.requests.filter(
+      (request) => request.kind !== 'review' || request.subject_id === reviewId,
+    );
+    body.data.review_pending = body.data.review_pending.filter((review) => review.id === reviewId);
     await route.fulfill({ response, body: JSON.stringify(body) });
   });
+}
+
+async function closeReviewerContext(context: BrowserContext) {
+  const errors: unknown[] = [];
+  for (const page of context.pages()) {
+    try {
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  try {
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
+  } catch (error) {
+    errors.push(error);
+  }
+  try {
+    await context.close();
+  } catch (error) {
+    errors.push(error);
+  }
+  if (errors.length) throw new AggregateError(errors, '검토 알림 브라우저 정리 실패');
 }
 
 async function openReviewerPage(browser: Browser) {
@@ -149,6 +183,9 @@ test.describe
         reviewer.call<{ all_alerts_excluded: boolean }>('GET', '/settings'),
         reviewer.call<AbsenceList>('GET', '/settings/absences'),
       ]);
+      const baseline = await reviewer.call<SyncState>('GET', '/sync');
+      expect(baseline.review_pending.every((review) => review.status === 'pending')).toBe(true);
+      baselineReviewIds = new Set(baseline.review_pending.map((review) => review.id));
       const now = Date.now();
       test.skip(
         settings.all_alerts_excluded ||
@@ -169,11 +206,6 @@ test.describe
       await reviewerPage.goto('/mypage');
       await eventStream;
       await expect(reviewDialog(reviewerPage)).toHaveCount(0);
-      const baseline = await reviewer.call<SyncState>('GET', '/sync');
-      test.skip(
-        baseline.review_pending.length > 0,
-        '격리 검토자에게 기존 대기 검토가 없어야 합니다.',
-      );
 
       await secondTab.goto('/review');
       await expect(secondTab.getByRole('heading', { name: '검토 대기 업무' })).toBeVisible();
@@ -186,7 +218,7 @@ test.describe
           )
             return false;
           const body = (await response.json()) as { data: SyncState };
-          return body.data.review_pending.length > 0;
+          return body.data.review_pending.some((review) => review.id === reviewId);
         },
         { timeout: 240_000 },
       );
@@ -194,10 +226,16 @@ test.describe
       try {
         created = await createPendingReview(author, reviewer.id, title);
       } catch (error) {
-        activeRunId = (await author.call<Dashboard>('GET', '/dashboard')).active_run?.id;
+        reviewCreationReady();
+        try {
+          activeRunId = (await author.call<Dashboard>('GET', '/dashboard')).active_run?.id;
+        } catch (cleanupError) {
+          throw new AggregateError([error, cleanupError], '검토 요청 생성 및 업무 확인 실패');
+        }
         throw error;
       }
       reviewId = created.reviewId;
+      reviewCreationReady();
       revisionId = created.revisionId;
       reviewTitle = title;
       const authorDashboard = await author.call<Dashboard>('GET', '/dashboard');
@@ -213,10 +251,23 @@ test.describe
     });
 
     test.afterAll(async () => {
-      await reviewerContext?.close();
-      await author?.dispose();
-      await reviewer?.dispose();
-      if (authorState && activeRunId) await releaseActiveRun(authorState, authorRole, activeRunId);
+      const errors: unknown[] = [];
+      for (const cleanup of [
+        () => (reviewerContext ? closeReviewerContext(reviewerContext) : undefined),
+        () => author?.dispose(),
+        () => reviewer?.dispose(),
+        () =>
+          authorState && activeRunId
+            ? releaseActiveRun(authorState, authorRole, activeRunId)
+            : undefined,
+      ]) {
+        try {
+          await cleanup();
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+      if (errors.length) throw new AggregateError(errors, '검토 알림 시나리오 정리 실패');
     });
 
     test('열린 검토 페이지가 SSE 재조회로 첫 알림을 띄우고 업무로 이동한다', async () => {
@@ -267,7 +318,7 @@ test.describe
         });
         await expect(dialog.getByRole('button', { name: '업무 열기' })).toBeVisible();
       } finally {
-        await context.close();
+        await closeReviewerContext(context);
       }
     });
 
@@ -285,6 +336,10 @@ test.describe
       const reviewCheckBlocked = new Promise<void>((resolve) => {
         markReviewCheckBlocked = resolve;
       });
+      let markReviewCheckSettled = () => {};
+      const reviewCheckSettled = new Promise<void>((resolve) => {
+        markReviewCheckSettled = resolve;
+      });
       const heldReviewCheck = new Promise<void>((resolve) => {
         unblockReviewCheck = resolve;
       });
@@ -295,21 +350,21 @@ test.describe
           ...request,
           next_notify_at: null,
         }));
-        if (!includeReview || !eventConnected) {
-          body.data.requests = body.data.requests.filter(
-            (request) => request.id !== reviewRequest.id,
-          );
-          body.data.review_pending = body.data.review_pending.filter(
-            (review) => review.id !== reviewId,
-          );
-        }
+        const showReview = includeReview && eventConnected;
+        body.data.requests = body.data.requests.filter(
+          (request) => request.kind !== 'review' || (showReview && request.subject_id === reviewId),
+        );
+        body.data.review_pending = body.data.review_pending.filter(
+          (review) => showReview && review.id === reviewId,
+        );
         await route.fulfill({ response, body: JSON.stringify(body) });
       });
       await page.route('**/api/v1/me', async (route) => {
         if (holdReviewCheck) {
           markReviewCheckBlocked();
           await heldReviewCheck;
-          await route.abort().catch(() => undefined);
+          await route.abort();
+          markReviewCheckSettled();
           return;
         }
         await route.continue();
@@ -354,8 +409,10 @@ test.describe
         expect(temporaryClaim?.expiresAt).toBeLessThan(Date.now() + 30_000);
         await expect(reviewDialog(page)).toHaveCount(0);
 
-        await page.close();
         unblockReviewCheck();
+        await reviewCheckSettled;
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await page.close();
         const retryPage = await context.newPage();
         await suppressScheduledReminders(retryPage);
         await expireNoticeClaim(retryPage, reviewer.id, reviewRequest.id);
@@ -363,7 +420,7 @@ test.describe
         await waitForReviewNotice(retryPage);
       } finally {
         unblockReviewCheck();
-        await context.close();
+        await closeReviewerContext(context);
       }
     });
 
@@ -393,7 +450,7 @@ test.describe
         await otherTab.goto('/review');
         await expect(reviewDialog(otherTab)).toHaveCount(0);
       } finally {
-        await context.close();
+        await closeReviewerContext(context);
       }
     });
 
@@ -432,7 +489,7 @@ test.describe
           await page.reload();
           await waitForReviewNotice(page);
         } finally {
-          await context.close();
+          await closeReviewerContext(context);
         }
       }
     });
@@ -452,14 +509,13 @@ test.describe
       await page.route('**/api/v1/sync', async (route) => {
         const response = await route.fetch();
         const body = (await response.json()) as { data: SyncState };
-        if (hideReview) {
-          body.data.requests = body.data.requests.filter(
-            (request) => request.id !== reviewRequest.id,
-          );
-          body.data.review_pending = body.data.review_pending.filter(
-            (review) => review.id !== reviewId,
-          );
-        }
+        body.data.requests = body.data.requests.filter(
+          (request) =>
+            request.kind !== 'review' || (!hideReview && request.subject_id === reviewId),
+        );
+        body.data.review_pending = body.data.review_pending.filter(
+          (review) => !hideReview && review.id === reviewId,
+        );
         await route.fulfill({ response, body: JSON.stringify(body) });
       });
       try {
@@ -510,10 +566,10 @@ test.describe
           await memberState;
           await expect(reviewDialog(closed.page)).toHaveCount(0);
         } finally {
-          await closed.context.close();
+          await closeReviewerContext(closed.context);
         }
       } finally {
-        await context.close();
+        await closeReviewerContext(context);
       }
     });
   });
