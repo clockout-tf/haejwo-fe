@@ -361,11 +361,14 @@ test.describe
       });
       await page.route('**/api/v1/me', async (route) => {
         if (holdReviewCheck) {
-          markReviewCheckBlocked();
-          await heldReviewCheck;
-          await route.abort();
-          markReviewCheckSettled();
-          return;
+          const claim = await readNoticeClaim(page, reviewer.id, reviewRequest.id);
+          if (claim?.kind === 'review-notice') {
+            markReviewCheckBlocked();
+            await heldReviewCheck;
+            await route.abort();
+            markReviewCheckSettled();
+            return;
+          }
         }
         await route.continue();
       });
