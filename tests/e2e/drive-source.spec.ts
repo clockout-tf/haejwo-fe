@@ -71,7 +71,6 @@ function apiEnvelope<T>(data: T) {
     data,
     request_id: randomUUID(),
     server_time: new Date().toISOString(),
-    state_version: 1,
   };
 }
 
@@ -284,14 +283,10 @@ test('격리 백엔드에서 실제 Drive 입력·출력 등록과 다른 계정
       const purpose = registration.getByLabel('사용 목적');
       const locator = registration.getByLabel('Drive 폴더 주소 또는 ID');
       const submit = registration.getByRole('button', { name: 'Drive 폴더 등록' });
-      const folderSuffix = (process.env.HAEJWO_E2E_RUN_ID || randomUUID()).replace(
-        /[^a-z0-9]/gi,
-        '',
-      );
-
       async function registerThroughUi(kind: 'input' | 'output'): Promise<Source> {
         const expectedIntegration = kind === 'input' ? inputConnections[0] : outputConnections[0];
-        const folderId = `e2e-${folderSuffix}-${kind}`;
+        // The isolated backend's virtual Drive adapter recognizes this fixture folder.
+        const folderId = 'test-folder';
         await purpose.selectOption(kind);
         await locator.fill(folderId);
         await expect(submit).toBeEnabled();
@@ -339,7 +334,7 @@ test('격리 백엔드에서 실제 Drive 입력·출력 등록과 다른 계정
           kind: 'drive',
           purpose: 'input',
           integration_id: reviewerConnection.id,
-          locator: `e2e-${folderSuffix}-foreign-owner`,
+          locator: 'test-folder',
         },
       });
       expect(denied.status()).toBe(404);
