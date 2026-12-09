@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import type {
   DeliverySummary,
@@ -700,7 +701,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
 test('실제 PC 파일 해시 불일치 대조는 unknown을 유지하고 복구 안내를 표시한다', async ({
   page,
   baseURL,
-}, testInfo) => {
+}) => {
   test.skip(
     !authorState || !runId || !failedReconciliationFixturePath,
     '격리 실패 대조 PC fixture가 필요합니다.',
@@ -822,23 +823,55 @@ test('실제 PC 파일 해시 불일치 대조는 unknown을 유지하고 복구
     expect(initialJob.error?.message).toBeTruthy();
 
     const reconcileButton = page.getByRole('button', { name: '읽기 대조 요청' });
-    if (await reconcileButton.isEnabled()) {
-      await reconcileButton.click();
-      await expect(page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.')).toBeVisible();
-    } else {
+    const pendingChecks = async () => {
       const commandsResponse = await page.request.get(
         `${base}/api/v1/devices/${fixture.deviceId}/commands`,
       );
       expect(commandsResponse.status()).toBe(200);
-      const commands = (await commandsResponse.json()).data as PcCommandList;
-      expect(
-        commands.items.filter(
-          (command) =>
-            command.job_id === uncertainWrite.job_id &&
-            command.action === 'check' &&
-            ['pending', 'claimed'].includes(command.status),
-        ),
-      ).toHaveLength(1);
+      return ((await commandsResponse.json()).data as PcCommandList).items.filter(
+        (command) =>
+          command.job_id === uncertainWrite.job_id &&
+          command.action === 'check' &&
+          ['pending', 'claimed'].includes(command.status),
+      );
+    };
+    const initialChecks = await pendingChecks();
+    expect(initialChecks.length, '자동 대조 명령은 하나만 대기해야 합니다.').toBeLessThanOrEqual(1);
+    let automaticWonRace = initialChecks.length === 1;
+    if (!automaticWonRace && !(await reconcileButton.isEnabled())) {
+      await expect.poll(async () => (await pendingChecks()).length).toBe(1);
+      automaticWonRace = true;
+    }
+    if (!automaticWonRace) {
+      const requestResponse = page
+        .waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().includes(`/api/v1/jobs/${uncertainWrite.job_id}/reconcile`),
+          { timeout: 10000 },
+        )
+        .catch(() => undefined);
+      try {
+        await reconcileButton.click({ timeout: 5000 });
+      } catch (error) {
+        const queuedChecks = await pendingChecks();
+        if (queuedChecks.length !== 1 || (await reconcileButton.isEnabled())) throw error;
+        automaticWonRace = true;
+      }
+      if (!automaticWonRace) {
+        const response = await requestResponse;
+        if (!response) throw new Error('읽기 대조 요청 응답을 받지 못했습니다.');
+        if (response.status() === 409) {
+          const body = (await response.json()) as { error?: { code?: string } };
+          expect(body.error?.code).toBe('INVALID_STATE');
+          automaticWonRace = true;
+        } else {
+          expect(response.status()).toBe(202);
+          await expect(
+            page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.'),
+          ).toBeVisible();
+        }
+      }
     }
     // PC Agent polls every 30 seconds; reload starts a fresh real poll after the check is queued.
     await page.reload();
@@ -887,10 +920,17 @@ test('실제 PC 파일 해시 불일치 대조는 unknown을 유지하고 복구
     ).toBeVisible();
     await expect(latestStorage.getByRole('button', { name: '실패 단계 복구' })).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 1000 });
+    const captureDirectory = join(tmpdir(), 'haejwo-e2e-captures');
+    mkdirSync(captureDirectory, { recursive: true, mode: 0o700 });
+    const capturePath = join(
+      captureDirectory,
+      `pc-reconciliation-failure-${new Date().toISOString().replaceAll(':', '-')}-${randomUUID()}.png`,
+    );
     await page.screenshot({
-      path: testInfo.outputPath('pc-reconciliation-failure-desktop.png'),
+      path: capturePath,
       fullPage: true,
     });
+    console.info(`PC 대조 실패 데스크톱 캡처: ${capturePath}`);
   } finally {
     await removePcFolder(page, directoryName);
     await page.unroute('**/api/v1/pc-commands/*/claim').catch(() => undefined);
