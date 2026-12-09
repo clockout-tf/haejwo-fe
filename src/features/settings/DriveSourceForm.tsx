@@ -104,8 +104,8 @@ export function DriveSourceForm({
         )}
         {loaded && eligible.length > 1 && (
           <p role="status">
-            조건에 맞는 Google 연동이 여러 개입니다. 계정 설정에서 사용하지 않는 연동을 해제한 뒤
-            다시 등록하세요.
+            조건에 맞는 Google 연결을 하나로 특정할 수 없습니다. 사용할 연결이 명확해질 때까지 Drive
+            폴더를 등록할 수 없습니다.
           </p>
         )}
         <button

@@ -1,84 +1,155 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import type { Integration, IntegrationList } from '@/shared/api/generated/types';
+import type {
+  Integration,
+  IntegrationList,
+  Source,
+  SourceInput,
+  SourceList,
+} from '@/shared/api/generated/types';
+import { actor } from './support/actor';
 
 const authorState = process.env.E2E_AUTHOR_STATE;
+const reviewerState = process.env.E2E_REVIEWER_STATE;
 const readScopes = ['drive_read', 'https://www.googleapis.com/auth/drive.readonly'];
 const writeScopes = ['drive_write', 'https://www.googleapis.com/auth/drive.file'];
 const driveScopes = new Set([...readScopes, ...writeScopes]);
 
-type IntegrationPageFixture = {
-  requestCursor: string | null;
-  page: IntegrationList;
-};
+type FixtureMode = 'single' | 'multiple' | 'disconnected' | 'permission_lost';
+type RegistrationResponse = 'created' | 'permission_denied';
+
+function integration(
+  id: string,
+  scopes: string[],
+  status: Integration['status'] = 'active',
+  provider = 'google',
+): Integration {
+  return {
+    id,
+    provider,
+    status,
+    granted_scopes: scopes,
+  };
+}
+
+function integrationPage(mode: FixtureMode): IntegrationList {
+  const items = [
+    integration('fixture-read', ['drive_read']),
+    integration('fixture-write', ['drive_write']),
+    integration('fixture-revoked', ['drive_read', 'drive_write'], 'revoked'),
+    integration('fixture-slack', ['drive_read', 'drive_write'], 'active', 'slack'),
+  ];
+
+  if (mode === 'multiple')
+    items.push(integration('fixture-google-second', ['drive_read', 'drive_write']));
+  if (mode === 'disconnected') {
+    return {
+      items: items.map((row) =>
+        row.provider === 'google' ? { ...row, status: 'disconnected' } : row,
+      ),
+      next_cursor: null,
+    };
+  }
+  if (mode === 'permission_lost') {
+    return {
+      items: items.map((row) =>
+        row.provider === 'google'
+          ? {
+              ...row,
+              granted_scopes: row.granted_scopes.filter((scope) => !driveScopes.has(scope)),
+            }
+          : row,
+      ),
+      next_cursor: null,
+    };
+  }
+  return { items, next_cursor: null };
+}
+
+function apiEnvelope<T>(data: T) {
+  return {
+    data,
+    request_id: randomUUID(),
+    server_time: new Date().toISOString(),
+    state_version: 1,
+  };
+}
+
+function apiError(code: string, message: string) {
+  return {
+    error: {
+      code,
+      message,
+      request_id: randomUUID(),
+      retryable: false,
+      origin: 'backend',
+      resolution_owner: 'user',
+      stage: 'settings',
+      external_result: 'not_applicable',
+    },
+  };
+}
 
 function eligibleIntegrations(integrations: Integration[], scopes: string[]) {
   return integrations.filter(
-    (integration) =>
-      integration.provider === 'google' &&
-      integration.status === 'active' &&
-      integration.granted_scopes.some((scope) => scopes.includes(scope)),
+    (row) =>
+      row.provider === 'google' &&
+      row.status === 'active' &&
+      row.granted_scopes.some((scope) => scopes.includes(scope)),
   );
 }
 
-test('Drive 등록 payload와 연동 권한 상실 시 요청 차단을 검증한다', async ({
+test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 오류 안내를 확인한다', async ({
   browser,
   baseURL,
 }) => {
-  test.skip(!authorState || !baseURL, '격리된 작성자 세션과 통합 환경이 필요합니다.');
-  const context = await browser.newContext({ storageState: authorState });
+  test.skip(!authorState || !baseURL, '격리 작성자 세션과 통합 환경이 필요합니다.');
+  const context = await browser.newContext({ storageState: authorState, baseURL });
   try {
-    const fixturePages: IntegrationPageFixture[] = [];
-    const allIntegrations: Integration[] = [];
-    const seenCursors = new Set<string>();
-    let requestCursor: string | null = null;
-    do {
-      const url = new URL('/api/v1/integrations', baseURL);
-      if (requestCursor) url.searchParams.set('cursor', requestCursor);
-      const response = await context.request.get(url.toString());
-      expect(response.ok(), '격리 통합 API에서 Google 연동 목록을 조회합니다.').toBe(true);
-      const page = ((await response.json()) as { data: IntegrationList }).data;
-      fixturePages.push({ requestCursor, page });
-      allIntegrations.push(...page.items);
-      requestCursor = page.next_cursor;
-      if (requestCursor) {
-        expect(
-          seenCursors.has(requestCursor),
-          '연동 목록 페이지 커서가 반복되지 않아야 합니다.',
-        ).toBe(false);
-        seenCursors.add(requestCursor);
-      }
-    } while (requestCursor);
-
-    const inputEligible = eligibleIntegrations(allIntegrations, readScopes);
-    const outputEligible = eligibleIntegrations(allIntegrations, writeScopes);
-    let fixtureMode: 'actual' | 'disconnected' | 'permission_lost' = 'actual';
-    let registrationRequests = 0;
-    const registrationBodies: unknown[] = [];
     const page = await context.newPage();
-    await page.route('**/api/v1/integrations*', async (route) => {
-      const cursor = new URL(route.request().url()).searchParams.get('cursor');
-      const fixture = fixturePages.find((candidate) => candidate.requestCursor === cursor);
-      if (!fixture) throw new Error('프런트엔드가 조회한 페이지는 API fixture에 있어야 합니다.');
-      const changedPage = {
-        ...fixture.page,
-        items: fixture.page.items.map((integration) => {
-          if (fixtureMode === 'disconnected' && integration.provider === 'google')
-            return { ...integration, status: 'disconnected' as const };
-          if (fixtureMode === 'permission_lost' && integration.provider === 'google')
-            return {
-              ...integration,
-              granted_scopes: integration.granted_scopes.filter((scope) => !driveScopes.has(scope)),
-            };
-          return integration;
-        }),
-      };
-      await route.fulfill({ json: { data: changedPage } });
+    let fixtureMode: FixtureMode = 'single';
+    let registrationResponse: RegistrationResponse = 'created';
+    const registrationBodies: SourceInput[] = [];
+    let registrationRequests = 0;
+
+    await page.route('**/api/v1/integrations**', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() !== 'GET' || url.pathname !== '/api/v1/integrations') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({ json: apiEnvelope(integrationPage(fixtureMode)) });
     });
-    await page.route('**/api/v1/sources', async (route) => {
+
+    await page.route('**/api/v1/sources**', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() !== 'POST' || url.pathname !== '/api/v1/sources') {
+        await route.continue();
+        return;
+      }
+
       registrationRequests += 1;
-      registrationBodies.push(route.request().postDataJSON());
-      // 이 route는 브라우저 경계에서 요청 body를 확인할 뿐, 서버 저장이나 Drive 접근을 검증하지 않는다.
-      await route.fulfill({ status: 403, json: { error: { code: 'TEST_ADAPTER_CAPTURED' } } });
+      const body = request.postDataJSON() as SourceInput;
+      registrationBodies.push(body);
+      if (registrationResponse === 'permission_denied') {
+        await route.fulfill({
+          status: 403,
+          json: apiError('OAUTH_SCOPE_REQUIRED', '필요한 권한을 다시 승인하세요.'),
+        });
+        return;
+      }
+
+      const source: Source = {
+        id: randomUUID(),
+        kind: 'drive',
+        purpose: body.purpose,
+        integration_id: body.integration_id,
+        locator: body.locator,
+        status: 'active',
+      };
+      await route.fulfill({ status: 201, json: apiEnvelope(source) });
     });
 
     await page.goto('/mypage?section=sources');
@@ -87,76 +158,190 @@ test('Drive 등록 payload와 연동 권한 상실 시 요청 차단을 검증�
     const locator = registration.getByLabel('Drive 폴더 주소 또는 ID');
     const submit = registration.getByRole('button', { name: 'Drive 폴더 등록' });
     await expect(registration).toBeVisible();
-    await expect(registration.getByText('Google 연동 목록 전체를 확인 중.')).toHaveCount(0);
-    await expect(purpose).toHaveValue('input');
     await expect(registration.getByLabel(/integration_id|device_id|kind/i)).toHaveCount(0);
-    await expect(registration).not.toContainText(
-      /\b[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i,
-    );
 
-    await locator.fill('drive-test-folder');
-    let expectedRequestCount = 0;
-    if (inputEligible.length === 1) {
-      await expect(submit).toBeEnabled();
-      const responsePromise = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/api/v1/sources') && response.request().method() === 'POST',
-      );
-      await submit.click();
-      await responsePromise;
-      expectedRequestCount += 1;
-      expect(registrationBodies[0]).toEqual({
-        kind: 'drive',
-        purpose: 'input',
-        integration_id: inputEligible[0].id,
-        locator: 'drive-test-folder',
-      });
-      expect(registrationRequests).toBe(expectedRequestCount);
-    } else {
-      await expect(submit).toBeDisabled();
-      expect(registrationRequests).toBe(0);
-    }
+    await locator.fill('adapter-input-folder');
+    await expect(submit).toBeEnabled();
+    const inputResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/sources',
+    );
+    await submit.click();
+    expect((await inputResponsePromise).status()).toBe(201);
+    expect(registrationBodies[0]).toEqual({
+      kind: 'drive',
+      purpose: 'input',
+      integration_id: 'fixture-read',
+      locator: 'adapter-input-folder',
+    });
 
     await purpose.selectOption('output');
-    if (outputEligible.length === 1) {
-      await expect(submit).toBeEnabled();
-      const responsePromise = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/api/v1/sources') && response.request().method() === 'POST',
-      );
-      await submit.click();
-      await responsePromise;
-      expectedRequestCount += 1;
-      expect(registrationBodies[expectedRequestCount - 1]).toEqual({
-        kind: 'drive',
-        purpose: 'output',
-        integration_id: outputEligible[0].id,
-        locator: 'drive-test-folder',
-      });
-      expect(registrationRequests).toBe(expectedRequestCount);
-    } else {
-      await expect(submit).toBeDisabled();
-      expect(registrationRequests).toBe(expectedRequestCount);
-    }
+    await locator.fill('adapter-output-folder');
+    await expect(submit).toBeEnabled();
+    const outputResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/sources',
+    );
+    await submit.click();
+    expect((await outputResponsePromise).status()).toBe(201);
+    expect(registrationBodies[1]).toEqual({
+      kind: 'drive',
+      purpose: 'output',
+      integration_id: 'fixture-write',
+      locator: 'adapter-output-folder',
+    });
+
+    registrationResponse = 'permission_denied';
+    await purpose.selectOption('input');
+    await locator.fill('adapter-denied-folder');
+    const deniedResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/sources',
+    );
+    await submit.click();
+    expect((await deniedResponsePromise).status()).toBe(403);
+    await expect(registration.getByText('필요한 권한을 다시 승인하세요.')).toBeVisible();
+    expect(registrationBodies[2]).toMatchObject({ kind: 'drive', purpose: 'input' });
+    await expect(
+      registration.getByText('서버 응답을 받았습니다. 최신 상태를 확인하세요.'),
+    ).toHaveCount(0);
+
+    const completedRequests = registrationRequests;
+    fixtureMode = 'multiple';
+    await page.reload();
+    await locator.fill('adapter-multiple-folder');
+    await expect(
+      registration.getByText(
+        '조건에 맞는 Google 연결을 하나로 특정할 수 없습니다. 사용할 연결이 명확해질 때까지 Drive 폴더를 등록할 수 없습니다.',
+      ),
+    ).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await expect(registration).not.toContainText(/연결을 해제|계정 해제/);
+    await submit.click({ force: true });
+    expect(registrationRequests).toBe(completedRequests);
 
     fixtureMode = 'disconnected';
     await page.reload();
-    await expect(registration).toBeVisible();
-    await expect(locator).toBeVisible();
-    await locator.fill('drive-test-folder');
+    await locator.fill('adapter-disconnected-folder');
     await expect(submit).toBeDisabled();
     await submit.click({ force: true });
-    expect(registrationRequests).toBe(expectedRequestCount);
+    expect(registrationRequests).toBe(completedRequests);
 
     fixtureMode = 'permission_lost';
     await page.reload();
-    await expect(registration).toBeVisible();
-    await locator.fill('drive-test-folder');
+    await locator.fill('adapter-permission-lost-folder');
     await expect(submit).toBeDisabled();
     await submit.click({ force: true });
-    expect(registrationRequests).toBe(expectedRequestCount);
-    // Browser route capture is test-adapter evidence only; it does not verify persisted sources or external Drive access.
+    expect(registrationRequests).toBe(completedRequests);
   } finally {
     await context.close();
+  }
+});
+
+test('격리 백엔드에서 실제 Drive 입력·출력 등록과 다른 계정 연결 거부를 확인한다', async ({
+  browser,
+  baseURL,
+}) => {
+  const fixtureSourceId = process.env.E2E_INPUT_SOURCE_ID;
+  test.skip(
+    !authorState ||
+      !reviewerState ||
+      !baseURL ||
+      !process.env.HAEJWO_E2E_RUN_ID ||
+      process.env.E2E_ALLOW_MUTATIONS !== '1' ||
+      !fixtureSourceId,
+    '격리 작성자·검토자와 prepare-e2e Google fixture가 필요합니다.',
+  );
+  if (!authorState || !reviewerState || !baseURL || !fixtureSourceId) return;
+
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ storageState: authorState, baseURL });
+  const author = await actor(authorState, 'author');
+  try {
+    const reviewer = await actor(reviewerState, 'reviewer');
+    try {
+      const authorIntegrations = await author.call<IntegrationList>('GET', '/integrations');
+      const reviewerIntegrations = await reviewer.call<IntegrationList>('GET', '/integrations');
+      const inputConnections = eligibleIntegrations(authorIntegrations.items, readScopes);
+      const outputConnections = eligibleIntegrations(authorIntegrations.items, writeScopes);
+      const reviewerConnection = reviewerIntegrations.items.find(
+        (row) => row.provider === 'google' && row.status === 'active',
+      );
+      expect(inputConnections).toHaveLength(1);
+      expect(outputConnections).toHaveLength(1);
+      expect(reviewerConnection).toBeTruthy();
+      if (!reviewerConnection) throw new Error('격리 검토자 Google 연결 누락');
+
+      const existingSources = await author.call<SourceList>('GET', '/sources');
+      expect(existingSources.items.some((source) => source.id === fixtureSourceId)).toBe(true);
+
+      const page = await context.newPage();
+      await page.goto('/mypage?section=sources');
+      const registration = page.getByRole('region', { name: 'Google Drive 폴더 등록' });
+      const purpose = registration.getByLabel('사용 목적');
+      const locator = registration.getByLabel('Drive 폴더 주소 또는 ID');
+      const submit = registration.getByRole('button', { name: 'Drive 폴더 등록' });
+      const folderSuffix = (process.env.HAEJWO_E2E_RUN_ID || randomUUID()).replace(
+        /[^a-z0-9]/gi,
+        '',
+      );
+
+      async function registerThroughUi(kind: 'input' | 'output'): Promise<Source> {
+        const expectedIntegration = kind === 'input' ? inputConnections[0] : outputConnections[0];
+        const folderId = `e2e-${folderSuffix}-${kind}`;
+        await purpose.selectOption(kind);
+        await locator.fill(folderId);
+        await expect(submit).toBeEnabled();
+        const responsePromise = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/api/v1/sources',
+        );
+        await submit.click();
+        const response = await responsePromise;
+        expect(response.status(), `${kind} registerSource status`).toBe(201);
+        const source = ((await response.json()) as { data: Source }).data;
+        expect(source).toMatchObject({
+          kind: 'drive',
+          purpose: kind,
+          integration_id: expectedIntegration.id,
+          locator: folderId,
+        });
+        const refreshedSources = await author.call<SourceList>('GET', '/sources');
+        expect(refreshedSources.items.some((item) => item.id === source.id)).toBe(true);
+        return source;
+      }
+
+      await expect(registration).toBeVisible();
+      await registerThroughUi('input');
+      await registerThroughUi('output');
+
+      // 실제 BE는 요청 사용자 소유가 아닌 연결 ID를 404로 감춘다.
+      const me = await author.api.get('/api/v1/me');
+      const csrf = me.headers()['x-csrf-token'];
+      expect(csrf).toBeTruthy();
+      const denied = await author.api.post('/api/v1/sources', {
+        headers: {
+          'X-CSRF-Token': csrf || '',
+          'Idempotency-Key': randomUUID(),
+        },
+        data: {
+          kind: 'drive',
+          purpose: 'input',
+          integration_id: reviewerConnection.id,
+          locator: `e2e-${folderSuffix}-foreign-owner`,
+        },
+      });
+      expect(denied.status()).toBe(404);
+      expect((await denied.json()).error.code).toBe('RESOURCE_NOT_FOUND');
+    } finally {
+      await reviewer.dispose();
+    }
+  } finally {
+    await context.close();
+    await author.dispose();
   }
 });
