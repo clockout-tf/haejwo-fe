@@ -147,6 +147,17 @@ function Main() {
         });
       });
   });
+  // AT-21: remember how this page was entered before any effect rewrites the URL below.
+  const initialGuideIntent = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (initialGuideIntent.current !== undefined) return;
+    const params = new URLSearchParams(window.location.search);
+    initialGuideIntent.current =
+      params.get('guide') !== '1' &&
+      !params.has('panel') &&
+      !params.has('request_id') &&
+      !params.has('view');
+  }, []);
   // A notification link resolves only after SessionGate has authenticated this account.
   useEffect(() => {
     if (!user?.id) return;
@@ -155,10 +166,29 @@ function Main() {
     window.history.replaceState(null, '', window.location.pathname);
     openNotification(requestId);
   }, [user?.id]);
+  // AT-21: a first visit with no saved completed/skipped progress opens the tour once per load.
+  const guideAutoOpened = useRef(false);
+  useEffect(() => {
+    if (
+      initialGuideIntent.current !== true ||
+      !user?.id ||
+      !settings.data ||
+      !dashboard.data ||
+      view !== 'desk' ||
+      guideAutoOpened.current
+    )
+      return;
+    const progress = settings.data.guide_progress;
+    guideAutoOpened.current = true;
+    if (progress.completed || progress.skipped) return;
+    setGuideStep(progress.step);
+    setGuideActive(true);
+  }, [user?.id, settings.data, dashboard.data, view]);
   useEffect(() => {
     if (!user?.id) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get('guide') !== '1' || !settings.data) return;
+    guideAutoOpened.current = true;
     const requestedStep = Number(url.searchParams.get('step'));
     setGuideStep(
       Number.isInteger(requestedStep) && requestedStep > 0 && requestedStep <= 5
