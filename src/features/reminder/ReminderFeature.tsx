@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDevice, useSession } from '@/features/auth';
 import { call } from '@/shared/api/client';
-import type { AbsenceList, Request, SyncState } from '@/shared/api/generated/types';
+import type { AbsenceList, Request, Settings, SyncState, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import {
   acquireLease,
@@ -341,104 +341,126 @@ export function NotificationCard({
     const showFirstOpenReviewNotice = async () => {
       const currentSync = latest.current.sync.data;
       if (!currentSync) return false;
-      const request = currentSync.requests
+      const requests = currentSync.requests
         .filter((item) => item.kind === 'review' && item.status === 'open')
         .filter((item) => !!isOpenPendingReview(currentSync, item.id))
         .sort((a, b) => {
           const aReview = currentSync.review_pending.find((review) => review.id === a.subject_id);
           const bReview = currentSync.review_pending.find((review) => review.id === b.subject_id);
           return Date.parse(bReview?.requested_at || '') - Date.parse(aReview?.requested_at || '');
-        })[0];
-      if (!request) return false;
-
-      const claimed = await claimReviewNotice(userId, device, tabId, request.id);
-      if (!claimed) return false;
-      const isCurrentEligible = () => {
-        const local = latest.current;
-        const now = Date.now() + offset.current;
-        return (
-          alive &&
-          !document.hidden &&
-          !isAccountWithdrawn(userId) &&
-          local.user?.id === userId &&
-          local.user.status === 'active' &&
-          !local.sync.isFetching &&
-          !local.settings.isFetching &&
-          !local.absences.isFetching &&
-          !local.sync.error &&
-          !local.settings.error &&
-          !local.absences.error &&
-          !!local.settings.data &&
-          !local.settings.data.all_alerts_excluded &&
-          !!local.absences.data &&
-          !hasActiveAbsence(local.absences.data, now) &&
-          !!isOpenPendingReview(local.sync.data, request.id)
-        );
-      };
-      try {
-        const [session, freshSync, freshSettings, freshAbsences] = await Promise.all([
-          call('getMe', { expectedUserId: userId }),
-          call('getSync', { expectedUserId: userId }),
-          call('getSettings', { expectedUserId: userId }),
-          call('listAbsences', { expectedUserId: userId }),
-        ]);
-        const now = Date.parse(freshSync.server_time);
-        const freshRequest = isOpenPendingReview(freshSync, request.id);
-        const freshEligible =
-          session.id === userId &&
-          session.status === 'active' &&
-          !freshSettings.all_alerts_excluded &&
-          Number.isFinite(now) &&
-          !hasActiveAbsence(freshAbsences, now) &&
-          !!freshRequest;
-        if (!freshEligible || !isCurrentEligible()) {
-          await releaseReviewNoticeClaim(userId, device, tabId, request.id);
-          return false;
-        }
-        if (!(await acquireLease(userId, device, tabId)) || !isCurrentEligible()) {
-          await releaseReviewNoticeClaim(userId, device, tabId, request.id);
-          return false;
-        }
-        show(freshRequest);
-        if (!(await waitForVisibleAlertFrame(request.id)) || !isCurrentEligible()) {
-          show();
-          await releaseReviewNoticeClaim(userId, device, tabId, request.id);
-          return false;
-        }
-        if (
-          !(await acquireLease(userId, device, tabId)) ||
-          !isCurrentEligible() ||
-          !(await commitReviewNoticeClaim(userId, device, tabId, request.id)) ||
-          !isCurrentEligible()
-        ) {
-          show();
-          await releaseReviewNoticeClaim(userId, device, tabId, request.id);
-          return false;
-        }
-        show(freshRequest, 1);
-        if (
-          latest.current.enabled &&
-          latest.current.settings.data?.sound_enabled &&
-          !document.hidden &&
-          ctx.current?.state === 'running' &&
-          (await acquireLease(userId, device, tabId))
-        ) {
-          if (
-            !isCurrentEligible() ||
-            !latest.current.enabled ||
-            !latest.current.settings.data?.sound_enabled ||
-            document.hidden
-          ) {
-            await releaseLease(userId, device, tabId);
-            return true;
+        });
+      for (const request of requests) {
+        const isCurrentContextEligible = () => {
+          const local = latest.current;
+          const now = Date.now() + offset.current;
+          return (
+            alive &&
+            !document.hidden &&
+            !isAccountWithdrawn(userId) &&
+            local.user?.id === userId &&
+            local.user.status === 'active' &&
+            !local.sync.isFetching &&
+            !local.settings.isFetching &&
+            !local.absences.isFetching &&
+            !local.sync.error &&
+            !local.settings.error &&
+            !local.absences.error &&
+            !!local.settings.data &&
+            !local.settings.data.all_alerts_excluded &&
+            !!local.absences.data &&
+            !hasActiveAbsence(local.absences.data, now)
+          );
+        };
+        const isCurrentEligible = () =>
+          isCurrentContextEligible() && !!isOpenPendingReview(latest.current.sync.data, request.id);
+        let claimed = false;
+        try {
+          claimed = await claimReviewNotice(userId, device, tabId, request.id);
+          if (!isCurrentContextEligible()) {
+            if (claimed) await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
           }
-          if (ctx.current?.state === 'running') playTone(ctx.current);
+          const requestStillEligible = isCurrentEligible();
+          if (!claimed || !requestStillEligible) {
+            if (claimed) await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            continue;
+          }
+          const [session, freshSync, freshSettings, freshAbsences]: [
+            User,
+            SyncState,
+            Settings,
+            AbsenceList,
+          ] = await Promise.all([
+            call('getMe', { expectedUserId: userId }),
+            call('getSync', { expectedUserId: userId }),
+            call('getSettings', { expectedUserId: userId }),
+            call('listAbsences', { expectedUserId: userId }),
+          ]);
+          const now = Date.parse(freshSync.server_time);
+          const freshRequest = isOpenPendingReview(freshSync, request.id);
+          const freshContextEligible =
+            session.id === userId &&
+            session.status === 'active' &&
+            !freshSettings.all_alerts_excluded &&
+            Number.isFinite(now) &&
+            !hasActiveAbsence(freshAbsences, now);
+          if (!freshContextEligible || !isCurrentContextEligible()) {
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          if (!freshRequest || !isCurrentEligible()) {
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            continue;
+          }
+          if (!(await acquireLease(userId, device, tabId)) || !isCurrentEligible()) {
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          show(freshRequest);
+          if (!(await waitForVisibleAlertFrame(request.id)) || !isCurrentEligible()) {
+            show();
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          if (
+            !(await acquireLease(userId, device, tabId)) ||
+            !isCurrentEligible() ||
+            !(await commitReviewNoticeClaim(userId, device, tabId, request.id)) ||
+            !isCurrentEligible()
+          ) {
+            show();
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          show(freshRequest, 1);
+          if (
+            latest.current.enabled &&
+            latest.current.settings.data?.sound_enabled &&
+            !document.hidden &&
+            ctx.current?.state === 'running' &&
+            (await acquireLease(userId, device, tabId))
+          ) {
+            if (
+              !isCurrentEligible() ||
+              !latest.current.enabled ||
+              !latest.current.settings.data?.sound_enabled ||
+              document.hidden
+            ) {
+              await releaseLease(userId, device, tabId);
+              return true;
+            }
+            if (ctx.current?.state === 'running') playTone(ctx.current);
+          }
+          return true;
+        } catch (error) {
+          if (claimed)
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id).catch(
+              () => undefined,
+            );
+          throw error;
         }
-        return true;
-      } catch (error) {
-        await releaseReviewNoticeClaim(userId, device, tabId, request.id).catch(() => undefined);
-        throw error;
       }
+      return false;
     };
     const tick = async () => {
       if (!alive || checking) return;
