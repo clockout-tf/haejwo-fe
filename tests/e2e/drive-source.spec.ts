@@ -14,6 +14,13 @@ const reviewerState = process.env.E2E_REVIEWER_STATE;
 const readScopes = ['drive_read', 'https://www.googleapis.com/auth/drive.readonly'];
 const writeScopes = ['drive_write', 'https://www.googleapis.com/auth/drive.file'];
 const driveScopes = new Set([...readScopes, ...writeScopes]);
+const fixtureIntegrationIds = {
+  read: '00000000-0000-4000-8000-000000000001',
+  write: '00000000-0000-4000-8000-000000000002',
+  revoked: '00000000-0000-4000-8000-000000000003',
+  slack: '00000000-0000-4000-8000-000000000004',
+  secondGoogle: '00000000-0000-4000-8000-000000000005',
+} as const;
 
 type FixtureMode = 'single' | 'multiple' | 'disconnected' | 'permission_lost';
 type RegistrationResponse = 'created' | 'permission_denied';
@@ -34,14 +41,14 @@ function integration(
 
 function integrationPage(mode: FixtureMode): IntegrationList {
   const items = [
-    integration('fixture-read', ['drive_read']),
-    integration('fixture-write', ['drive_write']),
-    integration('fixture-revoked', ['drive_read', 'drive_write'], 'revoked'),
-    integration('fixture-slack', ['drive_read', 'drive_write'], 'active', 'slack'),
+    integration(fixtureIntegrationIds.read, ['drive_read']),
+    integration(fixtureIntegrationIds.write, ['drive_write']),
+    integration(fixtureIntegrationIds.revoked, ['drive_read', 'drive_write'], 'revoked'),
+    integration(fixtureIntegrationIds.slack, ['drive_read', 'drive_write'], 'active', 'slack'),
   ];
 
   if (mode === 'multiple')
-    items.push(integration('fixture-google-second', ['drive_read', 'drive_write']));
+    items.push(integration(fixtureIntegrationIds.secondGoogle, ['drive_read', 'drive_write']));
   if (mode === 'disconnected') {
     return {
       items: items.map((row) =>
@@ -200,7 +207,7 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
     expect(registrationBodies[0]).toEqual({
       kind: 'drive',
       purpose: 'input',
-      integration_id: 'fixture-read',
+      integration_id: fixtureIntegrationIds.read,
       locator: 'adapter-input-folder',
     });
 
@@ -217,7 +224,7 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
     expect(registrationBodies[1]).toEqual({
       kind: 'drive',
       purpose: 'output',
-      integration_id: 'fixture-write',
+      integration_id: fixtureIntegrationIds.write,
       locator: 'adapter-output-folder',
     });
 
