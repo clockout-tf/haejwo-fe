@@ -151,7 +151,18 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
       await route.fulfill({ status: 201, json: apiEnvelope(source) });
     });
 
+    const integrationsResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/v1/integrations',
+    );
     await page.goto('/mypage?section=sources');
+    const integrationsResponse = await integrationsResponsePromise;
+    expect(integrationsResponse.status()).toBe(200);
+    const integrationsEnvelope = (await integrationsResponse.json()) as {
+      data: IntegrationList;
+    };
+    expect(integrationsEnvelope.data).toEqual(integrationPage('single'));
     const registration = page.getByRole('region', { name: 'Google Drive 폴더 등록' });
     const purpose = registration.getByLabel('사용 목적');
     const locator = registration.getByLabel('Drive 폴더 주소 또는 ID');
@@ -160,7 +171,7 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
     await expect(registration.getByLabel(/integration_id|device_id|kind/i)).toHaveCount(0);
 
     await locator.fill('adapter-input-folder');
-    await expect(submit).toBeEnabled();
+    await expect(submit).toBeEnabled({ timeout: 15_000 });
     const inputResponsePromise = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -177,7 +188,7 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
 
     await purpose.selectOption('output');
     await locator.fill('adapter-output-folder');
-    await expect(submit).toBeEnabled();
+    await expect(submit).toBeEnabled({ timeout: 15_000 });
     const outputResponsePromise = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
