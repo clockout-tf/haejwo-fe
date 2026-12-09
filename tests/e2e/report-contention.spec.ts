@@ -1,6 +1,6 @@
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import type { CheckInput, CheckList, Dashboard } from '@/shared/api/generated/types';
-import { type Actor, actor, createPendingReview } from './support/actor';
+import { type Actor, actor, createPendingReview, releaseActiveRun } from './support/actor';
 
 // #17 보고서 임시 저장·재검수·승인 경합. 작성자는 기존 fixture와 슬롯이 겹치지 않는 팀 관리자 계정이다.
 const authorState = process.env.E2E_ADMIN_STATE;
@@ -8,6 +8,7 @@ const reviewerState = process.env.E2E_REVIEWER_STATE;
 const title = `경합 시나리오 ${Date.now()}`;
 let reportId: string;
 let revisionId: string;
+let createdRunId: string;
 
 async function openOwnReport(page: Page) {
   await page.goto('/');
@@ -70,7 +71,9 @@ test.describe
       if (!authorState || !reviewerState) return;
       author = await actor(authorState, 'admin');
       reviewer = await actor(reviewerState, 'reviewer');
-      const fixture = await createPendingReview(author, reviewer.id, title);
+      const fixture = await createPendingReview(author, reviewer.id, title, (runId) => {
+        createdRunId = runId;
+      });
       reportId = fixture.reportId;
       revisionId = fixture.revisionId;
       authorContext = await browser.newContext({ storageState: authorState });
@@ -79,9 +82,32 @@ test.describe
     });
 
     test.afterAll(async () => {
-      await authorContext?.close();
-      await author?.dispose();
-      await reviewer?.dispose();
+      const cleanupErrors: unknown[] = [];
+      try {
+        await authorContext?.close();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+      if (authorState && createdRunId) {
+        try {
+          await releaseActiveRun(authorState, 'admin', createdRunId);
+        } catch (error) {
+          cleanupErrors.push(error);
+        }
+      }
+      try {
+        await author?.dispose();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+      try {
+        await reviewer?.dispose();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+      if (cleanupErrors.length > 0) {
+        throw new AggregateError(cleanupErrors, '보고서 경합 시나리오 정리에 실패했습니다.');
+      }
     });
 
     test('작성자가 수정한 내용은 임시 저장되고 다시 열어도 유지된다', async () => {
