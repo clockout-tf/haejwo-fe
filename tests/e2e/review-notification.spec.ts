@@ -247,6 +247,30 @@ test.describe
       await expect(reviewDialog(secondTab)).toHaveCount(0);
     });
 
+    test('작성 업무 화면이 열려 있어도 첫 검토 알림과 효과를 표시한다', async ({
+      browser,
+    }, testInfo) => {
+      test.skip(!reviewId || !activeRunId || !reviewerState, '격리 검토와 작성 업무가 필요합니다.');
+      const { context, page } = await openReviewerPage(browser);
+      try {
+        await page.addInitScript(() => {
+          document.addEventListener('haejwo:due-reminder', () => {
+            document.documentElement.dataset.reviewReminderEffect = 'shown';
+          });
+        });
+        await page.goto(`/?panel=run&id=${activeRunId}&modes=direct`);
+        await expect(page.locator('.workspace-heading')).toBeHidden();
+        const dialog = await waitForReviewNotice(page);
+        await expect(page.locator('html')).toHaveAttribute('data-review-reminder-effect', 'shown');
+        await page.screenshot({
+          path: `/private/tmp/haejwo-60-review-notification-${testInfo.workerIndex}.png`,
+        });
+        await expect(dialog.getByRole('button', { name: '업무 열기' })).toBeVisible();
+      } finally {
+        await context.close();
+      }
+    });
+
     test('표시 전 페이지가 닫히면 임시 claim 만료 후 알림을 다시 시도한다', async ({ browser }) => {
       test.skip(!reviewId || !reviewerState, '격리 검토 요청이 필요합니다.');
       // Reconnect drives Sync's real onopen requery. Browser teardown between the visible frame and

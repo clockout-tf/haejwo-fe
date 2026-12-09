@@ -272,6 +272,7 @@ function Main() {
     view === 'desk' && !runSelectedInDesk && (selection.kind !== 'review' || guideActive);
   return (
     <main className="workspace workdesk">
+      <NotificationCard onOpen={openRequest} showControls={false} showReviewNotices />
       <div
         className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}
         hidden={activeRunVisible}
@@ -311,7 +312,6 @@ function Main() {
               <span aria-hidden="true">{editingLayout ? '✓' : '✎'}</span>
             </button>
           )}
-          <NotificationCard onOpen={openRequest} showControls={false} />
         </div>
       </div>
       <div data-testid="pc-agent-runtime" hidden={activeRunVisible}>

@@ -415,6 +415,25 @@ export function NotificationCard({
           await releaseReviewNoticeClaim(userId, device, tabId, request.id);
           return false;
         }
+        show(freshRequest, 1);
+        if (
+          latest.current.enabled &&
+          latest.current.settings.data?.sound_enabled &&
+          !document.hidden &&
+          ctx.current?.state === 'running' &&
+          (await acquireLease(userId, device, tabId))
+        ) {
+          if (
+            !isCurrentEligible() ||
+            !latest.current.enabled ||
+            !latest.current.settings.data?.sound_enabled ||
+            document.hidden
+          ) {
+            await releaseLease(userId, device, tabId);
+            return true;
+          }
+          if (ctx.current?.state === 'running') playTone(ctx.current);
+        }
         return true;
       } catch (error) {
         await releaseReviewNoticeClaim(userId, device, tabId, request.id).catch(() => undefined);
