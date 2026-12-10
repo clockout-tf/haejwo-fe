@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { ServiceOps } from '@/features/service-ops/ServiceOps';
 import { ApiError, call, resetApi } from '@/shared/api/client';
@@ -33,6 +34,19 @@ export default function OperatorSessionGate() {
     await login.run(async () => {
       const redirect = await call('startOpsGoogleLogin');
       window.location.assign(redirect.authorization_url);
+    });
+  }
+
+  async function signInLocalServiceAdmin() {
+    await login.run(async () => {
+      await axios.post('/test/session', null, {
+        params: { email: 'service-admin@example.test' },
+        headers: { 'X-Test-Key': 'local-test-only' },
+      });
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      resetApi();
+      window.location.assign('/');
     });
   }
 
@@ -74,6 +88,19 @@ export default function OperatorSessionGate() {
           <button type="button" disabled={login.busy} onClick={() => void signIn()}>
             {login.busy ? 'Google 계정 연결 중…' : 'Google로 운영자 로그인'}
           </button>
+          {process.env.NEXT_PUBLIC_LOCAL_TEST_LOGIN === 'true' && (
+            <details className="operator-local-test-login">
+              <summary>로컬 서비스 관리자 가상 계정</summary>
+              <button
+                type="button"
+                className="secondary"
+                disabled={login.busy}
+                onClick={() => void signInLocalServiceAdmin()}
+              >
+                가상 서비스 관리자 로그인
+              </button>
+            </details>
+          )}
           {Boolean(login.error) && (
             <p className="error" role="alert">
               {login.error instanceof Error

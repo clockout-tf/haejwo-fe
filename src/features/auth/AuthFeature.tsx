@@ -79,7 +79,7 @@ export function SessionGate({
   const [expired, setExpired] = useState(false);
   const action = useAction();
   const [scopes, setScopes] = useState<LoginStart['requested_scopes']>(['identity']);
-  const [testRole, setTestRole] = useState('author');
+  const [testRole, setTestRole] = useState('flow');
   const prev = useRef<string | undefined>(undefined);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [activeView, setActiveView] = useState('');
@@ -251,16 +251,13 @@ export function SessionGate({
                   테스트 역할
                   <select value={testRole} onChange={(e) => setTestRole(e.target.value)}>
                     {[
-                      'author',
-                      'reviewer',
-                      'recipient',
-                      'assignee',
-                      'judge',
-                      'admin',
-                      'outsider',
-                    ].map((role) => (
+                      { role: 'flow', label: 'Flow 실습 작성자' },
+                      { role: 'author', label: '작성자' },
+                      { role: 'reviewer', label: '독립 검토자' },
+                      { role: 'recipient', label: '수신자' },
+                    ].map(({ role, label }) => (
                       <option key={role} value={role}>
-                        {role}
+                        {label}
                       </option>
                     ))}
                   </select>

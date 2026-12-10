@@ -20,7 +20,7 @@ import {
   useDeskLayout,
 } from '@/features/personalization';
 import { NotificationCard, RequestList } from '@/features/reminder';
-import { ReportPanel } from '@/features/report';
+import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
 import { Guide } from '@/features/settings';
 import { History, NewWorkflow, RunPanel, Schedules, WorkflowOverview } from '@/features/workflow';
@@ -43,7 +43,41 @@ type Selection =
       id: string;
     };
 type WorkdeskView = 'desk' | 'checklist' | 'history' | 'library' | 'calendar';
+type WorkflowStage = 'inputs' | ReportPanelStage;
 type RunSelection = Extract<Selection, { kind: 'run' }>;
+
+const workflowStageTitles: Record<WorkflowStage, string> = {
+  inputs: '자료 준비',
+  draft: '보고서 작성',
+  'review-request': '검토 요청 준비',
+  review: '독립 검토',
+  delivery: '전달·확인',
+};
+
+const workflowStageDescriptions: Record<WorkflowStage, string> = {
+  inputs: '선택한 입력의 수집과 생성 작업 상태를 확인합니다.',
+  draft: '보고서 본문과 AI 검수 후보, 버전 이력을 함께 확인합니다.',
+  'review-request': '독립 검토자와 전달용 PDF를 준비합니다.',
+  review: '승인과 반려는 작성자가 아닌 배정된 검토자가 진행합니다.',
+  delivery: '발송 접수, 수신 확인, 외부 저장 결과를 확인합니다.',
+};
+
+function defaultWorkflowStage(kind: Exclude<Selection['kind'], 'none'>): WorkflowStage {
+  if (kind === 'run' || kind === 'request') return 'inputs';
+  if (kind === 'review') return 'review';
+  if (kind === 'receipt' || kind === 'evidence' || kind === 'backup') return 'delivery';
+  return 'draft';
+}
+
+function isWorkflowStage(value: string | null): value is WorkflowStage {
+  return (
+    value === 'inputs' ||
+    value === 'draft' ||
+    value === 'review-request' ||
+    value === 'review' ||
+    value === 'delivery'
+  );
+}
 
 function workdeskView(): WorkdeskView {
   const view = new URLSearchParams(window.location.search).get('view');
@@ -64,8 +98,10 @@ function Main() {
   const settings = useApi('getSettings');
   const action = useAction();
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
+  const [workflowStage, setWorkflowStage] = useState<WorkflowStage | null>(null);
   const [retainedRun, setRetainedRun] = useState<RunSelection | null>(null);
   const recordingRunId = useRef<string | null>(null);
+  const preferReportOnOpen = useRef(false);
   const [view, setView] = useState<WorkdeskView | null>(null);
   const [schedule, setSchedule] = useState(false);
   const [library, setLibrary] = useState(false);
@@ -75,6 +111,24 @@ function Main() {
   const [cardDropTarget, setCardDropTarget] = useState<DeskCardId | null>(null);
   const userId = user?.id || '';
   const deskLayout = useDeskLayout(userId);
+  const selectedRunId = selection.kind === 'run' ? selection.id : '';
+  const selectedRun = useApi('getRun', { path: { run_id: selectedRunId } }, !!selectedRunId);
+  const selectedRunWorkflow = useApi(
+    'getWorkflow',
+    { path: { workflow_id: selectedRun.data?.workflow_id || '' } },
+    !!selectedRun.data?.workflow_id,
+  );
+  const selectedReportId = selection.kind === 'report' ? selection.id : '';
+  const selectedReport = useApi(
+    'getReport',
+    { path: { report_id: selectedReportId } },
+    !!selectedReportId,
+  );
+  const selectedReportWorkflow = useApi(
+    'getWorkflow',
+    { path: { workflow_id: selectedReport.data?.workflow_id || '' } },
+    !!selectedReport.data?.workflow_id,
+  );
   const startWorkflow = useRef<() => void>(() => {});
   const registerStartWorkflow = useCallback((open: () => void) => {
     startWorkflow.current = open;
@@ -83,26 +137,59 @@ function Main() {
     if (active) recordingRunId.current = runId;
     else if (recordingRunId.current === runId) recordingRunId.current = null;
   }
+  const replaceWorkflowRoute = useCallback(
+    (next: RunSelection | { kind: 'report'; id: string }, stage: WorkflowStage) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('panel', next.kind);
+      url.searchParams.set('id', next.id);
+      url.searchParams.set('stage', stage);
+      url.searchParams.delete('view');
+      if (next.kind === 'run') {
+        url.searchParams.set('modes', next.modes.join(','));
+        setRetainedRun((current) =>
+          current && recordingRunId.current === current.id && current.id !== next.id
+            ? current
+            : next,
+        );
+      } else {
+        url.searchParams.delete('modes');
+        if (!recordingRunId.current) setRetainedRun(null);
+      }
+      window.history.replaceState({ workdeskPanel: true, workdeskStage: true }, '', url);
+      setView('desk');
+      setSelection(next);
+      setWorkflowStage(stage);
+    },
+    [],
+  );
   function choose(next: Selection) {
+    if (next.kind === 'none') {
+      setSelection(next);
+      setWorkflowStage(null);
+      return;
+    }
+    const stage = defaultWorkflowStage(next.kind);
+    preferReportOnOpen.current = next.kind === 'run';
     setSelection(next);
+    setWorkflowStage(stage);
     if (next.kind === 'run') {
       setRetainedRun((current) =>
         current && recordingRunId.current === current.id && current.id !== next.id ? current : next,
       );
-      setView('desk');
     } else if (!recordingRunId.current) {
       setRetainedRun(null);
     }
-    if (next.kind === 'none') return;
+    setView('desk');
     const url = new URL(window.location.href);
     url.searchParams.set('panel', next.kind);
     url.searchParams.set('id', next.id);
+    url.searchParams.set('stage', stage);
+    url.searchParams.delete('view');
     if (next.kind === 'run') {
       url.searchParams.set('modes', next.modes.join(','));
-      url.searchParams.delete('view');
     } else url.searchParams.delete('modes');
     window.history.pushState({ workdeskPanel: true }, '', url);
-    if (next.kind === 'run') window.dispatchEvent(new PopStateEvent('popstate'));
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }
   function openCalendar() {
     const url = new URL(window.location.href);
@@ -111,6 +198,7 @@ function Main() {
       url.searchParams.delete('panel');
       url.searchParams.delete('id');
       url.searchParams.delete('modes');
+      url.searchParams.delete('stage');
     }
     window.history.pushState({}, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -178,11 +266,29 @@ function Main() {
       const id = params.get('id');
       if (!id || !kind || kind === 'none') {
         setSelection({ kind: 'none' });
+        setWorkflowStage(null);
+        preferReportOnOpen.current = false;
         if (!recordingRunId.current) setRetainedRun(null);
       } else if (
         ['run', 'report', 'review', 'receipt', 'evidence', 'backup', 'request'].includes(kind)
       ) {
         const restoredKind = kind as Exclude<Selection['kind'], 'none'>;
+        const stageFromUrl = params.get('stage');
+        const requestedStage: WorkflowStage = isWorkflowStage(stageFromUrl)
+          ? stageFromUrl
+          : defaultWorkflowStage(restoredKind);
+        let restoredStage = requestedStage;
+        if (restoredKind === 'run' || restoredKind === 'request') restoredStage = 'inputs';
+        else if (restoredKind === 'review') restoredStage = 'review';
+        else if (
+          restoredKind === 'receipt' ||
+          restoredKind === 'evidence' ||
+          restoredKind === 'backup'
+        ) {
+          restoredStage = 'delivery';
+        } else if (restoredKind === 'report' && restoredStage === 'inputs') {
+          restoredStage = 'draft';
+        }
         const supportedModes: StartInput['input_modes'][number][] = [
           'recording',
           'automatic',
@@ -202,6 +308,7 @@ function Main() {
               : dashboard.data?.defaults.input_modes || ['direct'],
           };
           setSelection(restoredRun);
+          setWorkflowStage(restoredStage);
           setRetainedRun((current) =>
             current && recordingRunId.current === current.id && current.id !== id
               ? current
@@ -209,6 +316,7 @@ function Main() {
           );
         } else {
           setSelection({ kind: restoredKind, id });
+          setWorkflowStage(restoredStage);
           if (!recordingRunId.current) setRetainedRun(null);
         }
       }
@@ -217,6 +325,38 @@ function Main() {
     window.addEventListener('popstate', restorePanel);
     return () => window.removeEventListener('popstate', restorePanel);
   }, [dashboard.data]);
+  useEffect(() => {
+    if (!preferReportOnOpen.current || selection.kind !== 'run' || !selectedRunWorkflow.data) {
+      return;
+    }
+    preferReportOnOpen.current = false;
+    const reportId = selectedRunWorkflow.data.latest_report_id;
+    if (reportId) replaceWorkflowRoute({ kind: 'report', id: reportId }, 'draft');
+  }, [selection, selectedRunWorkflow.data, replaceWorkflowRoute]);
+  function moveWorkflowStage(stage: WorkflowStage) {
+    if (selection.kind === 'run' && stage === 'draft') {
+      const reportId = selectedRunWorkflow.data?.latest_report_id;
+      if (reportId) replaceWorkflowRoute({ kind: 'report', id: reportId }, stage);
+      return;
+    }
+    if (selection.kind === 'report' && stage === 'inputs') {
+      const runId = selectedReportWorkflow.data?.active_run_id;
+      if (runId) {
+        replaceWorkflowRoute(
+          {
+            kind: 'run',
+            id: runId,
+            modes: dashboard.data?.defaults.input_modes || ['direct'],
+          },
+          stage,
+        );
+      }
+      return;
+    }
+    if (selection.kind === 'report' && stage !== 'inputs') {
+      replaceWorkflowRoute({ kind: 'report', id: selection.id }, stage);
+    }
+  }
   const close = () => {
     if (window.history.state?.workdeskPanel === true) {
       window.history.back();
@@ -228,6 +368,7 @@ function Main() {
     url.searchParams.delete('panel');
     url.searchParams.delete('id');
     url.searchParams.delete('modes');
+    url.searchParams.delete('stage');
     window.history.replaceState({}, '', url);
   };
   const d = dashboard.data;
@@ -244,10 +385,14 @@ function Main() {
   const cardOrder = d?.review_pending.length
     ? (['reviews', ...deskLayout.order.filter((id) => id !== 'reviews')] as typeof deskLayout.order)
     : deskLayout.order;
+  const activeStageLocation =
+    selection.kind === 'none' || !workflowStage
+      ? null
+      : `${selection.kind}:${selection.id}:${workflowStage}`;
   useEffect(() => {
-    if (selection.kind !== 'none')
+    if (activeStageLocation)
       document.getElementById('active-panel')?.scrollIntoView({ block: 'start', behavior: 'auto' });
-  }, [selection]);
+  }, [activeStageLocation]);
   useEffect(() => {
     if (view === 'desk' && library) {
       document.getElementById('workdesk-library')?.scrollIntoView({ block: 'start' });
@@ -263,13 +408,41 @@ function Main() {
     calendar: '내 일정 달력',
   }[view];
   const calendarWorkspace = view === 'calendar';
+  const pageTitle =
+    selection.kind !== 'none' && workflowStage ? workflowStageTitles[workflowStage] : viewTitle;
+  const showWorkflowDescription =
+    selection.kind !== 'none' && selection.kind !== 'run' && workflowStage !== null;
+  const previousStages: Record<WorkflowStage, WorkflowStage | null> = {
+    inputs: null,
+    draft: 'inputs',
+    'review-request': 'draft',
+    review: 'review-request',
+    delivery: 'review',
+  };
+  const nextStages: Record<WorkflowStage, WorkflowStage | null> = {
+    inputs: 'draft',
+    draft: 'review-request',
+    'review-request': 'review',
+    review: 'delivery',
+    delivery: null,
+  };
+  const previousStage = workflowStage ? previousStages[workflowStage] : null;
+  const nextStage = workflowStage ? nextStages[workflowStage] : null;
+  const showWorkflowNavigation =
+    (selection.kind === 'run' && workflowStage === 'inputs') ||
+    (selection.kind === 'report' && workflowStage !== null);
+  const canMovePrevious =
+    previousStage !== 'inputs' ||
+    (selection.kind === 'report' && !!selectedReportWorkflow.data?.active_run_id);
+  const canMoveNext =
+    nextStage !== 'draft' ||
+    (selection.kind === 'run' && !!selectedRunWorkflow.data?.latest_report_id);
   const runSelectionIsRetained = selection.kind === 'run' && retainedRun?.id === selection.id;
   const runSelectedInDesk = selection.kind === 'run' && view === 'desk';
   const activeRunVisible = runSelectionIsRetained && view === 'desk';
   const showBackgroundView =
     selection.kind === 'none' || (selection.kind === 'run' && !runSelectedInDesk);
-  const showDesk =
-    view === 'desk' && !runSelectedInDesk && (selection.kind !== 'review' || guideActive);
+  const showDesk = view === 'desk' && selection.kind === 'none';
   return (
     <main className="workspace workdesk">
       <div
@@ -278,7 +451,12 @@ function Main() {
       >
         {!calendarWorkspace && (
           <div>
-            <h1>{viewTitle}</h1>
+            <h1>{pageTitle}</h1>
+            {showWorkflowDescription && workflowStage && (
+              <p className="workflow-stage-description">
+                {workflowStageDescriptions[workflowStage]}
+              </p>
+            )}
           </div>
         )}
         <div
@@ -530,6 +708,13 @@ function Main() {
                   <ReportPanel
                     key={selection.id}
                     reportId={selection.id}
+                    stage={
+                      workflowStage === 'review-request' ||
+                      workflowStage === 'review' ||
+                      workflowStage === 'delivery'
+                        ? workflowStage
+                        : 'draft'
+                    }
                     onClose={close}
                     extras={(r) => (
                       <>
@@ -589,6 +774,31 @@ function Main() {
                   onRecordingChange={(active) => handleRecordingChange(selection.id, active)}
                 />
               </div>
+            )}
+            {showWorkflowNavigation && workflowStage && (
+              <nav className="workflow-stage-navigation" aria-label="업무 단계 이동">
+                {previousStage ? (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={!canMovePrevious}
+                    onClick={() => moveWorkflowStage(previousStage)}
+                  >
+                    ← 이전: {workflowStageTitles[previousStage]}
+                  </button>
+                ) : (
+                  <span aria-hidden="true" />
+                )}
+                {nextStage && (
+                  <button
+                    type="button"
+                    disabled={!canMoveNext}
+                    onClick={() => moveWorkflowStage(nextStage)}
+                  >
+                    다음: {workflowStageTitles[nextStage]} →
+                  </button>
+                )}
+              </nav>
             )}
             {view === 'history' && showBackgroundView && (
               <div id="workdesk-history">
