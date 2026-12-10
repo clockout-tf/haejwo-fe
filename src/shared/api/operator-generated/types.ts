@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.5 (commit 15229e6e9da4131cdabe38d7ea52ce5f14679946). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.6 (commit bc935f20574741760a8ee70b350fe3a90ec70e6a). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -39,7 +39,7 @@ export type PersonalTemplate = { "id": string; "template_key": string; "version"
 export type DeviceInput = { "device_id": string };
 export type Device = { "id": string; "last_seen_at": string };
 export type Workflow = { "id": string; "owner_id": string; "active_run_id": (string) | (null); "latest_report_id": (string) | (null); "created_at": string };
-export type Run = { "id": string; "workflow_id": string; "kind": "initial" | "revision" | "restore"; "status": "waiting_slot" | "collecting" | "generating" | "checking" | "editing" | "review_pending" | "approved" | "blocked" | "ended"; "period_start": string; "period_end": string; "deadline_at": (string) | (null); "blocked_stage"?: string; "error_code"?: string; "slot_held": boolean; "state_version": number; "input_selection_closed_at": (string) | (null); "selection_finalized_at": (string) | (null); "input_ready": boolean; "error"?: (Error) | (null) };
+export type Run = { "id": string; "workflow_id": string; "kind": "initial" | "revision" | "restore"; "status": "waiting_slot" | "collecting" | "generating" | "checking" | "editing" | "review_pending" | "approved" | "blocked" | "ended"; "input_modes": Array<"recording" | "automatic" | "direct">; "period_start": string; "period_end": string; "deadline_at": (string) | (null); "blocked_stage"?: string; "error_code"?: string; "slot_held": boolean; "state_version": number; "input_selection_closed_at": (string) | (null); "selection_finalized_at": (string) | (null); "input_ready": boolean; "error"?: (Error) | (null) };
 export type StartInput = { "title_query"?: string; "template_id": string; "source_ids": Array<string>; "period_start"?: string; "period_end"?: string; "deadline_at"?: string; "input_modes": Array<"recording" | "automatic" | "direct"> };
 export type StartResult = { "workflow": Workflow; "run": Run };
 export type ScheduleInput = { "frequency": "daily" | "weekly" | "monthly"; "timezone": string; "local_time": string; "weekday"?: number; "month_day"?: number; "period_rule": Record<string, unknown>; "defaults": ReportDefaults; "enabled": boolean };

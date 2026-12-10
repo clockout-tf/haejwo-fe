@@ -114,6 +114,7 @@ function Main() {
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
   const [workflowStage, setWorkflowStage] = useState<WorkflowStage | null>(null);
   const [retainedRun, setRetainedRun] = useState<RunSelection | null>(null);
+  const [retainedReportId, setRetainedReportId] = useState<string | null>(null);
   const recordingRunId = useRef<string | null>(null);
   const inputModesByRun = useRef(new Map<string, StartInput['input_modes']>());
   const preferReportOnOpen = useRef(false);
@@ -143,6 +144,13 @@ function Main() {
     'getWorkflow',
     { path: { workflow_id: selectedReport.data?.workflow_id || '' } },
     !!selectedReport.data?.workflow_id,
+  );
+  const selectedReportRunId =
+    selection.kind === 'report' ? selectedReportWorkflow.data?.active_run_id || '' : '';
+  const selectedReportRun = useApi(
+    'getRun',
+    { path: { run_id: selectedReportRunId } },
+    !!selectedReportRunId,
   );
   const startWorkflow = useRef<() => void>(() => {});
   const registerStartWorkflow = useCallback((open: () => void) => {
@@ -205,8 +213,10 @@ function Main() {
     if (next.kind === 'none') {
       setSelection(next);
       setWorkflowStage(null);
+      setRetainedReportId(null);
       return;
     }
+    setRetainedReportId(null);
     const stage = defaultWorkflowStage(next.kind);
     preferReportOnOpen.current = next.kind === 'run';
     setSelection(next);
@@ -339,12 +349,14 @@ function Main() {
       if (!id || !kind || kind === 'none') {
         setSelection({ kind: 'none' });
         setWorkflowStage(null);
+        setRetainedReportId(null);
         preferReportOnOpen.current = false;
         if (!recordingRunId.current) setRetainedRun(null);
       } else if (
         ['run', 'report', 'review', 'receipt', 'evidence', 'backup', 'request'].includes(kind)
       ) {
         const restoredKind = kind as Exclude<Selection['kind'], 'none'>;
+        if (restoredKind !== 'run') setRetainedReportId(null);
         const stageFromUrl = params.get('stage');
         const requestedStage: WorkflowStage = isWorkflowStage(stageFromUrl)
           ? stageFromUrl
@@ -407,11 +419,14 @@ function Main() {
     if (selection.kind !== 'report' || !selectedReportWorkflow.data?.active_run_id) return;
     const runId = selectedReportWorkflow.data.active_run_id;
     const routeModes = parseInputModes(new URLSearchParams(window.location.search).get('modes'));
-    const modes = selection.modes?.length
-      ? selection.modes
-      : routeModes.length > 0
-        ? routeModes
-        : inputModesByRun.current.get(runId);
+    const modes =
+      selectedReportRun.data?.id === runId
+        ? selectedReportRun.data.input_modes
+        : selection.modes?.length
+          ? selection.modes
+          : routeModes.length > 0
+            ? routeModes
+            : inputModesByRun.current.get(runId);
     if (!modes?.length) return;
 
     inputModesByRun.current.set(runId, modes);
@@ -423,11 +438,12 @@ function Main() {
       url.searchParams.set('modes', modes.join(','));
       window.history.replaceState(window.history.state, '', url);
     }
-  }, [selection, selectedReportWorkflow.data]);
+  }, [selection, selectedReportWorkflow.data, selectedReportRun.data]);
   function moveWorkflowStage(stage: WorkflowStage) {
     if (selection.kind === 'run' && stage === 'draft') {
       const reportId = selectedRunWorkflow.data?.latest_report_id;
       if (reportId) {
+        setRetainedReportId(null);
         replaceWorkflowRoute({ kind: 'report', id: reportId, modes: selection.modes }, stage);
       }
       return;
@@ -438,10 +454,16 @@ function Main() {
         const routeModes = parseInputModes(
           new URLSearchParams(window.location.search).get('modes'),
         );
-        const modes = selection.modes?.length
-          ? selection.modes
-          : inputModesByRun.current.get(runId) ||
-            (routeModes.length ? routeModes : dashboard.data?.defaults.input_modes || ['direct']);
+        const modes =
+          selectedReportRun.data?.id === runId
+            ? selectedReportRun.data.input_modes
+            : selection.modes?.length
+              ? selection.modes
+              : routeModes.length
+                ? routeModes
+                : inputModesByRun.current.get(runId);
+        if (!modes?.length) return;
+        setRetainedReportId(selection.id);
         replaceWorkflowRoute(
           {
             kind: 'run',
@@ -470,6 +492,7 @@ function Main() {
       return;
     }
     setSelection({ kind: 'none' });
+    setRetainedReportId(null);
     if (!recordingRunId.current) setRetainedRun(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('panel');
@@ -496,6 +519,15 @@ function Main() {
     selection.kind === 'none' || !workflowStage
       ? null
       : `${selection.kind}:${selection.id}:${workflowStage}`;
+  const reportPanelId = selection.kind === 'report' ? selection.id : retainedReportId;
+  const reportPanelVisible = selection.kind === 'report';
+  const reportPanelStage: ReportPanelStage =
+    reportPanelVisible &&
+    (workflowStage === 'review-request' ||
+      workflowStage === 'review' ||
+      workflowStage === 'delivery')
+      ? workflowStage
+      : 'draft';
   useEffect(() => {
     if (activeStageLocation)
       document.getElementById('active-panel')?.scrollIntoView({ block: 'start', behavior: 'auto' });
@@ -540,7 +572,13 @@ function Main() {
     (selection.kind === 'report' && workflowStage !== null);
   const canMovePrevious =
     previousStage !== 'inputs' ||
-    (selection.kind === 'report' && !!selectedReportWorkflow.data?.active_run_id);
+    (selection.kind === 'report' &&
+      !!selectedReportRunId &&
+      Boolean(
+        selection.modes?.length ||
+          (selectedReportRun.data?.id === selectedReportRunId &&
+            selectedReportRun.data.input_modes.length > 0),
+      ));
   const canMoveNext =
     nextStage !== 'draft' ||
     (selection.kind === 'run' && !!selectedRunWorkflow.data?.latest_report_id);
@@ -550,6 +588,8 @@ function Main() {
   const showBackgroundView =
     selection.kind === 'none' || (selection.kind === 'run' && !runSelectedInDesk);
   const showDesk = view === 'desk' && selection.kind === 'none';
+  const showActivePanel =
+    selection.kind !== 'none' && selection.kind !== 'run' && selection.kind !== 'report';
   return (
     <main className="workspace workdesk">
       <NotificationCard onOpen={openRequest} showControls={false} showReviewNotices />
@@ -810,28 +850,27 @@ function Main() {
                 />
               </div>
             )}
-            {selection.kind !== 'none' && selection.kind !== 'run' && (
+            {reportPanelId && (
+              <div
+                id={reportPanelVisible ? 'active-panel' : 'retained-report-panel'}
+                hidden={!reportPanelVisible}
+              >
+                <ReportPanel
+                  key={reportPanelId}
+                  reportId={reportPanelId}
+                  stage={reportPanelStage}
+                  onClose={close}
+                  extras={(r) => (
+                    <>
+                      <DeliveryHistory reportId={r.id} />
+                      {r.latest_revision_id && <Backups revisionId={r.latest_revision_id} />}
+                    </>
+                  )}
+                />
+              </div>
+            )}
+            {showActivePanel && (
               <div id="active-panel">
-                {selection.kind === 'report' && (
-                  <ReportPanel
-                    key={selection.id}
-                    reportId={selection.id}
-                    stage={
-                      workflowStage === 'review-request' ||
-                      workflowStage === 'review' ||
-                      workflowStage === 'delivery'
-                        ? workflowStage
-                        : 'draft'
-                    }
-                    onClose={close}
-                    extras={(r) => (
-                      <>
-                        <DeliveryHistory reportId={r.id} />
-                        {r.latest_revision_id && <Backups revisionId={r.latest_revision_id} />}
-                      </>
-                    )}
-                  />
-                )}
                 {selection.kind === 'review' && (
                   <ReviewDetail key={selection.id} id={selection.id} onDone={close} />
                 )}
@@ -933,7 +972,7 @@ function Main() {
       {guideActive && (
         <Guide mode="tour" initial={guideStep} onClose={() => setGuideActive(false)} />
       )}
-      <Result error={action.error} notice={action.notice} />
+      <Result error={action.error || selectedReportRun.error} notice={action.notice} />
     </main>
   );
 }

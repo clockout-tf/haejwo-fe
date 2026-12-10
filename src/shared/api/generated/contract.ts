@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.5 (commit 15229e6e9da4131cdabe38d7ea52ce5f14679946). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.6 (commit bc935f20574741760a8ee70b350fe3a90ec70e6a). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -4811,6 +4811,21 @@ export const contract: Contract<OperationId> = {
           ],
           "description": "업무 작성 실행의 상태. 값: waiting_slot=활성 업무 슬롯 확보 대기; collecting=입력 확보 중; generating=AI 초안 생성 중; checking=최초 AI 검수 중; editing=편집 중; review_pending=독립 보고서 검토 대기; approved=승인 확정; blocked=해결 대기 또는 실행 차단; ended=명시 종료"
         },
+        "input_modes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "recording",
+              "automatic",
+              "direct"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "description": "해당 실행에 적용된 입력 방식. 사용자 현재 기본값과 구분."
+        },
         "period_start": {
           "type": "string",
           "format": "date-time",
@@ -4898,6 +4913,7 @@ export const contract: Contract<OperationId> = {
         "workflow_id",
         "kind",
         "status",
+        "input_modes",
         "period_start",
         "period_end",
         "deadline_at",
