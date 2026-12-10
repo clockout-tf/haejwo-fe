@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.5 (commit 15229e6e9da4131cdabe38d7ea52ce5f14679946). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -92,7 +92,7 @@ export type EditChoice = { "choice": "continue" | "stop"; "expected_draft_versio
 export type EditHeartbeat = { "expected_revision_id": string; "expected_draft_version": number };
 export type CheckInput = { "revision_id": string; "edit_session_id"?: string; "expected_draft_version"?: number; "section_ids": Array<string> };
 export type ReportCheck = { "edit_session_id"?: string; "draft_version"?: number; "id": string; "revision_id": string; "kind": "initial" | "recheck"; "status": "pending" | "running" | "succeeded" | "failed" | "paused" | "cancelled"; "findings": Array<Finding> };
-export type Finding = { "section_id": string; "kind": "duplicate" | "missing" | "contradiction" | "uncertain"; "message": string; "source_refs": Array<SourceRef> };
+export type Finding = { "section_id": string; "kind": "duplicate" | "missing" | "contradiction" | "uncertain" | "link_warning" | "instruction_warning"; "message": string; "source_refs": Array<SourceRef> };
 export type ReviewerInput = { "reviewer_id": string; "expected_revision_id": string };
 export type ReviewCreate = { "expected_revision_id": string; "output_ids": Array<string> };
 export type ReviewDetail = { "review": ReviewSummary; "revision": Revision; "findings": Array<Finding>; "permitted_attachments": Array<FileRef>; "outputs": Array<Output>; "can_approve": boolean; "can_reject": boolean; "blocking_codes": Array<string> };
@@ -101,7 +101,7 @@ export type OutputRequest = { "expected_revision_id": string };
 export type Approval = { "id": string; "revision_id": string; "approved_at": string; "reviewer_id": (string) | (null); "output_ids": Array<string>; "delivery_message_ids": Array<string>; "storage_task_ids": Array<string> };
 export type DeliverySummary = { "approval_id": string; "aggregate_status": "pending" | "partial" | "accepted" | "failed" | "unknown" | "blocked"; "messages": Array<Message>; "storage": Array<StorageTask> };
 export type Message = { "id": string; "approval_id": string; "job_id"?: string; "status": "pending" | "sending" | "retry_wait" | "accepted" | "failed" | "unknown" | "blocked" | "cancelled"; "accepted_at": (string) | (null); "provider_message_id": (string) | (null); "recipients": Array<RecipientResult> };
-export type RecipientResult = { "id": string; "email": string; "address_kind": "to" | "cc"; "registered_at_delivery": boolean; "receipt_id": (string) | (null); "delivery_roles": Array<"recipient" | "reference" | "reviewer" | "followup_assignee" | "required_recipient">; "message_id": string; "accepted_at": (string) | (null) };
+export type RecipientResult = { "id": string; "email": string; "address_kind": "to" | "cc"; "registered_at_delivery": boolean; "receipt_id": (string) | (null); "delivery_roles": Array<"recipient" | "reference" | "reviewer" | "followup_assignee" | "required_recipient">; "message_id": string; "accepted_at": (string) | (null); "viewed_at": (string) | (null); "confirmed_at": (string) | (null) };
 export type StorageTask = { "id": string; "job_id"?: string; "status": "pending" | "writing" | "succeeded" | "failed" | "unknown" | "blocked" | "retry_wait"; "destination_id": (string) | (null); "items": Array<StorageItem> };
 export type StorageItem = { "role": "pdf" | "json" | "manifest"; "status": "pending" | "writing" | "succeeded" | "failed" | "unknown" | "blocked" | "retry_wait"; "sha256": (string) | (null) };
 export type ReceivedReport = { "recipient_id": string; "approval_id": string; "revision_id": string; "title": string; "pdf": FileRef; "permitted_attachments": Array<FileRef>; "expires_at": string; "viewed_at": (string) | (null); "confirmed_at": (string) | (null) };
@@ -214,7 +214,7 @@ export interface Operations {
   getOpsSupportTicket: { path: { "ticket_id": string }; query: { "purpose"?: "team_creation" }; body: undefined; data: OpsSupportTicket };
   createOpsSupportReply: { path: { "ticket_id": string }; query: Record<string, never>; body: SupportReplyInput; data: SupportReply };
   startOpsGoogleLogin: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Redirect };
-  completeOpsGoogleLogin: { path: Record<string, never>; query: { "code"?: string; "state": string; "error"?: string }; body: undefined; data: Empty };
+  completeOpsGoogleLogin: { path: Record<string, never>; query: { "code"?: string; "state": string; "error"?: string }; body: undefined; data: unknown };
   logoutOps: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Empty };
   startGoogleLogin: { path: Record<string, never>; query: Record<string, never>; body: LoginStart; data: Redirect };
   completeGoogleLogin: { path: Record<string, never>; query: { "code"?: string; "state": string; "error"?: string }; body: undefined; data: unknown };

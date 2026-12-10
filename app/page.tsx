@@ -39,7 +39,12 @@ type Selection =
       modes: StartInput['input_modes'];
     }
   | {
-      kind: 'report' | 'review' | 'receipt' | 'evidence' | 'backup' | 'request';
+      kind: 'report';
+      id: string;
+      modes?: StartInput['input_modes'];
+    }
+  | {
+      kind: 'review' | 'receipt' | 'evidence' | 'backup' | 'request';
       id: string;
     };
 type WorkdeskView = 'desk' | 'checklist' | 'history' | 'library' | 'calendar';
@@ -86,6 +91,15 @@ function workdeskView(): WorkdeskView {
     : 'desk';
 }
 
+function parseInputModes(value: string | null): StartInput['input_modes'] {
+  const supportedModes: StartInput['input_modes'][number][] = ['recording', 'automatic', 'direct'];
+  return (value || '')
+    .split(',')
+    .filter((mode): mode is StartInput['input_modes'][number] =>
+      supportedModes.includes(mode as StartInput['input_modes'][number]),
+    );
+}
+
 const cardNames = {
   work: '새 업무',
   checklist: '내 체크리스트',
@@ -101,6 +115,7 @@ function Main() {
   const [workflowStage, setWorkflowStage] = useState<WorkflowStage | null>(null);
   const [retainedRun, setRetainedRun] = useState<RunSelection | null>(null);
   const recordingRunId = useRef<string | null>(null);
+  const inputModesByRun = useRef(new Map<string, StartInput['input_modes']>());
   const preferReportOnOpen = useRef(false);
   const [view, setView] = useState<WorkdeskView | null>(null);
   const [schedule, setSchedule] = useState(false);
@@ -137,8 +152,30 @@ function Main() {
     if (active) recordingRunId.current = runId;
     else if (recordingRunId.current === runId) recordingRunId.current = null;
   }
+  const rememberInputModes = useCallback((runId: string, modes: StartInput['input_modes']) => {
+    inputModesByRun.current.set(runId, modes);
+    setSelection((current) =>
+      current.kind === 'run' && current.id === runId && current.modes.join(',') !== modes.join(',')
+        ? { ...current, modes }
+        : current,
+    );
+    setRetainedRun((current) =>
+      current?.id === runId && current.modes.join(',') !== modes.join(',')
+        ? { ...current, modes }
+        : current,
+    );
+    const url = new URL(window.location.href);
+    if (
+      url.searchParams.get('panel') === 'run' &&
+      url.searchParams.get('id') === runId &&
+      url.searchParams.get('modes') !== modes.join(',')
+    ) {
+      url.searchParams.set('modes', modes.join(','));
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, []);
   const replaceWorkflowRoute = useCallback(
-    (next: RunSelection | { kind: 'report'; id: string }, stage: WorkflowStage) => {
+    (next: RunSelection | Extract<Selection, { kind: 'report' }>, stage: WorkflowStage) => {
       const url = new URL(window.location.href);
       url.searchParams.set('panel', next.kind);
       url.searchParams.set('id', next.id);
@@ -146,13 +183,15 @@ function Main() {
       url.searchParams.delete('view');
       if (next.kind === 'run') {
         url.searchParams.set('modes', next.modes.join(','));
+        inputModesByRun.current.set(next.id, next.modes);
         setRetainedRun((current) =>
           current && recordingRunId.current === current.id && current.id !== next.id
             ? current
             : next,
         );
       } else {
-        url.searchParams.delete('modes');
+        if (next.modes?.length) url.searchParams.set('modes', next.modes.join(','));
+        else url.searchParams.delete('modes');
         if (!recordingRunId.current) setRetainedRun(null);
       }
       window.history.replaceState({ workdeskPanel: true, workdeskStage: true }, '', url);
@@ -173,6 +212,7 @@ function Main() {
     setSelection(next);
     setWorkflowStage(stage);
     if (next.kind === 'run') {
+      inputModesByRun.current.set(next.id, next.modes);
       setRetainedRun((current) =>
         current && recordingRunId.current === current.id && current.id !== next.id ? current : next,
       );
@@ -186,6 +226,8 @@ function Main() {
     url.searchParams.set('stage', stage);
     url.searchParams.delete('view');
     if (next.kind === 'run') {
+      url.searchParams.set('modes', next.modes.join(','));
+    } else if (next.kind === 'report' && next.modes?.length) {
       url.searchParams.set('modes', next.modes.join(','));
     } else url.searchParams.delete('modes');
     window.history.pushState({ workdeskPanel: true }, '', url);
@@ -319,16 +361,7 @@ function Main() {
         } else if (restoredKind === 'report' && restoredStage === 'inputs') {
           restoredStage = 'draft';
         }
-        const supportedModes: StartInput['input_modes'][number][] = [
-          'recording',
-          'automatic',
-          'direct',
-        ];
-        const restoredModes = (params.get('modes') || '')
-          .split(',')
-          .filter((mode): mode is StartInput['input_modes'][number] =>
-            supportedModes.includes(mode as StartInput['input_modes'][number]),
-          );
+        const restoredModes = parseInputModes(params.get('modes'));
         if (restoredKind === 'run') {
           const restoredRun = {
             kind: 'run' as const,
@@ -337,6 +370,7 @@ function Main() {
               ? restoredModes
               : dashboard.data?.defaults.input_modes || ['direct'],
           };
+          inputModesByRun.current.set(id, restoredRun.modes);
           setSelection(restoredRun);
           setWorkflowStage(restoredStage);
           setRetainedRun((current) =>
@@ -345,7 +379,11 @@ function Main() {
               : restoredRun,
           );
         } else {
-          setSelection({ kind: restoredKind, id });
+          setSelection(
+            restoredKind === 'report' && restoredModes.length
+              ? { kind: 'report', id, modes: restoredModes }
+              : { kind: restoredKind, id },
+          );
           setWorkflowStage(restoredStage);
           if (!recordingRunId.current) setRetainedRun(null);
         }
@@ -361,22 +399,54 @@ function Main() {
     }
     preferReportOnOpen.current = false;
     const reportId = selectedRunWorkflow.data.latest_report_id;
-    if (reportId) replaceWorkflowRoute({ kind: 'report', id: reportId }, 'draft');
+    if (reportId) {
+      replaceWorkflowRoute({ kind: 'report', id: reportId, modes: selection.modes }, 'draft');
+    }
   }, [selection, selectedRunWorkflow.data, replaceWorkflowRoute]);
+  useEffect(() => {
+    if (selection.kind !== 'report' || !selectedReportWorkflow.data?.active_run_id) return;
+    const runId = selectedReportWorkflow.data.active_run_id;
+    const routeModes = parseInputModes(new URLSearchParams(window.location.search).get('modes'));
+    const modes = selection.modes?.length
+      ? selection.modes
+      : routeModes.length > 0
+        ? routeModes
+        : inputModesByRun.current.get(runId);
+    if (!modes?.length) return;
+
+    inputModesByRun.current.set(runId, modes);
+    if (selection.modes?.join(',') !== modes.join(',')) {
+      setSelection({ ...selection, modes });
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('modes') !== modes.join(',')) {
+      url.searchParams.set('modes', modes.join(','));
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, [selection, selectedReportWorkflow.data]);
   function moveWorkflowStage(stage: WorkflowStage) {
     if (selection.kind === 'run' && stage === 'draft') {
       const reportId = selectedRunWorkflow.data?.latest_report_id;
-      if (reportId) replaceWorkflowRoute({ kind: 'report', id: reportId }, stage);
+      if (reportId) {
+        replaceWorkflowRoute({ kind: 'report', id: reportId, modes: selection.modes }, stage);
+      }
       return;
     }
     if (selection.kind === 'report' && stage === 'inputs') {
       const runId = selectedReportWorkflow.data?.active_run_id;
       if (runId) {
+        const routeModes = parseInputModes(
+          new URLSearchParams(window.location.search).get('modes'),
+        );
+        const modes = selection.modes?.length
+          ? selection.modes
+          : inputModesByRun.current.get(runId) ||
+            (routeModes.length ? routeModes : dashboard.data?.defaults.input_modes || ['direct']);
         replaceWorkflowRoute(
           {
             kind: 'run',
             id: runId,
-            modes: dashboard.data?.defaults.input_modes || ['direct'],
+            modes,
           },
           stage,
         );
@@ -384,7 +454,14 @@ function Main() {
       return;
     }
     if (selection.kind === 'report' && stage !== 'inputs') {
-      replaceWorkflowRoute({ kind: 'report', id: selection.id }, stage);
+      replaceWorkflowRoute(
+        {
+          kind: 'report',
+          id: selection.id,
+          ...(selection.modes ? { modes: selection.modes } : {}),
+        },
+        stage,
+      );
     }
   }
   const close = () => {
@@ -726,7 +803,8 @@ function Main() {
                   key={retainedRun.id}
                   runId={retainedRun.id}
                   initialModes={retainedRun.modes}
-                  onReport={(id) => choose({ kind: 'report', id })}
+                  onInputModesChange={rememberInputModes}
+                  onReport={(id, modes) => choose({ kind: 'report', id, modes })}
                   onClose={close}
                   onRecordingChange={(active) => handleRecordingChange(retainedRun.id, active)}
                 />
@@ -799,7 +877,8 @@ function Main() {
                   key={selection.id}
                   runId={selection.id}
                   initialModes={selection.modes}
-                  onReport={(id) => choose({ kind: 'report', id })}
+                  onInputModesChange={rememberInputModes}
+                  onReport={(id, modes) => choose({ kind: 'report', id, modes })}
                   onClose={close}
                   onRecordingChange={(active) => handleRecordingChange(selection.id, active)}
                 />

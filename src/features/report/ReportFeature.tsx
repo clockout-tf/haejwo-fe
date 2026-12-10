@@ -196,17 +196,8 @@ export function ReportPanel({
   stage?: ReportPanelStage;
 }) {
   const q = useApi('getReport', { path: { report_id: reportId } });
-  const revisions = usePagedApi(
-    'listReportRevisions',
-    { path: { report_id: reportId }, query: { limit: 100 } },
-    stage === 'draft',
-  );
   const action = useAction();
   const [editing, setEditing] = useState<EditSession>();
-  const [left, setLeft] = useState('');
-  const [right, setRight] = useState('');
-  const [diff, setDiff] = useState<VersionDiff>();
-  const [past, setPast] = useState<Revision>();
   const r = q.data;
   const rev = r?.current_revision;
   const panelTitle = {
@@ -227,211 +218,92 @@ export function ReportPanel({
       <QueryState query={q}>
         {r && (
           <>
-            {stage === 'draft' &&
-              (rev ? (
-                <>
-                  <Panel
-                    title="보고서 본문"
-                    sub={`${rev.display_label || `v${rev.version_no}`} · 실제 정식 버전`}
-                    action={closeButton}
-                  >
-                    <section className="report-document-panel" aria-label="보고서 본문">
-                      <RevisionView revision={rev} />
-                      {!editing && (
-                        <button
-                          type="button"
-                          disabled={action.busy}
-                          onClick={() =>
-                            void action.run(async () => {
-                              let observedApproval: string | null = null;
-                              for await (const approval of walkPages('listApprovals', {
-                                path: { report_id: r.id },
-                                query: { limit: 100 },
-                              })) {
-                                if (approval.revision_id === rev.id) {
-                                  observedApproval = approval.id;
-                                  break;
-                                }
+            {rev && (
+              <div hidden={stage !== 'draft'}>
+                <Panel
+                  title="보고서 본문"
+                  sub={`${rev.display_label || `v${rev.version_no}`} · 실제 정식 버전`}
+                  action={closeButton}
+                >
+                  <section className="report-document-panel" aria-label="보고서 본문">
+                    {!editing && <RevisionView revision={rev} />}
+                    {!editing && (
+                      <button
+                        type="button"
+                        disabled={action.busy}
+                        onClick={() =>
+                          void action.run(async () => {
+                            let observedApproval: string | null = null;
+                            for await (const approval of walkPages('listApprovals', {
+                              path: { report_id: r.id },
+                              query: { limit: 100 },
+                            })) {
+                              if (approval.revision_id === rev.id) {
+                                observedApproval = approval.id;
+                                break;
                               }
-                              const session = await call('startEdit', {
-                                path: { report_id: r.id },
-                                body: {
-                                  expected_revision_id: rev.id,
-                                  observed_review_id:
-                                    r.reviewer_assignment?.pending_review_id || null,
-                                  observed_approval_id: observedApproval,
-                                },
-                              });
-                              setEditing(session);
-                            })
-                          }
-                        >
-                          보고서 수정
-                        </button>
-                      )}
-                      {editing && (
-                        <ReportEditor
-                          key={editing.id}
-                          session={editing}
-                          revision={rev}
-                          onFinish={() => setEditing(undefined)}
-                        />
-                      )}
-                    </section>
-                  </Panel>
-                  <div className="report-draft-support">
-                    <section className="panel report-support-panel" aria-label="AI 검수 결과">
-                      <Checks id={rev.id} />
-                    </section>
-                    <section
-                      className="panel report-support-panel report-version-panel"
-                      aria-labelledby="report-version-title"
-                    >
-                      <div className="panel-head">
-                        <h3 id="report-version-title">버전 이력</h3>
-                        <small>최근 변경순</small>
-                      </div>
-                      <p className="muted">
-                        보고서 버전과 업무 시작 시 고정한 양식 버전은 서로 다릅니다.
-                      </p>
-                      <QueryState query={revisions}>
-                        {revisions.data?.items.length ? (
-                          <ol className="report-version-timeline">
-                            {revisions.data.items.map((version) => {
-                              const isCurrent = version.id === r.latest_revision_id;
-                              return (
-                                <li
-                                  className={
-                                    isCurrent
-                                      ? 'report-version-entry is-current'
-                                      : 'report-version-entry'
-                                  }
-                                  key={version.id}
-                                >
-                                  <div className="report-version-content">
-                                    <div className="report-version-heading">
-                                      <strong>
-                                        {version.display_label || `v${version.version_no}`}
-                                      </strong>
-                                      {isCurrent && (
-                                        <span className="report-version-current">
-                                          최신 정식 버전
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p className="report-version-title">{version.title}</p>
-                                    <p className="muted">
-                                      보존 기한 <DateTime value={version.expires_at} />
-                                    </p>
-                                    <div className="row">
-                                      <button
-                                        type="button"
-                                        className="secondary"
-                                        onClick={() => setPast(version)}
-                                      >
-                                        내용 보기
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="secondary"
-                                        disabled={isCurrent || action.busy}
-                                        onClick={() => {
-                                          if (
-                                            confirm(
-                                              '선택 내용을 새 정식 버전으로 복원합니다. 기존 승인 기록은 유지됩니다.',
-                                            )
-                                          )
-                                            void action.run(() =>
-                                              call('restoreReport', {
-                                                path: { report_id: r.id },
-                                                body: {
-                                                  source_version_id: version.id,
-                                                  expected_latest_id: r.latest_revision_id,
-                                                },
-                                              }),
-                                            );
-                                        }}
-                                      >
-                                        명시 복원
-                                      </button>
-                                    </div>
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ol>
-                        ) : (
-                          <Empty text="표시할 보고서 버전이 없습니다." />
-                        )}
-                        <PageMore query={revisions} />
-                        <div className="field-row report-version-compare">
-                          <label>
-                            이전 버전
-                            <select value={left} onChange={(event) => setLeft(event.target.value)}>
-                              <option value="">선택</option>
-                              {revisions.data?.items.map((version) => (
-                                <option key={version.id} value={version.id}>
-                                  {version.display_label || `v${version.version_no}`}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label>
-                            이후 버전
-                            <select
-                              value={right}
-                              onChange={(event) => setRight(event.target.value)}
-                            >
-                              <option value="">선택</option>
-                              {revisions.data?.items.map((version) => (
-                                <option key={version.id} value={version.id}>
-                                  {version.display_label || `v${version.version_no}`}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={!left || !right || left === right || action.busy}
-                          onClick={() =>
-                            void action.run(async () =>
-                              setDiff(
-                                await call('diffReport', {
-                                  path: { report_id: r.id },
-                                  query: { left_id: left, right_id: right },
-                                }),
-                              ),
-                            )
-                          }
-                        >
-                          버전 비교
-                        </button>
-                      </QueryState>
-                      {diff && <VersionChanges diff={diff} />}
-                      {past && (
-                        <div className="subtle report-version-preview">
-                          <button
-                            type="button"
-                            className="secondary"
-                            onClick={() => setPast(undefined)}
-                          >
-                            과거 버전 닫기
-                          </button>
-                          <RevisionView revision={past} />
-                        </div>
-                      )}
-                    </section>
-                  </div>
-                </>
-              ) : (
+                            }
+                            const session = await call('startEdit', {
+                              path: { report_id: r.id },
+                              body: {
+                                expected_revision_id: rev.id,
+                                observed_review_id:
+                                  r.reviewer_assignment?.pending_review_id || null,
+                                observed_approval_id: observedApproval,
+                              },
+                            });
+                            setEditing(session);
+                          })
+                        }
+                      >
+                        보고서 수정
+                      </button>
+                    )}
+                    {editing && (
+                      <ReportEditor
+                        key={editing.id}
+                        session={editing}
+                        revision={rev}
+                        onFinish={() => setEditing(undefined)}
+                      />
+                    )}
+                  </section>
+                </Panel>
+              </div>
+            )}
+            {editing && stage !== 'draft' && (
+              <p role="status" className="muted">
+                보고서 편집 상태를 유지하고 있습니다. 작성 단계로 돌아오면 이어서 수정할 수
+                있습니다.
+              </p>
+            )}
+            {stage === 'draft' && rev && (
+              <div className="report-draft-support">
+                <section className="panel report-support-panel" aria-label="AI 검수 결과">
+                  <Checks id={rev.id} />
+                </section>
+                <ReportVersionHistory
+                  reportId={r.id}
+                  currentRevisionId={rev.id}
+                  latestRevisionId={r.latest_revision_id}
+                />
+              </div>
+            )}
+            {stage === 'draft' && !rev && (
+              <>
                 <Panel title="보고서" action={closeButton}>
                   <p className="error">
                     최신 정식 버전이 없습니다. 유효한 과거 버전을 명시 복원하세요. 이전 버전을 자동
                     승격하지 않습니다.
                   </p>
                 </Panel>
-              ))}
+                <ReportVersionHistory
+                  reportId={r.id}
+                  currentRevisionId={undefined}
+                  latestRevisionId={r.latest_revision_id}
+                />
+              </>
+            )}
             {stage === 'review-request' && (
               <Panel title={panelTitle} action={closeButton}>
                 <section className="report-stage-section">
@@ -493,6 +365,150 @@ export function ReportPanel({
     </div>
   );
 }
+
+function ReportVersionHistory({
+  reportId,
+  currentRevisionId,
+  latestRevisionId,
+}: {
+  reportId: string;
+  currentRevisionId?: string;
+  latestRevisionId: string | null;
+}) {
+  const revisions = usePagedApi('listReportRevisions', {
+    path: { report_id: reportId },
+    query: { limit: 100 },
+  });
+  const action = useAction();
+  const [left, setLeft] = useState('');
+  const [right, setRight] = useState('');
+  const [diff, setDiff] = useState<VersionDiff>();
+  const [past, setPast] = useState<Revision>();
+
+  return (
+    <section
+      className="panel report-support-panel report-version-panel"
+      aria-labelledby="report-version-title"
+    >
+      <div className="panel-head">
+        <h3 id="report-version-title">버전 이력</h3>
+        <small>최근 변경순</small>
+      </div>
+      <p className="muted">보고서 버전과 업무 시작 시 고정한 양식 버전은 서로 다릅니다.</p>
+      <QueryState query={revisions}>
+        {revisions.data?.items.length ? (
+          <ol className="report-version-timeline">
+            {revisions.data.items.map((version) => {
+              const isCurrent = version.id === currentRevisionId;
+              return (
+                <li
+                  className={isCurrent ? 'report-version-entry is-current' : 'report-version-entry'}
+                  key={version.id}
+                >
+                  <div className="report-version-content">
+                    <div className="report-version-heading">
+                      <strong>{version.display_label || `v${version.version_no}`}</strong>
+                      {isCurrent && <span className="report-version-current">최신 정식 버전</span>}
+                    </div>
+                    <p className="report-version-title">{version.title}</p>
+                    <p className="muted">
+                      보존 기한 <DateTime value={version.expires_at} />
+                    </p>
+                    <div className="row">
+                      <button type="button" className="secondary" onClick={() => setPast(version)}>
+                        내용 보기
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={isCurrent || action.busy}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              '선택 내용을 새 정식 버전으로 복원합니다. 기존 승인 기록은 유지됩니다.',
+                            )
+                          ) {
+                            void action.run(
+                              () =>
+                                call('restoreReport', {
+                                  path: { report_id: reportId },
+                                  body: {
+                                    source_version_id: version.id,
+                                    expected_latest_id: latestRevisionId,
+                                  },
+                                }),
+                              '과거 버전 복원을 요청했습니다. 최신 보고서 상태를 확인하세요.',
+                            );
+                          }
+                        }}
+                      >
+                        명시 복원
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <Empty text="표시할 보고서 버전이 없습니다." />
+        )}
+        <PageMore query={revisions} />
+        <div className="field-row report-version-compare">
+          <label>
+            이전 버전
+            <select value={left} onChange={(event) => setLeft(event.target.value)}>
+              <option value="">선택</option>
+              {revisions.data?.items.map((version) => (
+                <option key={version.id} value={version.id}>
+                  {version.display_label || `v${version.version_no}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            이후 버전
+            <select value={right} onChange={(event) => setRight(event.target.value)}>
+              <option value="">선택</option>
+              {revisions.data?.items.map((version) => (
+                <option key={version.id} value={version.id}>
+                  {version.display_label || `v${version.version_no}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <button
+          type="button"
+          disabled={!left || !right || left === right || action.busy}
+          onClick={() =>
+            void action.run(async () =>
+              setDiff(
+                await call('diffReport', {
+                  path: { report_id: reportId },
+                  query: { left_id: left, right_id: right },
+                }),
+              ),
+            )
+          }
+        >
+          버전 비교
+        </button>
+      </QueryState>
+      {diff && <VersionChanges diff={diff} />}
+      {past && (
+        <div className="subtle report-version-preview">
+          <button type="button" className="secondary" onClick={() => setPast(undefined)}>
+            과거 버전 닫기
+          </button>
+          <RevisionView revision={past} />
+        </div>
+      )}
+      <Result error={action.error} notice={action.notice} />
+    </section>
+  );
+}
+
 function Checks({
   id,
   draft,
@@ -861,24 +877,34 @@ export function ReportEditor({
 }
 function ReviewPreparation({ report, revision }: { report: Report; revision: Revision }) {
   const outputs = useApi('listOutputs', { path: { revision_id: revision.id } });
+  const reportQuery = useApi('getReport', { path: { report_id: report.id } });
   const action = useAction();
   const [reviewer, setReviewer] = useState(report.reviewer_assignment?.reviewer_id || '');
-  const [reviewRequestSubmitted, setReviewRequestSubmitted] = useState(false);
-  const reviewRequestPending =
-    reviewRequestSubmitted || Boolean(report.reviewer_assignment?.pending_review_id);
+  const currentReport = reportQuery.data || report;
+  const assignment = currentReport.reviewer_assignment;
+  const assignedReviewerId = assignment?.reviewer_id || '';
+  const reviewRequestPending = Boolean(assignment?.pending_review_id);
+
+  useEffect(() => {
+    setReviewer(assignedReviewerId);
+  }, [assignedReviewerId]);
+
   return (
     <section className="subtle">
       <ReviewerPicker selectedId={reviewer} onSelect={setReviewer} />
       <button
         type="submit"
-        disabled={!reviewer || action.busy}
+        disabled={!reviewer || reviewer === assignedReviewerId || action.busy}
         onClick={() =>
-          void action.run(() =>
-            call('setReviewer', {
+          void action.run(async () => {
+            const result = await call('setReviewer', {
               path: { report_id: report.id },
               body: { reviewer_id: reviewer, expected_revision_id: revision.id },
-            }),
-          )
+            });
+            const refreshed = await reportQuery.refetch({ throwOnError: true });
+            setReviewer(refreshed.data?.reviewer_assignment?.reviewer_id || '');
+            return result;
+          })
         }
       >
         독립 검토자 지정
@@ -940,7 +966,8 @@ function ReviewPreparation({ report, revision }: { report: Report; revision: Rev
           reviewRequestPending ||
           !outputs.data?.items.length ||
           !outputs.data.items.every((o) => o.file) ||
-          !report.reviewer_assignment?.reviewer_id
+          !assignedReviewerId ||
+          reviewer !== assignedReviewerId
         }
         onClick={() =>
           void action.run(async () => {
@@ -951,7 +978,7 @@ function ReviewPreparation({ report, revision }: { report: Report; revision: Rev
                 output_ids: outputs.data?.items.map((o) => o.id) || [],
               },
             });
-            setReviewRequestSubmitted(true);
+            await reportQuery.refetch({ throwOnError: true });
             return result;
           }, '검토 요청을 서버에 등록했습니다.')
         }

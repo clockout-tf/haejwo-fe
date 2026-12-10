@@ -388,13 +388,15 @@ export function WorkflowOverview({
 export function RunPanel({
   runId,
   initialModes,
+  onInputModesChange,
   onReport,
   onClose,
   onRecordingChange,
 }: {
   runId: string;
   initialModes: StartInput['input_modes'];
-  onReport: (id: string) => void;
+  onInputModesChange: (runId: string, modes: StartInput['input_modes']) => void;
+  onReport: (id: string, modes: StartInput['input_modes']) => void;
   onClose: () => void;
   onRecordingChange: (active: boolean) => void;
 }) {
@@ -410,6 +412,9 @@ export function RunPanel({
   const [chosen, setChosen] = useState<StartInput['input_modes']>(
     initialModes.length ? initialModes : ['direct'],
   );
+  useEffect(() => {
+    onInputModesChange(runId, chosen);
+  }, [runId, chosen, onInputModesChange]);
   const [recording, setRecording] = useState(false);
   const editable = q.data?.status === 'collecting' || q.data?.status === 'blocked';
   function handleRecordingChange(active: boolean) {
@@ -494,7 +499,9 @@ export function RunPanel({
               <button
                 type="submit"
                 onClick={() => {
-                  if (workflow.data?.latest_report_id) onReport(workflow.data.latest_report_id);
+                  if (workflow.data?.latest_report_id) {
+                    onReport(workflow.data.latest_report_id, chosen);
+                  }
                 }}
               >
                 보고서 열기
