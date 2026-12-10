@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
-import { SessionGate, useSession } from '@/features/auth';
+import { useSession } from '@/features/auth';
 import { ReviewDetail } from '@/features/review';
 import { useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
+import { MemberSessionGate } from '../member-session-gate';
 
 function AssignedReviews() {
   const dashboard = useApi('getDashboard');
@@ -60,10 +61,10 @@ function Reviews() {
 
 export default function Page() {
   return (
-    <SessionGate>
+    <MemberSessionGate>
       <Suspense fallback={<main role="status">검토 목록을 불러오는 중…</main>}>
         <Reviews />
       </Suspense>
-    </SessionGate>
+    </MemberSessionGate>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { SessionGate, useSession } from '@/features/auth';
+import { useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
 import { Preferences } from '@/features/personalization';
@@ -11,6 +11,7 @@ import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
 import { Schedules } from '@/features/workflow';
 import { useApi } from '@/shared/api/hooks';
 import { Panel, QueryState } from '@/shared/ui';
+import { MemberSessionGate } from '../member-session-gate';
 
 const sections = [
   { id: 'account', label: '계정 및 연동', description: '프로필과 Google 연결' },
@@ -158,8 +159,8 @@ function MyPage() {
 }
 export default function Page() {
   return (
-    <SessionGate>
+    <MemberSessionGate>
       <MyPage />
-    </SessionGate>
+    </MemberSessionGate>
   );
 }

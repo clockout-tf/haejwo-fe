@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { useSession } from '@/features/auth';
-import { call } from '@/shared/api/client';
+import { ApiError, call } from '@/shared/api/client';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, FileButton, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
+import { reconciliationState } from './reconciliation';
 
 export function DeliveryHistory({ reportId }: { reportId: string }) {
   const timezone = useSession()?.timezone;
@@ -30,24 +31,51 @@ export function DeliveryHistory({ reportId }: { reportId: string }) {
 }
 
 function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
-  const recoverable = Boolean(jobId) && ['unknown', 'failed', 'blocked'].includes(status);
-  const job = useApi('getJob', { path: { job_id: jobId || '' } }, recoverable);
   const action = useAction();
-  if (!jobId || !recoverable) return null;
+  // 요청한 뒤 상태가 바뀌어도 결과 안내가 사라지지 않게 한다.
+  const [requested, setRequested] = useState(false);
+  const recoverable = Boolean(jobId) && ['unknown', 'failed', 'blocked'].includes(status);
+  const watching = Boolean(jobId) && (recoverable || requested);
+  const reconciling = status === 'unknown' || requested;
+  const job = useApi('getJob', { path: { job_id: jobId || '' } }, watching);
+  const sync = useApi('getSync', {}, watching && reconciling);
+  if (!jobId || !watching) return null;
 
+  const latestStatus = job.data?.status ?? status;
+  const failed = latestStatus === 'failed' || latestStatus === 'blocked';
+  const conflicted = action.error instanceof ApiError && action.error.status === 409;
+  const view = reconciling
+    ? reconciliationState(job.data, sync.data?.pending_pc_commands, conflicted)
+    : null;
+  const settled = view?.phase === 'confirmed' || view?.phase === 'failed';
   return (
-    <div className="subtle">
-      <p>
-        {status === 'unknown'
-          ? '접수 여부 불명확 — 새 전송이나 저장 없이 읽기 대조만 요청합니다.'
-          : '실패 원인을 확인한 후 안전한 복구만 가능합니다.'}
+    <div className="subtle" data-reconciliation={view?.phase}>
+      <p role={requested ? 'status' : undefined}>
+        {view?.message ??
+          (status === 'unknown'
+            ? '접수 여부 불명확 — 새 전송이나 저장 없이 읽기 대조만 요청합니다.'
+            : '실패 원인을 확인한 후 안전한 복구만 가능합니다.')}
       </p>
-      {job.data?.error && <p>{job.data.error.message}</p>}
-      {status === 'unknown' && (
+      {job.data?.error && (
+        <div role={failed ? 'alert' : undefined}>
+          <p>
+            서버 오류 ({job.data.error.code}): {job.data.error.message}
+          </p>
+          {failed && (
+            <p>
+              {job.data.error.retryable
+                ? '서버가 허용한 실패 단계 복구를 요청할 수 있습니다. 아래 버튼을 사용하세요. 저장 전체를 다시 전송하지 않습니다.'
+                : '서버가 안전 복구를 허용하지 않았습니다. 저장을 다시 요청하지 말고 오류 코드와 원인을 담당자에게 전달하세요.'}
+            </p>
+          )}
+        </div>
+      )}
+      {status === 'unknown' && !settled && (
         <button
           type="button"
-          disabled={action.busy}
-          onClick={() =>
+          disabled={action.busy || view?.canRequest === false}
+          onClick={() => {
+            setRequested(true);
             void action.run(
               () =>
                 call('reconcileUnknown', {
@@ -55,8 +83,8 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
                   body: { resolution: 'request_reconciliation', reason: '외부 효과 읽기 대조' },
                 }),
               '대조 요청을 접수했습니다. 성공 확정이 아닙니다.',
-            )
-          }
+            );
+          }}
         >
           읽기 대조 요청
         </button>
@@ -75,7 +103,11 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
           실패 단계 복구
         </button>
       )}
-      <Result error={action.error} notice={action.notice} />
+      {/* 경합(409)은 위의 최신 상태 안내로 대신하고, 여전히 불명확할 때만 서버 사유를 함께 보인다. */}
+      <Result
+        error={conflicted && view && view.phase !== 'unknown' ? null : action.error}
+        notice={action.notice}
+      />
     </div>
   );
 }

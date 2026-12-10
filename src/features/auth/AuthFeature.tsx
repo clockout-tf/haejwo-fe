@@ -74,9 +74,11 @@ export function SessionGate({
   signedOut?: ReactNode;
 }) {
   const pathname = usePathname().replace(/\/+$/, '') || '/';
-  const query = useApi('getMe');
-  const qc = useQueryClient();
   const [expired, setExpired] = useState(false);
+  // 세션이 끝나면 계정 확인을 멈춘다. 캐시를 비운 뒤 다시 조회하면 401→종료 처리→재조회가 반복된다(#83).
+  // 다시 로그인하는 경로(Google·가상 계정)는 모두 페이지를 새로 열어 이 상태를 초기화한다.
+  const query = useApi('getMe', {}, !expired);
+  const qc = useQueryClient();
   const action = useAction();
   const [scopes, setScopes] = useState<LoginStart['requested_scopes']>(['identity']);
   const [testRole, setTestRole] = useState('flow');

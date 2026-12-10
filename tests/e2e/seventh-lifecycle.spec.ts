@@ -36,9 +36,15 @@ test('이전 탭은 계정 교체 후 새 계정으로 자동 전환되지 않�
   await Promise.all([initialEvents, initialSync]);
   // Change the same browser's session through its real, test-only API.
   const other = await context.newPage();
+  // 이전 탭은 고정된 계정(X-Haejwo-User)으로 보낸 첫 요청에서 401을 받는다.
+  // /sync 외에 자료 목록·PC 연결 확인 등 어떤 요청이 먼저 받을지는 시점에 따라 다르다(#79).
   const expiredSession = page.waitForResponse((response) => {
     const url = new URL(response.url());
-    return url.pathname === '/api/v1/sync' && response.status() === 401;
+    return (
+      url.pathname.startsWith('/api/v1/') &&
+      response.status() === 401 &&
+      Boolean(response.request().headers()['x-haejwo-user'])
+    );
   });
   const login = await context.request.post('/test/session?email=reviewer%40example.test', {
     headers: { 'X-Test-Key': 'local-test-only' },

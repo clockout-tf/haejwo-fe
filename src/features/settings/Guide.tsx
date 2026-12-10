@@ -54,11 +54,12 @@ export function Guide({ initial = 1, mode = 'overview', onClose, onStart }: Guid
   }, [current, mode]);
 
   async function save(next: number, completed = false, skipped = false) {
-    await action.run(async () => {
-      await call('saveGuideProgress', { body: { step: next, completed, skipped } });
-      setStep(next);
-      if (completed || skipped) onClose();
-    });
+    const saved = await action.run(() =>
+      call('saveGuideProgress', { body: { step: next, completed, skipped } }),
+    );
+    if (!saved) return;
+    setStep(next);
+    if (completed || skipped) onClose();
   }
 
   if (mode === 'overview')

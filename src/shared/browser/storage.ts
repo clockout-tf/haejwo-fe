@@ -167,6 +167,129 @@ export async function releaseLease(userId: string, device: string, tab: string) 
   });
 }
 
+const REVIEW_NOTICE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const REVIEW_NOTICE_CLAIM_MS = 30_000;
+
+export function isAccountWithdrawn(userId: string) {
+  return withdrawnAccounts.has(userId);
+}
+
+export async function claimReviewNotice(
+  userId: string,
+  device: string,
+  tab: string,
+  requestId: string,
+): Promise<boolean> {
+  if (!device || !tab || !requestId || withdrawnAccounts.has(userId)) return false;
+  return transaction<boolean>('readwrite', (store, done) => {
+    const now = Date.now();
+    const leaseKey = `lease:${userId}:${device}`;
+    const noticeKey = `review-notice:${userId}:${device}:${requestId}`;
+    const leaseRequest = store.get(leaseKey);
+    const noticeRequest = store.get(noticeKey);
+    let lease: SavedRecord | undefined;
+    let notice: SavedRecord | undefined;
+    let completed = 0;
+    const finish = () => {
+      completed += 1;
+      if (completed !== 2) return;
+      if (
+        withdrawnAccounts.has(userId) ||
+        lease?.value !== tab ||
+        !lease.expiresAt ||
+        lease.expiresAt <= now ||
+        (notice?.expiresAt && notice.expiresAt > now)
+      ) {
+        done(false);
+        return;
+      }
+      store.put({
+        key: noticeKey,
+        userId,
+        kind: 'review-notice',
+        value: tab,
+        expiresAt: now + REVIEW_NOTICE_CLAIM_MS,
+      });
+      done(true);
+    };
+    leaseRequest.onsuccess = () => {
+      lease = leaseRequest.result as SavedRecord | undefined;
+      finish();
+    };
+    noticeRequest.onsuccess = () => {
+      notice = noticeRequest.result as SavedRecord | undefined;
+      finish();
+    };
+  });
+}
+
+export async function commitReviewNoticeClaim(
+  userId: string,
+  device: string,
+  tab: string,
+  requestId: string,
+): Promise<boolean> {
+  return transaction<boolean>('readwrite', (store, done) => {
+    const now = Date.now();
+    const leaseRequest = store.get(`lease:${userId}:${device}`);
+    const noticeKey = `review-notice:${userId}:${device}:${requestId}`;
+    const noticeRequest = store.get(noticeKey);
+    let lease: SavedRecord | undefined;
+    let notice: SavedRecord | undefined;
+    let completed = 0;
+    const finish = () => {
+      completed += 1;
+      if (completed !== 2) return;
+      if (
+        withdrawnAccounts.has(userId) ||
+        lease?.value !== tab ||
+        !lease.expiresAt ||
+        lease.expiresAt <= now ||
+        notice?.value !== tab ||
+        !notice.expiresAt ||
+        notice.expiresAt <= now
+      ) {
+        done(false);
+        return;
+      }
+      store.put({
+        key: noticeKey,
+        userId,
+        kind: 'review-notice',
+        value: tab,
+        expiresAt: now + REVIEW_NOTICE_TTL_MS,
+      });
+      done(true);
+    };
+    leaseRequest.onsuccess = () => {
+      lease = leaseRequest.result as SavedRecord | undefined;
+      finish();
+    };
+    noticeRequest.onsuccess = () => {
+      notice = noticeRequest.result as SavedRecord | undefined;
+      finish();
+    };
+  });
+}
+
+export async function releaseReviewNoticeClaim(
+  userId: string,
+  device: string,
+  tab: string,
+  requestId: string,
+) {
+  return transaction<void>('readwrite', (store, done) => {
+    const noticeKey = `review-notice:${userId}:${device}:${requestId}`;
+    const noticeRequest = store.get(noticeKey);
+    let notice: SavedRecord | undefined;
+    noticeRequest.onsuccess = () => {
+      notice = noticeRequest.result as SavedRecord | undefined;
+      if (notice?.value === tab) store.delete(noticeKey);
+      done(undefined);
+    };
+  });
+}
+
 export async function sha256(blob: Blob) {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())),
