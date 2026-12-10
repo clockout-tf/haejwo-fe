@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.5 (commit 87fab16ab70ba5ed992046ad4ef7a67727589368). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.6 (commit bc935f20574741760a8ee70b350fe3a90ec70e6a). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -4811,6 +4811,21 @@ export const contract: Contract<OperationId> = {
           ],
           "description": "업무 작성 실행의 상태. 값: waiting_slot=활성 업무 슬롯 확보 대기; collecting=입력 확보 중; generating=AI 초안 생성 중; checking=최초 AI 검수 중; editing=편집 중; review_pending=독립 보고서 검토 대기; approved=승인 확정; blocked=해결 대기 또는 실행 차단; ended=명시 종료"
         },
+        "input_modes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "recording",
+              "automatic",
+              "direct"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "description": "해당 실행에 적용된 입력 방식. 사용자 현재 기본값과 구분."
+        },
         "period_start": {
           "type": "string",
           "format": "date-time",
@@ -4898,6 +4913,7 @@ export const contract: Contract<OperationId> = {
         "workflow_id",
         "kind",
         "status",
+        "input_modes",
         "period_start",
         "period_end",
         "deadline_at",
@@ -8281,6 +8297,30 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "해당 전달 메시지의 Gmail 접수 확인 시각. 실제 도착·열람 시각이 아니다."
+        },
+        "viewed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "가입 수신자가 서비스에서 전달본을 실제로 연 시각"
+        },
+        "confirmed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "가입 수신자가 전달본을 명시적으로 확인한 시각"
         }
       },
       "additionalProperties": false,
@@ -8292,7 +8332,9 @@ export const contract: Contract<OperationId> = {
         "receipt_id",
         "delivery_roles",
         "message_id",
-        "accepted_at"
+        "accepted_at",
+        "viewed_at",
+        "confirmed_at"
       ],
       "description": "메시지별 수신 대상 정보"
     },

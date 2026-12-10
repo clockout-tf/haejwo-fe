@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.13.6 (commit bc935f20574741760a8ee70b350fe3a90ec70e6a). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -63,7 +63,7 @@ export const contract: Contract<OperationId> = {
       "responseSchema": {
         "$ref": "#/components/schemas/ReviewerLookup"
       },
-      "uiErrorAction": ""
+      "uiErrorAction": "429는 Retry-After 이후 다시 시도하고, 503은 제한 저장소의 일시 장애로 구분해 안내한다."
     },
     "listMyTemplates": {
       "method": "GET",
@@ -376,12 +376,10 @@ export const contract: Contract<OperationId> = {
       ],
       "body": {},
       "contentType": "",
-      "responseType": "application/json",
+      "responseType": "",
       "csrf": false,
       "idempotency": false,
-      "responseSchema": {
-        "$ref": "#/components/schemas/Empty"
-      },
+      "responseSchema": {},
       "uiErrorAction": ""
     },
     "logoutOps": {
@@ -2868,7 +2866,7 @@ export const contract: Contract<OperationId> = {
       "responseSchema": {
         "$ref": "#/components/schemas/TeamMemberLookupResult"
       },
-      "uiErrorAction": ""
+      "uiErrorAction": "429는 Retry-After 이후 다시 시도하고, 503은 제한 저장소의 일시 장애로 구분해 안내한다."
     },
     "adminAddTeamMember": {
       "method": "PUT",
@@ -4579,7 +4577,9 @@ export const contract: Contract<OperationId> = {
         "email": {
           "type": "string",
           "format": "email",
-          "description": "이메일"
+          "maxLength": 254,
+          "description": "이메일",
+          "pattern": "^(?=[^@]{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?=[^@]{1,253}(?![\\s\\S]))[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*(?![\\s\\S])"
         },
         "address_kind": {
           "type": "string",
@@ -4697,6 +4697,7 @@ export const contract: Contract<OperationId> = {
         },
         "recipients": {
           "type": "array",
+          "maxItems": 50,
           "items": {
             "$ref": "#/components/schemas/RecipientInput"
           },
@@ -5294,6 +5295,21 @@ export const contract: Contract<OperationId> = {
           ],
           "description": "업무 작성 실행의 상태. 값: waiting_slot=활성 업무 슬롯 확보 대기; collecting=입력 확보 중; generating=AI 초안 생성 중; checking=최초 AI 검수 중; editing=편집 중; review_pending=독립 보고서 검토 대기; approved=승인 확정; blocked=해결 대기 또는 실행 차단; ended=명시 종료"
         },
+        "input_modes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "recording",
+              "automatic",
+              "direct"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "description": "해당 실행에 적용된 입력 방식. 사용자 현재 기본값과 구분."
+        },
         "period_start": {
           "type": "string",
           "format": "date-time",
@@ -5381,6 +5397,7 @@ export const contract: Contract<OperationId> = {
         "workflow_id",
         "kind",
         "status",
+        "input_modes",
         "period_start",
         "period_end",
         "deadline_at",
@@ -6024,7 +6041,8 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "description": "사용자가 제공한 파일명",
           "minLength": 1,
-          "maxLength": 255
+          "maxLength": 255,
+          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+(?![\\s\\S])"
         }
       },
       "additionalProperties": false,
@@ -6480,7 +6498,8 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "description": "파일명",
           "minLength": 1,
-          "maxLength": 255
+          "maxLength": 255,
+          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+(?![\\s\\S])"
         },
         "media_type": {
           "type": "string",
@@ -7776,6 +7795,7 @@ export const contract: Contract<OperationId> = {
       "properties": {
         "recipients": {
           "type": "array",
+          "maxItems": 50,
           "items": {
             "$ref": "#/components/schemas/RecipientInput"
           },
@@ -8302,9 +8322,11 @@ export const contract: Contract<OperationId> = {
             "duplicate",
             "missing",
             "contradiction",
-            "uncertain"
+            "uncertain",
+            "link_warning",
+            "instruction_warning"
           ],
-          "description": "AI 검수 후보와 근거에서 구분하는 종류. 값: duplicate=중복 후보; missing=AI 누락 후보; contradiction=모순 후보; uncertain=AI 불확실 정보 후보"
+          "description": "AI 검수 후보와 서버 안전 경고 종류. 값: duplicate=중복 후보; missing=AI 누락 후보; contradiction=모순 후보; uncertain=AI 불확실 정보 후보; link_warning=원문 근거 또는 허용 정책 확인이 필요한 외부 링크; instruction_warning=원문 AI 지시 인용"
         },
         "message": {
           "type": "string",
@@ -8325,7 +8347,7 @@ export const contract: Contract<OperationId> = {
         "message",
         "source_refs"
       ],
-      "description": "AI 검수 후보와 근거"
+      "description": "AI 검수 후보 또는 서버 안전 경고와 근거"
     },
     "ReviewerInput": {
       "type": "object",
@@ -8390,7 +8412,7 @@ export const contract: Contract<OperationId> = {
           "items": {
             "$ref": "#/components/schemas/Finding"
           },
-          "description": "검수 후보와 근거"
+          "description": "검수 후보와 현재 정식 버전에 대해 계산한 서버 안전 경고. 안전 경고는 AI 검수 작업 성공 여부와 무관하게 제공한다."
         },
         "permitted_attachments": {
           "type": "array",
@@ -8433,7 +8455,7 @@ export const contract: Contract<OperationId> = {
         "can_reject",
         "blocking_codes"
       ],
-      "description": "배정된 검토 상세"
+      "description": "배정된 검토 상세. findings의 서버 안전 경고는 현재 정식 버전을 기준으로 계산한다."
     },
     "Output": {
       "type": "object",
@@ -8759,6 +8781,30 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "해당 전달 메시지의 Gmail 접수 확인 시각. 실제 도착·열람 시각이 아니다."
+        },
+        "viewed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "가입 수신자가 서비스에서 전달본을 실제로 연 시각"
+        },
+        "confirmed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "가입 수신자가 전달본을 명시적으로 확인한 시각"
         }
       },
       "additionalProperties": false,
@@ -8770,7 +8816,9 @@ export const contract: Contract<OperationId> = {
         "receipt_id",
         "delivery_roles",
         "message_id",
-        "accepted_at"
+        "accepted_at",
+        "viewed_at",
+        "confirmed_at"
       ],
       "description": "메시지별 수신 대상 정보"
     },

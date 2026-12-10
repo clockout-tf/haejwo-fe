@@ -41,7 +41,7 @@ python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml          # 
 python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml --check  # 저장소 파일이 생성 결과와 같은지 확인(다르면 종료 코드 1)
 ```
 
-현재 생성 파일은 OpenAPI v1.13.4(haejwo-docs 커밋 `2ea25f2e36071dcfbe35fbe41037652b8cf5597c`)에서 만들었습니다. 원본을 갱신할 때는 `scripts/openapi-source.json`의 커밋과 `shasum -a 256 <openapi.yaml>` 결과도 함께 갱신합니다. 원본의 버전이 같아도 내용이 다르면 검사가 실패합니다. 같은 명령에 `--operator`를 붙이면 사내 운영 앱용 계약을 생성하거나 검사할 수 있습니다. 회원용 계약에는 운영 작업과 운영 전용 스키마가 들어가지 않습니다.
+현재 생성 파일은 OpenAPI v1.13.6(haejwo-docs 커밋 `bc935f20574741760a8ee70b350fe3a90ec70e6a`)에서 만들었습니다. 원본을 갱신할 때는 `scripts/openapi-source.json`의 커밋과 `shasum -a 256 <openapi.yaml>` 결과도 함께 갱신합니다. 원본의 버전이 같아도 내용이 다르면 검사가 실패합니다. 같은 명령에 `--operator`를 붙이면 사내 운영 앱용 계약을 생성하거나 검사할 수 있습니다. 회원용 계약에는 운영 작업과 운영 전용 스키마가 들어가지 않습니다.
 
 `contract.ts`는 `src/shared/api/contract-types.ts`의 `Contract` 타입을 붙여 출력하므로, 계약에 타입에 없는 키가 생기면 `npm run typecheck`가 실패합니다.
 

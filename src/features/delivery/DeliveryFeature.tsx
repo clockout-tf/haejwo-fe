@@ -114,6 +114,7 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
 
 function Delivery({ id }: { id: string }) {
   const query = useApi('getDelivery', { path: { approval_id: id } });
+  const timezone = useSession()?.timezone;
   return (
     <QueryState query={query}>
       {query.data && (
@@ -127,11 +128,31 @@ function Delivery({ id }: { id: string }) {
               {message.status === 'unknown' && <p>접수 여부 불명확. 자동 재발송하지 않습니다.</p>}
               <EffectRecovery jobId={message.job_id} status={message.status} />
               {message.recipients.map((recipient) => (
-                <p key={recipient.id}>
-                  {recipient.email} · {recipient.accepted_at ? '발송 접수' : '접수 확인 전'}
-                  {' · '}
-                  {recipient.registered_at_delivery ? '가입 수신자' : '이메일 수신자'}
-                </p>
+                <div key={recipient.id}>
+                  <p>
+                    {recipient.email} ·{' '}
+                    {recipient.accepted_at ? 'Gmail 발송 접수' : 'Gmail 접수 확인 전'}
+                  </p>
+                  {recipient.registered_at_delivery ? (
+                    <p>
+                      {recipient.confirmed_at ? (
+                        <>
+                          수신 확인 완료 ·{' '}
+                          <DateTime value={recipient.confirmed_at} timezone={timezone} />
+                        </>
+                      ) : recipient.viewed_at ? (
+                        <>
+                          열람 완료 · 확인 대기 ·{' '}
+                          <DateTime value={recipient.viewed_at} timezone={timezone} />
+                        </>
+                      ) : (
+                        '가입 수신자 · 열람 및 확인 대기'
+                      )}
+                    </p>
+                  ) : (
+                    <p>이메일 수신자 · 서비스 내 열람·확인 기록 없음</p>
+                  )}
+                </div>
               ))}
             </div>
           ))}
