@@ -26,6 +26,13 @@ interface Meta {
   duration: number;
   stopped: boolean;
 }
+interface StartAttempt {
+  cancelled: boolean;
+  media: MediaStream | null;
+  recordingId?: string;
+  interruptPromise?: Promise<void>;
+  recordingStarted: boolean;
+}
 // IndexedDB is untrusted persisted input, so validate restored metadata before upload.
 function isChunk(value: unknown): value is Chunk {
   if (!value || typeof value !== 'object') return false;
@@ -95,14 +102,48 @@ export function RecordingPanel({
   const uploads = useRef<Promise<void>>(Promise.resolve());
   const mounted = useRef(true);
   const stream = useRef<MediaStream | null>(null);
+  const startAttempt = useRef<StartAttempt | null>(null);
   const active = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [mode, setMode] = useState<'personal' | 'meeting'>('personal');
   const [consent, setConsent] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [note, setNote] = useState('');
   const [recovery, setRecovery] = useState<Meta[]>([]);
   const userId = user?.id;
+  const stopAttemptStream = useCallback((attempt: StartAttempt) => {
+    const media = attempt.media;
+    if (!media) return;
+    attempt.media = null;
+    if (stream.current === media) stream.current = null;
+    media.getTracks().forEach((track) => {
+      track.stop();
+    });
+  }, []);
+  const interruptAttempt = useCallback((attempt: StartAttempt) => {
+    if (!attempt.recordingId) return Promise.resolve();
+    attempt.interruptPromise ??= call('interruptRecording', {
+      path: { recording_id: attempt.recordingId },
+      body: {},
+    }).then(() => undefined);
+    return attempt.interruptPromise;
+  }, []);
+  const cancelStartAttempt = useCallback(
+    (attempt: StartAttempt) => {
+      attempt.cancelled = true;
+      stopAttemptStream(attempt);
+      if (attempt.recordingId) {
+        void interruptAttempt(attempt).catch(() => {
+          if (mounted.current)
+            setNote(
+              '취소한 녹음의 서버 상태를 확인하지 못했습니다. 녹음 복구에서 상태를 확인하세요.',
+            );
+        });
+      }
+    },
+    [interruptAttempt, stopAttemptStream],
+  );
   const refresh = useCallback(async () => {
     if (userId) {
       const rows = await records(userId, 'recording');
@@ -121,12 +162,15 @@ export function RecordingPanel({
       mounted.current = false;
       active.current = false;
       clearTimeout(timer.current);
+      if (startAttempt.current) cancelStartAttempt(startAttempt.current);
       if (recorder.current?.state === 'recording') recorder.current.stop();
-      stream.current?.getTracks().forEach((t) => {
-        t.stop();
+      const currentStream = stream.current;
+      stream.current = null;
+      currentStream?.getTracks().forEach((track) => {
+        track.stop();
       });
     };
-  }, [refresh]);
+  }, [cancelStartAttempt, refresh]);
   async function recover(meta: Meta) {
     if (!user) throw new ApiError('로그인 후 녹음을 복구하세요.');
     const remote = await call('getRecording', { path: { recording_id: meta.recordingId } });
@@ -176,7 +220,7 @@ export function RecordingPanel({
     await refresh();
   }
   async function start() {
-    if (!user || !device || !consent || active.current)
+    if (!user || !device || !consent || active.current || startAttempt.current)
       throw new ApiError('녹음 시작 조건을 확인하세요.');
     if (
       !navigator.mediaDevices?.getUserMedia ||
@@ -184,25 +228,46 @@ export function RecordingPanel({
       !MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
     )
       throw new ApiError('Chrome의 WebM/Opus 녹음 기능과 마이크 권한이 필요합니다.');
+    const attempt: StartAttempt = {
+      cancelled: false,
+      media: null,
+      recordingStarted: false,
+    };
+    startAttempt.current = attempt;
     const uid = user.id;
-    let media: MediaStream;
+    setStarting(true);
+    let pendingRecorder: MediaRecorder | null = null;
     try {
-      media = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'NotAllowedError')
-        throw new ApiError(
-          '마이크 권한이 거부되었습니다. 브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도하세요.',
-        );
-      throw error;
-    }
-    stream.current = media;
-    try {
+      let media: MediaStream;
+      try {
+        media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'NotAllowedError')
+          throw new ApiError(
+            '마이크 권한이 거부되었습니다. 브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도하세요.',
+          );
+        throw error;
+      }
+      attempt.media = media;
+      if (attempt.cancelled || !mounted.current || startAttempt.current !== attempt) {
+        stopAttemptStream(attempt);
+        throw new ApiError('마이크 권한 요청이 취소되었습니다.');
+      }
+      stream.current = media;
       await call('heartbeatDevice', { body: { device_id: device } });
+      if (attempt.cancelled || !mounted.current || startAttempt.current !== attempt)
+        throw new ApiError('마이크 권한 요청이 취소되었습니다.');
       const r = await call('startRecording', {
         path: { run_id: runId },
         body: { device_id: device, mode, codec: 'opus', container: 'webm' },
       });
+      attempt.recordingId = r.id;
+      if (attempt.cancelled || !mounted.current || startAttempt.current !== attempt) {
+        await interruptAttempt(attempt);
+        throw new ApiError('마이크 권한 요청이 취소되었습니다.');
+      }
       const mediaRecorder = new MediaRecorder(media, { mimeType: 'audio/webm;codecs=opus' });
+      pendingRecorder = mediaRecorder;
       recorder.current = mediaRecorder;
       let seq = 0;
       let last = performance.now();
@@ -220,11 +285,13 @@ export function RecordingPanel({
           expiresAt: localExpiry,
         });
       await storeMeta();
+      if (attempt.cancelled || !mounted.current || startAttempt.current !== attempt) {
+        await remove(`${uid}:recording:${r.id}`);
+        await interruptAttempt(attempt);
+        throw new ApiError('마이크 권한 요청이 취소되었습니다.');
+      }
       queue.current = Promise.resolve();
       uploads.current = Promise.resolve();
-      active.current = true;
-      setRecording(true);
-      onRecordingChange(true);
       function queueChunk(e: BlobEvent) {
         if (!e.data.size || storageFailed) return;
         const current = performance.now();
@@ -317,13 +384,26 @@ export function RecordingPanel({
       mediaRecorder.onstop = finishCapture;
       mediaRecorder.onerror = captureError;
       mediaRecorder.start(CHUNK_MS);
+      attempt.recordingStarted = true;
+      startAttempt.current = null;
+      setStarting(false);
+      active.current = true;
+      setRecording(true);
+      onRecordingChange(true);
       timer.current = setTimeout(() => {
         if (mediaRecorder.state === 'recording') mediaRecorder.stop();
       }, MAX_DURATION);
     } catch (e) {
-      media.getTracks().forEach((t) => {
-        t.stop();
-      });
+      stopAttemptStream(attempt);
+      if (recorder.current === pendingRecorder && !attempt.recordingStarted)
+        recorder.current = null;
+      if (attempt.recordingId && !attempt.recordingStarted)
+        await interruptAttempt(attempt).catch(() => {
+          if (mounted.current)
+            setNote('녹음을 시작하지 못했고 서버 상태 확인도 실패했습니다. 복구에서 확인하세요.');
+        });
+      if (startAttempt.current === attempt) startAttempt.current = null;
+      if (mounted.current) setStarting(false);
       throw e;
     }
   }
@@ -333,7 +413,7 @@ export function RecordingPanel({
         녹음 모드
         <select
           value={mode}
-          disabled={recording}
+          disabled={recording || starting}
           onChange={(e) => setMode(e.target.value === 'meeting' ? 'meeting' : 'personal')}
         >
           <option value="personal">개인</option>
@@ -344,7 +424,7 @@ export function RecordingPanel({
         <input
           type="checkbox"
           checked={consent}
-          disabled={recording}
+          disabled={recording || starting}
           onChange={(e) => setConsent(e.target.checked)}
         />
         녹음·서버 전송 및 음성 처리에 동의
@@ -352,7 +432,7 @@ export function RecordingPanel({
       <div className="row">
         <button
           type="submit"
-          disabled={recording || !consent || !device || action.busy}
+          disabled={recording || starting || !consent || !device || action.busy}
           onClick={() => void action.run(start, '녹음을 시작했습니다.')}
         >
           녹음 시작
@@ -369,7 +449,9 @@ export function RecordingPanel({
       <p role="status">
         {recording
           ? '● 녹음 중 · 5초 단위 저장/전송'
-          : note || '브라우저 종료 후 녹음은 계속되지 않습니다.'}
+          : starting
+            ? '녹음 시작 대기 중 · 입력 방식을 해제하거나 화면을 접으면 취소됩니다.'
+            : note || '브라우저 종료 후 녹음은 계속되지 않습니다.'}
       </p>
       {recovery.map((m) => (
         <div className="item" key={m.recordingId}>

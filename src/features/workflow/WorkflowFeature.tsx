@@ -662,7 +662,11 @@ export function RunPanel({
                       </label>
                     ))}
                 {selectedModes.includes('recording') && (
-                  <RecordingPanel runId={runId} onRecordingChange={handleRecordingChange} />
+                  <RecordingPanel
+                    key={selectedModes.join(',')}
+                    runId={runId}
+                    onRecordingChange={handleRecordingChange}
+                  />
                 )}
                 {selectedModes.includes('direct') && (!calculationRoles || inputs.data) && (
                   <DirectUpload
