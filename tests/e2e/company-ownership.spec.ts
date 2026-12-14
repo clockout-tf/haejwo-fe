@@ -7,7 +7,6 @@ import {
   request,
   type TestInfo,
 } from '@playwright/test';
-import { independentAdminTeamIds } from '@/features/company-admin';
 import type {
   Approval,
   BackupList,
@@ -833,6 +832,7 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
   const attached = await attaching;
   expect(attached.ok()).toBe(true);
   expect(attached.request().postDataJSON().org_id).toBe(independent.id);
+  let currentDashboard: Dashboard | undefined;
   await ownerPage.waitForResponse(
     async (response) => {
       if (
@@ -842,25 +842,26 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
       )
         return false;
       const { data } = (await response.json()) as { data: Dashboard };
-      return (
+      const attachedInCompany =
         data.company_contexts?.some(
           ({ company: current, teams }) =>
             current.id === company.id &&
             current.revision > initialCompanyRevision &&
             teams.some(({ id }) => id === independent.id),
-        ) ?? false
-      );
+        ) ?? false;
+      if (attachedInCompany) currentDashboard = data;
+      return attachedInCompany;
     },
     { timeout: 45_000 },
   );
   await expect(ownerPage.getByText(`${independentName} · 활성`, { exact: true })).toBeVisible();
-  const [ownerUser, currentDashboard] = await Promise.all([
-    owner.call<User>('GET', '/me'),
-    owner.call<Dashboard>('GET', '/dashboard'),
-  ]);
-  const remainingIndependentTeamIds = independentAdminTeamIds(
-    ownerUser.admin_org_ids,
-    currentDashboard.company_contexts,
+  if (!currentDashboard) throw new Error('편입 후 회사 범위를 확인하지 못했습니다.');
+  const ownerUser = await owner.call<User>('GET', '/me');
+  const companyTeamIds = new Set(
+    currentDashboard.company_contexts?.flatMap(({ teams }) => teams.map(({ id }) => id)) ?? [],
+  );
+  const remainingIndependentTeamIds = ownerUser.admin_org_ids.filter(
+    (teamId) => !companyTeamIds.has(teamId),
   );
   expect(remainingIndependentTeamIds).not.toContain(independent.id);
   await expect(ownerPage.getByRole('heading', { name: '팀 단어집' })).toHaveCount(

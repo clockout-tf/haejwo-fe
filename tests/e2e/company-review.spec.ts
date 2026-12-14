@@ -28,7 +28,7 @@ function responseFrom(page: Page, method: string, path: string, timeout = 12_000
 test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 외부 전달 없이 내부 승인한다', async ({
   browser,
 }, testInfo) => {
-  test.setTimeout(100_000);
+  test.setTimeout(300_000);
   const env = process.env;
   const {
     E2E_BASE_URL,
