@@ -62,7 +62,7 @@ export function NewWorkflow({
     onRegisterStart?.(() => setSelecting(true));
   }, [onRegisterStart]);
   const active = dashboard.active_run;
-  const v3 = dashboard.company_contexts !== undefined;
+  const supportsCompanyContext = dashboard.company_contexts !== undefined;
   const companies =
     dashboard.company_contexts?.filter(
       (membership) => membership.company.status !== 'retired' && membership.membership.active,
@@ -78,7 +78,7 @@ export function NewWorkflow({
   const companyWork = workContext.kind === 'company';
   const { ids: personalTemplateIds, error: personalTemplatesError } =
     usePersonalTemplateIds(companyWork);
-  const templates = v3
+  const templates = supportsCompanyContext
     ? templatesForWorkContext(dashboard.templates, workContext, personalTemplateIds)
     : dashboard.templates;
   const selected = templates.find((item) => item.id === template) ?? templates[0];
@@ -135,7 +135,7 @@ export function NewWorkflow({
         ...(start ? { period_start: new Date(start).toISOString() } : {}),
         ...(end ? { period_end: new Date(end).toISOString() } : {}),
         ...(deadline ? { deadline_at: new Date(deadline).toISOString() } : {}),
-        ...(v3
+        ...(supportsCompanyContext
           ? {
               work_context: workContext,
               ...(isFlow ? { scope_values: startScope } : {}),
@@ -184,7 +184,7 @@ export function NewWorkflow({
         </div>
       ) : (
         <>
-          {v3 && companies.length > 0 && (
+          {supportsCompanyContext && companies.length > 0 && (
             <>
               <label className="desk-template-select">
                 <span>업무 소유 범위</span>
