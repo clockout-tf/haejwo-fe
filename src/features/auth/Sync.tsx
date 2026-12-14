@@ -39,11 +39,14 @@ export function Sync({ user }: { user: User }) {
         await reconcileLocalRecords(user.id, () => alive);
         return true;
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          alive = false;
-          stopEvents();
-        }
+        stopOnUnauthorized(error);
         return false;
+      }
+    }
+    function stopOnUnauthorized(error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        alive = false;
+        stopEvents();
       }
     }
     const stopEvents = connectSessionEvents(sync, (event) => {
@@ -76,8 +79,17 @@ export function Sync({ user }: { user: User }) {
           refresh(data.state_version, false);
         }
       };
+    async function recheckVisibleSession() {
+      // 탭 복귀 전에 보낸 /sync 응답은 현재 로그인 상태를 확인할 수 없다.
+      try {
+        await call('getMe', { expectedUserId: user.id });
+      } catch (error) {
+        stopOnUnauthorized(error);
+      }
+      if (alive) await sync();
+    }
     const visible = () => {
-      if (!document.hidden) void sync();
+      if (alive && !document.hidden) void recheckVisibleSession();
     };
     document.addEventListener('visibilitychange', visible);
     const timer = setInterval(() => {

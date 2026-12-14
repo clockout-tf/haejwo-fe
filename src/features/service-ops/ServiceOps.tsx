@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import type { User } from '@/shared/api/generated/types';
 import { OpsAccessBoundary } from './OpsAccess';
+import { OpsCompanyManagement } from './OpsCompanyManagement';
 import { OpsOverview } from './OpsOverview';
 import { OpsSupport } from './OpsSupport';
 import { OpsTeamManagement } from './OpsTeamManagement';
 import { OpsUsageReports } from './OpsUsageReports';
 import styles from './service-ops.module.css';
 
-type OpsTab = 'overview' | 'teams' | 'usage' | 'support';
+type OpsTab = 'overview' | 'teams' | 'companies' | 'usage' | 'support';
 
 export function ServiceOps({ user, onSignOut }: { user: User | null; onSignOut: () => void }) {
   const [tab, setTab] = useState<OpsTab>('overview');
@@ -31,6 +32,7 @@ export function ServiceOps({ user, onSignOut }: { user: User | null; onSignOut: 
             [
               ['overview', '개요'],
               ['teams', '팀과 소속'],
+              ['companies', '회사'],
               ['usage', 'AI·저장량'],
               ['support', '고객 문의'],
             ] as const
@@ -53,6 +55,7 @@ export function ServiceOps({ user, onSignOut }: { user: User | null; onSignOut: 
           {tab === 'overview' && <OpsOverview onManageTeams={() => setTab('teams')} />}
           {tab === 'support' && <OpsSupport />}
           {tab === 'teams' && <OpsTeamManagement />}
+          {tab === 'companies' && <OpsCompanyManagement />}
           {tab === 'usage' && <OpsUsageReports />}
         </div>
       </main>

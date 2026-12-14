@@ -46,10 +46,10 @@ async function verifyIsolation(base, runId) {
     throw new Error('테스트 서버 실행 ID가 일치하지 않습니다.');
 }
 
-async function issueSession(base, cookieName) {
+async function issueSession(base, cookieName, email = EMAIL) {
   const { response, payload } = await requestJson(
     base,
-    `/test/session?email=${encodeURIComponent(EMAIL)}`,
+    `/test/session?email=${encodeURIComponent(email)}`,
     { method: 'POST', headers: { 'X-Test-Key': TEST_KEY } },
   );
   const token = response.headers
@@ -58,6 +58,80 @@ async function issueSession(base, cookieName) {
   if (!response.ok || !token || !payload.user_id)
     throw new Error(`격리 테스트 계정 발급 실패: ${response.status}`);
   return { userId: payload.user_id, token, cookieName };
+}
+
+function writeSession(path, base, session) {
+  writeFileSync(
+    path,
+    JSON.stringify({
+      cookies: [
+        {
+          name: session.cookieName,
+          value: session.token,
+          domain: new URL(base).hostname,
+          path: '/',
+          expires: -1,
+          httpOnly: true,
+          secure: false,
+          sameSite: 'Lax',
+        },
+      ],
+      origins: [],
+    }),
+    { mode: 0o600, flag: 'wx' },
+  );
+}
+
+async function prepareVacancySessions(
+  backendDirectory,
+  backendProject,
+  fixtureDirectory,
+  base,
+  runId,
+  statePaths,
+) {
+  const source = readFileSync(new URL('./seed_vacancy_actors.py', import.meta.url), 'utf8');
+  const result = spawnSync(
+    'docker',
+    [
+      'compose',
+      '--project-name',
+      backendProject,
+      'exec',
+      '-T',
+      'api',
+      'python',
+      '-c',
+      source,
+      runId,
+    ],
+    { cwd: backendDirectory, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  if (result.status !== 0) throw new Error(`공석 전용 시험 계정 준비 실패: ${result.status}`);
+  const addresses = JSON.parse(result.stdout);
+  const env = {};
+  for (const role of ['owner', 'reader', 'active']) {
+    const email = addresses[role];
+    if (!new RegExp(`^vacancy-${role}-[0-9a-f]{32}@example[.]test$`).test(email)) {
+      throw new Error('공석 전용 시험 계정 이메일 검증 실패');
+    }
+    const session = await issueSession(base, 'haejwo_session', email);
+    const user = await getUser(base, session);
+    if (
+      user.email !== email ||
+      user.id !== session.userId ||
+      user.is_service_admin ||
+      user.is_org_admin
+    ) {
+      throw new Error('공석 전용 시험 계정 역할 검증 실패');
+    }
+    const path = resolve(fixtureDirectory, `vacancy-${role}-${process.pid}.json`);
+    writeSession(path, base, session);
+    statePaths.push(path);
+    env[`E2E_COMPANY_VACANCY_${role.toUpperCase()}_STATE`] = path;
+    env[`E2E_COMPANY_VACANCY_${role.toUpperCase()}_EMAIL`] = email;
+  }
+  return env;
 }
 
 async function getUser(base, session) {
@@ -126,22 +200,22 @@ function changeGrant(backendDirectory, backendProject, action, userId) {
     );
 }
 
-function runPlaywright(env) {
-  const result = spawnSync(
-    process.execPath,
-    [
-      'node_modules/.bin/playwright',
-      'test',
-      'tests/e2e/ops-auth.spec.ts',
-      'tests/e2e/ops-support.spec.ts',
-      'tests/e2e/ops-admin.spec.ts',
-    ],
-    { cwd: process.cwd(), env, stdio: 'inherit' },
-  );
+function runPlaywright(env, specs) {
+  const result = spawnSync(process.execPath, ['node_modules/.bin/playwright', 'test', ...specs], {
+    cwd: process.cwd(),
+    env,
+    stdio: 'inherit',
+  });
   if (result.status !== 0) throw new Error(`서비스 운영 E2E 실패: 종료 코드 ${result.status}`);
 }
 
-export async function runOpsE2e() {
+export async function runOpsE2e({
+  companyCopyOnly = false,
+  companyVacancyOnly = false,
+  companyReviewOnly = false,
+  companyOwnershipOnly = false,
+  companyPcOutputOnly = false,
+} = {}) {
   const runId = process.env.HAEJWO_E2E_RUN_ID || '';
   const backendProject = process.env.HAEJWO_BACKEND_PROJECT || runId;
   const fixtureRoot = resolve(process.env.E2E_FIXTURE_DIR || '.e2e');
@@ -159,6 +233,7 @@ export async function runOpsE2e() {
 
   const firstSession = await issueSession(memberBase, 'haejwo_session');
   const statePath = resolve(fixtureDirectory, `ops-operator-${process.pid}.json`);
+  const vacancyPaths = [];
   try {
     changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
     const unprivileged = await getUser(memberBase, firstSession);
@@ -183,43 +258,87 @@ export async function runOpsE2e() {
       throw new Error('서비스 운영자 권한을 새 세션에서 확인하지 못했습니다.');
     }
 
-    writeFileSync(
-      statePath,
-      JSON.stringify({
-        cookies: [
-          {
-            name: operatorSession.cookieName,
-            value: operatorSession.token,
-            domain: new URL(operatorBase).hostname,
-            path: '/',
-            expires: -1,
-            httpOnly: true,
-            secure: false,
-            sameSite: 'Lax',
-          },
-        ],
-        origins: [],
-      }),
-      { mode: 0o600, flag: 'wx' },
-    );
+    writeSession(statePath, operatorBase, operatorSession);
+    const vacancyEnv =
+      companyVacancyOnly || companyReviewOnly || companyOwnershipOnly || companyPcOutputOnly
+        ? await prepareVacancySessions(
+            backendDirectory,
+            backendProject,
+            fixtureDirectory,
+            memberBase,
+            runId,
+            vacancyPaths,
+          )
+        : {};
 
-    runPlaywright({
-      ...process.env,
-      ...fixtureEnv,
-      E2E_BASE_URL: operatorBase,
-      E2E_MEMBER_ORIGIN: memberBase,
-      E2E_OPERATOR_BASE_URL: operatorBase,
-      E2E_OPS_STATE: statePath,
-      E2E_OPS_INITIAL_ADMIN_EMAIL: 'admin@example.test',
-      E2E_OPS_MEMBER_EMAIL: 'reviewer@example.test',
-      E2E_OPS_ALLOW_MUTATIONS: '1',
-    });
+    const companySurface =
+      companyCopyOnly ||
+      companyVacancyOnly ||
+      companyReviewOnly ||
+      companyOwnershipOnly ||
+      companyPcOutputOnly;
+    const specs = companyPcOutputOnly
+      ? ['tests/e2e/company-ownership.spec.ts', '--grep', 'AT-C13']
+      : companyOwnershipOnly
+        ? ['tests/e2e/company-ownership.spec.ts']
+        : companyReviewOnly
+          ? ['tests/e2e/company-review.spec.ts']
+          : companyVacancyOnly
+            ? ['tests/e2e/company-vacancy.spec.ts']
+            : companyCopyOnly
+              ? ['tests/e2e/company-copy.spec.ts']
+              : [
+                  'tests/e2e/ops-auth.spec.ts',
+                  'tests/e2e/ops-support.spec.ts',
+                  'tests/e2e/ops-admin.spec.ts',
+                ];
+    runPlaywright(
+      {
+        ...process.env,
+        ...fixtureEnv,
+        ...vacancyEnv,
+        E2E_BASE_URL: companySurface ? memberBase : operatorBase,
+        E2E_MEMBER_ORIGIN: memberBase,
+        E2E_OPERATOR_BASE_URL: operatorBase,
+        E2E_OPS_STATE: statePath,
+        E2E_OPS_INITIAL_ADMIN_EMAIL: 'admin@example.test',
+        E2E_OPS_MEMBER_EMAIL: 'reviewer@example.test',
+        E2E_OPS_ALLOW_MUTATIONS: '1',
+        E2E_COMPANY_COPY: companyCopyOnly ? '1' : '0',
+        E2E_COMPANY_VACANCY: companyVacancyOnly ? '1' : '0',
+        E2E_COMPANY_REVIEW: companyReviewOnly ? '1' : '0',
+        E2E_COMPANY_OWNERSHIP: companyOwnershipOnly || companyPcOutputOnly ? '1' : '0',
+        E2E_COMPANY_PC_OUTPUT: companyPcOutputOnly ? '1' : '0',
+      },
+      specs,
+    );
   } finally {
-    changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
-    rmSync(statePath, { force: true });
+    try {
+      changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
+    } finally {
+      for (const path of [statePath, ...vacancyPaths]) rmSync(path, { force: true });
+    }
   }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  await runOpsE2e();
+  const mode = process.argv[2];
+  if (
+    mode &&
+    ![
+      '--company-copy-only',
+      '--company-vacancy-only',
+      '--company-review-only',
+      '--company-ownership-only',
+      '--company-pc-output-only',
+    ].includes(mode)
+  )
+    throw new Error('지원하지 않는 격리 운영 E2E 옵션입니다.');
+  await runOpsE2e({
+    companyCopyOnly: mode === '--company-copy-only',
+    companyVacancyOnly: mode === '--company-vacancy-only',
+    companyReviewOnly: mode === '--company-review-only',
+    companyOwnershipOnly: mode === '--company-ownership-only',
+    companyPcOutputOnly: mode === '--company-pc-output-only',
+  });
 }

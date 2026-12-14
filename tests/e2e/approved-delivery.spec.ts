@@ -206,9 +206,11 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       );
       expect(reportResponse.ok()).toBe(true);
       const revision = ((await reportResponse.json()).data as Report).current_revision;
-      expect(revision).toBeTruthy();
-      const summaryText = revision?.body.sections.find((section) => section.id === 'summary')?.text;
-      const privateText = revision?.body.sections.find(
+      if (!revision?.body || !('sections' in revision.body)) {
+        throw new Error('기존 승인 파일 검증에는 레거시 보고서 본문이 필요합니다.');
+      }
+      const summaryText = revision.body.sections.find((section) => section.id === 'summary')?.text;
+      const privateText = revision.body.sections.find(
         (section) => section.id === 'private-details',
       )?.text;
       if (!summaryText || !privateText)

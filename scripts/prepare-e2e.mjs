@@ -462,14 +462,26 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     process.env.HAEJWO_E2E_RUN_ID,
     resolve(process.env.E2E_FIXTURE_DIR || '.e2e', process.env.HAEJWO_E2E_RUN_ID || 'invalid'),
   );
-  if (process.argv.includes('--run')) {
+  const registrationOnly = process.argv.includes('--run-template-registration');
+  if (process.argv.includes('--run') || registrationOnly) {
     const { spawn } = await import('node:child_process');
     const interval = setInterval(() => void fixture.heartbeat().catch(() => {}), 20000);
     const child = spawn(
       'npm',
-      ['run', 'test:e2e', '--', '--grep-invert', 'ops-(admin|auth|support)[.]spec'],
+      [
+        'run',
+        'test:e2e',
+        '--',
+        ...(registrationOnly
+          ? ['tests/e2e/template-registration.spec.ts']
+          : ['--grep-invert', 'ops-(admin|auth|support)[.]spec']),
+      ],
       {
-        env: { ...process.env, ...fixture.env },
+        env: {
+          ...process.env,
+          ...fixture.env,
+          E2E_TEMPLATE_REGISTRATION: registrationOnly ? '1' : '0',
+        },
         stdio: 'inherit',
       },
     );

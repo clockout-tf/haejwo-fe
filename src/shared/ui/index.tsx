@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ApiError, download } from '@/shared/api/client';
+import { ApiError, download, StaleResponseError } from '@/shared/api/client';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { formatErrorOwner } from './errorOwner';
@@ -64,6 +64,7 @@ const labels: Record<string, string> = {
   editing: '작성 중',
   review_pending: '검토 대기',
   approved: '승인 확정',
+  finalized: '개인 완료',
   blocked: '해결 필요',
   ended: '종료',
   pending: '대기',
@@ -125,7 +126,7 @@ export function QueryState({
   query,
   children,
 }: {
-  query: { isPending: boolean; error: unknown; refetch: () => unknown };
+  query: { isPending: boolean; error: unknown; data?: unknown; refetch: () => unknown };
   children: ReactNode;
 }) {
   if (query.isPending)
@@ -135,7 +136,8 @@ export function QueryState({
         불러오는 중…
       </div>
     );
-  if (query.error)
+  const preserveCachedView = query.error instanceof StaleResponseError && query.data !== undefined;
+  if (query.error && !preserveCachedView)
     return (
       <>
         <ErrorState error={query.error} />
@@ -144,7 +146,19 @@ export function QueryState({
         </button>
       </>
     );
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      {preserveCachedView && (
+        <>
+          <ErrorState error={query.error} />
+          <button type="button" onClick={() => void query.refetch()}>
+            다시 조회
+          </button>
+        </>
+      )}
+    </>
+  );
 }
 export function Result({ error, notice }: { error: unknown; notice: string }) {
   return (

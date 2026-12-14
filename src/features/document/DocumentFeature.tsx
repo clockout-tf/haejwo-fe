@@ -1,7 +1,12 @@
 'use client';
 import { useState } from 'react';
 import { ApiError, call } from '@/shared/api/client';
-import type { Document, DocumentVersion, VersionDiff } from '@/shared/api/generated/types';
+import type {
+  Document,
+  DocumentVersion,
+  InputRole,
+  VersionDiff,
+} from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import {
   Empty,
@@ -15,40 +20,113 @@ import {
 } from '@/shared/ui';
 import { keyed } from '@/shared/ui/keys';
 import { comparableDocumentVersions, summarizeDocumentImpact } from './documentImpactSummary';
-import { addDirectInput } from './upload';
+import {
+  acceptsCalculationFile,
+  addDirectInput,
+  type CompanyInputOwner,
+  calculationFileExtensions,
+} from './upload';
 
 type ChangeImpact = NonNullable<Document['change_impacts']>[number];
 
 export { PcAgent, PcFolders } from './PcFolders';
 export { uploadFile } from './upload';
-export function DirectUpload({ runId, inputCount }: { runId: string; inputCount: number }) {
+export function DirectUpload({
+  runId,
+  inputCount,
+  allowStructured = false,
+  roles,
+  companyOwner,
+}: {
+  runId: string;
+  inputCount: number;
+  allowStructured?: boolean;
+  roles?: InputRole[];
+  companyOwner?: CompanyInputOwner;
+}) {
   const [files, setFiles] = useState<File[]>([]);
+  const [roleId, setRoleId] = useState('');
   const [consent, setConsent] = useState(false);
   const action = useAction();
+  const availableRoles = roles?.filter((role) => calculationFileExtensions(role).length > 0);
+  const selectedRole =
+    availableRoles?.find((role) => role.id === roleId) ??
+    (availableRoles?.length === 1 ? availableRoles[0] : undefined);
+  const acceptedExtensions = selectedRole
+    ? calculationFileExtensions(selectedRole)
+    : allowStructured
+      ? ['.pdf', '.docx', '.txt', '.csv', '.json']
+      : ['.pdf', '.docx', '.txt'];
+  const invalidRoleFile =
+    !!selectedRole && files.some((file) => !acceptsCalculationFile(file.name, selectedRole));
+  if (availableRoles?.length === 0) {
+    return (
+      <div className="stack">
+        <p>추가할 수 있는 계산 자료 역할이 없습니다.</p>
+        <Result error={action.error} notice={action.notice} />
+      </div>
+    );
+  }
   return (
     <div className="stack">
+      {availableRoles && (
+        <label>
+          계산 자료 역할
+          <select
+            value={selectedRole?.id ?? ''}
+            disabled={action.busy}
+            onChange={(event) => {
+              setRoleId(event.target.value);
+              setFiles([]);
+            }}
+          >
+            {!selectedRole && <option value="">역할을 선택하세요</option>}
+            {availableRoles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.id}
+                {role.required ? ' (필수)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
-        직접 자료 입력 (PDF, DOCX, TXT)
+        직접 자료 입력 (
+        {acceptedExtensions.map((extension) => extension.slice(1).toUpperCase()).join(', ')})
         <input
+          key={selectedRole?.id ?? 'direct'}
           type="file"
-          multiple
-          accept=".pdf,.docx,.txt"
+          multiple={!roles}
+          disabled={!!roles && !selectedRole}
+          accept={acceptedExtensions.join(',')}
           onChange={(e) => setFiles(Array.from(e.target.files || []))}
         />
       </label>
+      {companyOwner && <p>이 업무에 올린 파일은 회사 소유 자료로 저장됩니다.</p>}
       <label>
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
         선택 자료를 보고서 생성·검수를 위해 서버 및 승인된 외부 AI로 전송하는 데 동의
       </label>
       <button
         type="submit"
-        disabled={!files.length || !consent || action.busy || inputCount + files.length > 20}
+        disabled={
+          !files.length ||
+          !consent ||
+          action.busy ||
+          invalidRoleFile ||
+          (!!roles && !selectedRole) ||
+          inputCount + files.length > 20
+        }
         onClick={() =>
           void action.run(async () => {
             const failures: string[] = [];
             for (const file of files) {
               try {
-                await addDirectInput(runId, file);
+                await addDirectInput(runId, file, {
+                  allowStructured,
+                  role: selectedRole,
+                  companyOwner,
+                });
               } catch (e) {
                 failures.push(`${file.name}: ${e instanceof Error ? e.message : '실패'}`);
               }
@@ -60,85 +138,112 @@ export function DirectUpload({ runId, inputCount }: { runId: string; inputCount:
       >
         선택 파일 전송 ({files.length})
       </button>
+      {invalidRoleFile && <p className="error">선택한 역할에 허용된 파일 형식을 확인하세요.</p>}
       {inputCount + files.length > 20 && <p>선택 자료는 최대 20개입니다.</p>}
       <Result error={action.error} notice={action.notice} />
     </div>
   );
 }
-export function InputList({ runId, editable }: { runId: string; editable: boolean }) {
+export function InputList({
+  runId,
+  editable,
+  allowStructured = false,
+  roles,
+  companyOwner,
+}: {
+  runId: string;
+  editable: boolean;
+  allowStructured?: boolean;
+  roles?: InputRole[];
+  companyOwner?: CompanyInputOwner;
+}) {
   const query = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
   return (
     <QueryState query={query}>
-      {query.data?.items.map((item) => (
-        <div className="item" key={item.id}>
-          <div className="row">
-            <strong>{item.client_filename || item.external_id || item.source_kind}</strong>
-            <Status value={item.status} />
-          </div>
-          {item.error && (
-            <p className="error">
-              {item.error.message} · {item.error.code}
-            </p>
-          )}
-          {item.transcript_id && <TranscriptView id={item.transcript_id} />}
-          {editable && item.status === 'failed' && (
+      {query.data?.items.map((item) => {
+        const role = roles?.find((entry) => entry.id === item.role_id);
+        const fileExtensions = role
+          ? calculationFileExtensions(role).join(',')
+          : allowStructured
+            ? '.pdf,.docx,.txt,.csv,.json'
+            : '.pdf,.docx,.txt';
+        return (
+          <div className="item" key={item.id}>
             <div className="row">
-              {item.source_kind === 'direct' ? (
-                <label>
-                  재확보
-                  <input
-                    type="file"
-                    accept=".pdf,.docx,.txt"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f && window.confirm('이 파일을 재확보해 서버에 전송하시겠습니까?'))
-                        void action.run(async () => {
-                          await call('resolveInput', {
-                            path: { input_id: item.id },
-                            body: { action: 'retry' },
+              <strong>{item.client_filename || item.external_id || item.source_kind}</strong>
+              {item.role_id && <span>자료 역할 {item.role_id}</span>}
+              <Status value={item.status} />
+            </div>
+            {item.error && (
+              <p className="error">
+                {item.error.message} · {item.error.code}
+              </p>
+            )}
+            {item.transcript_id && <TranscriptView id={item.transcript_id} />}
+            {editable && item.status === 'failed' && (
+              <div className="row">
+                {item.source_kind === 'direct' ? (
+                  <label>
+                    재확보
+                    <input
+                      type="file"
+                      accept={fileExtensions}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f && window.confirm('이 파일을 재확보해 서버에 전송하시겠습니까?'))
+                          void action.run(async () => {
+                            await call('resolveInput', {
+                              path: { input_id: item.id },
+                              body: { action: 'retry' },
+                            });
+                            await addDirectInput(runId, f, {
+                              existing: item,
+                              allowStructured,
+                              role,
+                              companyOwner,
+                            });
                           });
-                          await addDirectInput(runId, f, item);
-                        });
-                    }}
-                  />
-                </label>
-              ) : (
+                      }}
+                    />
+                  </label>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={action.busy}
+                    onClick={() =>
+                      void action.run(() =>
+                        call('resolveInput', {
+                          path: { input_id: item.id },
+                          body: { action: 'retry' },
+                        }),
+                      )
+                    }
+                  >
+                    재확보
+                  </button>
+                )}
                 <button
                   type="submit"
+                  className="secondary"
                   disabled={action.busy}
-                  onClick={() =>
-                    void action.run(() =>
-                      call('resolveInput', {
-                        path: { input_id: item.id },
-                        body: { action: 'retry' },
-                      }),
-                    )
-                  }
+                  onClick={() => {
+                    if (window.confirm('선택 자료를 명시적으로 제외할까요?'))
+                      void action.run(() =>
+                        call('resolveInput', {
+                          path: { input_id: item.id },
+                          body: { action: 'exclude' },
+                        }),
+                      );
+                  }}
                 >
-                  재확보
+                  명시 제외
                 </button>
-              )}
-              <button
-                type="submit"
-                className="secondary"
-                disabled={action.busy}
-                onClick={() => {
-                  if (window.confirm('선택 자료를 명시적으로 제외할까요?'))
-                    void action.run(() =>
-                      call('resolveInput', {
-                        path: { input_id: item.id },
-                        body: { action: 'exclude' },
-                      }),
-                    );
-                }}
-              >
-                명시 제외
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
       {!query.data?.items.length && <Empty text="선택한 자료가 없습니다." />}
       <Result error={action.error} notice={action.notice} />
     </QueryState>

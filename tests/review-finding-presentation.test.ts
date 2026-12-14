@@ -3,8 +3,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { safetyWarningLabel } from '../src/features/review/findingPresentation';
+import { ReviewDetail } from '../src/features/review/ReviewFeature';
 import { ReviewFindings } from '../src/features/review/ReviewFindings';
-import type { Finding } from '../src/shared/api/generated/types';
+import type { Finding, ReviewDetail as ReviewData } from '../src/shared/api/generated/types';
 
 describe('검토 Finding 표시', () => {
   it('test_외부_링크_경고와_원문_참조를_기본_영역에_렌더한다', () => {
@@ -63,6 +64,84 @@ describe('검토 Finding 표시', () => {
     );
     expect(markup).not.toContain('안전 경고 ·');
   });
+});
+
+it('내부 검토는 서버가 승인 가능하다고 응답한 검토자에게 고정 PDF와 내부 승인만 제공한다', () => {
+  const timestamp = '2026-12-11T00:00:00Z';
+  const review: ReviewData = {
+    review: {
+      id: 'review',
+      workflow_id: 'work',
+      report_id: 'report',
+      revision_id: 'revision',
+      title: '회사 보고서',
+      reviewer_id: 'reviewer',
+      editing: false,
+      requested_at: timestamp,
+      status: 'pending',
+      config_digest: 'fixed-config',
+      output_ids: ['output'],
+      decision_reason: null,
+      rejected_section_ids: [],
+      decided_by: null,
+      decided_at: null,
+    },
+    revision: {
+      id: 'revision',
+      report_id: 'report',
+      version_no: 1,
+      display_label: null,
+      title: '회사 보고서',
+      body: { sections: [], followups: [] },
+      parent_revision_id: null,
+      expires_at: timestamp,
+      delivery_config: {
+        recipients: [],
+        attachment_ref_ids: [],
+        output_format: 'pdf',
+        output_source_ids: [],
+      },
+    },
+    findings: [],
+    permitted_attachments: [],
+    can_approve: true,
+    can_reject: true,
+    blocking_codes: [],
+    outputs: [
+      {
+        id: 'output',
+        revision_id: 'revision',
+        audience_key: 'full',
+        config_digest: 'fixed-config',
+        author_name: '회사 담당자',
+        file: {
+          id: 'approved-file',
+          filename: '회사-고정.pdf',
+          size_bytes: 256,
+          sha256: 'hash',
+          media_type: 'application/pdf',
+          expires_at: timestamp,
+        },
+      },
+    ],
+  };
+  const queryClient = new QueryClient();
+  const render = (canApprove: boolean) => {
+    queryClient.setQueryData(['getReview', { review_id: 'review' }, {}], {
+      ...review,
+      can_approve: canApprove,
+    });
+    return renderToStaticMarkup(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(ReviewDetail, { id: 'review', onDone: () => undefined }),
+      ),
+    );
+  };
+  expect(render(true)).toContain('회사-고정.pdf');
+  expect(render(true)).toContain('class="dark-button">내부 승인');
+  expect(render(false)).toMatch(/<button[^>]*disabled=""[^>]*>내부 승인<\/button>/);
 });
 
 function renderFindings(findings: Finding[]): string {

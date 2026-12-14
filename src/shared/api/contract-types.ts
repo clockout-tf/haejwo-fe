@@ -15,12 +15,14 @@ export interface Schema {
   items?: Schema;
   additionalProperties?: boolean | Schema;
   propertyNames?: Schema;
+  minProperties?: number;
   maxProperties?: number;
   anyOf?: Schema[];
   oneOf?: Schema[];
   allOf?: Schema[];
   minimum?: number;
   maximum?: number;
+  exclusiveMinimum?: number;
   minLength?: number;
   maxLength?: number;
   minItems?: number;
@@ -31,6 +33,8 @@ export interface Schema {
   uniqueItems?: boolean;
   if?: Schema;
   then?: Schema;
+  else?: Schema;
+  not?: Schema;
   [extension: `x-${string}`]: unknown;
 }
 

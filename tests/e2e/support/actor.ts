@@ -25,6 +25,10 @@ export type Actor = {
 type ActorRole = 'admin' | 'reviewer' | 'author' | 'assignee' | 'recipient';
 
 export async function actor(storageState: string, expectedRole: ActorRole): Promise<Actor> {
+  return isolatedActor(storageState, `${expectedRole}@example.test`);
+}
+
+export async function isolatedActor(storageState: string, expectedEmail: string): Promise<Actor> {
   const base = await verifyIsolatedServer(
     process.env.E2E_BASE_URL || 'http://localhost:3000',
     process.env.HAEJWO_E2E_RUN_ID,
@@ -37,9 +41,15 @@ export async function actor(storageState: string, expectedRole: ActorRole): Prom
   const me = await api.get('/api/v1/me');
   const csrf = me.headers()['x-csrf-token'];
   const user = ((await me.json()) as { data?: User }).data;
-  if (!me.ok() || !csrf || !user?.id || user.email !== `${expectedRole}@example.test`) {
+  if (
+    !me.ok() ||
+    !csrf ||
+    !user?.id ||
+    !expectedEmail.endsWith('@example.test') ||
+    user.email !== expectedEmail
+  ) {
     await api.dispose();
-    throw new Error(`격리 역할 검증 실패: ${expectedRole}`);
+    throw new Error('격리 역할 검증 실패');
   }
   const call = async <T>(
     method: string,
@@ -98,10 +108,21 @@ export async function createPendingReview(
 ) {
   const dashboard = await author.call<Dashboard>('GET', '/dashboard');
   if (dashboard.active_run) throw new Error('작성자 활성 업무가 비어 있어야 합니다.');
+  const requestedTemplateId = process.env.E2E_TEMPLATE_ID;
+  const template = requestedTemplateId
+    ? dashboard.templates.find((candidate) => candidate.id === requestedTemplateId)
+    : dashboard.templates[0];
+  if (!template) {
+    throw new Error(
+      requestedTemplateId
+        ? 'E2E_TEMPLATE_ID가 작성자에게 활성화된 양식 UUID와 일치하지 않습니다.'
+        : '작성자에게 사용할 수 있는 양식이 없습니다.',
+    );
+  }
   const started = await author.call<StartResult>(
     'POST',
     '/workflows',
-    { template_id: dashboard.templates[0].id, source_ids: [], input_modes: ['direct'] },
+    { template_id: template.id, source_ids: [], input_modes: ['direct'] },
     201,
   );
   const run = started.run.id;

@@ -346,7 +346,7 @@ test('추가 Google 연동 목록 실패 후에는 자동 재요청하지 않고
 test('격리 백엔드에서 실제 Drive 입력·출력 등록과 다른 계정 연결 거부를 확인한다', async ({
   browser,
   baseURL,
-}) => {
+}, testInfo) => {
   const fixtureSourceId = process.env.E2E_INPUT_SOURCE_ID;
   test.skip(
     !authorState ||
@@ -420,9 +420,10 @@ test('격리 백엔드에서 실제 Drive 입력·출력 등록과 다른 계정
         registration.getByText('서버 응답을 받았습니다. 최신 상태를 확인하세요.'),
       ).toBeVisible();
       await page.setViewportSize({ width: 1440, height: 1000 });
-      const screenshotPath = '/private/tmp/haejwo-pr81-drive-source.png';
-      await page.screenshot({ path: screenshotPath, fullPage: true });
-      console.info(`격리 BE Drive 등록 데스크톱 캡처: ${screenshotPath}`);
+      await page.screenshot({
+        path: testInfo.outputPath('drive-source-desktop.png'),
+        fullPage: true,
+      });
 
       // 실제 BE는 요청 사용자 소유가 아닌 연결 ID를 404로 감춘다.
       const me = await author.api.get('/api/v1/me');

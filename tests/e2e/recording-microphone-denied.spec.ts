@@ -6,11 +6,14 @@ import { verifyIsolatedServer } from './support/isolation';
 const authorState = process.env.E2E_AUTHOR_STATE;
 const runId = process.env.HAEJWO_E2E_RUN_ID;
 const backendProject = process.env.HAEJWO_BACKEND_PROJECT;
-const backendComposeFile = process.env.E2E_PR139_COMPOSE_FILE;
+const backendComposeFile = process.env.E2E_BACKEND_COMPOSE_FILE;
 
 test.use({ storageState: authorState || { cookies: [], origins: [] } });
 
-test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 수 있다', async ({ page, baseURL }) => {
+test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 수 있다', async ({
+  page,
+  baseURL,
+}, testInfo) => {
   test.setTimeout(90_000);
   test.skip(
     !authorState || process.env.E2E_ALLOW_MUTATIONS !== '1',
@@ -101,7 +104,7 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
     await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
     await expect(page.locator('#active-panel').getByText('자료 확보 중')).toBeVisible();
     await page.screenshot({
-      path: '/private/tmp/haejwo-issue55-e2e/recording-active-workflow.png',
+      path: testInfo.outputPath('recording-active-workflow.png'),
       fullPage: true,
     });
 

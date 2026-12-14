@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import {
   assertExecutionRunId,
@@ -61,68 +60,7 @@ async function verifyIsolatedActor(
   if (!csrfToken) throw new Error('테스트 계정 CSRF 토큰이 없습니다.');
   return {
     userId: assertVirtualActor(role, (await identity.json()).data),
-    csrfToken,
   };
-}
-
-async function cleanupCreatedResources(
-  request: APIRequestContext,
-  base: URL,
-  csrfToken: string,
-  runId: string | null,
-  recordingId: string | null,
-) {
-  const failures: unknown[] = [];
-  const headers = () => ({
-    Origin: base.origin,
-    'X-CSRF-Token': csrfToken,
-    'Idempotency-Key': randomUUID(),
-  });
-
-  if (recordingId) {
-    try {
-      const response = await request.get(
-        new URL(`/api/v1/recordings/${recordingId}`, base).toString(),
-        { maxRedirects: 0 },
-      );
-      if (response.status() !== 404) {
-        if (!response.ok()) throw new Error('테스트 녹음 상태 조회 실패');
-        const recording = (await response.json()).data;
-        if (recording.status === 'recording' || recording.status === 'uploading') {
-          const interrupted = await request.post(
-            new URL(`/api/v1/recordings/${recordingId}/interrupt`, base).toString(),
-            { headers: headers(), data: {} },
-          );
-          if (!interrupted.ok()) throw new Error('테스트 녹음 중단 기록 실패');
-        }
-      }
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-
-  if (runId) {
-    try {
-      const response = await request.get(new URL(`/api/v1/runs/${runId}`, base).toString(), {
-        maxRedirects: 0,
-      });
-      if (response.status() !== 404) {
-        if (!response.ok()) throw new Error('테스트 업무 상태 조회 실패');
-        const run = (await response.json()).data;
-        if (run.status !== 'ended' && run.status !== 'approved') {
-          const ended = await request.post(new URL(`/api/v1/runs/${runId}/end`, base).toString(), {
-            headers: headers(),
-            data: {},
-          });
-          if (!ended.ok()) throw new Error('테스트 업무 종료 실패');
-        }
-      }
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-
-  if (failures.length) throw new Error(`테스트 리소스 정리 실패 (${failures.length}건).`);
 }
 
 test.use({
@@ -148,13 +86,20 @@ test('업무 이력에서 작성 실행을 열면 데스크 편집 화면으로 
 
   await page.getByRole('link', { name: '업무 이력' }).click();
   await expect(page.getByRole('heading', { name: '업무 이력', exact: true })).toBeVisible();
-  await page.locator('#workdesk-history .item > button').first().click();
+  // 보고서가 이미 있어도 '작성 실행'을 선택하면 해당 실행의 입력 화면을 유지한다.
+  const withReport = page
+    .locator('#workdesk-history .item')
+    .filter({ has: page.getByRole('button', { name: '보고서', exact: true }) })
+    .first();
+  await withReport.getByRole('button').first().click();
   await page
     .getByRole('button', { name: /작성 실행/ })
     .first()
     .click();
 
   await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '다음: 보고서 작성 →' })).toBeEnabled();
+  expect(new URL(page.url()).searchParams.get('panel')).toBe('run');
   await expect(page.getByText(/입력 선택:/)).toBeVisible();
   await expect(page.locator('.header-breadcrumb strong')).toHaveText('업무 데스크');
   await expect(page.locator('.workspace-heading')).toBeAttached();
@@ -250,6 +195,8 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     ).length;
     await page.getByRole('link', { name: '내 체크리스트' }).click();
     await expect(page.getByRole('heading', { name: '내 체크리스트', exact: true })).toBeVisible();
+    const stageNavigation = page.getByRole('navigation', { name: '업무 단계 이동' });
+    await expect(stageNavigation).not.toBeVisible();
     expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
     await expect(page.locator('.workspace > .panel')).toBeVisible();
     await expect(page.getByRole('heading', { name: '작성 업무' })).not.toBeVisible();
@@ -271,6 +218,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     await page.getByRole('link', { name: '내 체크리스트' }).click();
     await page.getByRole('link', { name: '업무 데스크' }).click();
     await expect(page.getByRole('button', { name: '녹음 종료' })).toBeVisible();
+    await expect(stageNavigation).toBeVisible();
     await expect(page.getByRole('heading', { name: '업무 데스크' })).toHaveCount(0);
     await expect
       .poll(
@@ -353,18 +301,23 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
     storageState: assigneeState || { cookies: [], origins: [] },
   });
 
-  test('다른 요청 상세를 보는 동안 녹음과 서버 실행이 계속된다', async ({ page, baseURL }) => {
+  test('다른 요청 상세를 보는 동안 녹음과 서버 실행이 계속된다', async ({
+    page,
+    baseURL,
+  }, testInfo) => {
     test.setTimeout(60_000);
     if (process.env.E2E_ALLOW_MUTATIONS !== '1' || !assigneeState) {
       throw new Error('격리 실행과 가상 담당자 세션이 필요합니다.');
     }
 
     const base = validateReportTestTarget(baseURL || '', runId, backendProject);
-    const { userId, csrfToken } = await verifyIsolatedActor(page, base, runId, 'assignee');
-    const apiRequest = page.request;
+    const { userId } = await verifyIsolatedActor(page, base, runId, 'assignee');
+    await expectFreeSlot(assigneeState, 'assignee');
+    page.setDefaultTimeout(10_000);
 
-    let createdRunId: string | null = null;
-    let createdRecordingId: string | null = null;
+    let createdRunId: string | undefined;
+    let createdRecordingId: string | undefined;
+    let releaseInitialSettings: () => void = () => {};
 
     try {
       await page.context().grantPermissions(['microphone'], { origin: base.origin });
@@ -373,10 +326,19 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
         blockedChunkUploads += 1;
         return route.abort();
       });
+      const holdInitialSettings = new Promise<void>((resolve) => {
+        releaseInitialSettings = resolve;
+      });
+      let settingsHeld = false;
+      await page.route('**/api/v1/settings', async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        settingsHeld = true;
+        await holdInitialSettings;
+        await route.continue();
+      });
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/');
-      const skipGuide = page.getByRole('button', { name: '건너뛰기' });
-      if (await skipGuide.isVisible()) await skipGuide.click();
+      await expect.poll(() => settingsHeld).toBe(true);
       await page.getByRole('button', { name: '녹음으로 시작' }).click();
       const workflowStarted = page.waitForResponse(
         (response) =>
@@ -402,6 +364,19 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
       expect(startResponse.status()).toBe(201);
       const recordingId = ((await startResponse.json()).data as { id: string }).id;
       createdRecordingId = recordingId;
+      await testInfo.attach('created-recording-run', {
+        body: JSON.stringify({ runId: createdRunId, recordingId }),
+        contentType: 'application/json',
+      });
+      const settingsLoaded = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname.startsWith('/api/v1/settings'),
+        { timeout: 10_000 },
+      );
+      releaseInitialSettings();
+      expect((await settingsLoaded).ok()).toBe(true);
+      await expect(page.getByRole('dialog', { name: '작업 공간' })).toHaveCount(0);
       await expect
         .poll(
           async () =>
@@ -415,7 +390,14 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
       await page.getByRole('link', { name: '내 체크리스트' }).click();
       const openRequest = page.getByRole('button', { name: '업무 열기 →' }).first();
       await expect(openRequest).toBeVisible();
+      const requestDetail = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          /\/api\/v1\/requests\/[^/]+$/.test(response.url()),
+        { timeout: 10_000 },
+      );
       await openRequest.click();
+      expect((await requestDetail).ok()).toBe(true);
       await expect(page.locator('#active-panel')).toBeVisible();
       await expect(
         page.getByRole('button', { name: '녹음 종료', includeHidden: true }),
@@ -442,8 +424,9 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
       await page.getByRole('button', { name: '녹음 종료' }).click();
       expect(blockedChunkUploads).toBeGreaterThan(0);
     } finally {
+      releaseInitialSettings();
       await page.close().catch(() => undefined);
-      await cleanupCreatedResources(apiRequest, base, csrfToken, createdRunId, createdRecordingId);
+      await releaseRecordingRun(assigneeState, 'assignee', createdRunId, createdRecordingId);
     }
   });
 });

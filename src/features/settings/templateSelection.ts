@@ -7,5 +7,10 @@ export function publicTemplatesForDisplay(
 ): Template[] {
   if (!personalTemplates || !complete) return [];
   const ownedIds = new Set(personalTemplates.map((template) => template.id));
-  return templates.filter((template) => !ownedIds.has(template.id));
+  return templates.filter(
+    (template) =>
+      !ownedIds.has(template.id) &&
+      (template.owner === undefined || template.owner.kind === 'public') &&
+      (template.catalog_visibility === undefined || template.catalog_visibility === 'official'),
+  );
 }

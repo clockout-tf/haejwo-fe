@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dateInZone, monthGrid } from '@/features/personalization/DeskCalendar';
 import { mascotOverlapsInteractiveArea } from '@/features/personalization/mascotCollision';
@@ -24,6 +25,15 @@ import { presets } from '@/shared/theme/ThemeProvider';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('개인화 화면 설정', () => {
+  it('활성 보고서 본문에서는 마스코트가 문서를 가리지 않는다', () => {
+    const css = readFileSync(
+      new URL('../src/features/personalization/personalization.css', import.meta.url),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /body:has\(#active-panel \.report-workspace-draft \.flow-document\) \.desk-effects\s*\{[^}]*visibility:\s*hidden/s,
+    );
+  });
   it('카드 크기를 범위 안으로 정규화하고 예전 프리셋 저장값을 유지한다', () => {
     expect(normalizeDeskCardDimensions({ width: 24.4, height: 1201 })).toEqual({
       width: 30,

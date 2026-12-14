@@ -10,7 +10,7 @@ export function DeliveryEditor({
   onChange,
 }: {
   value: DeliveryConfig;
-  sections: ReportSection[];
+  sections: Pick<ReportSection, 'id' | 'title'>[];
   onChange: (value: DeliveryConfig) => void;
 }) {
   const [keys, setKeys] = useState(() => value.recipients.map(() => crypto.randomUUID()));
@@ -27,8 +27,7 @@ export function DeliveryEditor({
     <fieldset className="report-defaults-group">
       <legend>보고서 전달 대상</legend>
       <p className="muted">
-        받는 사람마다 공개할 보고서 항목을 선택하세요. 변경하면 재승인이 필요합니다. 기존 첨부와
-        저장 위치 설정은 유지됩니다.
+        받는 사람마다 공개할 보고서 항목을 선택하세요. 전달 대상을 바꾸면 재승인이 필요합니다.
       </p>
       {value.recipients.map((recipient, index) => (
         <fieldset className="report-recipient" key={keys[index]}>
