@@ -19,6 +19,7 @@ import {
   fetchLatestPreview,
   isAccountWithdrawal,
 } from './delete-preview';
+import { OwnerBackupRestore } from './OwnerBackupRestore';
 import { buildDeleteConfirm, isDeleteImpactChanged, type TeamChoice } from './team-disposition';
 
 const BACKUP_CHOICES = [
@@ -101,16 +102,23 @@ function LastAdminTeams({
     </section>
   );
 }
-export function Backups({ revisionId }: { revisionId: string }) {
+export function Backups({
+  revisionId,
+  companyOwned = false,
+}: {
+  revisionId: string;
+  companyOwned?: boolean;
+}) {
   const action = useAction();
   const q = useApi('listBackups', { path: { revision_id: revisionId } });
-  const checks = useApi('listBackupChecks', { path: { revision_id: revisionId } });
+  const checks = useApi('listBackupChecks', { path: { revision_id: revisionId } }, !companyOwned);
   return (
     <section>
-      <h3>외부 보존 및 복구</h3>
+      <h3>{companyOwned ? '회사 서명 백업' : '외부 보존 및 복구'}</h3>
       <p className="muted">
-        PDF 존재, 바이트 일치, JSON·서명 목록 확보, 복원 가능 여부는 서로 다릅니다. 90일 삭제 시한은
-        연장되지 않습니다.
+        {companyOwned
+          ? '회사 보고서의 PDF, 구조화 JSON, 서명 목록을 준비할 수 있습니다.'
+          : 'PDF 존재, 바이트 일치, JSON·서명 목록 확보, 복원 가능 여부는 서로 다릅니다. 90일 삭제 시한은 연장되지 않습니다.'}
       </p>
       <button
         type="submit"
@@ -133,51 +141,66 @@ export function Backups({ revisionId }: { revisionId: string }) {
           </div>
         ))}
       </QueryState>
-      <details>
-        <summary>외부 저장소 확인 요청</summary>
-        <SchemaForm
-          op="checkBackup"
-          initial={{ revision_id: revisionId, source_ids: [] }}
-          label="백업 확인"
-        />
-      </details>
-      <QueryState query={checks}>
-        {checks.data?.items.map((c) => (
-          <div className="item" key={c.id}>
-            PDF {c.pdf_presence} · 바이트 {c.byte_match}
-            <p>
-              JSON {c.json_presence} · Manifest {c.manifest_presence} · 무결성 {c.integrity}
-            </p>
-            <p>복원 가능: {c.restorability}</p>
-          </div>
-        ))}
-      </QueryState>
-      <button
-        type="submit"
-        className="secondary"
-        disabled={action.busy || !checks.data?.items.some((c) => c.pdf_preserved)}
-        onClick={() => {
-          if (
-            confirm(
-              'PDF만 보존하면 구조·버전 관계를 완전히 복원할 수 없습니다. PDF 단독 보존을 선택할까요?',
-            )
-          )
-            void action.run(() =>
-              call('choosePdfOnlyPreservation', {
-                path: { revision_id: revisionId },
-                body: { choice: 'pdf_only', confirmed: true },
-              }),
-            );
-        }}
-      >
-        PDF 단독 보존 선택
-      </button>
+      {companyOwned && (
+        <button
+          type="button"
+          className="secondary"
+          disabled={q.isFetching}
+          onClick={() => void q.refetch()}
+        >
+          준비된 백업 다시 확인
+        </button>
+      )}
+      {!companyOwned && (
+        <>
+          <details>
+            <summary>외부 저장소 확인 요청</summary>
+            <SchemaForm
+              op="checkBackup"
+              initial={{ revision_id: revisionId, source_ids: [] }}
+              label="백업 확인"
+            />
+          </details>
+          <QueryState query={checks}>
+            {checks.data?.items.map((c) => (
+              <div className="item" key={c.id}>
+                PDF {c.pdf_presence} · 바이트 {c.byte_match}
+                <p>
+                  JSON {c.json_presence} · Manifest {c.manifest_presence} · 무결성 {c.integrity}
+                </p>
+                <p>복원 가능: {c.restorability}</p>
+              </div>
+            ))}
+          </QueryState>
+          <button
+            type="submit"
+            className="secondary"
+            disabled={action.busy || !checks.data?.items.some((c) => c.pdf_preserved)}
+            onClick={() => {
+              if (
+                confirm(
+                  'PDF만 보존하면 구조·버전 관계를 완전히 복원할 수 없습니다. PDF 단독 보존을 선택할까요?',
+                )
+              )
+                void action.run(() =>
+                  call('choosePdfOnlyPreservation', {
+                    path: { revision_id: revisionId },
+                    body: { choice: 'pdf_only', confirmed: true },
+                  }),
+                );
+            }}
+          >
+            PDF 단독 보존 선택
+          </button>
+        </>
+      )}
       <Result error={action.error} notice={action.notice} />
     </section>
   );
 }
 export function Lifecycle() {
   const user = useSession();
+  const dashboard = useApi('getDashboard', {}, !!user);
   const settings = useApi('getSettings');
   const action = useAction();
   const [target, setTarget] = useState<DeletePreviewInput['target_kind']>('document');
@@ -219,6 +242,9 @@ export function Lifecycle() {
   }
   return (
     <Panel title="백업 재등록 · 삭제 · 탈퇴">
+      {user && dashboard.data?.company_contexts !== undefined && (
+        <OwnerBackupRestore owner={{ kind: 'user', user_id: user.id }} ownerLabel="개인" />
+      )}
       <h3>복구용 백업 재등록</h3>
       {[
         ['pdf', 'PDF'],
@@ -389,6 +415,20 @@ export function Lifecycle() {
             />
             이 삭제 범위 기억 (명시 원본 삭제에만 적용)
           </label>
+          {!!impact.company_impacts?.length && (
+            <section aria-label="탈퇴에 따른 회사 영향">
+              <h4>회사 소속과 기록</h4>
+              <p>탈퇴하면 해당 회사 접근 권한이 회수됩니다. 회사 기록은 회사에 남습니다.</p>
+              <ul>
+                {impact.company_impacts.map((company) => (
+                  <li key={company.company_id}>
+                    {company.name} · 보존 자원 {company.company_assets_retained}건 · 영향 받는 업무{' '}
+                    {company.affected_runs}건{company.last_admin && ' · 탈퇴 후 회사 관리자 공석'}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {impact.last_admin_teams.length > 0 && (
             <LastAdminTeams
               impact={impact}

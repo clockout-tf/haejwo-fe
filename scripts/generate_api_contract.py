@@ -221,9 +221,15 @@ def generate(source, include_operator=False):
     if digest != metadata['sha256']:
         raise ValueError('OpenAPI 원본이 기준 문서와 다릅니다. scripts/openapi-source.json을 갱신하세요.')
     doc = load(source)
+    revision = metadata['revision']
+    source_revision = (
+        f'(working tree SHA {revision.removeprefix("WORKTREE@")})'
+        if revision.startswith('WORKTREE@')
+        else f'(commit {revision})'
+    )
     header = (
         f'// Generated from haejwo-docs openapi.yaml v{doc["info"]["version"]} '
-        f'(commit {metadata["revision"]}). Do not edit.'
+        f'{source_revision}. Do not edit.'
     )
     contract = build_contract(doc, include_operator)
     return {

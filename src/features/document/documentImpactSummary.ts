@@ -26,10 +26,14 @@ export function summarizeDocumentImpact(
   versions: DocumentVersion[],
   revision?: Revision,
 ): DocumentImpactSummary {
-  const sectionTitles = revision?.body.sections
-    .filter((section) => impact.section_ids.includes(section.id))
+  const sections =
+    revision?.body && 'sections' in revision.body
+      ? revision.body.sections
+      : revision?.document?.blocks;
+  const sectionTitles = sections
+    ?.filter((section) => impact.section_ids.includes(section.id))
     .map((section) => section.title);
-  const followupDescriptions = revision?.body.followups
+  const followupDescriptions = revision?.body?.followups
     .filter((followup) => impact.followup_keys.includes(followup.action_key))
     .map((followup) => followup.description);
 

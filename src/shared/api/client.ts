@@ -16,6 +16,12 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+export class StaleResponseError extends ApiError {
+  constructor() {
+    super('이전 상태 응답입니다. 최신 상태를 다시 조회하세요.');
+    this.name = 'StaleResponseError';
+  }
+}
 export interface CallOptions {
   path?: Record<string, string | number>;
   query?: Record<string, unknown>;
@@ -123,7 +129,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
       throw new ApiError('서버 응답 계약이 일치하지 않습니다.');
     if (typeof envelope.state_version === 'number') {
       if (envelope.state_version < latestVersion && m.method === 'GET')
-        throw new ApiError('이전 상태 응답입니다. 최신 상태를 다시 조회하세요.');
+        throw new StaleResponseError();
       latestVersion = Math.max(latestVersion, envelope.state_version);
     }
     const errors = validate(m.responseSchema, envelope.data);

@@ -209,7 +209,7 @@ function Main() {
     },
     [],
   );
-  function choose(next: Selection) {
+  function choose(next: Selection, runTarget: 'latest' | 'inputs' = 'latest') {
     if (next.kind === 'none') {
       setSelection(next);
       setWorkflowStage(null);
@@ -218,7 +218,7 @@ function Main() {
     }
     setRetainedReportId(null);
     const stage = defaultWorkflowStage(next.kind);
-    preferReportOnOpen.current = next.kind === 'run';
+    preferReportOnOpen.current = next.kind === 'run' && runTarget === 'latest';
     setSelection(next);
     setWorkflowStage(stage);
     if (next.kind === 'run') {
@@ -320,10 +320,16 @@ function Main() {
       return;
     const progress = settings.data.guide_progress;
     guideAutoOpened.current = true;
-    if (progress.completed || progress.skipped) return;
+    if (
+      progress.completed ||
+      progress.skipped ||
+      dashboard.data.active_run ||
+      selection.kind !== 'none'
+    )
+      return;
     setGuideStep(progress.step);
     setGuideActive(true);
-  }, [user?.id, settings.data, dashboard.data, view]);
+  }, [user?.id, settings.data, dashboard.data, view, selection.kind]);
   useEffect(() => {
     if (!user?.id) return;
     const url = new URL(window.location.href);
@@ -547,8 +553,26 @@ function Main() {
     calendar: '내 일정 달력',
   }[view];
   const calendarWorkspace = view === 'calendar';
-  const pageTitle =
-    selection.kind !== 'none' && workflowStage ? workflowStageTitles[workflowStage] : viewTitle;
+  const privateReport =
+    selectedReport.data?.current_revision?.completion_policy === 'private_finalize';
+  const reportScope =
+    selectedReport.data?.current_revision?.actor_scope ?? selectedReportWorkflow.data?.actor_scope;
+  const reportOwner = reportScope?.owner;
+  const reportReadOnly =
+    reportOwner?.kind === 'company' &&
+    (reportScope?.assignee_user_id !== userId ||
+      !d?.company_contexts?.some(
+        ({ company, membership }) =>
+          company.id === reportOwner.company_id && company.status === 'active' && membership.active,
+      ));
+  const stageTitle = (stage: WorkflowStage) =>
+    privateReport && stage !== 'inputs' && stage !== 'draft'
+      ? '개인 보고서 완료'
+      : workflowStageTitles[stage];
+  const runSelectedInDesk = selection.kind === 'run' && view === 'desk';
+  const showBackgroundView =
+    selection.kind === 'none' || (selection.kind === 'run' && !runSelectedInDesk);
+  const pageTitle = !showBackgroundView && workflowStage ? stageTitle(workflowStage) : viewTitle;
   const showWorkflowDescription =
     selection.kind !== 'none' && selection.kind !== 'run' && workflowStage !== null;
   const previousStages: Record<WorkflowStage, WorkflowStage | null> = {
@@ -566,9 +590,12 @@ function Main() {
     delivery: null,
   };
   const previousStage = workflowStage ? previousStages[workflowStage] : null;
-  const nextStage = workflowStage ? nextStages[workflowStage] : null;
+  const nextStage =
+    workflowStage && (!privateReport || workflowStage === 'inputs' || workflowStage === 'draft')
+      ? nextStages[workflowStage]
+      : null;
   const showWorkflowNavigation =
-    (selection.kind === 'run' && workflowStage === 'inputs') ||
+    (runSelectedInDesk && workflowStage === 'inputs') ||
     (selection.kind === 'report' && workflowStage !== null);
   const canMovePrevious =
     previousStage !== 'inputs' ||
@@ -583,10 +610,7 @@ function Main() {
     nextStage !== 'draft' ||
     (selection.kind === 'run' && !!selectedRunWorkflow.data?.latest_report_id);
   const runSelectionIsRetained = selection.kind === 'run' && retainedRun?.id === selection.id;
-  const runSelectedInDesk = selection.kind === 'run' && view === 'desk';
   const activeRunVisible = runSelectionIsRetained && view === 'desk';
-  const showBackgroundView =
-    selection.kind === 'none' || (selection.kind === 'run' && !runSelectedInDesk);
   const showDesk = view === 'desk' && selection.kind === 'none';
   const showActivePanel =
     selection.kind !== 'none' && selection.kind !== 'run' && selection.kind !== 'report';
@@ -602,7 +626,9 @@ function Main() {
             <h1>{pageTitle}</h1>
             {showWorkflowDescription && workflowStage && (
               <p className="workflow-stage-description">
-                {workflowStageDescriptions[workflowStage]}
+                {privateReport && workflowStage !== 'draft' && workflowStage !== 'inputs'
+                  ? '정식 버전을 확인하고 개인 보고서를 완료합니다. PDF는 필요할 때 만들 수 있습니다.'
+                  : workflowStageDescriptions[workflowStage]}
               </p>
             )}
           </div>
@@ -622,6 +648,15 @@ function Main() {
               }).format(new Date())}
             </button>
           )}
+          {view === 'desk' &&
+            d?.company_contexts?.some(
+              ({ company, membership }) =>
+                company.status === 'active' && membership.active && membership.is_admin,
+            ) && (
+              <a className="secondary" href="/admin">
+                회사 관리자
+              </a>
+            )}
           {view === 'desk' && (
             <button
               type="button"
@@ -858,6 +893,8 @@ function Main() {
                 <ReportPanel
                   key={reportPanelId}
                   reportId={reportPanelId}
+                  readOnly={reportReadOnly}
+                  companyOwned={reportOwner?.kind === 'company'}
                   stage={reportPanelStage}
                   onClose={close}
                   extras={(r) => (
@@ -923,7 +960,7 @@ function Main() {
                 />
               </div>
             )}
-            {showWorkflowNavigation && workflowStage && (
+            {showWorkflowNavigation && workflowStage && !reportReadOnly && (
               <nav className="workflow-stage-navigation" aria-label="업무 단계 이동">
                 {previousStage ? (
                   <button
@@ -932,7 +969,7 @@ function Main() {
                     disabled={!canMovePrevious}
                     onClick={() => moveWorkflowStage(previousStage)}
                   >
-                    ← 이전: {workflowStageTitles[previousStage]}
+                    ← 이전: {stageTitle(previousStage)}
                   </button>
                 ) : (
                   <span aria-hidden="true" />
@@ -943,7 +980,7 @@ function Main() {
                     disabled={!canMoveNext}
                     onClick={() => moveWorkflowStage(nextStage)}
                   >
-                    다음: {workflowStageTitles[nextStage]} →
+                    다음: {stageTitle(nextStage)} →
                   </button>
                 )}
               </nav>
@@ -951,7 +988,9 @@ function Main() {
             {view === 'history' && showBackgroundView && (
               <div id="workdesk-history">
                 <History
-                  onRun={(id) => choose({ kind: 'run', id, modes: d.defaults.input_modes })}
+                  onRun={(id) =>
+                    choose({ kind: 'run', id, modes: d.defaults.input_modes }, 'inputs')
+                  }
                   onReport={(id) => choose({ kind: 'report', id })}
                 />
               </div>

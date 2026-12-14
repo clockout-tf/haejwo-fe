@@ -38,6 +38,7 @@ export function validate(
     s.oneOf.filter((v) => validate(v, value, path, schemaCatalog).length === 0).length !== 1
   )
     return fail('단일 형식 불일치');
+  if (s.not && !validate(s.not, value, path, schemaCatalog).length) return fail('금지된 형식');
   if (s.type === 'null' && value !== null) return fail('null 필요');
   if (s.type === 'boolean' && typeof value !== 'boolean') return fail('참/거짓 필요');
   if (s.type === 'integer' || s.type === 'number') {
@@ -47,7 +48,11 @@ export function validate(
       (s.type === 'integer' && !Number.isInteger(value))
     )
       return fail('숫자 필요');
-    if (value < (s.minimum ?? -Infinity) || value > (s.maximum ?? Infinity))
+    if (
+      value < (s.minimum ?? -Infinity) ||
+      value > (s.maximum ?? Infinity) ||
+      (s.exclusiveMinimum !== undefined && value <= s.exclusiveMinimum)
+    )
       return fail('범위 초과');
   }
   if (s.type === 'string') {
@@ -73,23 +78,35 @@ export function validate(
       errors.push(...validate(s.items || {}, v, `${path}[${i}]`, schemaCatalog));
     });
   }
-  if (s.type === 'object' || s.properties || s.required) {
+  if (
+    isRecord(value) &&
+    s.minProperties !== undefined &&
+    Object.keys(value).length < s.minProperties
+  )
+    return fail('객체 항목 개수 제한');
+  if (s.type === 'object' || s.properties || s.required || s.propertyNames) {
     if (!isRecord(value)) return fail('객체 필요');
-    for (const k of s.required || []) if (!(k in value)) errors.push(`${path}.${k}: 필수 값`);
-    for (const [k, v] of Object.entries(value)) {
-      const p = s.properties?.[k];
+    const entries = Object.entries(value);
+    if (s.maxProperties !== undefined && entries.length > s.maxProperties)
+      return fail('객체 항목 개수 제한');
+    for (const k of s.required || [])
+      if (!Object.hasOwn(value, k)) errors.push(`${path}.${k}: 필수 값`);
+    for (const [k, v] of entries) {
+      if (s.propertyNames)
+        errors.push(...validate(s.propertyNames, k, `${path}.${k}`, schemaCatalog));
+      const p = s.properties && Object.hasOwn(s.properties, k) ? s.properties[k] : undefined;
       if (p) errors.push(...validate(p, v, `${path}.${k}`, schemaCatalog));
       else if (s.additionalProperties === false) errors.push(`${path}.${k}: 미정의 항목`);
       else if (typeof s.additionalProperties === 'object')
         errors.push(...validate(s.additionalProperties, v, `${path}.${k}`, schemaCatalog));
     }
   }
-  for (const clause of s.allOf || []) {
-    if (clause.if) {
-      if (!validate(clause.if, value, path, schemaCatalog).length && clause.then)
-        errors.push(...validate(clause.then, value, path, schemaCatalog));
-    } else errors.push(...validate(clause, value, path, schemaCatalog));
+  if (s.if) {
+    const branch = validate(s.if, value, path, schemaCatalog).length ? s.else : s.then;
+    if (branch) errors.push(...validate(branch, value, path, schemaCatalog));
   }
+  for (const clause of s.allOf || []) errors.push(...validate(clause, value, path, schemaCatalog));
+
   return errors;
 }
 export function isRecord(value: unknown): value is Record<string, unknown> {

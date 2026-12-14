@@ -744,6 +744,11 @@
   overflow: hidden;
   pointer-events: none;
 }
+
+body:has(#active-panel .report-workspace-draft .flow-document) .desk-effects {
+  visibility: hidden;
+}
+
 .desk-effects-walker {
   position: absolute;
   top: 0;
