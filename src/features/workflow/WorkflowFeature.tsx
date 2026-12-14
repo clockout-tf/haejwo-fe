@@ -611,6 +611,13 @@ export function RunPanel({
       (companyOwner?.company_id === companyContext.company_id &&
         actorScope?.assignee_user_id === user?.id)) &&
     (q.data?.status === 'collecting' || q.data?.status === 'blocked');
+  const canResumeCompanyRun =
+    !!companyContext &&
+    companyOwner?.company_id === companyContext.company_id &&
+    actorScope?.assignee_user_id === user?.id &&
+    q.data?.status === 'blocked' &&
+    q.data.blocked_stage === 'assignee_unavailable' &&
+    q.data.assignment_epoch !== undefined;
   const assignedRoles = new Set(
     inputs.data?.items.filter((input) => input.status !== 'excluded').map((input) => input.role_id),
   );
@@ -639,6 +646,30 @@ export function RunPanel({
               <div className="error">
                 {q.data.error.message} · {q.data.error.code}
               </div>
+            )}
+            {canResumeCompanyRun && (
+              <button
+                type="submit"
+                disabled={action.busy}
+                onClick={() => {
+                  const run = q.data;
+                  const expectedAssignmentEpoch = run?.assignment_epoch;
+                  if (!run || expectedAssignmentEpoch === undefined) return;
+                  void action.run(
+                    () =>
+                      call('resumeCompanyRun', {
+                        path: { run_id: runId },
+                        body: {
+                          expected_state_version: run.state_version,
+                          expected_assignment_epoch: expectedAssignmentEpoch,
+                        },
+                      }),
+                    '회사 업무 재개를 요청했습니다. 최신 상태를 확인하세요.',
+                  );
+                }}
+              >
+                회사 업무 재개
+              </button>
             )}
             {editable && (
               <>
