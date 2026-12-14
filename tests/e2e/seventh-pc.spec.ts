@@ -138,6 +138,26 @@ async function removePcFolder(page: Page, directoryName: string) {
     .catch(() => undefined);
 }
 
+async function openDeliveryHistory(page: Page, workflowId: string) {
+  await page.goto('/');
+  const skip = page.getByRole('button', { name: '건너뛰기' });
+  await page.addLocatorHandler(skip, () => skip.click());
+  await page
+    .getByRole('navigation', { name: '업무 메뉴' })
+    .getByRole('link', { name: '업무 이력' })
+    .click();
+  await page
+    .locator('.item')
+    .filter({ hasText: workflowId.slice(0, 8) })
+    .getByRole('button', { name: '보고서', exact: true })
+    .click();
+  const stages = page.getByRole('navigation', { name: '업무 단계 이동' });
+  for (const stage of ['검토 요청 준비', '독립 검토', '전달·확인']) {
+    await stages.getByRole('button', { name: `다음: ${stage} →`, exact: true }).click();
+  }
+  await expect(page.getByRole('heading', { name: '승인 및 전달 이력' })).toBeVisible();
+}
+
 test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과와 해시를 확인한다', async ({
   page,
   baseURL,
@@ -246,16 +266,7 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
           ['pending', 'claimed'].includes(command.status),
       );
     };
-    await page.goto('/');
-    const skip = page.getByRole('button', { name: '건너뛰기' });
-    if (await skip.isVisible()) await skip.click();
-
-    const workflow = page.locator('.item').filter({ hasText: expectedWorkflowId.slice(0, 8) });
-    await page
-      .getByRole('navigation', { name: '업무 메뉴' })
-      .getByRole('link', { name: '업무 이력' })
-      .click();
-    await workflow.getByRole('button', { name: '보고서', exact: true }).click();
+    await openDeliveryHistory(page, expectedWorkflowId);
     const storage = page.getByTestId('storage-task').filter({
       has: page.getByRole('button', { name: '읽기 대조 요청' }),
     });
@@ -322,18 +333,7 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
     ]) {
       await stalePage.route(blocked, (route) => route.abort());
     }
-    await stalePage.goto('/');
-    const staleSkip = stalePage.getByRole('button', { name: '건너뛰기' });
-    if (await staleSkip.isVisible()) await staleSkip.click();
-    await stalePage
-      .getByRole('navigation', { name: '업무 메뉴' })
-      .getByRole('link', { name: '업무 이력' })
-      .click();
-    await stalePage
-      .locator('.item')
-      .filter({ hasText: expectedWorkflowId.slice(0, 8) })
-      .getByRole('button', { name: '보고서', exact: true })
-      .click();
+    await openDeliveryHistory(stalePage, expectedWorkflowId);
     const staleStorage = stalePage.getByTestId('storage-task').filter({
       has: stalePage.getByRole('button', { name: '읽기 대조 요청' }),
     });
@@ -550,18 +550,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
       await route.continue();
     });
 
-    await page.goto('/');
-    const skip = page.getByRole('button', { name: '건너뛰기' });
-    if (await skip.isVisible()) await skip.click();
-
-    const workflow = page.locator('.item').filter({
-      hasText: automaticFixture.workflowId.slice(0, 8),
-    });
-    await page
-      .getByRole('navigation', { name: '업무 메뉴' })
-      .getByRole('link', { name: '업무 이력' })
-      .click();
-    await workflow.getByRole('button', { name: '보고서', exact: true }).click();
+    await openDeliveryHistory(page, automaticFixture.workflowId);
     const storage = page.getByTestId('storage-task');
     await expect(storage).toHaveCount(1);
 
@@ -797,15 +786,7 @@ test('실제 PC 파일 해시 불일치 대조는 unknown을 유지하고 복구
       if (result) result.responseStatus = response.status();
     });
 
-    await page.goto('/');
-    const skip = page.getByRole('button', { name: '건너뛰기' });
-    if (await skip.isVisible()) await skip.click();
-    const workflow = page.locator('.item').filter({ hasText: fixture.workflowId.slice(0, 8) });
-    await page
-      .getByRole('navigation', { name: '업무 메뉴' })
-      .getByRole('link', { name: '업무 이력' })
-      .click();
-    await workflow.getByRole('button', { name: '보고서', exact: true }).click();
+    await openDeliveryHistory(page, fixture.workflowId);
     const storage = page.getByTestId('storage-task').filter({
       has: page.getByRole('button', { name: '읽기 대조 요청' }),
     });

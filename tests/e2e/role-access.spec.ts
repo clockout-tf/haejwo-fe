@@ -71,13 +71,33 @@ test.describe('팀 관리자가 아닌 작성자', () => {
     page,
     context,
   }) => {
-    await openMain(page);
-    await context.clearCookies();
-    // 탭으로 돌아온 것처럼 상태 동기화를 일으킨다. 백그라운드 요청이 먼저 401을 받아도 결과는 같아야 한다.
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(page.getByText('세션이 종료되었습니다. 다시 로그인해주세요.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toHaveCount(0);
+    let initialSyncHeld = false;
+    let releaseSync: () => void = () => {};
+    const inFlight = new Promise<void>((resolve) => {
+      releaseSync = resolve;
+    });
+    let hold = true;
+    await page.route('**/api/v1/sync', async (route) => {
+      if (!hold) return route.continue();
+      hold = false;
+      const authenticated = await route.fetch();
+      expect(authenticated.status()).toBe(200);
+      initialSyncHeld = true;
+      await inFlight;
+      await route.fulfill({ response: authenticated });
+    });
+    try {
+      await openMain(page);
+      await expect.poll(() => initialSyncHeld).toBe(true);
+      await context.clearCookies();
+      // 이미 인증된 동기화 응답이 보류되어 있어도 복귀 시 세션을 다시 확인한다.
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect(page.getByText('세션이 종료되었습니다. 다시 로그인해주세요.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toHaveCount(0);
+    } finally {
+      releaseSync();
+    }
   });
 
   test('서버 오류는 성공처럼 숨기지 않고 원인과 요청 ID, 다시 조회를 보여준다', async ({

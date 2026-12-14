@@ -12,7 +12,7 @@ import { verifyIsolatedServer } from './support/isolation';
 const authorState = process.env.E2E_AUTHOR_STATE;
 const runId = process.env.HAEJWO_E2E_RUN_ID || '';
 const backendProject = process.env.HAEJWO_BACKEND_PROJECT || '';
-const backendComposeFile = process.env.E2E_PR139_COMPOSE_FILE || '';
+const backendComposeFile = process.env.E2E_BACKEND_COMPOSE_FILE || '';
 
 async function localAudioKeys(page: Page, userId: string, recordingId: string) {
   return page.evaluate(

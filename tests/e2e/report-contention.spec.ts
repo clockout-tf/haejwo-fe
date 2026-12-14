@@ -11,16 +11,16 @@ let revisionId: string;
 let createdRunId: string;
 
 async function openOwnReport(page: Page) {
-  await page.goto('/');
-  const skip = page.getByRole('button', { name: '건너뛰기' });
-  // 앞선 시나리오의 보고서 생성 직후에는 대시보드 응답이 기본 5초보다 늦을 수 있다.
-  await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible({
+  const reportResponsePromise = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET' && url.pathname === `/api/v1/reports/${reportId}`;
+  });
+  await page.goto(`/?panel=report&id=${encodeURIComponent(reportId)}&stage=draft`);
+  const reportResponse = await reportResponsePromise;
+  expect(reportResponse.status()).toBe(200);
+  await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible({
     timeout: 30_000,
   });
-  if (await skip.isVisible()) await skip.click();
-  await page.getByRole('button', { name: '진행 중인 업무 열기 →' }).click();
-  await page.getByRole('button', { name: '보고서 열기' }).click();
-  await expect(page.getByRole('heading', { name: title, level: 2 })).toBeVisible();
 }
 
 // 미완료 요청 리마인드는 언제든 뜰 수 있다. 시나리오와 무관하므로 이번 알림만 닫는다.
@@ -38,7 +38,9 @@ function editor(page: Page) {
 }
 
 async function startEditing(page: Page) {
-  await page.getByRole('button', { name: '직접 수정 시작' }).click();
+  const previous = page.getByRole('button', { name: '← 이전: 보고서 작성', exact: true });
+  if (await previous.isVisible()) await previous.click();
+  await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
   await expect(editor(page).getByRole('textbox').nth(1)).toBeEditable();
   return editor(page).getByRole('textbox').nth(1);
 }
@@ -57,6 +59,7 @@ async function openReview(browser: Browser) {
 
 test.describe
   .serial('보고서 임시 저장·재검수·승인 경합', () => {
+    test.describe.configure({ timeout: 90_000 });
     let author: Actor;
     let reviewer: Actor;
     let authorContext: BrowserContext;
@@ -116,7 +119,7 @@ test.describe
       await text.fill('첫 번째 수정 내용');
       await expect(editor(page).getByText(/^임시 저장 확인 · /)).toBeVisible({ timeout: 15_000 });
       await openOwnReport(page);
-      await page.getByRole('button', { name: '직접 수정 시작' }).click();
+      await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
       await expect(editor(page).getByRole('textbox').nth(1)).toHaveValue('첫 번째 수정 내용');
     });
 
@@ -139,17 +142,55 @@ test.describe
 
     test('두 탭에서 같은 초안을 저장하면 늦은 탭은 충돌을 알리고 입력을 유지한다', async () => {
       const other = await authorContext.newPage();
+      // 두 번째 탭의 heartbeat보다 먼저 자동 저장 PUT 충돌을 재현한다.
+      await other.clock.install();
       await dismissReminders(other);
       try {
         await openOwnReport(other);
-        await other.getByRole('button', { name: '직접 수정 시작' }).click();
+        await other.getByRole('button', { name: '보고서 수정', exact: true }).click();
         const late = editor(other).getByRole('textbox').nth(1);
         await expect(late).toHaveValue('첫 번째 수정 내용');
 
+        const firstSaveResponsePromise = page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'PUT' &&
+            /^\/api\/v1\/edits\/[^/]+\/draft$/.test(url.pathname)
+          );
+        });
         await editor(page).getByRole('textbox').nth(1).fill('먼저 저장한 탭의 내용');
-        await expect(editor(page).getByText(/^임시 저장 확인 · /)).toBeVisible({ timeout: 15_000 });
+        const firstSaveResponse = await firstSaveResponsePromise;
+        expect(firstSaveResponse.status()).toBe(200);
+        const firstSave = (await firstSaveResponse.json()) as {
+          data?: { draft?: unknown; draft_version?: number };
+        };
+        expect(firstSave.data?.draft_version).toBe(2);
+        expect(JSON.stringify(firstSave.data?.draft)).toContain('먼저 저장한 탭의 내용');
 
+        const lateSaveResponsePromise = other.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'PUT' &&
+            /^\/api\/v1\/edits\/[^/]+\/draft$/.test(url.pathname)
+          );
+        });
+        const conflictRefreshResponsePromise = other.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'GET' && /^\/api\/v1\/edits\/[^/]+$/.test(url.pathname)
+          );
+        });
         await late.fill('늦게 저장한 탭의 내용');
+        await other.clock.runFor(5_000);
+        const lateSaveResponse = await lateSaveResponsePromise;
+        expect(lateSaveResponse.status()).toBe(409);
+        const conflictRefreshResponse = await conflictRefreshResponsePromise;
+        expect(conflictRefreshResponse.status()).toBe(200);
+        const conflictRefresh = (await conflictRefreshResponse.json()) as {
+          data?: { draft?: unknown; draft_version?: number };
+        };
+        expect(conflictRefresh.data?.draft_version).toBe(2);
+        expect(JSON.stringify(conflictRefresh.data?.draft)).toContain('먼저 저장한 탭의 내용');
         await expect(
           other.getByText('서버 임시본과 충돌했습니다. 현재 입력은 유지됩니다.'),
         ).toBeVisible({
@@ -157,8 +198,58 @@ test.describe
         });
         await expect(late).toHaveValue('늦게 저장한 탭의 내용');
 
-        other.once('dialog', (dialog) => dialog.accept());
+        let loadConfirmationSeen = false;
+        other.once('dialog', async (dialog) => {
+          loadConfirmationSeen = dialog.type() === 'confirm';
+          await dialog.accept();
+        });
+        const serverDraftResponsePromise = other.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'GET' && /^\/api\/v1\/edits\/[^/]+$/.test(url.pathname)
+          );
+        });
         await other.getByRole('button', { name: '서버 임시본 불러오기' }).click();
+        const serverDraftResponse = await serverDraftResponsePromise;
+        expect(serverDraftResponse.status()).toBe(200);
+        const serverDraft = (await serverDraftResponse.json()) as {
+          data?: { draft?: unknown; draft_version?: number };
+        };
+        expect(serverDraft.data?.draft_version).toBe(2);
+        expect(JSON.stringify(serverDraft.data?.draft)).toContain('먼저 저장한 탭의 내용');
+        expect(loadConfirmationSeen).toBe(true);
+        const lateStructure = await late.evaluate((element) => {
+          const ancestors: Array<{ tag: string; role: string | null; className: string | null }> =
+            [];
+          for (
+            let parent = element.parentElement;
+            parent && ancestors.length < 8;
+            parent = parent.parentElement
+          ) {
+            ancestors.push({
+              tag: parent.tagName.toLowerCase(),
+              role: parent.getAttribute('role'),
+              className: parent.className || null,
+            });
+          }
+          const classes = ancestors.map((ancestor) => ancestor.className ?? '').join(' ');
+          return {
+            tag: element.tagName.toLowerCase(),
+            type: element.getAttribute('type'),
+            ariaLabel: element.getAttribute('aria-label'),
+            className: element.className || null,
+            editorKind: classes.includes('flow-table-editor')
+              ? 'flow-table-editor'
+              : classes.includes('legacy')
+                ? 'legacy-section'
+                : 'other-editor',
+            ancestors,
+          };
+        });
+        await test.info().attach('late-input-structure.json', {
+          body: Buffer.from(JSON.stringify(lateStructure, null, 2)),
+          contentType: 'application/json',
+        });
         await expect(late).toHaveValue('먼저 저장한 탭의 내용');
         await expect(other.getByText('서버 임시본과 충돌했습니다.', { exact: false })).toHaveCount(
           0,
@@ -176,6 +267,12 @@ test.describe
           new URL(request.url()).pathname.endsWith(`/api/v1/reports/${reportId}/rechecks`)
         );
       });
+      const recheckResponsePromise = page.waitForResponse((response) => {
+        return (
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith(`/api/v1/reports/${reportId}/rechecks`)
+        );
+      });
       const candidateListResponsePromise = page.waitForResponse((response) => {
         const url = new URL(response.url());
         return (
@@ -185,6 +282,8 @@ test.describe
         );
       });
       await box.getByRole('button', { name: '임시본 재검수' }).click();
+      const recheckResponse = await recheckResponsePromise;
+      expect(recheckResponse.status()).toBe(202);
       await expect(box.getByText('저장된 임시본 재검수 요청을 접수했습니다.')).toBeVisible();
       const recheckRequest = await recheckRequestPromise;
       const { edit_session_id: editSessionId, expected_draft_version: draftVersion } =
@@ -210,7 +309,16 @@ test.describe
     test('새 정식 버전을 확정하면 이전 버전 검토 요청은 검토 대기에서 사라진다', async ({
       browser,
     }) => {
+      const commitResponsePromise = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'POST' &&
+          /^\/api\/v1\/edits\/[^/]+\/commit$/.test(url.pathname)
+        );
+      });
       await editor(page).getByRole('button', { name: '정식 버전 확정' }).click();
+      const commitResponse = await commitResponsePromise;
+      expect(commitResponse.status()).toBe(201);
       await expect(page.getByRole('heading', { name: '보고서 직접 편집' })).toHaveCount(0);
       await expect(page.getByText('먼저 저장한 탭의 내용').first()).toBeVisible();
 
@@ -229,11 +337,12 @@ test.describe
     });
 
     test('새 정식 버전으로 PDF를 다시 준비해 독립 검토를 다시 요청한다', async ({ browser }) => {
+      await page.getByRole('button', { name: '다음: 검토 요청 준비 →', exact: true }).click();
       await page.getByRole('button', { name: '전달용 PDF 준비' }).click();
-      await expect(page.getByText('PDF 준비 작업 접수', { exact: false })).toBeVisible();
+      await expect(page.getByText('PDF 준비 작업을 접수했습니다.', { exact: false })).toBeVisible();
       const request = page.getByRole('button', { name: '독립 검토 요청' });
       await expect(async () => {
-        await openOwnReport(page);
+        await page.goto(`/?panel=report&id=${encodeURIComponent(reportId)}&stage=review-request`);
         await expect(request).toBeEnabled({ timeout: 2_000 });
       }).toPass({ timeout: 60_000 });
       await request.click();

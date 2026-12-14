@@ -440,7 +440,7 @@ test.describe
         const dialog = await waitForReviewNotice(page);
         await expect(page.locator('html')).toHaveAttribute('data-review-reminder-effect', 'shown');
         await page.screenshot({
-          path: `/private/tmp/haejwo-60-review-notification-${testInfo.workerIndex}.png`,
+          path: testInfo.outputPath('review-notification-with-active-workflow.png'),
         });
         await expect(dialog.getByRole('button', { name: '업무 열기' })).toBeVisible();
       } finally {
@@ -710,6 +710,9 @@ test.describe
         await waitForReviewNotice(page);
 
         const detail = await reviewer.call<ReviewDetail>('GET', `/review-requests/${reviewId}`);
+        if (!detail.revision.body || !('sections' in detail.revision.body)) {
+          throw new Error('기존 검토 알림 검증에는 레거시 보고서 본문이 필요합니다.');
+        }
         const rejectedSection = detail.revision.body.sections[0]?.id;
         if (!rejectedSection) throw new Error('검토 반려용 보고서 항목이 없습니다.');
         await reviewer.call(

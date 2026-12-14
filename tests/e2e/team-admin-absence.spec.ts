@@ -15,7 +15,7 @@ const memberState = process.env.E2E_AUTHOR_STATE;
 const baseURL = process.env.E2E_BASE_URL;
 const runId = process.env.HAEJWO_E2E_RUN_ID;
 const backendProject = process.env.HAEJWO_BACKEND_PROJECT;
-const backendComposeFile = process.env.E2E_PR139_COMPOSE_FILE;
+const backendComposeFile = process.env.E2E_BACKEND_COMPOSE_FILE;
 const absenceLabels = {
   vacation: '휴가',
   annual_leave: '연차',

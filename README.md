@@ -14,6 +14,13 @@ sh scripts/run_integrated.sh
 
 호스트 개발은 Node 26.13.1과 npm 12.2.3을 사용합니다. `npm ci`, `npm run dev`, `npm run check`, `npm run typecheck`, `npm run test`, `npm run build`를 사용할 수 있습니다. `npm run test`는 `tests/*.test.ts` 단위·계약 테스트(Vitest)만 실행합니다. 브라우저 E2E는 `sh scripts/run_isolated_e2e.sh --isolated`로 별도 테스트 자원을 사용합니다.
 
+추가 제품 시나리오는 격리된 테스트 자원으로 별도 실행합니다.
+
+- `sh scripts/run_isolated_e2e.sh --isolated --template-registration`은 실제 개인 양식 등록과 계산 비율 검증을 실행합니다.
+- `sh scripts/run_isolated_e2e.sh --isolated --company-copy`는 테스트 운영자에게 임시 권한을 부여하고 새 회사·가상 관리자·개인 원본을 준비해 사본 등록을 확인합니다. 준비된 격리 스택과 fixture의 경우 `node scripts/run_ops_e2e.mjs --company-copy-only`로 해당 단계만 실행합니다. 같은 실행 ID의 `.e2e` 결과 경로와 운영 포트를 사용합니다.
+- 보고서 편집 시험은 등록 양식과 실제 입력을 갖춘 격리 DB에서 `E2E_REPORT_EDITOR=1 npm run test:e2e -- tests/e2e/report-editor.spec.ts`로 실행합니다. `E2E_REPORT_FLOW_TEMPLATE_ID`, `E2E_REPORT_FLOW_INPUT`과 양식에 해당하는 기준일·기간·자료 역할을 지정합니다.
+- 공석 읽기 전용 시험은 공개 flow 양식과 기존 DOCX 양식이 등록된 격리 DB에서 `node scripts/run_ops_e2e.mjs --company-vacancy-only`로 실행합니다. 새 가상 계정과 회사 자료를 준비하고, 실제 Worker 보고서에 명시 열람권을 부여한 뒤 이 시험의 마지막 관리자만 탈퇴시킵니다.
+
 녹음 E2E(`recording-*.spec.ts`)는 Playwright가 직접 실행한 로컬 Chromium에서만 동작합니다. 가상 마이크는 Chromium 실행 인자(`--use-fake-device-for-media-stream`)로 켜고, 브라우저 종료 복구 검증은 로컬 Chromium 프로세스와 영속 프로필을 직접 재시작하기 때문입니다. `PW_TEST_CONNECT_WS_ENDPOINT`로 원격 브라우저에 연결하면 이 테스트들은 사유와 함께 건너뜁니다. 녹음·예약 회차 테스트는 만든 업무와 녹음을 실패 시에도 정리해 공유 작성자 계정의 활성 업무 슬롯을 비웁니다. PC 저장 E2E는 별도 기기·경로를 가진 수동 및 자동 대조 fixture를 사용하고, 실제 파일 해시와 서버 상태를 확인합니다.
 
 ## Mock API로 화면 개발 (백엔드 없이)
@@ -41,7 +48,7 @@ python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml          # 
 python3 scripts/generate_api_contract.py ../haejwo-docs/openapi.yaml --check  # 저장소 파일이 생성 결과와 같은지 확인(다르면 종료 코드 1)
 ```
 
-현재 생성 파일은 OpenAPI v1.13.6(haejwo-docs 커밋 `bc935f20574741760a8ee70b350fe3a90ec70e6a`)에서 만들었습니다. 원본을 갱신할 때는 `scripts/openapi-source.json`의 커밋과 `shasum -a 256 <openapi.yaml>` 결과도 함께 갱신합니다. 원본의 버전이 같아도 내용이 다르면 검사가 실패합니다. 같은 명령에 `--operator`를 붙이면 사내 운영 앱용 계약을 생성하거나 검사할 수 있습니다. 회원용 계약에는 운영 작업과 운영 전용 스키마가 들어가지 않습니다.
+현재 계약은 OpenAPI v1.14.0에서 생성했습니다. `scripts/openapi-source.json`은 원본이 커밋되기 전까지 `WORKTREE@<sha256>`와 파일 바이트의 SHA-256을 기록합니다. 원본을 갱신할 때는 실제 `shasum -a 256 <openapi.yaml>` 결과로 두 값을 함께 바꾸고, 버전이 같아도 내용이 다르면 생성 검사가 실패합니다. 같은 생성 명령에 `--operator`를 붙이면 사내 운영 앱용 계약을 생성하거나 검사할 수 있습니다. 회원용 계약에는 운영 작업과 운영 전용 스키마가 들어가지 않습니다.
 
 `contract.ts`는 `src/shared/api/contract-types.ts`의 `Contract` 타입을 붙여 출력하므로, 계약에 타입에 없는 키가 생기면 `npm run typecheck`가 실패합니다.
 
