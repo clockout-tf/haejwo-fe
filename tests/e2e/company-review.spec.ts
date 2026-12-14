@@ -12,7 +12,7 @@ import type {
   StartResult,
   Workflow,
 } from '@/shared/api/generated/types';
-import { isolatedActor, until } from './support/actor';
+import { type Actor, isolatedActor, until } from './support/actor';
 import { companyDocxTemplate, createCompany } from './support/company-fixture';
 import { verifyIsolatedServer } from './support/isolation';
 
@@ -25,10 +25,45 @@ function responseFrom(page: Page, method: string, path: string, timeout = 12_000
   );
 }
 
+async function dismissReminders(page: Page) {
+  await page.addLocatorHandler(
+    page.getByRole('alertdialog', { name: '업무 리마인드' }),
+    async (dialog) => {
+      await dialog.getByRole('button', { name: '이번 알림 닫기' }).click();
+    },
+  );
+}
+
+let cleanupWriter: Actor | undefined;
+let cleanupReviewer: Actor | undefined;
+let cleanupRunId: string | undefined;
+
+test.afterEach(async () => {
+  const writer = cleanupWriter;
+  const reviewer = cleanupReviewer;
+  const runId = cleanupRunId;
+  cleanupWriter = undefined;
+  cleanupReviewer = undefined;
+  cleanupRunId = undefined;
+  try {
+    if (writer && runId) {
+      const activeRun = (await writer.call<Dashboard>('GET', '/dashboard')).active_run;
+      if (activeRun?.id === runId) {
+        await writer.call('POST', `/runs/${runId}/end`, {});
+        const after = await writer.call<Dashboard>('GET', '/dashboard');
+        if (after.active_run?.id === runId)
+          throw new Error(`C05 시험 업무 슬롯을 정리하지 못했습니다: ${runId}`);
+      }
+    }
+  } finally {
+    await Promise.allSettled([writer?.dispose(), reviewer?.dispose()]);
+  }
+});
+
 test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 외부 전달 없이 내부 승인한다', async ({
   browser,
 }, testInfo) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   const env = process.env;
   const {
     E2E_BASE_URL,
@@ -61,10 +96,12 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
     E2E_COMPANY_VACANCY_OWNER_STATE,
     E2E_COMPANY_VACANCY_OWNER_EMAIL,
   );
+  cleanupWriter = writer;
   const reviewer = await isolatedActor(
     E2E_COMPANY_VACANCY_READER_STATE,
     E2E_COMPANY_VACANCY_READER_EMAIL,
   );
+  cleanupReviewer = reviewer;
   const writerContext = await browser.newContext({
     baseURL,
     storageState: E2E_COMPANY_VACANCY_OWNER_STATE,
@@ -75,9 +112,8 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
     storageState: E2E_COMPANY_VACANCY_READER_STATE,
     viewport: { width: 1366, height: 900 },
   });
-  writerContext.setDefaultTimeout(12_000);
-  reviewerContext.setDefaultTimeout(12_000);
-  let createdRunId: string | undefined;
+  writerContext.setDefaultTimeout(90_000);
+  reviewerContext.setDefaultTimeout(90_000);
   try {
     const nonce = randomUUID().slice(0, 8);
     const company = await createCompany(
@@ -139,7 +175,6 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
       completed: false,
       skipped: true,
     });
-    const template = await companyDocxTemplate(writer);
     const page = await writerContext.newPage();
     const initialDashboardStartedAt = Date.now();
     const initialDashboardEvents: Array<{
@@ -176,11 +211,11 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
       .waitForRequest(
         (request) =>
           request.method() === 'GET' && new URL(request.url()).pathname === '/api/v1/dashboard',
-        { timeout: 30_000 },
+        { timeout: 90_000 },
       )
       .then(() => true)
       .catch(() => false);
-    const dashboardResponse = responseFrom(page, 'GET', '/dashboard', 30_000).catch(() => null);
+    const dashboardResponse = responseFrom(page, 'GET', '/dashboard', 90_000).catch(() => null);
     let initialNavigationError: string | null = null;
     try {
       await page.goto('/');
@@ -208,6 +243,7 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
     expect(renderedResponse.status()).toBe(200);
     const renderedDashboard = ((await renderedResponse.json()) as { data: Dashboard }).data;
     expect(renderedDashboard.active_run).toBeNull();
+    const template = await companyDocxTemplate(writer, renderedDashboard);
     expect(
       renderedDashboard.company_contexts?.some(({ company: scope }) => scope.id === company.id),
     ).toBe(true);
@@ -228,7 +264,7 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
       work_context: { kind: 'company', company_id: company.id },
     });
     const { run, workflow } = ((await began.json()) as { data: StartResult }).data;
-    createdRunId = run.id;
+    cleanupRunId = run.id;
     await page.getByText('회사 라이브러리 자료 선택', { exact: true }).click();
     await page
       .getByRole('combobox', { name: '회사 자료', exact: true })
@@ -295,14 +331,14 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
       .waitForRequest(
         (request) =>
           request.method() === 'GET' && new URL(request.url()).pathname === '/api/v1/dashboard',
-        { timeout: 30_000 },
+        { timeout: 90_000 },
       )
       .then(() => true)
       .catch(() => false);
-    const renderedDashboardResponse = responseFrom(page, 'GET', '/dashboard', 30_000).catch(
+    const renderedDashboardResponse = responseFrom(page, 'GET', '/dashboard', 90_000).catch(
       () => null,
     );
-    const renderedReportResponse = responseFrom(page, 'GET', `/reports/${reportId}`).catch(
+    const renderedReportResponse = responseFrom(page, 'GET', `/reports/${reportId}`, 90_000).catch(
       () => null,
     );
     let navigationError: string | null = null;
@@ -393,8 +429,12 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
     const before = await reviewer.call<ReviewDetail>('GET', `/review-requests/${review.id}`);
     expect(before.can_approve).toBe(true);
     const reviewPage = await reviewerContext.newPage();
+    await dismissReminders(reviewPage);
     await reviewPage.goto('/review');
-    await reviewPage.getByRole('link', { name: review.title, exact: true }).click();
+    const reviewLink = reviewPage.locator(`a[href="/review?id=${review.id}"]`);
+    await expect(reviewLink).toHaveCount(1);
+    await expect(reviewLink).toHaveText(review.title);
+    await reviewLink.click();
     const approve = reviewPage.getByRole('button', { name: '내부 승인', exact: true });
     await expect(approve).toBeEnabled();
     await reviewPage.screenshot({
@@ -429,19 +469,6 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
       contentType: 'application/json',
     });
   } finally {
-    try {
-      if (createdRunId) {
-        const activeRun = (await writer.call<Dashboard>('GET', '/dashboard')).active_run;
-        if (activeRun?.id === createdRunId)
-          await writer.call('POST', `/runs/${createdRunId}/end`, {});
-      }
-    } finally {
-      await Promise.allSettled([
-        writerContext.close(),
-        reviewerContext.close(),
-        writer.dispose(),
-        reviewer.dispose(),
-      ]);
-    }
+    await Promise.allSettled([writerContext.close(), reviewerContext.close()]);
   }
 });

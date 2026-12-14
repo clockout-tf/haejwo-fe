@@ -15,8 +15,11 @@ import type {
 } from '@/shared/api/generated/types';
 import { type Actor, until } from './actor';
 
-export async function companyDocxTemplate(actor: Actor): Promise<Template> {
-  const dashboard = await actor.call<Dashboard>('GET', '/dashboard');
+export async function companyDocxTemplate(
+  actor: Actor,
+  renderedDashboard?: Dashboard,
+): Promise<Template> {
+  const dashboard = renderedDashboard ?? (await actor.call<Dashboard>('GET', '/dashboard'));
   const personalIds = new Set<string>();
   let cursor: string | null | undefined;
   do {
