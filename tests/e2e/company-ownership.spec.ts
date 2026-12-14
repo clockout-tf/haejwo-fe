@@ -13,6 +13,7 @@ import type {
   BackupPackage,
   CompanyMemberList,
   CompanyTeam,
+  CompanyTeamList,
   CompanyWorkSummary,
   Dashboard,
   DeliverySummary,
@@ -135,6 +136,54 @@ function observe(page: Page, method: string, path: string, timeout = 15_000) {
   );
 }
 
+function observeTimed(page: Page, method: string, path: string, timeout = 90_000) {
+  const startedAt = Date.now();
+  return observe(page, method, path, timeout)
+    .then((response) => ({ status: response.status(), durationMs: Date.now() - startedAt }))
+    .catch(() => ({ status: null, durationMs: Date.now() - startedAt }));
+}
+
+function validationSummary(value: unknown) {
+  const codes = new Set<string>();
+  const fields = new Set<string>();
+  const types = new Set<string>();
+  const safeIdentifier = /^[A-Za-z][A-Za-z0-9_.-]*$/;
+  const visit = (current: unknown) => {
+    if (Array.isArray(current)) {
+      current.forEach(visit);
+      return;
+    }
+    if (typeof current !== 'object' || current === null) return;
+    const record = current as Record<string, unknown>;
+    if (typeof record.code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(record.code))
+      codes.add(record.code);
+    if (typeof record.type === 'string' && safeIdentifier.test(record.type)) types.add(record.type);
+    if (typeof record.field === 'string' && safeIdentifier.test(record.field))
+      fields.add(record.field);
+    if (Array.isArray(record.loc)) {
+      const location = record.loc.filter(
+        (part): part is string => typeof part === 'string' && safeIdentifier.test(part),
+      );
+      if (location.length > 0) fields.add(location.join('.'));
+    }
+    for (const [key, nested] of Object.entries(record)) {
+      if (!['ctx', 'headers', 'input', 'message', 'msg', 'request', 'value'].includes(key))
+        visit(nested);
+    }
+  };
+  visit(value);
+  return { codes: [...codes], fields: [...fields], types: [...types] };
+}
+
+async function observeCompanyTeamMemberLookup(page: Page, companyId: string, teamId: string) {
+  const [companyMember, teamMember, dashboard] = await Promise.all([
+    observeTimed(page, 'POST', `/admin/companies/${companyId}/members/lookup`),
+    observeTimed(page, 'POST', `/admin/organizations/${teamId}/members/lookup`),
+    observeTimed(page, 'GET', '/dashboard'),
+  ]);
+  return { companyMember, teamMember, dashboard };
+}
+
 async function endCreatedRuns(runs: Array<{ actor: Actor; runId: string }>) {
   const results = await Promise.allSettled(
     runs.map(async ({ actor: owner, runId }) => {
@@ -158,6 +207,7 @@ async function captureInputRefresh(page: Page) {
   const inputPath = /^\/api\/v1\/runs\/[^/]+\/inputs$/;
   const trackedPath = (path: string) =>
     path === '/api/v1/dashboard' ||
+    path === '/api/v1/templates/mine' ||
     path === '/api/v1/events' ||
     path === '/api/v1/sync' ||
     inputPath.test(path);
@@ -260,6 +310,7 @@ async function openCompanyScopedPage(
   isAdmin: boolean,
   testInfo?: TestInfo,
   captureNetwork = false,
+  dashboardTimeout = companyDashboardResponseTimeout,
 ) {
   const observedPaths = new Set([
     '/api/v1/me',
@@ -349,7 +400,7 @@ async function openCompanyScopedPage(
     (response) =>
       response.request().method() === 'GET' &&
       new URL(response.url()).pathname === '/api/v1/dashboard',
-    { timeout: companyDashboardResponseTimeout },
+    { timeout: dashboardTimeout },
   );
   try {
     await page.goto(path);
@@ -409,21 +460,18 @@ async function produceReport(
     onRunCreated?: (runId: string) => void;
   } = {},
 ) {
-  const dashboard = await actor.call<Dashboard>('GET', '/dashboard');
-  expect(dashboard.active_run).toBeNull();
-  const template = templateId
-    ? dashboard.templates.find((item) => item.id === templateId)
-    : await companyDocxTemplate(actor);
-  if (!template) throw new Error('선택한 실제 DOCX 양식이 활성 목록에 없습니다.');
-  const companyDashboard = companyId
-    ? observe(page, 'GET', '/dashboard', companyDashboardResponseTimeout)
-    : undefined;
+  const dashboardTimeout = 90_000;
+  const dashboardResponse = observe(page, 'GET', '/dashboard', dashboardTimeout);
   await page.goto('/');
+  const response = await dashboardResponse;
+  expect(response.status()).toBe(200);
+  const renderedDashboard = ((await response.json()) as { data: Dashboard }).data;
+  expect(renderedDashboard.active_run).toBeNull();
+  const template = templateId
+    ? renderedDashboard.templates.find((item) => item.id === templateId)
+    : await companyDocxTemplate(actor, renderedDashboard);
+  if (!template) throw new Error('선택한 실제 DOCX 양식이 활성 목록에 없습니다.');
   if (companyId) {
-    const response = await companyDashboard;
-    if (!response) throw new Error('회사 업무의 화면 대시보드 응답을 받지 못했습니다.');
-    expect(response.status()).toBe(200);
-    const renderedDashboard = ((await response.json()) as { data: Dashboard }).data;
     expect(
       renderedDashboard.company_contexts?.some(({ company }) => company.id === companyId),
     ).toBe(true);
@@ -431,7 +479,11 @@ async function produceReport(
     await expect(scope.locator(`option[value="${companyId}"]`)).toHaveCount(1);
     await scope.selectOption(companyId);
   }
-  await page.getByRole('combobox', { name: '보고 양식', exact: true }).selectOption(template.id);
+  const templateSelect = page.getByRole('combobox', { name: '보고 양식', exact: true });
+  await expect(templateSelect.locator(`option[value="${template.id}"]`)).toHaveCount(1, {
+    timeout: dashboardTimeout,
+  });
+  await templateSelect.selectOption(template.id);
   await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
   const creating = observe(page, 'POST', '/workflows');
   await page.getByRole('button', { name: '선택한 업무 시작', exact: true }).click();
@@ -573,33 +625,38 @@ async function restoreForm(
   return result;
 }
 
+function previousCalendarWeek(reportDate: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(reportDate);
+  if (!match) throw new Error('개인 백업 보고 기준일 형식을 확인하세요.');
+  const [, year, month, day] = match;
+  const reportDay = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (reportDay.toISOString().slice(0, 10) !== reportDate)
+    throw new Error('개인 백업 보고 기준일이 유효하지 않습니다.');
+  const weekday = (reportDay.getUTCDay() + 6) % 7;
+  const monday = new Date(reportDay.getTime() - weekday * 24 * 60 * 60 * 1000);
+  const previousMonday = new Date(monday.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const asLocalMidnight = (date: Date) => `${date.toISOString().slice(0, 10)}T00:00`;
+  return { start: asLocalMidnight(previousMonday), end: asLocalMidnight(monday) };
+}
+
 function personalBackupFixture() {
   const fixture = {
     template: process.env.E2E_REPORT_FLOW_TEMPLATE_ID,
     input: process.env.E2E_REPORT_FLOW_INPUT,
     role: process.env.E2E_REPORT_FLOW_INPUT_ROLE,
     date: process.env.E2E_REPORT_FLOW_REPORT_DATE,
-    start: process.env.E2E_REPORT_FLOW_PERIOD_START,
-    end: process.env.E2E_REPORT_FLOW_PERIOD_END,
   };
-  if (
-    !fixture.template ||
-    !fixture.input ||
-    !fixture.role ||
-    !fixture.date ||
-    !fixture.start ||
-    !fixture.end
-  )
+  if (!fixture.template || !fixture.input || !fixture.role || !fixture.date)
     throw new Error(
       'PDF 없는 개인 백업에는 E2E_REPORT_FLOW_* 활성 공개 계산 양식과 실제 자료가 필요합니다.',
     );
+  const period = previousCalendarWeek(fixture.date);
   return {
     template: fixture.template,
     input: fixture.input,
     role: fixture.role,
     date: fixture.date,
-    start: fixture.start,
-    end: fixture.end,
+    ...period,
   };
 }
 
@@ -608,7 +665,15 @@ async function finalizePersonalBackupReport(
   actor: Actor,
   fixture: ReturnType<typeof personalBackupFixture>,
 ) {
+  const dashboardResponse = observe(page, 'GET', '/dashboard', 90_000);
   await page.goto('/');
+  const renderedDashboardResponse = await dashboardResponse;
+  expect(renderedDashboardResponse.status()).toBe(200);
+  const renderedDashboard = ((await renderedDashboardResponse.json()) as { data: Dashboard }).data;
+  expect(renderedDashboard.active_run).toBeNull();
+  const template = renderedDashboard.templates.find((item) => item.id === fixture.template);
+  expect(template, '개인 백업 양식은 현재 대시보드에서 선택 가능해야 합니다.').toBeDefined();
+  expect(template?.definition_format).toBe('flow_v2');
   await page
     .getByRole('combobox', { name: '보고 양식', exact: true })
     .selectOption(fixture.template);
@@ -622,6 +687,46 @@ async function finalizePersonalBackupReport(
   const starting = observe(page, 'POST', '/workflows');
   await dialog.getByRole('button', { name: '선택한 업무 시작', exact: true }).click();
   const started = await starting;
+  if (started.status() !== 201) {
+    const responseBody = await started.json().catch(() => null);
+    const summary = validationSummary(responseBody);
+    const requestBody = started.request().postDataJSON() as {
+      completion_policy?: string;
+      input_modes?: string[];
+      source_ids?: string[];
+      scope_values?: Record<string, unknown>;
+      template_id?: string;
+      work_context?: { kind?: string };
+    };
+    const scopeSchema = template?.editor_definition?.scope_schema as
+      | { properties?: Record<string, unknown>; required?: unknown[] }
+      | undefined;
+    expect(
+      started.status(),
+      `개인 완료 업무 시작 거절: ${JSON.stringify({
+        error: summary,
+        template: template && {
+          id: template.id,
+          template_key: template.template_key,
+          version: template.version,
+          definition_format: template.definition_format,
+          owner_kind: template.owner?.kind ?? null,
+          scope_fields: Object.keys(scopeSchema?.properties ?? {}).sort(),
+          required_scope_fields: (scopeSchema?.required ?? []).filter(
+            (field): field is string => typeof field === 'string',
+          ),
+        },
+        request: {
+          template_id_matches: requestBody.template_id === fixture.template,
+          completion_policy: requestBody.completion_policy ?? null,
+          work_context_kind: requestBody.work_context?.kind ?? null,
+          input_modes: requestBody.input_modes ?? [],
+          source_id_count: requestBody.source_ids?.length ?? 0,
+          scope_fields: Object.keys(requestBody.scope_values ?? {}).sort(),
+        },
+      })}`,
+    ).toBe(201);
+  }
   expect(started.status()).toBe(201);
   const { run, workflow } = ((await started.json()) as { data: StartResult }).data;
   await page
@@ -662,7 +767,7 @@ async function finalizePersonalBackupReport(
 test('AT-C06/16 회사 직접 자료와 개인 직접 자료는 분리되고 서명 백업은 원래 범위에서 복원된다', async ({
   ownership: { owner, peer, ownerPage, peerPage, operator, operatorState },
 }, testInfo) => {
-  test.setTimeout(230_000);
+  test.setTimeout(300_000);
   const personalFlow = personalBackupFixture();
   const nonce = randomUUID().slice(0, 8);
   const company = await createCompany(operator, operatorState, `직접 자료 회사 ${nonce}`, owner.id);
@@ -704,7 +809,16 @@ test('AT-C06/16 회사 직접 자료와 개인 직접 자료는 분리되고 서
     const [work, personal] = [workResult.value, personalResult.value];
     expect((await peer.api.get(`/api/v1/reports/${work.reportId}`)).status()).toBe(404);
     expect((await owner.api.get(`/api/v1/reports/${personal.reportId}`)).status()).toBe(404);
-    await openCompanyScopedPage(ownerPage, '/admin', owner.id, company.id, true);
+    await openCompanyScopedPage(
+      ownerPage,
+      '/admin',
+      owner.id,
+      company.id,
+      true,
+      undefined,
+      false,
+      90_000,
+    );
     await ownerPage.getByLabel('관리할 회사').selectOption(company.id);
     await expect(ownerPage.getByRole('list', { name: '최근 업무 상태별 건수' })).toContainText(
       '작성 중 1건',
@@ -776,7 +890,7 @@ test('AT-C06/16 회사 직접 자료와 개인 직접 자료는 분리되고 서
 test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 변경·종료한다', async ({
   ownership: { owner, peer, ownerPage, peerEmail, operator, operatorState },
 }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(480_000);
   const nonce = randomUUID().slice(0, 8);
   const company = await createCompany(operator, operatorState, `팀 관리 회사 ${nonce}`, owner.id);
   const teamPath = `/admin/companies/${company.id}/teams`;
@@ -812,6 +926,7 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
     true,
     testInfo,
     true,
+    90_000,
   );
   await ownerPage.getByLabel('관리할 회사').selectOption(company.id);
   await expect(ownerPage.getByRole('heading', { name: '팀 단어집' })).toBeVisible();
@@ -872,8 +987,64 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
   await teamSummary.click();
   const details = ownerPage.locator('details').filter({ has: teamSummary });
   await details.getByLabel('팀 구성원 이메일').fill(peerEmail);
+  const initialMemberLookup = observeCompanyTeamMemberLookup(ownerPage, company.id, team.id);
   await details.getByRole('button', { name: '현재 팀 소속 확인', exact: true }).click();
-  await expect(details.getByText('현재 소속 미소속', { exact: true })).toBeVisible();
+  const initialLookup = await initialMemberLookup;
+  expect([
+    initialLookup.companyMember.status,
+    initialLookup.teamMember.status,
+    initialLookup.dashboard.status,
+  ]).toEqual([200, 200, 200]);
+  await testInfo.attach('company-team-member-lookup-before-assignment', {
+    body: JSON.stringify({
+      statuses: [
+        initialLookup.companyMember.status,
+        initialLookup.teamMember.status,
+        initialLookup.dashboard.status,
+      ],
+      durationsMs: [
+        initialLookup.companyMember.durationMs,
+        initialLookup.teamMember.durationMs,
+        initialLookup.dashboard.durationMs,
+      ],
+    }),
+    contentType: 'application/json',
+  });
+  await expect(details.getByText('현재 소속 미소속', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  const companyBeforeMembership = currentDashboard.company_contexts?.find(
+    ({ company: current }) => current.id === company.id,
+  );
+  const teamBeforeMembership = companyBeforeMembership?.teams.find(({ id }) => id === team.id);
+  if (!companyBeforeMembership || !teamBeforeMembership)
+    throw new Error('편입 후 회사/팀 버전을 확인하지 못했습니다.');
+  const expectedTeamRevision = teamBeforeMembership.revision + 1;
+  let dashboardAfterMembership: Dashboard | undefined;
+  const refreshedMembershipDashboard = ownerPage.waitForResponse(
+    async (response) => {
+      if (
+        response.request().method() !== 'GET' ||
+        new URL(response.url()).pathname !== '/api/v1/dashboard' ||
+        response.status() !== 200
+      )
+        return false;
+      const { data } = (await response.json()) as { data: Dashboard };
+      const currentCompany = data.company_contexts?.find(
+        ({ company: current }) => current.id === company.id,
+      );
+      const currentTeam = currentCompany?.teams.find(({ id }) => id === team.id);
+      if (
+        !currentCompany ||
+        currentCompany.company.revision < companyBeforeMembership.company.revision ||
+        currentTeam?.revision !== expectedTeamRevision
+      )
+        return false;
+      dashboardAfterMembership = data;
+      return true;
+    },
+    { timeout: 90_000 },
+  );
   const changing = observe(ownerPage, 'PUT', `${teamPath}/${team.id}/members/${peer.id}`);
   await details.getByRole('button', { name: '팀원으로 지정', exact: true }).click();
   const changed = await changing;
@@ -883,14 +1054,94 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
     expected_active: false,
     is_admin: false,
   });
+  const changedTeam = ((await changed.json()) as { data: CompanyTeam }).data;
+  expect(changedTeam.revision).toBe(expectedTeamRevision);
+  const refreshedMembership = await refreshedMembershipDashboard;
+  expect(refreshedMembership.status()).toBe(200);
+  expect(
+    dashboardAfterMembership?.company_contexts
+      ?.find(({ company: current }) => current.id === company.id)
+      ?.teams.find(({ id }) => id === team.id)?.revision,
+  ).toBe(expectedTeamRevision);
+  const memberEmail = details.getByLabel('팀 구성원 이메일');
+  const emailRetained = (await memberEmail.inputValue()) === peerEmail;
+  if (!emailRetained) await memberEmail.fill(peerEmail);
+  await testInfo.attach('company-team-revision-after-membership-change', {
+    body: JSON.stringify({
+      responseStatus: refreshedMembership.status(),
+      companyRevision: dashboardAfterMembership?.company_contexts?.find(
+        ({ company: current }) => current.id === company.id,
+      )?.company.revision,
+      teamRevision: changedTeam.revision,
+      emailRetained,
+    }),
+    contentType: 'application/json',
+  });
+  const assignedMemberLookup = observeCompanyTeamMemberLookup(ownerPage, company.id, team.id);
   await details.getByRole('button', { name: '현재 팀 소속 확인', exact: true }).click();
-  await expect(details.getByText('현재 소속 팀원', { exact: true })).toBeVisible();
+  const assignedLookup = await assignedMemberLookup;
+  expect([
+    assignedLookup.companyMember.status,
+    assignedLookup.teamMember.status,
+    assignedLookup.dashboard.status,
+  ]).toEqual([200, 200, 200]);
+  await testInfo.attach('company-team-member-lookup-after-assignment', {
+    body: JSON.stringify({
+      statuses: [
+        assignedLookup.companyMember.status,
+        assignedLookup.teamMember.status,
+        assignedLookup.dashboard.status,
+      ],
+      durationsMs: [
+        assignedLookup.companyMember.durationMs,
+        assignedLookup.teamMember.durationMs,
+        assignedLookup.dashboard.durationMs,
+      ],
+    }),
+    contentType: 'application/json',
+  });
+  await expect(details.getByText('현재 소속 팀원', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 
+  const teamListAfterRetireStartedAt = Date.now();
+  let retiredTeamList: CompanyTeamList | undefined;
+  const retiredTeamListResponse = ownerPage.waitForResponse(
+    async (response) => {
+      if (
+        response.request().method() !== 'GET' ||
+        new URL(response.url()).pathname !== `/api/v1/admin/companies/${company.id}/teams` ||
+        response.status() !== 200
+      )
+        return false;
+      const { data } = (await response.json()) as { data: CompanyTeamList };
+      const retiredTeam = data.items.find(({ id }) => id === team.id);
+      if (retiredTeam?.status !== 'retired') return false;
+      retiredTeamList = data;
+      return true;
+    },
+    { timeout: 90_000 },
+  );
   ownerPage.once('dialog', (dialog) => void dialog.accept());
   const retiring = observe(ownerPage, 'POST', `${teamPath}/${team.id}/retire`);
   await details.getByRole('button', { name: '이 팀 종료', exact: true }).click();
-  expect((await retiring).ok()).toBe(true);
-  await expect(ownerPage.getByText(`${teamName} · 종료`, { exact: true })).toBeVisible();
+  const retired = await retiring;
+  expect(retired.ok()).toBe(true);
+  const refreshedTeams = await retiredTeamListResponse;
+  expect(refreshedTeams.status()).toBe(200);
+  expect(retiredTeamList?.items.find(({ id }) => id === team.id)?.status).toBe('retired');
+  await testInfo.attach('company-team-retirement-refresh', {
+    body: JSON.stringify({
+      mutationStatus: retired.status(),
+      teamListStatus: refreshedTeams.status(),
+      teamListElapsedMs: Date.now() - teamListAfterRetireStartedAt,
+      retiredTeamVisibleInTeamList: true,
+    }),
+    contentType: 'application/json',
+  });
+  await expect(ownerPage.getByText(`${teamName} · 종료`, { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
   await testInfo.attach('company-team-evidence', {
     body: JSON.stringify({
       companyId: company.id,

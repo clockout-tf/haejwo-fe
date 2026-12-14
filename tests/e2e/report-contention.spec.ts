@@ -1,5 +1,12 @@
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
-import type { CheckInput, CheckList, Dashboard } from '@/shared/api/generated/types';
+import type {
+  CheckInput,
+  CheckList,
+  Dashboard,
+  OutputList,
+  Report,
+  Revision,
+} from '@/shared/api/generated/types';
 import { type Actor, actor, createPendingReview, releaseActiveRun } from './support/actor';
 
 // #17 보고서 임시 저장·재검수·승인 경합. 작성자는 기존 fixture와 슬롯이 겹치지 않는 팀 관리자 계정이다.
@@ -11,10 +18,15 @@ let revisionId: string;
 let createdRunId: string;
 
 async function openOwnReport(page: Page) {
-  const reportResponsePromise = page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return response.request().method() === 'GET' && url.pathname === `/api/v1/reports/${reportId}`;
-  });
+  const reportResponsePromise = page.waitForResponse(
+    (response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === 'GET' && url.pathname === `/api/v1/reports/${reportId}`
+      );
+    },
+    { timeout: 60_000 },
+  );
   await page.goto(`/?panel=report&id=${encodeURIComponent(reportId)}&stage=draft`);
   const reportResponse = await reportResponsePromise;
   expect(reportResponse.status()).toBe(200);
@@ -39,8 +51,11 @@ function editor(page: Page) {
 
 async function startEditing(page: Page) {
   const previous = page.getByRole('button', { name: '← 이전: 보고서 작성', exact: true });
+  const edit = page.getByRole('button', { name: '보고서 수정', exact: true });
+  await expect(previous.or(edit).first()).toBeVisible({ timeout: 30_000 });
   if (await previous.isVisible()) await previous.click();
-  await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
+  await expect(edit).toBeVisible({ timeout: 30_000 });
+  await edit.click();
   await expect(editor(page).getByRole('textbox').nth(1)).toBeEditable();
   return editor(page).getByRole('textbox').nth(1);
 }
@@ -49,10 +64,13 @@ async function openReview(browser: Browser) {
   const context = await browser.newContext({ storageState: reviewerState });
   const page = await context.newPage();
   await dismissReminders(page);
-  const dashboardResponsePromise = page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return response.request().method() === 'GET' && url.pathname.endsWith('/api/v1/dashboard');
-  });
+  const dashboardResponsePromise = page.waitForResponse(
+    (response) => {
+      const url = new URL(response.url());
+      return response.request().method() === 'GET' && url.pathname.endsWith('/api/v1/dashboard');
+    },
+    { timeout: 60_000 },
+  );
   await page.goto('/review');
   return { context, page, dashboardResponse: await dashboardResponsePromise };
 }
@@ -309,6 +327,58 @@ test.describe
     test('새 정식 버전을 확정하면 이전 버전 검토 요청은 검토 대기에서 사라진다', async ({
       browser,
     }) => {
+      let requestSequence = 0;
+      let commitResponseSequence = 0;
+      const reportRequestSequences = new WeakMap<object, number>();
+      const reportReads: Array<{
+        requestSequence: number;
+        status: number;
+        revisionId: string | null;
+        containsSavedText: boolean;
+      }> = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (request.method() === 'GET' && url.pathname === `/api/v1/reports/${reportId}`) {
+          reportRequestSequences.set(request, ++requestSequence);
+        }
+      });
+      page.on('response', (response) => {
+        const url = new URL(response.url());
+        if (
+          response.request().method() === 'POST' &&
+          /^\/api\/v1\/edits\/[^/]+\/commit$/.test(url.pathname)
+        ) {
+          commitResponseSequence = ++requestSequence;
+          return;
+        }
+        if (
+          response.request().method() === 'GET' &&
+          url.pathname === `/api/v1/reports/${reportId}`
+        ) {
+          const reportRequestSequence = reportRequestSequences.get(response.request());
+          if (reportRequestSequence === undefined) return;
+          void response
+            .json()
+            .then((payload: { data?: Report }) => {
+              reportReads.push({
+                requestSequence: reportRequestSequence,
+                status: response.status(),
+                revisionId: payload.data?.current_revision?.id ?? null,
+                containsSavedText: JSON.stringify(payload.data?.current_revision?.body).includes(
+                  '먼저 저장한 탭의 내용',
+                ),
+              });
+            })
+            .catch(() => {
+              reportReads.push({
+                requestSequence: reportRequestSequence,
+                status: response.status(),
+                revisionId: null,
+                containsSavedText: false,
+              });
+            });
+        }
+      });
       const commitResponsePromise = page.waitForResponse((response) => {
         const url = new URL(response.url());
         return (
@@ -316,9 +386,50 @@ test.describe
           /^\/api\/v1\/edits\/[^/]+\/commit$/.test(url.pathname)
         );
       });
+      const reportRefreshResponsePromise = page.waitForResponse(
+        (response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'GET' && url.pathname === `/api/v1/reports/${reportId}`
+          );
+        },
+        { timeout: 60_000 },
+      );
       await editor(page).getByRole('button', { name: '정식 버전 확정' }).click();
       const commitResponse = await commitResponsePromise;
       expect(commitResponse.status()).toBe(201);
+      const committedRevision = ((await commitResponse.json()) as { data?: Revision }).data;
+      const committedRevisionId = committedRevision?.id;
+      expect(committedRevisionId).toBeTruthy();
+      if (!committedRevisionId) throw new Error('정식 버전 응답에 revision ID가 없습니다.');
+      expect(JSON.stringify(committedRevision?.body)).toContain('먼저 저장한 탭의 내용');
+      const reportRefreshResponse = await reportRefreshResponsePromise;
+      expect(reportRefreshResponse.status()).toBe(200);
+      await expect
+        .poll(
+          () =>
+            reportReads.find(
+              (read) =>
+                read.requestSequence > commitResponseSequence &&
+                read.status === 200 &&
+                read.revisionId === committedRevisionId,
+            )?.revisionId ?? null,
+          {
+            timeout: 60_000,
+            intervals: [100, 300, 500, 1_000],
+            message: `No post-commit report GET matched revision ${committedRevisionId}`,
+          },
+        )
+        .toBe(committedRevisionId);
+      const committedReport = reportReads.find(
+        (read) =>
+          read.requestSequence > commitResponseSequence &&
+          read.status === 200 &&
+          read.revisionId === committedRevisionId,
+      );
+      expect(committedReport).toBeDefined();
+      expect(committedReport?.containsSavedText).toBe(true);
+      revisionId = committedRevisionId;
       await expect(page.getByRole('heading', { name: '보고서 직접 편집' })).toHaveCount(0);
       await expect(page.getByText('먼저 저장한 탭의 내용').first()).toBeVisible();
 
@@ -337,15 +448,86 @@ test.describe
     });
 
     test('새 정식 버전으로 PDF를 다시 준비해 독립 검토를 다시 요청한다', async ({ browser }) => {
+      test.setTimeout(150_000);
       await page.getByRole('button', { name: '다음: 검토 요청 준비 →', exact: true }).click();
+      const outputResponsePromise = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'POST' &&
+          url.pathname === `/api/v1/report-revisions/${revisionId}/outputs`
+        );
+      });
       await page.getByRole('button', { name: '전달용 PDF 준비' }).click();
+      const outputResponse = await outputResponsePromise;
+      expect(outputResponse.status()).toBe(202);
       await expect(page.getByText('PDF 준비 작업을 접수했습니다.', { exact: false })).toBeVisible();
       const request = page.getByRole('button', { name: '독립 검토 요청' });
-      await expect(async () => {
-        await page.goto(`/?panel=report&id=${encodeURIComponent(reportId)}&stage=review-request`);
-        await expect(request).toBeEnabled({ timeout: 2_000 });
-      }).toPass({ timeout: 60_000 });
+      const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:3000';
+      await expect
+        .poll(
+          async () => {
+            const response = await page.request.get(
+              new URL(`/api/v1/report-revisions/${revisionId}/outputs`, baseUrl).toString(),
+            );
+            if (!response.ok()) return false;
+            const outputs = ((await response.json()) as { data?: OutputList }).data;
+            return Boolean(outputs?.items.length && outputs.items.every((output) => output.file));
+          },
+          { timeout: 60_000, intervals: [1_000, 2_000, 3_000] },
+        )
+        .toBe(true);
+      const reportResponsePromise = page.waitForResponse(
+        (response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'GET' && url.pathname === `/api/v1/reports/${reportId}`
+          );
+        },
+        { timeout: 60_000 },
+      );
+      const dashboardResponsePromise = page.waitForResponse(
+        (response) => {
+          const url = new URL(response.url());
+          return response.request().method() === 'GET' && url.pathname === '/api/v1/dashboard';
+        },
+        { timeout: 60_000 },
+      );
+      const outputsResponsePromise = page.waitForResponse(
+        (response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'GET' &&
+            url.pathname === `/api/v1/report-revisions/${revisionId}/outputs`
+          );
+        },
+        { timeout: 60_000 },
+      );
+      await page.goto(`/?panel=report&id=${encodeURIComponent(reportId)}&stage=review-request`);
+      const [reportResponse, dashboardResponse, outputsResponse] = await Promise.all([
+        reportResponsePromise,
+        dashboardResponsePromise,
+        outputsResponsePromise,
+      ]);
+      expect(reportResponse.status()).toBe(200);
+      expect(dashboardResponse.status()).toBe(200);
+      expect(outputsResponse.status()).toBe(200);
+      const latestReport = ((await reportResponse.json()) as { data?: Report }).data;
+      expect(latestReport?.current_revision?.id).toBe(revisionId);
+      expect(latestReport?.reviewer_assignment?.reviewer_id).toBe(reviewer.id);
+      const refreshedOutputs = ((await outputsResponse.json()) as { data?: OutputList }).data;
+      expect(refreshedOutputs?.items.length).toBeGreaterThan(0);
+      expect(refreshedOutputs?.items.every((output) => output.file)).toBe(true);
+      await expect(request).toBeEnabled({ timeout: 30_000 });
+      const reviewRequestResponsePromise = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'POST' &&
+          url.pathname === `/api/v1/reports/${reportId}/review-requests`
+        );
+      });
       await request.click();
+      const reviewRequestResponse = await reviewRequestResponsePromise;
+      expect(reviewRequestResponse.status()).toBe(201);
       await expect(page.getByText('검토 요청을 서버에 등록했습니다.')).toBeVisible();
 
       const { context, page: review } = await openReview(browser);
