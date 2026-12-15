@@ -50,10 +50,11 @@ let sessionUserId = '';
 let epoch = 0;
 let latestVersion = -1;
 let sessionListener: (() => void) | undefined;
-export function resetApi(): void {
+export function resetApi(options: { clearSessionUserId?: boolean } = {}): void {
   csrf = '';
   epoch += 1;
   latestVersion = -1;
+  if (options.clearSessionUserId) sessionUserId = '';
 }
 export function onSessionExpired(fn: () => void): () => void {
   sessionListener = fn;

@@ -172,6 +172,8 @@ export function SessionGate({
               disabled={action.busy}
               onClick={() =>
                 void action.run(async () => {
+                  // 만료 세션의 계정 고정이 OAuth 시작 요청에 전달되지 않게 한다.
+                  resetApi({ clearSessionUserId: true });
                   const result = await call('startGoogleLogin', {
                     body: { requested_scopes: scopes, return_to: loginReturnPath() },
                   });
