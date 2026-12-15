@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.14.0 (commit 880152302b422734e5e64c5d0d6c80bb8c784544). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.14.0 (commit 4d114182bc0a9efdaa72714c4b8ff7f97c95372c). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -36,7 +36,7 @@ export type PersonalTemplate = { "id": string; "template_key": string; "version"
 export type DeviceInput = { "device_id": string };
 export type Device = { "id": string; "last_seen_at": string };
 export type Workflow = { "id": string; "owner_id": (string) | (null); "active_run_id": (string) | (null); "latest_report_id": (string) | (null); "created_at": string; "actor_scope"?: ActorScope };
-export type Run = { "id": string; "workflow_id": string; "kind": "initial" | "revision" | "restore"; "status": "waiting_slot" | "collecting" | "generating" | "checking" | "editing" | "review_pending" | "approved" | "blocked" | "ended" | "finalized"; "input_modes": Array<"recording" | "automatic" | "direct">; "period_start": string; "period_end": string; "deadline_at": (string) | (null); "blocked_stage"?: string; "error_code"?: string; "slot_held": boolean; "state_version": number; "input_selection_closed_at": (string) | (null); "selection_finalized_at": (string) | (null); "input_ready": boolean; "error"?: (Error) | (null); "actor_scope"?: ActorScope; "completion_policy"?: CompletionPolicy; "scope_values"?: ScopeValues; "calculation_input_roles"?: Array<InputRole> };
+export type Run = { "id": string; "workflow_id": string; "kind": "initial" | "revision" | "restore"; "status": "waiting_slot" | "collecting" | "generating" | "checking" | "editing" | "review_pending" | "approved" | "blocked" | "ended" | "finalized"; "input_modes": Array<"recording" | "automatic" | "direct">; "period_start": string; "period_end": string; "deadline_at": (string) | (null); "blocked_stage"?: string; "error_code"?: string; "slot_held": boolean; "state_version": number; "assignment_epoch"?: number; "input_selection_closed_at": (string) | (null); "selection_finalized_at": (string) | (null); "input_ready": boolean; "error"?: (Error) | (null); "actor_scope"?: ActorScope; "completion_policy"?: CompletionPolicy; "scope_values"?: ScopeValues; "calculation_input_roles"?: Array<InputRole> };
 export type StartInput = { "title_query"?: string; "template_id": string; "source_ids": Array<string>; "period_start"?: string; "period_end"?: string; "deadline_at"?: string; "input_modes": Array<"recording" | "automatic" | "direct">; "work_context"?: WorkContext; "completion_policy"?: CompletionPolicy; "scope_values"?: ScopeValues };
 export type StartResult = { "workflow": Workflow; "run": Run };
 export type ScheduleInput = { "frequency": "daily" | "weekly" | "monthly"; "timezone": string; "local_time": string; "weekday"?: number; "month_day"?: number; "period_rule": Record<string, unknown>; "defaults": ReportDefaults; "enabled": boolean };
@@ -242,6 +242,7 @@ export type CompanyGrant = { "id": string; "resource_kind": "document" | "report
 export type CompanyWorkItem = { "workflow_id": string; "report_id": (string) | (null); "run_id": (string) | (null); "title": string; "status": string; "org_id": (string) | (null); "assignee_user_id": (string) | (null); "state_version": number; "expires_at": string };
 export type CompanyAsset = { "id": string; "kind": "document" | "template" | "report"; "title": string; "org_id": (string) | (null); "version_id": (string) | (null); "expires_at": (string) | (null); "access_state": "active" | "inaccessible" };
 export type CompanyUsage = { "company_id": string; "as_of": string; "storage": { "used_bytes": number; "reserved_bytes": number; "quota_bytes": number }; "ai": { "start_at": string; "end_at": string; "confirmed_input_tokens": number; "confirmed_output_tokens": number; "confirmed_cost_microusd": number; "reserved_cost_microusd": number; "unknown_attempt_count": number; "coverage": "complete" | "partial" } };
+export type ResumeRunInput = { "expected_state_version": number; "expected_assignment_epoch": number };
 export type ReassignInput = { "expected_company_revision": number; "expected_state_version": number; "assignee_user_id": string };
 export type CompanyScheduleReassign = { "expected_company_revision": number; "expected_schedule_version": number; "assignee_user_id": string };
 export type CompanyDocumentImport = { "upload_id": string; "org_id": (string) | (null); "title": string; "expected_company_revision": number };
@@ -318,6 +319,7 @@ export interface Operations {
   getWorkflow: { path: { "workflow_id": string }; query: Record<string, never>; body: undefined; data: Workflow };
   listRuns: { path: { "workflow_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: RunList };
   getRun: { path: { "run_id": string }; query: Record<string, never>; body: undefined; data: Run };
+  resumeCompanyRun: { path: { "run_id": string }; query: Record<string, never>; body: ResumeRunInput; data: Run };
   endRun: { path: { "run_id": string }; query: Record<string, never>; body: Empty; data: Run };
   listRunJobs: { path: { "run_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: JobList };
   getJob: { path: { "job_id": string }; query: Record<string, never>; body: undefined; data: Job };
