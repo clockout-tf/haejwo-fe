@@ -600,19 +600,32 @@ export function RunPanel({
   const actorScope = q.data?.actor_scope;
   const companyContext = actorScope?.context.kind === 'company' ? actorScope.context : undefined;
   const companyOwner = actorScope?.owner.kind === 'company' ? actorScope.owner : undefined;
+  const dashboard = useApi('getDashboard', {}, !!companyContext);
+  const companyMembership = dashboard.data?.company_contexts?.find(
+    ({ company }) => company.id === companyContext?.company_id,
+  );
+  const companyWritable =
+    !!companyMembership &&
+    companyWorkIsWritable(companyMembership.company.status, companyMembership.membership.active);
   const calculationRoles = q.data?.calculation_input_roles;
   const directOnly = !!companyContext || !!calculationRoles;
   useEffect(() => {
     onInputModesChange(runId, directOnly ? ['direct'] : chosen);
   }, [runId, chosen, directOnly, onInputModesChange]);
   const [recording, setRecording] = useState(false);
+  const requiresResume =
+    !!companyContext &&
+    q.data?.status === 'blocked' &&
+    q.data.blocked_stage === 'assignee_unavailable';
   const editable =
+    !requiresResume &&
     (!companyContext ||
       (companyOwner?.company_id === companyContext.company_id &&
         actorScope?.assignee_user_id === user?.id)) &&
     (q.data?.status === 'collecting' || q.data?.status === 'blocked');
   const canResumeCompanyRun =
     !!companyContext &&
+    companyWritable &&
     companyOwner?.company_id === companyContext.company_id &&
     actorScope?.assignee_user_id === user?.id &&
     q.data?.status === 'blocked' &&
