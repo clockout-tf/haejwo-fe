@@ -158,10 +158,10 @@ async function prepareAssignedReview(
   );
   const draft = edit.draft;
   draft.body.followups = followups;
-  const summarySection = draft.body.sections.find((section) => section.id === 'summary');
-  if (!summarySection) throw new Error('공개 요약 항목이 보고서에 없습니다.');
+  const visibleSection = draft.body.sections.find((section) => section.id === 'previous_period');
+  if (!visibleSection) throw new Error('주간 보고서에 수신자 공개 영역이 없습니다.');
   draft.body.sections.push({
-    ...summarySection,
+    ...visibleSection,
     id: 'private-details',
     order: draft.body.sections.length + 1,
     title: '비공개 내부 참고',
@@ -173,7 +173,7 @@ async function prepareAssignedReview(
       email: 'assignee@example.test',
       address_kind: 'to',
       recipient_role: 'recipient',
-      visible_section_ids: ['summary'],
+      visible_section_ids: [visibleSection.id],
       attachment_ref_ids: [privateAttachment.id],
       required_recipient: true,
     },
@@ -181,7 +181,7 @@ async function prepareAssignedReview(
       email: 'recipient@example.test',
       address_kind: 'cc',
       recipient_role: 'reference',
-      visible_section_ids: ['summary'],
+      visible_section_ids: [visibleSection.id],
       attachment_ref_ids: [],
       required_recipient: true,
     },
@@ -338,7 +338,9 @@ export async function prepareFixture(base, runId, directory) {
     description: '공지 확인 기록',
     conditions: { ...followups[0].conditions, description: '공지 확인 기록 제출' },
   });
-  const templateId = dashboard.templates[0].id;
+  const template = dashboard.templates.find((item) => item.template_key === 'weekly_report');
+  if (!template) throw new Error('승인된 주간 보고서 양식이 격리 카탈로그에 없습니다.');
+  const templateId = template.id;
   const manual = await preparePcStorageFixture(author, reviewer, {
     templateId,
     reviewerId: actors.reviewer.id,
