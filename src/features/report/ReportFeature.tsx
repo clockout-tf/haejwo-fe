@@ -53,6 +53,14 @@ import { DeliveryEditor } from './DeliveryEditor';
 import { FollowupsEditor } from './FollowupsEditor';
 import { makeEditableFlow } from './flow-document-edit';
 import { PersonalCompletion } from './PersonalCompletion';
+import type { ReportEditorSection, ReportPanelStage } from './review-request-preparation';
+import {
+  openFollowupEditor,
+  prepareConfirmedFollowups,
+  reviewRequestPreparation,
+} from './review-request-preparation';
+
+export type { ReportPanelStage } from './review-request-preparation';
 
 const reportDraftPracticeSteps: DriveStep[] = [
   {
@@ -543,9 +551,6 @@ function ReportDeliveryPanel({ revision }: { revision: Revision }) {
     </section>
   );
 }
-export type ReportPanelStage = 'draft' | 'review-request' | 'review' | 'delivery';
-type ReportEditorSection = 'body' | 'followups' | 'delivery';
-
 export function ReportPanel({
   reportId,
   onClose,
@@ -836,10 +841,7 @@ export function ReportPanel({
                         report={r}
                         revision={rev}
                         companyOwned={companyOwned}
-                        onFixFollowups={() => {
-                          onStageChange?.('draft');
-                          openReportEditor('followups');
-                        }}
+                        onFixFollowups={() => openFollowupEditor(onStageChange, openReportEditor)}
                       />
                     </>
                   ) : (
@@ -1897,9 +1899,8 @@ export function ReportEditor({
             disabled={disabled || action.busy}
             onClick={() =>
               void action.run(async () => {
-                const confirmedFollowups =
-                  current.current.body.followups.map(removeFollowupCandidates);
-                const followupErrors = validateConfirmedFollowups(confirmedFollowups);
+                const { followups: confirmedFollowups, errors: followupErrors } =
+                  prepareConfirmedFollowups(current.current.body.followups);
                 if (followupErrors.length) {
                   setActiveSection('followups');
                   setError(
@@ -1984,11 +1985,6 @@ function ReviewPreparation({
   const outputsReady = reviewOutputs.length > 0 && reviewOutputs.every((output) => output.file);
   const reviewFollowups =
     revision.body && 'followups' in revision.body ? revision.body.followups : [];
-  const reviewFollowupErrors = validateConfirmedFollowups(reviewFollowups);
-  const reviewBodyReady = Boolean(revision.body) && reviewFollowupErrors.length === 0;
-  const unresolvedFollowupCount = reviewFollowups.filter(
-    (followup) => validateConfirmedFollowups([followup]).length > 0,
-  ).length;
   const reviewerReady = Boolean(assignedReviewerId && reviewer === assignedReviewerId);
   const reviewStateChecking =
     workflowQuery.isPending || (Boolean(activeRunId) && activeRun.isPending);
@@ -1999,14 +1995,20 @@ function ReviewPreparation({
     !reviewStateChecking &&
     !workflowQueryFailed &&
     (!activeRunId || !canRequestForActiveRun || revision.completion_policy === 'private_finalize');
-  const canRequestReview =
-    reviewBodyReady &&
-    reviewerReady &&
-    outputsReady &&
-    !reviewRequestPending &&
-    !reviewStateChecking &&
-    !workflowQueryFailed &&
-    canRequestForActiveRun;
+  const {
+    bodyReady: reviewBodyReady,
+    unresolvedFollowupCount,
+    canRequestReview,
+  } = reviewRequestPreparation({
+    hasBody: Boolean(revision.body),
+    followups: reviewFollowups,
+    reviewerReady,
+    outputsReady,
+    requestPending: reviewRequestPending,
+    stateChecking: reviewStateChecking,
+    workflowQueryFailed,
+    activeRunReady: canRequestForActiveRun,
+  });
   const practiceSteps = useMemo(
     () =>
       !practice?.reviewerReady
@@ -2306,23 +2308,5 @@ function ReviewPreparation({
 
       <Result error={action.error} notice={action.notice} />
     </section>
-  );
-}
-
-function removeFollowupCandidates(followup: Followup): Followup {
-  const confirmed = { ...followup };
-  delete confirmed.assignee_candidates;
-  delete confirmed.deadline_candidate;
-  delete confirmed.condition_candidate;
-  return confirmed;
-}
-
-function validateConfirmedFollowups(followups: Followup[]): string[] {
-  return followups.flatMap((followup, index) =>
-    validate(
-      { $ref: '#/components/schemas/ConfirmedFollowup' },
-      followup,
-      `후속 업무 ${index + 1}`,
-    ),
   );
 }
