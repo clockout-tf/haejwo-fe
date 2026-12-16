@@ -143,12 +143,12 @@ describe('세션 만료 후 Google 재로그인', () => {
 
     expect(requestsTo('/auth/google/start')[0]?.userId).toBeUndefined();
     expect(requestsTo('/sync').map((request) => request.userId)).toEqual([userA, userA]);
-    expect(onExpired).toHaveBeenCalledOnce();
+    expect(onExpired).toHaveBeenCalledTimes(2);
     unsubscribe();
     queryClient.clear();
   });
 
-  it('로그인 중 이전 401과 늦은 보호 요청이 OAuth 응답을 무효화하지 않는다', async () => {
+  it('이전 401은 폐기하고 로그인 중 새 보호 API 401은 처리하되 OAuth 응답을 유지한다', async () => {
     const firstSyncReply = deferred<Reply>();
     const lateSyncReply = deferred<Reply>();
     const googleLoginReply = deferred<Reply>();
@@ -199,13 +199,121 @@ describe('세션 만료 후 Google 재로그인', () => {
 
     expect(requestsTo('/sync').map((request) => request.userId)).toEqual([userA, userA]);
     expect(requestsTo('/auth/google/start')[0]?.userId).toBeUndefined();
-    expect(onExpired).not.toHaveBeenCalled();
+    expect(onExpired).toHaveBeenCalledOnce();
 
     googleLoginReply.resolve({ status: 200, body: authorizationResponse() });
     await expect(loginRequest).resolves.toMatchObject({
       authorization_url: 'https://accounts.google.com/o/oauth2/v2/auth',
     });
     unsubscribe();
+  });
+
+  it('Google 권한 연결 중 보호 API 401은 세션을 정리하면서 OAuth 응답은 유효하게 반환한다', async () => {
+    const syncReply = deferred<Reply>();
+    const googleLoginReply = deferred<Reply>();
+    const syncStarted = deferred<void>();
+    const googleLoginStarted = deferred<void>();
+    server.reply = (config) => {
+      if (config.url === '/me')
+        return { status: 200, body: userResponse(userA), headers: { 'x-csrf-token': 'csrf-a' } };
+      if (config.url === '/sync') {
+        syncStarted.resolve();
+        return syncReply.promise;
+      }
+      if (config.url === '/auth/google/start') {
+        googleLoginStarted.resolve();
+        return googleLoginReply.promise;
+      }
+      return { status: 404, body: expiredResponse() };
+    };
+
+    await apiClient.call('getMe');
+    const onExpired = vi.fn();
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['private', userA], { reportTitle: '기존 계정 자료' });
+    const unsubscribe = apiClient.onSessionExpired(() => expireSession(queryClient, onExpired));
+    const loginRequest = requestGoogleLogin(['drive_read'], '/settings');
+    await googleLoginStarted.promise;
+    const protectedRequest = apiClient.call('getSync');
+    await syncStarted.promise;
+
+    syncReply.resolve({ status: 401, body: expiredResponse() });
+    await expect(protectedRequest).rejects.toMatchObject({ status: 401 });
+    expect(onExpired).toHaveBeenCalledOnce();
+    expect(queryClient.getQueryData(['private', userA])).toBeUndefined();
+    expect(requestsTo('/sync')[0]?.userId).toBe(userA);
+
+    googleLoginReply.resolve({ status: 200, body: authorizationResponse() });
+    await expect(loginRequest).resolves.toMatchObject({
+      authorization_url: 'https://accounts.google.com/o/oauth2/v2/auth',
+    });
+    expect(requestsTo('/auth/google/start')[0]?.userId).toBeUndefined();
+    unsubscribe();
+    queryClient.clear();
+  });
+
+  it('OAuth 시작 실패 뒤 보호 API 401은 정상적으로 세션을 정리한다', async () => {
+    server.reply = (config) => {
+      if (config.url === '/me')
+        return { status: 200, body: userResponse(userA), headers: { 'x-csrf-token': 'csrf-a' } };
+      if (config.url === '/auth/google/start') return { status: 503, body: expiredResponse() };
+      if (config.url === '/sync') return { status: 401, body: expiredResponse() };
+      return { status: 404, body: expiredResponse() };
+    };
+
+    await apiClient.call('getMe');
+    const onExpired = vi.fn();
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['private', userA], { reportTitle: '기존 계정 자료' });
+    const unsubscribe = apiClient.onSessionExpired(() => expireSession(queryClient, onExpired));
+
+    await expect(requestGoogleLogin(['drive_read'], '/settings')).rejects.toMatchObject({
+      status: 503,
+    });
+    await expect(apiClient.call('getSync')).rejects.toMatchObject({ status: 401 });
+
+    expect(onExpired).toHaveBeenCalledOnce();
+    expect(queryClient.getQueryData(['private', userA])).toBeUndefined();
+    expect(requestsTo('/auth/google/start')[0]?.userId).toBeUndefined();
+    expect(requestsTo('/sync')[0]?.userId).toBe(userA);
+    unsubscribe();
+    queryClient.clear();
+  });
+
+  it('OAuth 이동을 취소하고 기존 페이지로 돌아온 뒤 계정 불일치를 세션 만료로 처리한다', async () => {
+    let currentUser = userA;
+    server.reply = (config) => {
+      if (config.url === '/me')
+        return {
+          status: 200,
+          body: userResponse(currentUser),
+          headers: { 'x-csrf-token': `csrf-${currentUser}` },
+        };
+      if (config.url === '/auth/google/start')
+        return { status: 200, body: authorizationResponse() };
+      return { status: 404, body: expiredResponse() };
+    };
+
+    await apiClient.call('getMe');
+    const onExpired = vi.fn();
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['private', userA], { reportTitle: '기존 계정 자료' });
+    const unsubscribe = apiClient.onSessionExpired(() => expireSession(queryClient, onExpired));
+    await expect(requestGoogleLogin(['drive_read'], '/settings')).resolves.toMatchObject({
+      authorization_url: 'https://accounts.google.com/o/oauth2/v2/auth',
+    });
+
+    // OAuth navigation is canceled, so the page and its account pin remain active.
+    currentUser = userB;
+    await expect(apiClient.call('getMe')).rejects.toThrow(
+      '계정이 변경되었습니다. 다시 로그인하세요.',
+    );
+
+    expect(onExpired).toHaveBeenCalledOnce();
+    expect(queryClient.getQueryData(['private', userA])).toBeUndefined();
+    expect(requestsTo('/me').at(-1)?.userId).toBe(userA);
+    unsubscribe();
+    queryClient.clear();
   });
 
   it('다른 계정은 현재 문맥에서 거부하고 페이지 이동 뒤에만 고정한다', async () => {
