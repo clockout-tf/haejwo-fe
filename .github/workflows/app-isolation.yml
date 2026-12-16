@@ -61,7 +61,8 @@ jobs:
         run: |
           docker run --rm --entrypoint node \
             --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/verify-app-image.mjs,dst=/tmp/verify-app-image.mjs,readonly" \
-          --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/app-contract-boundary.mjs,dst=/tmp/app-contract-boundary.mjs,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/app-contract-boundary.mjs,dst=/tmp/app-contract-boundary.mjs,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/app-image-boundary.mjs,dst=/tmp/app-image-boundary.mjs,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/apps/user/src,dst=/tmp/user-src,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/apps/operator/src,dst=/tmp/operator-src,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/apps/user/src/shared/api/generated/contract.ts,dst=/tmp/user-contract.ts,readonly" \
