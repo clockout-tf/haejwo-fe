@@ -56,9 +56,9 @@ const FlowPracticeContext = createContext<FlowPracticeContextValue | null>(null)
 export const useFlowPracticeNavigation = () => useContext(FlowPracticeContext);
 
 const flowPracticeNicknames: Record<FlowPracticeRole, string> = {
-  flow: 'Flow 작성자',
-  reviewer: 'Flow 검토자',
-  recipient: 'Flow 수신자',
+  flow: '작성자_실습',
+  reviewer: '검토자_실습',
+  recipient: '수신자_실습',
 };
 const FLOW_PRACTICE_REVIEWER_READY_KEY = 'haejwo.flow-practice-reviewer-ready';
 const FLOW_PRACTICE_ACCOUNT_ID_KEY = 'haejwo.flow-practice-account-id';
@@ -273,7 +273,7 @@ export function SessionGate({
       body: { nickname: flowPracticeNicknames[activePracticeRoleType] },
     })
       .then(() => refetchPracticeNickname())
-      .catch(() => setPracticeNicknameError('실습 계정의 검토자 검색 이름을 준비하지 못했습니다.'));
+      .catch(() => setPracticeNicknameError('실습 계정 닉네임을 준비하지 못했습니다.'));
   }, [
     activePracticeRoleType,
     practiceNicknameData,

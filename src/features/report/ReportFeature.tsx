@@ -544,10 +544,12 @@ function ReportDeliveryPanel({ revision }: { revision: Revision }) {
   );
 }
 export type ReportPanelStage = 'draft' | 'review-request' | 'review' | 'delivery';
+type ReportEditorSection = 'body' | 'followups' | 'delivery';
 
 export function ReportPanel({
   reportId,
   onClose,
+  onStageChange,
   extras,
   stage = 'draft',
   readOnly = false,
@@ -555,6 +557,7 @@ export function ReportPanel({
 }: {
   reportId: string;
   onClose: () => void;
+  onStageChange?: (stage: ReportPanelStage) => void;
   extras?: (report: Report) => ReactNode;
   stage?: ReportPanelStage;
   readOnly?: boolean;
@@ -564,6 +567,7 @@ export function ReportPanel({
   const q = useApi('getReport', { path: { report_id: reportId } });
   const action = useAction();
   const [editing, setEditing] = useState<EditSession>();
+  const [editorInitialSection, setEditorInitialSection] = useState<ReportEditorSection>('body');
   const [draftRailOpen, setDraftRailOpen] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
   const draftRailToggleRef = useRef<HTMLButtonElement>(null);
@@ -632,6 +636,36 @@ export function ReportPanel({
     </div>
   );
 
+  function openReportEditor(section: ReportEditorSection) {
+    if (!r || !rev?.body) return;
+    setEditorInitialSection(section);
+    void action.run(
+      async () => {
+        let observedApproval: string | null = null;
+        for await (const approval of walkPages('listApprovals', {
+          path: { report_id: r.id },
+          query: { limit: 100 },
+        })) {
+          if (approval.revision_id === rev.id) {
+            observedApproval = approval.id;
+            break;
+          }
+        }
+        const session = await call('startEdit', {
+          path: { report_id: r.id },
+          body: {
+            expected_revision_id: rev.id,
+            observed_review_id: r.reviewer_assignment?.pending_review_id || null,
+            observed_approval_id: observedApproval,
+          },
+        });
+        setEditing(session);
+      },
+      '보고서 편집을 시작했습니다.',
+      { invalidateQueries: false },
+    );
+  }
+
   return (
     <div className={`report-workspace report-workspace-${stage}`}>
       <QueryState query={q}>
@@ -670,34 +704,7 @@ export function ReportPanel({
                             type="button"
                             disabled={action.busy}
                             aria-busy={action.busy}
-                            onClick={() =>
-                              void action.run(
-                                async () => {
-                                  let observedApproval: string | null = null;
-                                  for await (const approval of walkPages('listApprovals', {
-                                    path: { report_id: r.id },
-                                    query: { limit: 100 },
-                                  })) {
-                                    if (approval.revision_id === rev.id) {
-                                      observedApproval = approval.id;
-                                      break;
-                                    }
-                                  }
-                                  const session = await call('startEdit', {
-                                    path: { report_id: r.id },
-                                    body: {
-                                      expected_revision_id: rev.id,
-                                      observed_review_id:
-                                        r.reviewer_assignment?.pending_review_id || null,
-                                      observed_approval_id: observedApproval,
-                                    },
-                                  });
-                                  setEditing(session);
-                                },
-                                '보고서 편집을 시작했습니다.',
-                                { invalidateQueries: false },
-                              )
-                            }
+                            onClick={() => openReportEditor('body')}
                           >
                             {action.busy ? '편집 화면 여는 중…' : '보고서 수정'}
                           </button>
@@ -720,6 +727,7 @@ export function ReportPanel({
                             session={editing}
                             revision={rev}
                             revisionBody={rev.body}
+                            initialSection={editorInitialSection}
                             editorRef={editorRef}
                             onFinish={() => setEditing(undefined)}
                           />
@@ -828,6 +836,10 @@ export function ReportPanel({
                         report={r}
                         revision={rev}
                         companyOwned={companyOwned}
+                        onFixFollowups={() => {
+                          onStageChange?.('draft');
+                          openReportEditor('followups');
+                        }}
                       />
                     </>
                   ) : (
@@ -1422,12 +1434,14 @@ export function ReportEditor({
   session,
   revision,
   revisionBody,
+  initialSection,
   editorRef,
   onFinish,
 }: {
   session: EditSession;
   revision: Revision;
   revisionBody: NonNullable<Revision['body']>;
+  initialSection: ReportEditorSection;
   editorRef: { current: HTMLDivElement | null };
   onFinish: () => void;
 }) {
@@ -1451,7 +1465,7 @@ export function ReportEditor({
   const [error, setError] = useState<unknown>();
   const [conflict, setConflict] = useState(false);
   const [check, setCheck] = useState<{ id: string; version: number }>();
-  const [activeSection, setActiveSection] = useState<'body' | 'followups' | 'delivery'>('body');
+  const [activeSection, setActiveSection] = useState<ReportEditorSection>(initialSection);
   const sectionTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const checkJob = useApi('getJob', { path: { job_id: check?.id ?? '' } }, !!check);
   current.current = draft;
@@ -1883,6 +1897,25 @@ export function ReportEditor({
             disabled={disabled || action.busy}
             onClick={() =>
               void action.run(async () => {
+                const confirmedFollowups =
+                  current.current.body.followups.map(removeFollowupCandidates);
+                const followupErrors = validateConfirmedFollowups(confirmedFollowups);
+                if (followupErrors.length) {
+                  setActiveSection('followups');
+                  setError(
+                    new ApiError(
+                      '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인하세요.',
+                    ),
+                  );
+                  return;
+                }
+                const finalizedDraft = {
+                  ...current.current,
+                  body: { ...current.current.body, followups: confirmedFollowups },
+                } as EditableDraft;
+                current.current = finalizedDraft;
+                setDraft(finalizedDraft);
+                setError(undefined);
                 if (!(await flush())) throw new ApiError('임시 저장 또는 충돌 해결이 필요합니다.');
                 await call('commitEdit', {
                   path: { edit_id: session.id },
@@ -1928,10 +1961,12 @@ function ReviewPreparation({
   report,
   revision,
   companyOwned,
+  onFixFollowups,
 }: {
   report: Report;
   revision: Revision;
   companyOwned: boolean;
+  onFixFollowups: () => void;
 }) {
   const practice = useFlowPracticeNavigation();
   const outputs = useApi('listOutputs', { path: { revision_id: revision.id } });
@@ -1947,6 +1982,13 @@ function ReviewPreparation({
   const reviewRequestPending = Boolean(assignment?.pending_review_id);
   const reviewOutputs = outputs.data?.items || [];
   const outputsReady = reviewOutputs.length > 0 && reviewOutputs.every((output) => output.file);
+  const reviewFollowups =
+    revision.body && 'followups' in revision.body ? revision.body.followups : [];
+  const reviewFollowupErrors = validateConfirmedFollowups(reviewFollowups);
+  const reviewBodyReady = Boolean(revision.body) && reviewFollowupErrors.length === 0;
+  const unresolvedFollowupCount = reviewFollowups.filter(
+    (followup) => validateConfirmedFollowups([followup]).length > 0,
+  ).length;
   const reviewerReady = Boolean(assignedReviewerId && reviewer === assignedReviewerId);
   const reviewStateChecking =
     workflowQuery.isPending || (Boolean(activeRunId) && activeRun.isPending);
@@ -1958,6 +2000,7 @@ function ReviewPreparation({
     !workflowQueryFailed &&
     (!activeRunId || !canRequestForActiveRun || revision.completion_policy === 'private_finalize');
   const canRequestReview =
+    reviewBodyReady &&
     reviewerReady &&
     outputsReady &&
     !reviewRequestPending &&
@@ -1979,67 +2022,80 @@ function ReviewPreparation({
               },
             },
           ]
-        : [
-            {
-              element: '#flow-practice-reviewer-picker',
-              popover: {
-                title: '1. 검토자를 지정하세요',
-                description:
-                  'Flow 실습 계정은 검색 이름을 미리 준비합니다. "Flow 검토자"를 정확히 찾아 결과를 선택한 뒤 검토자 지정 버튼을 누르세요.',
-                side: 'right' as const,
+        : !reviewBodyReady
+          ? [
+              {
+                element: '#flow-practice-review-body-fix',
+                advanceOn: 'click',
+                popover: {
+                  title: '후속 업무를 먼저 확정하세요',
+                  description:
+                    '후속 업무의 담당자와 증빙 조건이 확정되어야 검토 요청을 보낼 수 있습니다. 버튼을 누르면 후속 업무 편집 탭이 바로 열립니다.',
+                  side: 'top' as const,
+                },
               },
-            },
-            {
-              element: '#flow-practice-reviewer-assign',
-              advanceOn: 'click',
-              popover: {
-                title: '검토자를 지정하세요',
-                description:
-                  '검색 결과에서 Flow 검토자를 선택한 뒤 이 버튼을 눌러 실제 보고서에 지정합니다.',
-                side: 'right' as const,
+            ]
+          : [
+              {
+                element: '#flow-practice-reviewer-picker',
+                popover: {
+                  title: '1. 검토자를 지정하세요',
+                  description:
+                    'Flow 실습 계정의 검토자 닉네임은 "검토자_실습"입니다. 이 닉네임을 검색해 결과를 선택한 뒤 검토자 지정 버튼을 누르세요.',
+                  side: 'right' as const,
+                },
               },
-            },
-            {
-              element: '#flow-practice-pdf-prepare',
-              advanceOn: 'click',
-              popover: {
-                title: '2. 검토용 PDF를 준비하세요',
-                description:
-                  'PDF 준비를 눌러 작업을 접수합니다. 준비된 파일이 목록에 나타날 때까지 기다린 뒤 다음 단계로 진행하세요.',
-                side: 'right' as const,
+              {
+                element: '#flow-practice-reviewer-assign',
+                advanceOn: 'click',
+                popover: {
+                  title: '검토자를 지정하세요',
+                  description:
+                    '검색 결과에서 "검토자_실습"을 선택한 뒤 이 버튼을 눌러 실제 보고서에 지정합니다.',
+                  side: 'right' as const,
+                },
               },
-            },
-            {
-              element: '#flow-practice-pdf-output',
-              waitForElement: 3000,
-              popover: {
-                title: '준비된 PDF를 확인하세요',
-                description:
-                  'PDF 준비가 끝나면 파일이 이 목록에 표시됩니다. 파일을 확인한 뒤 다음으로 진행하세요.',
-                side: 'right' as const,
+              {
+                element: '#flow-practice-pdf-prepare',
+                advanceOn: 'click',
+                popover: {
+                  title: '2. 검토용 PDF를 준비하세요',
+                  description:
+                    'PDF 준비를 눌러 작업을 접수합니다. 준비된 파일이 목록에 나타날 때까지 기다린 뒤 다음 단계로 진행하세요.',
+                  side: 'right' as const,
+                },
               },
-            },
-            {
-              element: '#flow-practice-review-request',
-              advanceOn: 'click',
-              popover: {
-                title: '3. 실제 검토 요청을 보내세요',
-                description:
-                  '요청 버튼이 활성화되면 누릅니다. 접수 뒤 상단의 검토 역할로 전환하면 검토 대기함에 이 보고서가 나타납니다.',
-                side: 'top' as const,
+              {
+                element: '#flow-practice-pdf-output',
+                waitForElement: 3000,
+                popover: {
+                  title: '준비된 PDF를 확인하세요',
+                  description:
+                    'PDF 준비가 끝나면 파일이 이 목록에 표시됩니다. 파일을 확인한 뒤 다음으로 진행하세요.',
+                  side: 'right' as const,
+                },
               },
-            },
-            {
-              element: '#flow-practice-role-reviewer',
-              popover: {
-                title: '4. 검토자로 이동하세요',
-                description:
-                  '요청이 접수된 뒤에 검토 역할을 선택합니다. 검토자는 보고서와 근거를 확인한 다음 승인 또는 반려를 직접 결정합니다.',
-                side: 'bottom' as const,
+              {
+                element: '#flow-practice-review-request',
+                advanceOn: 'click',
+                popover: {
+                  title: '3. 실제 검토 요청을 보내세요',
+                  description:
+                    '요청 버튼이 활성화되면 누릅니다. 접수 뒤 상단의 검토 역할로 전환하면 검토 대기함에 이 보고서가 나타납니다.',
+                  side: 'top' as const,
+                },
               },
-            },
-          ],
-    [practice?.reviewerReady],
+              {
+                element: '#flow-practice-role-reviewer',
+                popover: {
+                  title: '4. 검토자로 이동하세요',
+                  description:
+                    '요청이 접수된 뒤에 검토 역할을 선택합니다. 검토자는 보고서와 근거를 확인한 다음 승인 또는 반려를 직접 결정합니다.',
+                  side: 'bottom' as const,
+                },
+              },
+            ],
+    [practice?.reviewerReady, reviewBodyReady],
   );
   let requestStatus = 'PDF를 준비하면 검토를 요청할 수 있습니다.';
   if (reviewRequestPending) {
@@ -2056,6 +2112,11 @@ function ReviewPreparation({
   } else if (workCannotBeReviewed) {
     requestStatus =
       '이 업무는 이미 승인되었거나 종료되었습니다. 진행 중인 업무의 보고서를 열어 주세요.';
+  } else if (!reviewBodyReady) {
+    requestStatus =
+      unresolvedFollowupCount > 0
+        ? `후속 업무 ${unresolvedFollowupCount}건의 담당자와 증빙 조건을 확정해야 검토를 요청할 수 있습니다.`
+        : '보고서의 확정 정보를 확인한 뒤 검토를 요청할 수 있습니다.';
   } else if (!reviewerReady) {
     requestStatus = reviewer
       ? '선택한 검토자를 먼저 지정해 주세요.'
@@ -2198,15 +2259,27 @@ function ReviewPreparation({
                   ? '확인 필요'
                   : workCannotBeReviewed
                     ? '요청 불가'
-                    : canRequestReview
-                      ? '요청 가능'
-                      : '준비 중'}
+                    : !reviewBodyReady
+                      ? '본문 확인'
+                      : canRequestReview
+                        ? '요청 가능'
+                        : '준비 중'}
             </span>
           </div>
           <div className="review-preparation-step-content">
             <p className="review-preparation-guidance" role="status">
               {requestStatus}
             </p>
+            {!reviewBodyReady && (
+              <button
+                id="flow-practice-review-body-fix"
+                type="button"
+                className="secondary"
+                onClick={onFixFollowups}
+              >
+                후속 업무 수정하기
+              </button>
+            )}
             <button
               id="flow-practice-review-request"
               type="button"
@@ -2233,5 +2306,23 @@ function ReviewPreparation({
 
       <Result error={action.error} notice={action.notice} />
     </section>
+  );
+}
+
+function removeFollowupCandidates(followup: Followup): Followup {
+  const confirmed = { ...followup };
+  delete confirmed.assignee_candidates;
+  delete confirmed.deadline_candidate;
+  delete confirmed.condition_candidate;
+  return confirmed;
+}
+
+function validateConfirmedFollowups(followups: Followup[]): string[] {
+  return followups.flatMap((followup, index) =>
+    validate(
+      { $ref: '#/components/schemas/ConfirmedFollowup' },
+      followup,
+      `후속 업무 ${index + 1}`,
+    ),
   );
 }

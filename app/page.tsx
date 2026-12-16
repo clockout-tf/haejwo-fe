@@ -931,6 +931,7 @@ function Main() {
                   readOnly={reportReadOnly}
                   companyOwned={reportOwner?.kind === 'company'}
                   stage={reportPanelStage}
+                  onStageChange={moveWorkflowStage}
                   onClose={close}
                   extras={(r) => (
                     <>
