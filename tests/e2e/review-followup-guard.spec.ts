@@ -116,6 +116,9 @@ class ReviewFlowApi {
   reportReads = 0;
   requestReviewBodies: Array<{ expected_revision_id: string; output_ids: string[] }> = [];
   confirmedDraft?: EditDraft;
+  failStartEdit = false;
+  failReportReadAfterCommit = false;
+  failNextReportRead = false;
   private stateVersion = 1;
 
   constructor(private readonly persona: Persona) {
@@ -228,6 +231,14 @@ class ReviewFlowApi {
     }
     if (path === `/api/v1/reports/${reportId}` && method === 'GET') {
       this.reportReads += 1;
+      if (this.failNextReportRead) {
+        this.failNextReportRead = false;
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: '일시적인 보고서 조회 실패' }),
+        });
+      }
       return reply(this.report);
     }
     if (path === `/api/v1/workflows/${workflowId}` && method === 'GET') {
@@ -251,6 +262,12 @@ class ReviewFlowApi {
       return reply({ user_id: reviewerId, nickname: url.searchParams.get('nickname') });
     }
     if (path === `/api/v1/reports/${reportId}/edits` && method === 'POST') {
+      if (this.failStartEdit)
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: '편집 시작 실패' }),
+        });
       this.stateVersion += 1;
       return reply(this.session);
     }
@@ -291,6 +308,7 @@ class ReviewFlowApi {
       this.outputs = [];
       this.session = { ...this.session, status: 'committed' };
       this.stateVersion += 1;
+      this.failNextReportRead = this.failReportReadAfterCommit;
       return reply(nextRevision);
     }
     if (
@@ -436,11 +454,14 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       ).toBeVisible();
       expect(api.requestReviewBodies).toHaveLength(0);
 
+      const reportReadsBeforeEdit = api.reportReads;
       await page.getByRole('button', { name: '후속 업무 수정하기', exact: true }).click();
       await expect(page.getByRole('tab', { name: '후속 업무', exact: true })).toHaveAttribute(
         'aria-selected',
         'true',
       );
+      // 편집 시작 응답의 세션으로 편집기를 열고, 보고서 조회 캐시는 다시 요청하지 않습니다.
+      expect(api.reportReads).toBe(reportReadsBeforeEdit);
       await page.getByLabel('보고서 제목', { exact: true }).fill('후속 업무 확정 보고서');
       await page.getByLabel('담당자 가입 ID', { exact: true }).fill(assignedUserId);
       await page.getByRole('button', { name: '증빙 조건 추가', exact: true }).click();
@@ -474,4 +495,70 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       ]);
     });
   }
+
+  test('편집 시작 요청이 실패하면 보고서 화면과 기존 조회 상태를 유지한다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.failStartEdit = true;
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'EventSource', {
+        configurable: true,
+        value: class extends EventTarget {
+          static readonly CONNECTING = 0;
+          static readonly OPEN = 1;
+          static readonly CLOSED = 2;
+          readonly readyState = 1;
+          close() {}
+        },
+      });
+    });
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=draft`);
+
+    await expect(page.getByRole('button', { name: '보고서 수정', exact: true })).toBeVisible();
+    const reportReadsBeforeEdit = api.reportReads;
+    await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
+
+    await expect(page.locator('.error[role="alert"]')).toContainText('서비스 응답 오류 (503)');
+    await expect(page.getByRole('heading', { name: '주간 운영 보고서' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: '후속 업무', exact: true })).toHaveCount(0);
+    expect(api.reportReads).toBe(reportReadsBeforeEdit);
+  });
+
+  test('정식 확정 후 보고서 재조회가 실패하면 오류와 다시 조회 동작을 보여준다', async ({
+    page,
+  }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.failReportReadAfterCommit = true;
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'EventSource', {
+        configurable: true,
+        value: class extends EventTarget {
+          static readonly CONNECTING = 0;
+          static readonly OPEN = 1;
+          static readonly CLOSED = 2;
+          readonly readyState = 1;
+          close() {}
+        },
+      });
+    });
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+    await page.getByRole('button', { name: '후속 업무 수정하기', exact: true }).click();
+    await page.getByLabel('보고서 제목', { exact: true }).fill('재조회 실패 보고서');
+    await page.getByLabel('담당자 가입 ID', { exact: true }).fill(assignedUserId);
+    await page.getByRole('button', { name: '증빙 조건 추가', exact: true }).click();
+    await page.getByText('증빙 조건 · 조건 설명 추가', { exact: true }).click();
+    await page.getByLabel('증빙 조건 설명', { exact: true }).fill('사용 안내 문서를 제출합니다.');
+    await page.getByRole('button', { name: '정식 버전 확정', exact: true }).click();
+
+    await expect(page.getByRole('button', { name: '다시 조회', exact: true })).toBeVisible();
+    await expect(page.locator('.error[role="alert"]')).toContainText('서비스 응답 오류 (503)');
+    expect(api.report.current_revision?.id).toBe(nextRevisionId);
+    expect(api.reportReads).toBeGreaterThan(1);
+
+    await page.getByRole('button', { name: '다시 조회', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '재조회 실패 보고서' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /다음: 검토 요청 준비/ })).toBeEnabled();
+  });
 });
