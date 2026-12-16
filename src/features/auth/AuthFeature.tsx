@@ -18,7 +18,9 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { deviceId } from '@/shared/browser/storage';
 import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
+import { requestGoogleLogin } from './google-login';
 import { Sync } from './Sync';
+import { expireSession } from './session-expiration';
 
 function NavigationIcon({ name }: { name: string }) {
   return (
@@ -98,15 +100,7 @@ export function SessionGate({
     window.addEventListener('popstate', syncView);
     return () => window.removeEventListener('popstate', syncView);
   }, [pathname]);
-  useEffect(
-    () =>
-      onSessionExpired(() => {
-        setExpired(true);
-        void qc.cancelQueries();
-        qc.clear();
-      }),
-    [qc],
-  );
+  useEffect(() => onSessionExpired(() => expireSession(qc, () => setExpired(true))), [qc]);
   useEffect(() => {
     if (user && prev.current && user.id !== prev.current) {
       void qc.cancelQueries();
@@ -172,11 +166,7 @@ export function SessionGate({
               disabled={action.busy}
               onClick={() =>
                 void action.run(async () => {
-                  // 만료 세션의 계정 고정이 OAuth 시작 요청에 전달되지 않게 한다.
-                  resetApi({ clearSessionUserId: true });
-                  const result = await call('startGoogleLogin', {
-                    body: { requested_scopes: scopes, return_to: loginReturnPath() },
-                  });
+                  const result = await requestGoogleLogin(scopes, loginReturnPath());
                   window.location.assign(result.authorization_url);
                 })
               }
