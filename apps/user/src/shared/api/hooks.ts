@@ -1,0 +1,69 @@
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import type { OperationId } from '@/shared/api/generated/types';
+import { call, type TypedOptions } from './client';
+import { fetchPage, type ListOperation } from './pagination';
+export function useApi<K extends OperationId>(op: K, opts: TypedOptions<K> = {}, enabled = true) {
+  return useQuery({
+    queryKey: [op, opts.path || {}, opts.query || {}],
+    queryFn: ({ signal }) => call(op, { ...opts, signal }),
+    enabled,
+    retry: false,
+    staleTime: 0,
+  });
+}
+export function usePagedApi<K extends ListOperation>(
+  op: K,
+  opts: TypedOptions<K> = {},
+  enabled = true,
+) {
+  const query = useInfiniteQuery({
+    queryKey: [op, opts.path || {}, opts.query || {}, 'pages'],
+    queryFn: ({ signal, pageParam }) => fetchPage(op, opts, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage, _pages, _lastParam, params) =>
+      lastPage.next_cursor && !params.includes(lastPage.next_cursor)
+        ? lastPage.next_cursor
+        : undefined,
+    enabled,
+    retry: false,
+    staleTime: 0,
+  });
+  return {
+    ...query,
+    data: query.data && {
+      items: query.data.pages.flatMap((page) => page.items),
+      next_cursor: query.data.pages.at(-1)?.next_cursor ?? null,
+    },
+  };
+}
+export function useAction() {
+  const client = useQueryClient();
+  const running = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [notice, setNotice] = useState('');
+  async function run<T>(
+    fn: () => Promise<T>,
+    message = '서버 응답을 받았습니다. 최신 상태를 확인하세요.',
+  ): Promise<T | undefined> {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError(null);
+    setNotice('');
+    try {
+      const result = await fn();
+      setNotice(message);
+      return result;
+    } catch (e) {
+      setError(e);
+      return undefined;
+    } finally {
+      running.current = false;
+      setBusy(false);
+      void client.invalidateQueries();
+    }
+  }
+  return { run, busy, error, notice };
+}

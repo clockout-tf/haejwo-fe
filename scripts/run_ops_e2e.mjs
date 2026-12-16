@@ -200,16 +200,23 @@ function changeGrant(backendDirectory, backendProject, action, userId) {
     );
 }
 
-function runPlaywright(env, specs) {
-  const result = spawnSync(process.execPath, ['node_modules/.bin/playwright', 'test', ...specs], {
-    cwd: process.cwd(),
-    env,
-    stdio: 'inherit',
-  });
+function runPlaywright(env, specs, appDirectory) {
+  const result = spawnSync(
+    process.execPath,
+    [resolve(appDirectory, 'node_modules/.bin/playwright'), 'test', ...specs],
+    {
+      cwd: appDirectory,
+      env,
+      stdio: 'inherit',
+    },
+  );
   if (result.status !== 0) throw new Error(`서비스 운영 E2E 실패: 종료 코드 ${result.status}`);
 }
 
 export async function runOpsE2e({
+  sessionIndependenceOnly = false,
+  sameBrowserSessionOnly = false,
+  supportOnly = false,
   companyCopyOnly = false,
   companyVacancyOnly = false,
   companyReviewOnly = false,
@@ -232,7 +239,26 @@ export async function runOpsE2e({
   await verifyIsolation(operatorBase, runId);
 
   const firstSession = await issueSession(memberBase, 'haejwo_session');
-  const statePath = resolve(fixtureDirectory, `ops-operator-${process.pid}.json`);
+  const statePath = resolve(
+    fixtureDirectory,
+    `ops-operator-${process.pid}-${Date.now()}.json`,
+  );
+  const sessionIndependenceMemberStatePath = resolve(
+    fixtureDirectory,
+    `ops-session-member-${process.pid}-${Date.now()}.json`,
+  );
+  const sessionIndependenceOperatorStatePath = resolve(
+    fixtureDirectory,
+    `ops-session-operator-${process.pid}-${Date.now()}.json`,
+  );
+  const sharedContextMemberStatePath = resolve(
+    fixtureDirectory,
+    `ops-session-shared-context-member-${process.pid}-${Date.now()}.json`,
+  );
+  const sharedContextOperatorStatePath = resolve(
+    fixtureDirectory,
+    `ops-session-shared-context-operator-${process.pid}-${Date.now()}.json`,
+  );
   const vacancyPaths = [];
   try {
     changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
@@ -258,7 +284,43 @@ export async function runOpsE2e({
       throw new Error('서비스 운영자 권한을 새 세션에서 확인하지 못했습니다.');
     }
 
+    const sessionIndependenceMember = await issueSession(memberBase, 'haejwo_session');
+    const sessionIndependenceOperator = await issueSession(
+      operatorBase,
+      'haejwo_test_ops_session',
+    );
+    const sessionIndependenceMemberUser = await getUser(memberBase, sessionIndependenceMember);
+    const sessionIndependenceOperatorUser = await getUser(
+      operatorBase,
+      sessionIndependenceOperator,
+    );
+    if (
+      sessionIndependenceMemberUser.id !== firstSession.userId ||
+      !sessionIndependenceMemberUser.is_service_admin ||
+      sessionIndependenceOperatorUser.id !== firstSession.userId ||
+      !sessionIndependenceOperatorUser.is_service_admin
+    ) {
+      throw new Error('세션 독립성 테스트 전용 계정의 역할을 확인하지 못했습니다.');
+    }
+
+    const sharedContextMember = await issueSession(memberBase, 'haejwo_session');
+    const sharedContextOperator = await issueSession(operatorBase, 'haejwo_test_ops_session');
+    const sharedContextMemberUser = await getUser(memberBase, sharedContextMember);
+    const sharedContextOperatorUser = await getUser(operatorBase, sharedContextOperator);
+    if (
+      sharedContextMemberUser.id !== firstSession.userId ||
+      !sharedContextMemberUser.is_service_admin ||
+      sharedContextOperatorUser.id !== firstSession.userId ||
+      !sharedContextOperatorUser.is_service_admin
+    ) {
+      throw new Error('같은 브라우저 세션 테스트 전용 계정의 역할을 확인하지 못했습니다.');
+    }
+
     writeSession(statePath, operatorBase, operatorSession);
+    writeSession(sessionIndependenceMemberStatePath, memberBase, sessionIndependenceMember);
+    writeSession(sessionIndependenceOperatorStatePath, operatorBase, sessionIndependenceOperator);
+    writeSession(sharedContextMemberStatePath, memberBase, sharedContextMember);
+    writeSession(sharedContextOperatorStatePath, operatorBase, sharedContextOperator);
     const vacancyEnv =
       companyVacancyOnly || companyReviewOnly || companyOwnershipOnly || companyPcOutputOnly
         ? await prepareVacancySessions(
@@ -277,21 +339,32 @@ export async function runOpsE2e({
       companyReviewOnly ||
       companyOwnershipOnly ||
       companyPcOutputOnly;
-    const specs = companyPcOutputOnly
-      ? ['tests/e2e/company-ownership.spec.ts', '--grep', 'AT-C13']
-      : companyOwnershipOnly
-        ? ['tests/e2e/company-ownership.spec.ts']
-        : companyReviewOnly
-          ? ['tests/e2e/company-review.spec.ts']
-          : companyVacancyOnly
-            ? ['tests/e2e/company-vacancy.spec.ts']
-            : companyCopyOnly
-              ? ['tests/e2e/company-copy.spec.ts']
-              : [
-                  'tests/e2e/ops-auth.spec.ts',
-                  'tests/e2e/ops-support.spec.ts',
-                  'tests/e2e/ops-admin.spec.ts',
-                ];
+    const specs = sessionIndependenceOnly
+      ? ['tests/e2e/ops-session-independence.spec.ts']
+      : sameBrowserSessionOnly
+        ? [
+            'tests/e2e/ops-session-independence.spec.ts',
+            '--grep',
+            '하나의 브라우저에서 회원과 운영자 로그인·로그아웃 상태는 서로 영향을 주지 않는다',
+          ]
+      : supportOnly
+        ? ['tests/e2e/ops-support.spec.ts']
+      : companyPcOutputOnly
+        ? ['tests/e2e/company-ownership.spec.ts', '--grep', 'AT-C13']
+        : companyOwnershipOnly
+          ? ['tests/e2e/company-ownership.spec.ts']
+          : companyReviewOnly
+            ? ['tests/e2e/company-review.spec.ts']
+            : companyVacancyOnly
+              ? ['tests/e2e/company-vacancy.spec.ts']
+              : companyCopyOnly
+                ? ['tests/e2e/company-copy.spec.ts']
+                : [
+                    'tests/e2e/ops-auth.spec.ts',
+                    'tests/e2e/ops-session-independence.spec.ts',
+                    'tests/e2e/ops-support.spec.ts',
+                    'tests/e2e/ops-admin.spec.ts',
+                  ];
     runPlaywright(
       {
         ...process.env,
@@ -301,6 +374,10 @@ export async function runOpsE2e({
         E2E_MEMBER_ORIGIN: memberBase,
         E2E_OPERATOR_BASE_URL: operatorBase,
         E2E_OPS_STATE: statePath,
+        E2E_OPS_SESSION_MEMBER_STATE: sessionIndependenceMemberStatePath,
+        E2E_OPS_SESSION_OPERATOR_STATE: sessionIndependenceOperatorStatePath,
+        E2E_OPS_SHARED_CONTEXT_MEMBER_STATE: sharedContextMemberStatePath,
+        E2E_OPS_SHARED_CONTEXT_OPERATOR_STATE: sharedContextOperatorStatePath,
         E2E_OPS_INITIAL_ADMIN_EMAIL: 'admin@example.test',
         E2E_OPS_MEMBER_EMAIL: 'reviewer@example.test',
         E2E_OPS_ALLOW_MUTATIONS: '1',
@@ -311,12 +388,21 @@ export async function runOpsE2e({
         E2E_COMPANY_PC_OUTPUT: companyPcOutputOnly ? '1' : '0',
       },
       specs,
+      resolve(companySurface ? 'apps/user' : 'apps/operator'),
     );
   } finally {
     try {
       changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
     } finally {
-      for (const path of [statePath, ...vacancyPaths]) rmSync(path, { force: true });
+      for (const path of [
+        statePath,
+        sessionIndependenceMemberStatePath,
+        sessionIndependenceOperatorStatePath,
+        sharedContextMemberStatePath,
+        sharedContextOperatorStatePath,
+        ...vacancyPaths,
+      ])
+        rmSync(path, { force: true });
     }
   }
 }
@@ -326,6 +412,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (
     mode &&
     ![
+      '--session-independence-only',
+      '--same-browser-session-only',
+      '--support-only',
       '--company-copy-only',
       '--company-vacancy-only',
       '--company-review-only',
@@ -335,6 +424,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   )
     throw new Error('지원하지 않는 격리 운영 E2E 옵션입니다.');
   await runOpsE2e({
+    sessionIndependenceOnly: mode === '--session-independence-only',
+    sameBrowserSessionOnly: mode === '--same-browser-session-only',
+    supportOnly: mode === '--support-only',
     companyCopyOnly: mode === '--company-copy-only',
     companyVacancyOnly: mode === '--company-vacancy-only',
     companyReviewOnly: mode === '--company-review-only',

@@ -1,0 +1,331 @@
+/* Translate upstream ROFL semantic roles to the work desk's existing components. */
+:is([data-theme^="rofl-"], [data-theme-preview^="rofl-"]) {
+  --canvas: var(--backgroundStart);
+  --paper: var(--pageBackground);
+  --light: var(--headerBackground);
+  --ink: var(--bodyText);
+  --sub: var(--darkTextSecondary);
+  --brand: var(--linkForeground);
+  --brand-strong: var(--primaryDarker);
+  --on-brand: var(--textOnPrimary);
+  --focus: var(--primaryDarker);
+  --rule: var(--structureBorder);
+  --edge: var(--primaryDarker);
+  --tint: var(--primaryLightest);
+  --heading-font: var(--serifFonts);
+  --rofl-body: var(--serifFonts);
+  --panel-radius: var(--endRadius);
+  --button-radius: var(--endRadius);
+  --rofl-panel-border: var(--endBorder);
+  --side-shadow: var(--endShadow);
+  --depth: var(--endShadow);
+  --pattern: none;
+}
+
+:is([data-theme="rofl-pixel"], [data-theme-preview="rofl-pixel"]) {
+  --heading-font: "Press Start 2P", var(--mono);
+  --pattern: radial-gradient(var(--primaryLighter) 1px, transparent 1px);
+}
+:is([data-theme="rofl-smooooth"], [data-theme-preview="rofl-smooooth"]) {
+  --canvas: var(--natPaper);
+  --light: var(--natureSoftFill);
+  --ink: var(--natInk);
+  --tint: var(--natureSoftFill);
+  --heading-font: var(--natureDisplay);
+  --pattern:
+    radial-gradient(ellipse at 72% 98%, var(--natLeafHi) 0 17%, transparent 18%),
+    radial-gradient(ellipse at 89% 110%, var(--natLeaf) 0 28%, transparent 29%);
+}
+:is([data-theme="rofl-sci-fi"], [data-theme-preview="rofl-sci-fi"]) {
+  --canvas: var(--pageBackground);
+  --paper: var(--sfSheet);
+  --light: var(--sfTint);
+  --ink: var(--bodyText);
+  --brand: var(--sfLink);
+  --brand-strong: var(--sfSafety);
+  --on-brand: var(--sfAccOn);
+  --focus: var(--sfLink);
+  --rule: var(--sfRule);
+  --edge: var(--sfFrame);
+  --tint: var(--sfTint);
+  --heading-font: var(--sfDisplay);
+  --rofl-body: var(--sfMono);
+  --pattern: repeating-linear-gradient(0deg, transparent 0 11px, var(--sfRule) 11px 12px);
+  color-scheme: dark;
+}
+:is([data-theme="rofl-minimal"], [data-theme-preview="rofl-minimal"]) {
+  --canvas: var(--minPaper);
+  --paper: var(--minPaper);
+  --light: var(--minTint);
+  --ink: var(--minText);
+  --sub: var(--minMuted);
+  --brand: var(--primaryDarker);
+  --brand-strong: var(--minInk);
+  --edge: var(--minMuted);
+  --rule: var(--minRule);
+  --tint: var(--minTint);
+  --rofl-panel-border: 1px solid var(--minRule);
+  --side-shadow: none;
+  --depth: none;
+  --heading-font: var(--minSans);
+  --rofl-body: var(--minSans);
+}
+:is([data-theme="rofl-ukiyo-e"], [data-theme-preview="rofl-ukiyo-e"]) {
+  --canvas: var(--ukPaper);
+  --paper: var(--ukCard);
+  --light: var(--ukPaper2);
+  --ink: var(--ukText);
+  --sub: var(--ukMuted);
+  --brand: var(--ukDeep);
+  --brand-strong: var(--ukRule);
+  --rule: var(--ukLine);
+  --edge: var(--ukRule);
+  --focus: var(--ukShuDeep);
+  --tint: var(--ukCard);
+  --heading-font: var(--ukDisplay);
+  --rofl-body: "Zen Old Mincho", var(--serif);
+  --pattern:
+    radial-gradient(circle at 72% 39%, var(--ukSun) 0 23px, transparent 24px),
+    repeating-radial-gradient(
+      ellipse at 88% 115%,
+      transparent 0 18px,
+      var(--ukLine) 19px 20px,
+      transparent 21px 33px
+    );
+}
+:is([data-theme="rofl-platformer"], [data-theme-preview="rofl-platformer"]) {
+  --canvas: var(--pfSkyC);
+  --paper: var(--pfCard);
+  --light: var(--pfTint);
+  --ink: var(--pfInk);
+  --brand: var(--pfLink);
+  --brand-strong: var(--primaryDarker);
+  --rule: var(--inputBorder);
+  --edge: var(--pfFrame);
+  --tint: var(--pfTint);
+  --heading-font: var(--pfDisplay);
+  --depth: var(--pfBevel), 3px 3px 0 var(--pfDrop);
+  --pattern: repeating-linear-gradient(0deg, var(--pfSkyB) 0 8px, var(--pfSkyC) 8px 16px);
+}
+:is([data-theme="rofl-terminal"], [data-theme-preview="rofl-terminal"]) {
+  --canvas: var(--termBg);
+  --paper: var(--termPaper);
+  --light: var(--termPaper);
+  --ink: var(--termText);
+  --sub: var(--termMuted);
+  --brand: var(--termAccentText);
+  --brand-strong: var(--termFg);
+  --on-brand: var(--termBg);
+  --focus: var(--termFg);
+  --rule: var(--termRule);
+  --edge: var(--termRule);
+  --tint: var(--termBg);
+  --rofl-panel-border: 1px solid var(--termRule);
+  --side-shadow: none;
+  --depth: none;
+  --heading-font: var(--termFont);
+  --rofl-body: var(--termFont);
+  --pattern: radial-gradient(var(--termFg) 0.6px, transparent 0.6px);
+  color-scheme: dark;
+}
+:is([data-theme="rofl-sketch"], [data-theme-preview="rofl-sketch"]) {
+  --canvas: var(--skPaper);
+  --paper: var(--skSheet);
+  --light: var(--skPaper);
+  --ink: var(--skText);
+  --sub: var(--skText);
+  --brand: var(--skAccent);
+  --brand-strong: var(--skInk);
+  --edge: var(--skInk);
+  --rule: var(--skGridMajor);
+  --focus: var(--skAccent);
+  --tint: var(--skPaper);
+  --panel-radius: 20px 14px 18px 6px / 14px 18px 12px 8px;
+  --button-radius: var(--panel-radius);
+  --rofl-panel-border: 0;
+  --side-shadow: var(--skDouble);
+  --depth: var(--skDouble);
+  --heading-font: var(--skHand);
+  --rofl-body: var(--skBody);
+  --pattern: var(--skGridLines);
+}
+:is([data-theme="rofl-3d"], [data-theme-preview="rofl-3d"]) {
+  --canvas: var(--tdPage);
+  --paper: var(--tdTile);
+  --light: var(--tdTileLo);
+  --ink: var(--tdText);
+  --sub: color-mix(in oklab, var(--tdMuted) 90%, var(--tdText));
+  --brand: var(--primaryDarker);
+  --brand-strong: var(--tdInk);
+  --rule: var(--tdLine);
+  --edge: var(--tdMuted);
+  --tint: var(--tdSky);
+  --panel-radius: 22px;
+  --button-radius: 18px;
+  --rofl-panel-border: 1px solid var(--tdLine);
+  --side-shadow: var(--tdRaise);
+  --depth: var(--tdRaise);
+  --heading-font: var(--tdDisplay);
+  --rofl-body: var(--tdBody);
+  --pattern:
+    radial-gradient(circle at 72% 48%, var(--tdTile) 0 17px, transparent 18px),
+    radial-gradient(circle at 89% 21%, var(--tdEdge) 0 8px, transparent 9px);
+}
+
+html[data-theme^="rofl-"] body {
+  font-family: var(--rofl-body);
+}
+html[data-theme^="rofl-"] :is(.panel, .hero) {
+  border: var(--rofl-panel-border);
+}
+html[data-theme^="rofl-"] .hero-art {
+  background-size: auto;
+}
+html[data-theme="rofl-pixel"] .hero {
+  background: linear-gradient(180deg, var(--primaryLighter), var(--pageBackground) 95%);
+}
+html[data-theme="rofl-pixel"] .hero-art {
+  background-size: 8px 8px;
+}
+html[data-theme="rofl-pixel"] :is(.btn, .navlink[aria-current="page"]) {
+  border: 2px solid var(--primaryDarker);
+}
+html[data-theme="rofl-smooooth"] :is(.hero, .rail) {
+  background-color: var(--natureSoftFill);
+}
+html[data-theme="rofl-smooooth"] .hero-art {
+  opacity: 0.55;
+}
+html[data-theme="rofl-sci-fi"] {
+  --success: #a8ebbc;
+  --success-bg: #18382d;
+  --warning: #ffd398;
+  --warning-bg: #3d2d1a;
+  --danger: #ffc4cc;
+  --danger-bg: #412233;
+}
+html[data-theme="rofl-sci-fi"] .topbar {
+  border-bottom-color: var(--sfFrame);
+}
+html[data-theme="rofl-sci-fi"] .hero {
+  background: var(--endBackground), var(--sfTint);
+  clip-path: var(--endClip);
+}
+html[data-theme="rofl-sci-fi"] :is(.page-title h1, .hero h2) {
+  color: var(--headerText);
+  letter-spacing: 0.03em;
+}
+html[data-theme="rofl-minimal"] :is(.hero, .rail) {
+  background: var(--minPaper);
+}
+html[data-theme="rofl-minimal"] .hero {
+  border-color: var(--minRuleStrong);
+}
+html[data-theme="rofl-minimal"] .hero-art {
+  display: none;
+}
+html[data-theme="rofl-ukiyo-e"] .hero-art {
+  width: 45%;
+  opacity: 0.75;
+}
+html[data-theme="rofl-ukiyo-e"] .topbar {
+  border-bottom: 2px solid var(--ukShuDeep);
+}
+html[data-theme="rofl-ukiyo-e"] :is(.page-title h1, .hero h2) {
+  color: var(--ukHead);
+}
+html[data-theme="rofl-platformer"] .hero {
+  background: linear-gradient(var(--pfSkyB), var(--pfSkyC));
+}
+html[data-theme="rofl-platformer"] :is(.hero .btn, .btn.primary) {
+  color: var(--pfInk);
+  border-color: var(--pfBlockLine);
+  background: var(--pfRivets), var(--pfGold);
+  box-shadow:
+    var(--pfBevel),
+    3px 3px 0 var(--pfBlockLine);
+}
+html[data-theme="rofl-platformer"] :is(.hero .btn, .btn.primary):hover:not(:disabled) {
+  color: var(--pfInk);
+  background: var(--pfGoldHi);
+}
+html[data-theme="rofl-platformer"] .hero h2 {
+  color: var(--pfHead);
+}
+html[data-theme="rofl-terminal"] {
+  --success: var(--termFg);
+  --warning: var(--termFg);
+  --danger: var(--termFg);
+  --success-bg: var(--termBg);
+  --warning-bg: var(--termBg);
+  --danger-bg: var(--termBg);
+}
+html[data-theme="rofl-terminal"] .hero-art {
+  background-size: 6px 6px;
+  opacity: 0.28;
+}
+html[data-theme="rofl-terminal"]
+  :is(.navlink[aria-current="page"], .run-steps [aria-current="step"]) {
+  color: var(--termBg);
+  background: var(--termFg);
+}
+html[data-theme="rofl-terminal"] .hero h2::after {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 0.8em;
+  margin-inline-start: 0.4em;
+  background: var(--termFg);
+}
+html[data-theme="rofl-sketch"] :is(.rail, .body-col) {
+  background-image: var(--skGridLines);
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+  background-attachment: fixed;
+  background-position: -1px -1px;
+}
+html[data-theme="rofl-sketch"] .rail {
+  box-shadow: inset -5px 0 0 -3.5px var(--skMargin);
+}
+html[data-theme="rofl-sketch"] .hero-art {
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+}
+html[data-theme="rofl-sketch"] :is(.page-title h1, .hero h2) {
+  color: var(--skInk);
+}
+html[data-theme="rofl-3d"] .body-col {
+  background: linear-gradient(180deg, var(--tdSky) 0, var(--tdPage) 420px);
+}
+html[data-theme="rofl-3d"] :is(.page-title h1, .hero h2) {
+  color: var(--tdInk);
+  text-shadow:
+    1px 1px 0 var(--tdEdge),
+    2px 2px 0 var(--tdEdge);
+}
+html[data-theme="rofl-3d"] .step-icon {
+  box-shadow: var(--tdRaise);
+}
+html[data-theme="rofl-3d"] .hero-art {
+  opacity: 0.75;
+}
+[data-theme-preview="rofl-smooooth"].theme-sample,
+[data-theme-preview="rofl-ukiyo-e"].theme-sample,
+[data-theme-preview="rofl-3d"].theme-sample {
+  background-size: auto;
+}
+[data-theme-preview="rofl-platformer"] .sample-action {
+  background: var(--pfGold);
+}
+
+@media (forced-colors: active) {
+  html[data-theme^="rofl-"] :is(.panel, .hero, .btn) {
+    border: 1px solid CanvasText;
+  }
+}
