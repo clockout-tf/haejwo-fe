@@ -11,6 +11,6 @@ export function publicTemplatesForDisplay(
     (template) =>
       !ownedIds.has(template.id) &&
       (template.owner === undefined || template.owner.kind === 'public') &&
-      template.catalog_visibility !== 'excluded',
+      (template.catalog_visibility === undefined || template.catalog_visibility === 'official'),
   );
 }
