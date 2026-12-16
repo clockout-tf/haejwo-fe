@@ -5,7 +5,15 @@ import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
 import { Preferences } from '@/features/personalization';
 import { ReminderSoundSettings } from '@/features/reminder';
-import { Absences, AccountSettings, Confirmations, Integrations } from '@/features/settings';
+import {
+  Absences,
+  AccountSettings,
+  Confirmations,
+  Integrations,
+  type MyPageSection,
+  myPageSections,
+  resolveMyPageSection,
+} from '@/features/settings';
 import { NicknameSettings } from '@/features/settings/NicknameSettings';
 import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
 import { Schedules } from '@/features/workflow';
@@ -13,33 +21,14 @@ import { useApi } from '@/shared/api/hooks';
 import { Panel, QueryState } from '@/shared/ui';
 import { MemberSessionGate } from '../member-session-gate';
 
-const sections = [
-  { id: 'profile', label: '내 프로필', description: '표시 이름과 계정 정보' },
-  { id: 'report', label: '보고서 기본값', description: '양식·검토자·수신자·일정' },
-  { id: 'environment', label: '개인 환경', description: '시간대·알림·화면·부재' },
-  { id: 'connections', label: '연결과 자료', description: 'Google·자료 입력·보존 관리' },
-] as const;
-type Section = (typeof sections)[number]['id'];
-const sectionAliases: Record<string, Section> = {
-  account: 'profile',
-  sources: 'connections',
-  channels: 'connections',
-  notifications: 'environment',
-  appearance: 'environment',
-  retention: 'connections',
-};
-function resolveSection(value: string | null): Section {
-  if (sections.some((section) => section.id === value)) return value as Section;
-  return (value && sectionAliases[value]) || 'profile';
-}
 function MyPage() {
   const user = useSession();
   const settings = useApi('getSettings');
-  const [active, setActive] = useState<Section>('profile');
+  const [active, setActive] = useState<MyPageSection>('profile');
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.has('code') && q.has('state')) setActive('connections');
-    else setActive(resolveSection(q.get('section')));
+    else setActive(resolveMyPageSection(q.get('section')));
   }, []);
   useEffect(() => {
     if (active !== 'report') return;
@@ -53,14 +42,14 @@ function MyPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [active]);
-  function select(section: Section) {
+  function select(section: MyPageSection) {
     setActive(section);
     const url = new URL(window.location.href);
     url.searchParams.set('section', section);
     window.history.replaceState(null, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
-  const current = sections.find((s) => s.id === active);
+  const current = myPageSections.find((s) => s.id === active);
   return (
     <main className="workspace mypage-workspace">
       <div className="workspace-heading">
@@ -83,7 +72,7 @@ function MyPage() {
               <small>{user?.email}</small>
             </div>
           </div>
-          {sections.map((s) => (
+          {myPageSections.map((s) => (
             <button
               type="submit"
               key={s.id}
