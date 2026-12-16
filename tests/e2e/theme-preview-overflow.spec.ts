@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { verifyIsolatedServer } from './support/isolation';
 
 const personalizationCss = readFileSync('src/features/personalization/personalization.css', 'utf8');
 
@@ -104,81 +103,137 @@ test('200% 글자 크기에서도 테마 미리보기 문구가 이웃 카드와
 });
 
 test('실제 화면 테마 설정은 200% 글자 크기에서도 카드가 겹치거나 가로로 넘치지 않는다', async ({
-  browser,
+  page,
 }) => {
-  const authorState = process.env.E2E_AUTHOR_STATE;
-  const runId = process.env.HAEJWO_E2E_RUN_ID;
-  const baseURL = process.env.E2E_BASE_URL;
-  if (!authorState || !runId || !baseURL) {
-    test.skip(true, '격리된 서비스와 작성자 세션이 필요합니다.');
-    return;
-  }
-
-  const base = await verifyIsolatedServer(baseURL, runId);
-  const context = await browser.newContext({ baseURL: base, storageState: authorState });
-  try {
-    const page = await context.newPage();
-    await page.setViewportSize({ width: 1440, height: 1080 });
-    await page.goto('/mypage');
-    await page.getByRole('button', { name: '화면 꾸미기' }).click();
-    await expect(page.getByRole('heading', { name: '마스코트와 카드 배치' })).toBeVisible();
-    await page.getByRole('button', { name: '테마', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: '화면 테마' });
-    await expect(dialog).toBeVisible();
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '200%';
-      document.body.style.fontSize = '200%';
+  const serverTime = '2026-12-16T00:00:00Z';
+  const defaults = {
+    recipients: [],
+    input_source_ids: [],
+    output_source_ids: [],
+    input_modes: [],
+  };
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const dataByPath: Record<string, unknown> = {
+      '/api/v1/me': {
+        id: '00000000-0000-4000-8000-000000000099',
+        display_name: '테마 테스트 사용자',
+        email: 'theme-layout@example.test',
+        timezone: 'Asia/Seoul',
+        status: 'active',
+        is_org_admin: false,
+        state_version: 1,
+        admin_org_ids: [],
+        is_service_admin: false,
+      },
+      '/api/v1/settings': {
+        settings_version: 1,
+        timezone: 'Asia/Seoul',
+        defaults,
+        alarm_interval_min: 5,
+        sound_enabled: false,
+        all_alerts_excluded: false,
+        deletion_default: 'ask',
+        version_display: 'numeric',
+        guide_progress: { step: 0, completed: false, skipped: false },
+      },
+      '/api/v1/dashboard': {
+        active_run: null,
+        checklist: [],
+        review_pending: [],
+        defaults,
+        templates: [],
+      },
+      '/api/v1/sync': {
+        state_version: 1,
+        server_time: serverTime,
+        active_run: null,
+        requests: [],
+        review_pending: [],
+        pending_pc_commands: [],
+      },
+      '/api/v1/absences': { items: [], next_cursor: null },
+    };
+    const data = dataByPath[path];
+    if (!data) {
+      await route.fulfill({ status: 404, json: { error: 'unmocked test API request' } });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        data,
+        request_id: '00000000-0000-4000-8000-000000000001',
+        server_time: serverTime,
+        state_version: 1,
+      },
     });
+  });
 
-    for (const width of viewportWidths) {
-      await page.setViewportSize({ width, height: 1080 });
-      const layout = await dialog.evaluate((element) => {
-        const grid = element.querySelector<HTMLElement>('.theme-grid');
-        const cards = Array.from(element.querySelectorAll<HTMLElement>('.theme-choice'));
-        const boxes = cards.map((card) => {
-          const { x, y, right, bottom } = card.getBoundingClientRect();
-          return {
-            x,
-            y,
-            right,
-            bottom,
-            scrollWidth: card.scrollWidth,
-            clientWidth: card.clientWidth,
-          };
-        });
-        const intersections: number[] = [];
-        for (let first = 0; first < boxes.length; first += 1) {
-          for (let second = first + 1; second < boxes.length; second += 1) {
-            const a = boxes[first];
-            const b = boxes[second];
-            if (a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y) {
-              intersections.push(first, second);
-            }
-          }
-        }
+  await page.setViewportSize({ width: 1440, height: 1080 });
+  await page.goto('/mypage');
+  await expect(page.getByRole('heading', { name: '마이페이지' })).toBeVisible();
+  await page.getByRole('button', { name: '화면 꾸미기' }).click();
+  await expect(page.getByRole('heading', { name: '마스코트와 카드 배치' })).toBeVisible();
+  await page.getByRole('button', { name: '테마', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '화면 테마' });
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+    document.body.style.fontSize = '200%';
+  });
+
+  const layouts = [];
+  for (const width of viewportWidths) {
+    await page.setViewportSize({ width, height: 1080 });
+    const layout = await dialog.evaluate((element) => {
+      const grid = element.querySelector<HTMLElement>('.theme-grid');
+      const cards = Array.from(element.querySelectorAll<HTMLElement>('.theme-choice'));
+      const boxes = cards.map((card) => {
+        const { x, y, right, bottom } = card.getBoundingClientRect();
         return {
-          dialogWidth: element.clientWidth,
-          dialogScrollWidth: element.scrollWidth,
-          gridWidth: grid?.clientWidth ?? 0,
-          gridScrollWidth: grid?.scrollWidth ?? 0,
-          cards: boxes,
-          intersections,
+          x,
+          y,
+          right,
+          bottom,
+          scrollWidth: card.scrollWidth,
+          clientWidth: card.clientWidth,
         };
       });
-
-      expect(layout.cards.length, `viewport ${width}px theme cards`).toBeGreaterThan(0);
-      expect(layout.dialogScrollWidth, `dialog at ${width}px`).toBeLessThanOrEqual(
-        layout.dialogWidth + 1,
-      );
-      expect(layout.gridScrollWidth, `grid at ${width}px`).toBeLessThanOrEqual(
-        layout.gridWidth + 1,
-      );
-      expect(layout.intersections, `overlapping cards at ${width}px`).toEqual([]);
-      for (const card of layout.cards) {
-        expect(card.scrollWidth, `card at ${width}px`).toBeLessThanOrEqual(card.clientWidth + 1);
+      const intersections: number[] = [];
+      for (let first = 0; first < boxes.length; first += 1) {
+        for (let second = first + 1; second < boxes.length; second += 1) {
+          const a = boxes[first];
+          const b = boxes[second];
+          if (a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y) {
+            intersections.push(first, second);
+          }
+        }
       }
+      return {
+        dialogWidth: element.clientWidth,
+        dialogScrollWidth: element.scrollWidth,
+        gridWidth: grid?.clientWidth ?? 0,
+        gridScrollWidth: grid?.scrollWidth ?? 0,
+        cards: boxes,
+        intersections,
+      };
+    });
+    layouts.push({ width, ...layout });
+  }
+  for (const layout of layouts) {
+    expect(layout.cards.length, `viewport ${layout.width}px theme cards`).toBeGreaterThan(0);
+    expect(
+      layout.dialogScrollWidth,
+      `dialog at ${layout.width}px (client ${layout.dialogWidth}px)`,
+    ).toBeLessThanOrEqual(layout.dialogWidth + 1);
+    expect(layout.gridScrollWidth, `grid at ${layout.width}px`).toBeLessThanOrEqual(
+      layout.gridWidth + 1,
+    );
+    expect(layout.intersections, `overlapping cards at ${layout.width}px`).toEqual([]);
+    for (const card of layout.cards) {
+      expect(card.scrollWidth, `card at ${layout.width}px`).toBeLessThanOrEqual(
+        card.clientWidth + 1,
+      );
     }
-  } finally {
-    await context.close();
   }
 });

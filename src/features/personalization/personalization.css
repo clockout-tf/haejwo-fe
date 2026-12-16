@@ -46,6 +46,7 @@
   z-index: 100;
   margin: auto;
   width: min(580px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
   max-height: min(84vh, 820px);
   padding: 20px;
   overflow: auto;
