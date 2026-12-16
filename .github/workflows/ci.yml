@@ -21,18 +21,21 @@ jobs:
     timeout-minutes: 25
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: apps/user
     steps:
       - name: 소스 가져오기
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
-      - name: 저장소 고정 Node 준비
+      - name: 회원 앱 고정 Node 준비
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .node-version
           cache: npm
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: apps/user/package-lock.json
 
       - name: 고정 npm 준비
         working-directory: ${{ runner.temp }}
@@ -43,8 +46,10 @@ jobs:
           test "$(node -p 'process.versions.node')" = 26.13.1
           test "$(npm --version)" = 12.2.3
 
-      - name: 잠금 파일대로 의존성 설치
-        run: npm ci --include=dev --no-audit --no-fund
+      - name: 회원 앱 의존성 설치
+        run: |
+          npm run verify:deps
+          npm ci --include=dev --no-audit --no-fund
 
       - name: Biome 검사
         run: npm run check
