@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.14.0 (commit 880152302b422734e5e64c5d0d6c80bb8c784544). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.14.0 (commit 4d114182bc0a9efdaa72714c4b8ff7f97c95372c). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -856,6 +856,26 @@ export const contract: Contract<OperationId> = {
         "$ref": "#/components/schemas/Run"
       },
       "uiErrorAction": "현재 단계·오류·슬롯을 갱신한다."
+    },
+    "resumeCompanyRun": {
+      "method": "POST",
+      "path": "/runs/{run_id}/resume",
+      "summary": "회사 업무 명시 재개",
+      "pathParams": [
+        "run_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ResumeRunInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Run"
+      },
+      "uiErrorAction": "회사 소속·담당자·상태 버전을 확인하고, 슬롯 대기 중에는 기존 대기 순서를 따른다."
     },
     "endRun": {
       "method": "POST",
@@ -5865,6 +5885,12 @@ export const contract: Contract<OperationId> = {
           "type": "integer",
           "format": "int64",
           "description": "사용자에게 보이는 확정 상태 변경 번호"
+        },
+        "assignment_epoch": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "회사 업무에서 현재 담당자 배정을 식별하는 세대 번호. 회사 Run 조회 응답에 포함한다."
         },
         "input_selection_closed_at": {
           "anyOf": [
@@ -17619,6 +17645,26 @@ export const contract: Contract<OperationId> = {
         "as_of",
         "storage",
         "ai"
+      ],
+      "additionalProperties": false
+    },
+    "ResumeRunInput": {
+      "type": "object",
+      "properties": {
+        "expected_state_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "expected_assignment_epoch": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "expected_state_version",
+        "expected_assignment_epoch"
       ],
       "additionalProperties": false
     },

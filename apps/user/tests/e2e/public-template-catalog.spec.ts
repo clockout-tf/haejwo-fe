@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import type {
   BoundBlock,
@@ -16,11 +17,6 @@ const reportKeys = ['D07-02', 'D08-01', 'D09-01', 'D11-03'] as const;
 test.describe.configure({ timeout: 60_000 });
 
 type ReportKey = (typeof reportKeys)[number];
-type Policy = {
-  template_key: string;
-  title: string;
-  catalog_visibility: 'official' | 'template_only' | 'excluded';
-};
 type ReportFixture = {
   reportId?: string;
   url?: string;
@@ -41,6 +37,39 @@ function reportFixture(key: ReportKey): ReportFixture {
   if (!fixture || Boolean(fixture.state) !== Boolean(fixture.email))
     throw new Error(`${key} 보고서와 사용할 가상 작성자 세션을 확인하세요.`);
   return fixture;
+}
+
+function approvedTemplates(): {
+  catalog: Array<{
+    template_key: string;
+    version: number;
+    title: string;
+    catalog_visibility: 'official' | 'template_only';
+  }>;
+  versions: Map<string, number>;
+} {
+  const backend = process.env.HAEJWO_BACKEND_DIR;
+  if (!backend) throw new Error('격리 실행의 Backend 경로가 필요합니다.');
+  const publicDirectory = resolve(backend, 'app/data/default_catalog/public');
+  const manifest = JSON.parse(readFileSync(resolve(publicDirectory, 'catalog.json'), 'utf8')) as {
+    templates: Array<{
+      template_key: string;
+      version: number;
+      title: string;
+      catalog_visibility: 'official' | 'template_only';
+    }>;
+  };
+  const versions = new Map(
+    manifest.templates.map((template) => [template.template_key, template.version]),
+  );
+  const nativeDirectory = resolve(backend, 'docs/approved_report_templates/definitions');
+  for (const key of nativeKeys) {
+    const definition = JSON.parse(
+      readFileSync(resolve(nativeDirectory, `${key}.json`), 'utf8'),
+    ) as { version: number };
+    versions.set(key, definition.version);
+  }
+  return { catalog: manifest.templates, versions };
 }
 
 function revisionFromReport(report: Report): Revision {
@@ -130,15 +159,10 @@ async function saveAuthoredEdit(page: Page, previous: Revision) {
   return revised;
 }
 
-test('공개 유지 30종과 기존 4종은 실제 선택 목록에 있고 제외 5종은 노출되지 않는다', async ({
+test('승인된 30종과 기본 4종은 선택되고 제외 정의는 노출되지 않는다', async ({
   browser,
 }, testInfo) => {
-  const { templates: policy } = requestedFile<{ templates: Policy[] }>('E2E_CATALOG_POLICY');
-  const official = policy.filter((item) => item.catalog_visibility === 'official');
-  const selectionOnly = policy.filter((item) => item.catalog_visibility === 'template_only');
-  const excluded = policy.filter((item) => item.catalog_visibility === 'excluded');
-  expect([official.length, selectionOnly.length, excluded.length]).toEqual([29, 1, 5]);
-  expect(selectionOnly.map((item) => item.template_key)).toEqual(['D04-03']);
+  const { catalog: approvedCatalog, versions: approvedVersions } = approvedTemplates();
   await withMember(browser, undefined, async (page, member) => {
     const dashboard = await member.call<Dashboard>('GET', '/dashboard');
     expect(validate({ $ref: '#/components/schemas/Dashboard' }, dashboard)).toEqual([]);
@@ -146,15 +170,20 @@ test('공개 유지 30종과 기존 4종은 실제 선택 목록에 있고 제�
     const publicTemplates = dashboard.templates.filter(
       (row) => !row.owner || row.owner.kind === 'public',
     );
-    const expected = [...official, ...selectionOnly].map((item) => item.template_key);
+    const expected = approvedCatalog.map((item) => item.template_key);
     const byKey = new Map(publicTemplates.map((row) => [row.template_key, row]));
     const isolatedSeed = byKey.has('test-weekly') ? ['test-weekly'] : [];
-    expect([...byKey.keys()].sort()).toEqual([...expected, ...nativeKeys, ...isolatedSeed].sort());
-    for (const item of [...official, ...selectionOnly])
+    const expectedKeys = [...expected, ...nativeKeys, ...isolatedSeed].sort();
+    expect(publicTemplates).toHaveLength(34 + isolatedSeed.length);
+    expect(byKey.size).toBe(publicTemplates.length);
+    expect([...byKey.keys()].sort()).toEqual(expectedKeys);
+    for (const item of approvedCatalog)
       expect(byKey.get(item.template_key)).toMatchObject({
         catalog_visibility: item.catalog_visibility,
         definition_format: 'flow_v2',
+        version: item.version,
       });
+    for (const key of nativeKeys) expect(byKey.get(key)?.version).toBe(approvedVersions.get(key));
 
     await page.goto('/');
     const select = page.getByRole('combobox', { name: '보고 양식', exact: true });
@@ -165,15 +194,18 @@ test('공개 유지 30종과 기존 4종은 실제 선택 목록에 있고 제�
       .evaluateAll((nodes) =>
         nodes.map((node) => ({ id: node.getAttribute('value'), label: node.textContent?.trim() })),
       );
-    for (const template of publicTemplates)
-      expect(options).toContainEqual({
-        id: template.id,
-        label: `${template.title} · v${template.version}`,
-      });
-    for (const item of excluded)
-      expect(options.some(({ label }) => label?.trim().startsWith(`${item.title} · v`))).toBe(
-        false,
-      );
+    expect(
+      options
+        .filter((option) => option.id)
+        .sort((left, right) => (left.label ?? '').localeCompare(right.label ?? '')),
+    ).toEqual(
+      publicTemplates
+        .map((template) => ({
+          id: template.id,
+          label: `${template.title} · v${template.version}`,
+        }))
+        .sort((left, right) => (left.label ?? '').localeCompare(right.label ?? '')),
+    );
     await page.screenshot({
       path: testInfo.outputPath('report-template-selector.png'),
       fullPage: true,
@@ -185,13 +217,15 @@ test('공개 유지 30종과 기존 4종은 실제 선택 목록에 있고 제�
     });
     const cards = catalog.locator('.public-template-card');
     const gallery = publicTemplates.filter((item) => item.catalog_visibility !== 'template_only');
+    expect(gallery).toHaveLength(33 + isolatedSeed.length);
     await expect(cards).toHaveCount(gallery.length);
     const titles = await cards.getByRole('heading').allTextContents();
     expect(titles.sort()).toEqual(gallery.map((item) => item.title).sort());
-    for (const item of [...excluded, ...selectionOnly]) {
-      const title = byKey.get(item.template_key)?.title ?? item.title;
-      await expect(catalog.getByRole('heading', { name: title, exact: true })).toHaveCount(0);
-    }
+    const selectionOnly = byKey.get('D04-03');
+    expect(selectionOnly?.catalog_visibility).toBe('template_only');
+    await expect(
+      catalog.getByRole('heading', { name: selectionOnly?.title, exact: true }),
+    ).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath('public-template-gallery.png'),
       fullPage: true,
@@ -199,8 +233,8 @@ test('공개 유지 30종과 기존 4종은 실제 선택 목록에 있고 제�
     await testInfo.attach('public-catalog-evidence', {
       body: JSON.stringify({
         selectable: expected,
-        publicGallery: official.map((item) => item.template_key),
-        excluded: excluded.map((item) => item.template_key),
+        publicGallery: gallery.map((item) => item.template_key),
+        excludedCount: 5,
         native: nativeKeys,
         isolatedSeed,
         renderedCards: titles.length,

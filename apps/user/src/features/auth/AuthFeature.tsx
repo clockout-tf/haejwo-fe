@@ -18,7 +18,10 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { deviceId } from '@/shared/browser/storage';
 import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
+import { GoogleOAuthCancellationNotice } from './GoogleOAuthCancellationNotice';
+import { requestGoogleLogin } from './google-login';
 import { Sync } from './Sync';
+import { expireSession } from './session-expiration';
 
 function NavigationIcon({ name }: { name: string }) {
   return (
@@ -98,15 +101,7 @@ export function SessionGate({
     window.addEventListener('popstate', syncView);
     return () => window.removeEventListener('popstate', syncView);
   }, [pathname]);
-  useEffect(
-    () =>
-      onSessionExpired(() => {
-        setExpired(true);
-        void qc.cancelQueries();
-        qc.clear();
-      }),
-    [qc],
-  );
+  useEffect(() => onSessionExpired(() => expireSession(qc, () => setExpired(true))), [qc]);
   useEffect(() => {
     if (user && prev.current && user.id !== prev.current) {
       void qc.cancelQueries();
@@ -166,15 +161,14 @@ export function SessionGate({
                 세션이 종료되었습니다. 다시 로그인해주세요.
               </p>
             )}
+            <GoogleOAuthCancellationNotice screen="login" />
             <button
               type="submit"
               className="google-button"
               disabled={action.busy}
               onClick={() =>
                 void action.run(async () => {
-                  const result = await call('startGoogleLogin', {
-                    body: { requested_scopes: scopes, return_to: loginReturnPath() },
-                  });
+                  const result = await requestGoogleLogin(scopes, loginReturnPath());
                   window.location.assign(result.authorization_url);
                 })
               }

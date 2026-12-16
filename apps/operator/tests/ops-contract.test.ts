@@ -55,4 +55,9 @@ describe('서비스 운영 팀 응답 계약', () => {
       expect(op.idempotency).toBe(true);
     }
   });
+
+  it('운영자용 계약에는 운영 경로와 운영 전용 스키마가 있다', () => {
+    expect(contract.operations.listOpsTeams.path).toBe('/ops/teams');
+    expect(contract.schemas.OpsTeam).toBeDefined();
+  });
 });

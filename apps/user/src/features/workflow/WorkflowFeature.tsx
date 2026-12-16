@@ -600,17 +600,37 @@ export function RunPanel({
   const actorScope = q.data?.actor_scope;
   const companyContext = actorScope?.context.kind === 'company' ? actorScope.context : undefined;
   const companyOwner = actorScope?.owner.kind === 'company' ? actorScope.owner : undefined;
+  const dashboard = useApi('getDashboard', {}, !!companyContext);
+  const companyMembership = dashboard.data?.company_contexts?.find(
+    ({ company }) => company.id === companyContext?.company_id,
+  );
+  const companyWritable =
+    !!companyMembership &&
+    companyWorkIsWritable(companyMembership.company.status, companyMembership.membership.active);
   const calculationRoles = q.data?.calculation_input_roles;
   const directOnly = !!companyContext || !!calculationRoles;
   useEffect(() => {
     onInputModesChange(runId, directOnly ? ['direct'] : chosen);
   }, [runId, chosen, directOnly, onInputModesChange]);
   const [recording, setRecording] = useState(false);
+  const requiresResume =
+    !!companyContext &&
+    q.data?.status === 'blocked' &&
+    q.data.blocked_stage === 'assignee_unavailable';
   const editable =
+    !requiresResume &&
     (!companyContext ||
       (companyOwner?.company_id === companyContext.company_id &&
         actorScope?.assignee_user_id === user?.id)) &&
     (q.data?.status === 'collecting' || q.data?.status === 'blocked');
+  const canResumeCompanyRun =
+    !!companyContext &&
+    companyWritable &&
+    companyOwner?.company_id === companyContext.company_id &&
+    actorScope?.assignee_user_id === user?.id &&
+    q.data?.status === 'blocked' &&
+    q.data.blocked_stage === 'assignee_unavailable' &&
+    q.data.assignment_epoch !== undefined;
   const assignedRoles = new Set(
     inputs.data?.items.filter((input) => input.status !== 'excluded').map((input) => input.role_id),
   );
@@ -639,6 +659,30 @@ export function RunPanel({
               <div className="error">
                 {q.data.error.message} · {q.data.error.code}
               </div>
+            )}
+            {canResumeCompanyRun && (
+              <button
+                type="submit"
+                disabled={action.busy}
+                onClick={() => {
+                  const run = q.data;
+                  const expectedAssignmentEpoch = run?.assignment_epoch;
+                  if (!run || expectedAssignmentEpoch === undefined) return;
+                  void action.run(
+                    () =>
+                      call('resumeCompanyRun', {
+                        path: { run_id: runId },
+                        body: {
+                          expected_state_version: run.state_version,
+                          expected_assignment_epoch: expectedAssignmentEpoch,
+                        },
+                      }),
+                    '회사 업무 재개를 요청했습니다. 최신 상태를 확인하세요.',
+                  );
+                }}
+              >
+                회사 업무 재개
+              </button>
             )}
             {editable && (
               <>

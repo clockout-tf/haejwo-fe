@@ -23,6 +23,7 @@ export E2E_OPERATOR_BASE_URL="http://localhost:$OPERATOR_FRONTEND_PORT"
 export BACKEND_PORT="${E2E_BACKEND_PORT:-8100}"
 export E2E_BASE_URL="http://localhost:$FRONTEND_PORT"
 export E2E_ALLOW_MUTATIONS=1
+export INSTALL_DEFAULT_CATALOG_IN_TEST=true
 export E2E_FIXTURE_DIR="$PWD/.e2e"
 export HAEJWO_BACKEND_DIR="$(cd "${HAEJWO_BACKEND_DIR:-../backend}" && pwd)"
 # Integration tests may inspect only this fresh backend stack.
