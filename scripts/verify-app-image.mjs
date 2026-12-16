@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
+import { containsApiPath, containsOperationId } from './app-image-boundary.mjs';
 import {
   assertMemberContractExcludesOperatorApis,
-  operatorApiMarkers,
+  isOperatorApiPath,
 } from './app-contract-boundary.mjs';
 
 const appName = process.argv[2];
@@ -49,13 +50,21 @@ const currentSource = listFiles(sourceRoot, false)
   .map((path) => readFileSync(path, 'utf8'))
   .join('\n');
 const forbiddenMarkers = new Set();
+const forbiddenOperationIds = new Set();
+const forbiddenApiPaths = new Set();
+function addApiBoundaryMarkers(operationId, operation) {
+  forbiddenOperationIds.add(operationId);
+  forbiddenApiPaths.add(operation.path);
+  forbiddenApiPaths.add(`/api/v1${operation.path}`);
+}
 if (appName === 'user') {
-  for (const marker of operatorApiMarkers(otherContract, currentContract))
-    forbiddenMarkers.add(marker);
+  for (const [operationId, operation] of Object.entries(otherContract.operations)) {
+    if (isOperatorApiPath(operation.path)) addApiBoundaryMarkers(operationId, operation);
+  }
 }
 for (const operationId of Object.keys(otherContract.operations)) {
   if (currentContract.operations[operationId]) continue;
-  forbiddenMarkers.add(operationId);
+  addApiBoundaryMarkers(operationId, otherContract.operations[operationId]);
 }
 if (appName === 'user') {
   for (const schemaName of Object.keys(otherContract.schemas)) {
@@ -95,6 +104,18 @@ const runtimeFiles = listFiles(runtimeRoot).filter((path) =>
 for (const path of runtimeFiles) {
   const content = readFileSync(path, 'utf8');
   if (content.includes('\u0000')) continue;
+  for (const operationId of forbiddenOperationIds) {
+    assert.ok(
+      !containsOperationId(content, operationId),
+      `${appName} runtime image contains ${otherAppName}-only operationId ${operationId}: ${relative(runtimeRoot, path)}`,
+    );
+  }
+  for (const apiPath of forbiddenApiPaths) {
+    assert.ok(
+      !containsApiPath(content, apiPath),
+      `${appName} runtime image contains ${otherAppName}-only API path ${apiPath}: ${relative(runtimeRoot, path)}`,
+    );
+  }
   for (const marker of forbiddenMarkers) {
     assert.ok(
       !containsMarker(content, marker),
