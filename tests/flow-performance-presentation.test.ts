@@ -1020,7 +1020,9 @@ test('인라인 영역·꼬리말 블록·오른쪽 머리말을 원본 순서�
   expect(html.match(/data-block="footer-right"/g)).toHaveLength(1);
   expect(html).not.toContain('1/1');
   expect(css).toContain('.flow-print-region[data-flow="inline"] > .flow-block');
-  expect(css).toContain(':where(.flow-report-paper .flow-paper-footer) .flow-block textarea');
+  expect(css).toContain(
+    '.flow-document.flow-report-paper :where(.flow-paper-footer .flow-block) textarea',
+  );
 });
 
 test('인라인 영역의 명시된 끝 간격은 컨테이너에만 적용한다', () => {
