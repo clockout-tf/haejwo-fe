@@ -1,4 +1,5 @@
 import { type APIRequestContext, type Browser, expect, test } from '@playwright/test';
+import type { StartResult } from '@/shared/api/generated/types';
 import {
   assertDistinctActors,
   assertExecutionRunId,
@@ -7,6 +8,7 @@ import {
   validateReportTestTarget,
 } from './report-isolation';
 import { releaseActiveRun } from './support/actor';
+import { verifyIsolatedServer } from './support/isolation';
 
 const author = process.env.E2E_AUTHOR_STATE;
 const reviewer = process.env.E2E_REVIEWER_STATE;
@@ -107,13 +109,19 @@ test.describe('실제 통합 환경 · 작성자', () => {
       await expect(page.getByText('닉네임을 저장했습니다.')).toBeVisible();
 
       await page.goto('/');
-      await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
-      const direct = page.getByLabel('직접 파일 입력');
-      if (!(await direct.isChecked())) await direct.check();
-      for (const label of ['녹음', '자동 수집']) {
-        const box = page.getByRole('checkbox', { name: new RegExp(label) });
-        if (await box.isChecked()) await box.uncheck();
+      const reportTemplate = page.getByRole('combobox', { name: '보고 양식', exact: true });
+      const weeklyTemplateId = await reportTemplate
+        .locator('option')
+        .filter({ hasText: /^주간 업무 보고서/ })
+        .first()
+        .getAttribute('value');
+      if (!weeklyTemplateId) throw new Error('일반 주간 업무 보고서 양식을 찾지 못했습니다.');
+      await reportTemplate.selectOption(weeklyTemplateId);
+      const workspaceGuide = page.getByRole('dialog', { name: '작업 공간' });
+      if (await workspaceGuide.isVisible()) {
+        await workspaceGuide.getByRole('button', { name: '건너뛰기' }).click();
       }
+      await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
       const workflowStarted = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === '/api/v1/workflows' &&
@@ -135,7 +143,7 @@ test.describe('실제 통합 환경 · 작성자', () => {
       await openReport.click();
       await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
       const title = `통합 보고서 ${Date.now()}`;
-      await page.getByLabel('실제 제목').fill(title);
+      await page.getByLabel('보고서 제목').fill(title);
       await page.getByRole('button', { name: '전달 대상 추가' }).click();
       const target = page.getByRole('group', { name: '전달 대상 1' });
       await target.getByLabel('이메일').fill(recipientEmail);
@@ -206,5 +214,63 @@ test('test_가상계정_동일출처_로그인_역할전환', async ({ page }) =
   await page.getByText('로컬 가상 계정 (외부 연동 없음)', { exact: true }).click();
   await page.getByLabel('테스트 역할').selectOption('reviewer');
   await page.getByRole('button', { name: '가상 계정 로그인' }).click();
-  await expect(page.getByText('검토자 님', { exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Flow 실습 역할' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /검토 현재 역할/ })).toBeVisible();
+});
+
+test('실제 통합 환경 · 추가 공개 양식 D01-02를 골라 업무를 시작한다', async ({
+  browser,
+  baseURL,
+}) => {
+  const runId = process.env.HAEJWO_E2E_RUN_ID;
+  test.skip(
+    !author || !baseURL || !runId || process.env.E2E_ALLOW_MUTATIONS !== '1',
+    '격리 작성자 세션과 업무 생성 허용이 필요합니다.',
+  );
+  const base = await verifyIsolatedServer(baseURL || '', runId);
+  const context = await browser.newContext({ baseURL: base, storageState: author });
+  let createdRunId: string | undefined;
+
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    const workspaceGuide = page.getByRole('dialog', { name: '작업 공간' });
+    if (await workspaceGuide.isVisible()) {
+      await workspaceGuide.getByRole('button', { name: '건너뛰기' }).click();
+    }
+
+    const reportTemplate = page.getByRole('combobox', { name: '보고 양식', exact: true });
+    const addedTemplate = reportTemplate
+      .locator('option')
+      .filter({ hasText: /^밀크T 원픽짤강 질문형 시리즈 기획안/ })
+      .first();
+    const templateId = await addedTemplate.getAttribute('value');
+    expect(templateId, 'D01-02 추가 양식이 목록에 있어야 합니다.').toBeTruthy();
+    await reportTemplate.selectOption(templateId || '');
+    await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
+
+    const startDialog = page.getByRole('dialog', { name: '입력 방식 선택' });
+    await expect(startDialog).toContainText('밀크T 원픽짤강 질문형 시리즈 기획안');
+    const workflowStarted = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/workflows' &&
+        response.request().method() === 'POST',
+    );
+    await startDialog.getByRole('button', { name: '선택한 업무 시작' }).click();
+    const response = await workflowStarted;
+    expect(response.status()).toBe(201);
+
+    const { run } = ((await response.json()) as { data: StartResult }).data;
+    createdRunId = run.id;
+    expect(run.calculation_input_roles).toContainEqual(
+      expect.objectContaining({ id: 'benchmark_300', required: true }),
+    );
+    const roleSelect = page.getByRole('combobox', { name: '계산 자료 역할', exact: true });
+    await expect(
+      roleSelect.locator('option').filter({ hasText: 'benchmark_300 (필수)' }),
+    ).toHaveCount(1);
+  } finally {
+    if (createdRunId && author) await releaseActiveRun(author, 'author', createdRunId);
+    await context.close();
+  }
 });
