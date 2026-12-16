@@ -215,6 +215,7 @@ function runPlaywright(env, specs, appDirectory) {
 
 export async function runOpsE2e({
   sessionIndependenceOnly = false,
+  sameBrowserSessionOnly = false,
   supportOnly = false,
   companyCopyOnly = false,
   companyVacancyOnly = false,
@@ -340,6 +341,12 @@ export async function runOpsE2e({
       companyPcOutputOnly;
     const specs = sessionIndependenceOnly
       ? ['tests/e2e/ops-session-independence.spec.ts']
+      : sameBrowserSessionOnly
+        ? [
+            'tests/e2e/ops-session-independence.spec.ts',
+            '--grep',
+            '하나의 브라우저에서 회원과 운영자 로그인·로그아웃 상태는 서로 영향을 주지 않는다',
+          ]
       : supportOnly
         ? ['tests/e2e/ops-support.spec.ts']
       : companyPcOutputOnly
@@ -406,6 +413,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     mode &&
     ![
       '--session-independence-only',
+      '--same-browser-session-only',
       '--support-only',
       '--company-copy-only',
       '--company-vacancy-only',
@@ -417,6 +425,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     throw new Error('지원하지 않는 격리 운영 E2E 옵션입니다.');
   await runOpsE2e({
     sessionIndependenceOnly: mode === '--session-independence-only',
+    sameBrowserSessionOnly: mode === '--same-browser-session-only',
     supportOnly: mode === '--support-only',
     companyCopyOnly: mode === '--company-copy-only',
     companyVacancyOnly: mode === '--company-vacancy-only',
