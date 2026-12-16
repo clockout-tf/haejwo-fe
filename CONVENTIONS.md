@@ -20,6 +20,7 @@
 
 ## 1. 적용 범위와 원칙
 - 저장소: `haejwo-fe`. Next.js App Router + React + TypeScript 기반 CSR-first SPA, Feature-based Architecture. 제품 빌드는 Next.js/Turbopack을 따른다. 제품 범위는 [상세 기능 명세](https://github.com/clockout-tf/haejwo-docs/blob/main/feature-specification.md), 구체 기술·버전은 [기술 스택](https://github.com/clockout-tf/haejwo-docs/blob/main/tech-stack.md) 및 실제 잠금 파일을 대조한다.
+- `apps/user/`와 `apps/operator/`는 각자 package/lock, Next.js·TypeScript·테스트 설정, API 생성 계약, UI, 자산 및 Dockerfile을 소유한다. 각 앱의 `app/ → src/features/ → src/shared/` 규칙은 그대로 적용하되 다른 앱이나 저장소 루트의 소스를 import하지 않는다. 저장소 루트에는 통합 Compose와 격리 E2E 오케스트레이션만 둔다.
 - KISS, DRY, SOLID, YAGNI, 관심사 분리, 단일 진실 공급원(SSOT)을 적용한다. Fail Fast는 공통 원칙으로 강제하지 않는다. 단, 권한·상태·데이터 무결성 등 필수 차단 조건은 준수한다.
 - 요구사항에 없는 기능 선행 개발, 불필요한 추상화, 매직 넘버, 자격증명·환경별 주소 하드코딩, 의미 없는 이름 남용, 예외 무시 및 실패의 성공 처리, 미사용 코드·주석 처리된 코드 방치, 합의 없는 API·ERD·상태 전이 변경을 금지한다.
 - UTF-8, LF, 공백 2개, 줄 길이 100자 기준, 작은따옴표, 세미콜론, trailing comma. 코드 식별자는 영어, 주석·문서는 한국어 기본. TODO에는 GitHub 이슈 번호 및 남은 작업을 명시한다.
@@ -45,53 +46,28 @@
 ### 3.1 저장소 구조
 ```text
 haejwo-frontend/
-├── app/
-│   ├── layout.tsx
-│   ├── page.tsx
-│   ├── providers.tsx
-│   ├── loading.tsx
-│   ├── error.tsx
-│   ├── global-error.tsx
-│   ├── not-found.tsx
-│   ├── review/
-│   ├── mypage/
-│   ├── admin/
-│   ├── ops/              # 신규 서비스 운영 화면
-│   ├── guide/
-│   └── privacy/
-│       └── page.tsx
-├── src/
-│   ├── features/
-│   │   ├── auth/
-│   │   ├── workflow/
-│   │   ├── document/
-│   │   ├── recording/
-│   │   ├── report/
-│   │   ├── review/
-│   │   ├── delivery/
-│   │   ├── evidence/
-│   │   ├── reminder/
-│   │   ├── settings/
-│   │   ├── lifecycle/
-│   │   └── service-ops/  # 신규 서비스 운영 기능
-│   └── shared/
-│       ├── api/generated/
-│       ├── ui/
-│       ├── theme/
-│       ├── browser/
-│       ├── config/
-│       └── lib/
-├── public/
-│   └── mascot/              # 승인된 캐릭터 자산
-├── tests/
-│   ├── e2e/
-│   └── fixtures/
-├── instrumentation.ts      # Next 서버 OTel 진입점
-├── next.config.ts
-├── postcss.config.mjs
-└── tsconfig.json
+├── apps/
+│   ├── user/
+│   │   ├── app/             # 회원·회사·팀 관리자 라우트
+│   │   ├── src/features/    # 회원 업무 기능
+│   │   ├── src/shared/      # 회원 API 계약·UI·테마·브라우저 어댑터
+│   │   ├── public/          # 회원 정적 자산
+│   │   ├── tests/           # 회원 단위·브라우저 테스트
+│   │   ├── package.json / package-lock.json
+│   │   └── Next.js·TypeScript·테스트 설정 및 Dockerfile
+│   └── operator/
+│       ├── app/             # 내부 운영자 라우트
+│       ├── src/features/service-ops/
+│       ├── src/shared/      # 운영 API 계약·UI·테마
+│       ├── public/          # 운영자 앱 정적 자산
+│       ├── tests/           # 운영자 단위·브라우저 테스트
+│       ├── package.json / package-lock.json
+│       └── Next.js·TypeScript·테스트 설정 및 Dockerfile
+├── scripts/                 # Compose·격리 E2E 등 저장소 오케스트레이션
+├── compose.yaml
+└── compose.production.yaml
 ```
-위 구조는 배치 기준이다. 실제로 필요한 파일·폴더만 만들며 상세 라우트 파라미터와 화면 전이는 확정 설계를 따른다. 별도 디자인 도구 전용 설정은 기술 스택에 승인된 이후에만 추가한다.
+위 구조의 상대 경로는 앱 디렉터리를 기준으로 한다. 각 앱은 자체 파일만 사용해 설치·타입 검사·테스트·빌드·기동하며, 저장소 경계 검사는 루트 `scripts/verify-app-isolation.mjs`가 맡는다. 실제로 필요한 파일·폴더만 만들며 상세 라우트 파라미터와 화면 전이는 확정 설계를 따른다. 별도 디자인 도구 전용 설정은 기술 스택에 승인된 이후에만 추가한다.
 
 ### 3.2 계층 책임 및 의존성
 
@@ -121,17 +97,17 @@ src/features/report/
 - API 계약 타입은 `src/shared/api/generated/`의 OpenAPI 생성 타입을 우선 사용한다. `types.ts`는 기능 내부에 필요한 타입·뷰 모델이 있을 때만 만든다. `store.ts`는 실제 공유 UI 상태가 필요할 때만 사용하며 API 상태를 복제하지 않는다.
 
 ### 3.4 경로 및 설정 기준
-- `tsconfig.json`의 경로 별칭은 `@/*` → `./src/*`를 기준으로 한다. 기능 외부에서는 `@/features/report`처럼 공개 API를, 공통 코드는 `@/shared/...`를 사용한다. 루트 `app/` 라우트의 전용 파일은 해당 라우트의 상대 경로를 사용한다.
-- 현재 Biome·TypeScript·Playwright 설정 및 실제 테스트 경로를 확인한다. 누락된 Vitest 실행 설정과 계약 생성 도구는 해당 복구 이슈에서 정비한다. 기존 기술 스택의 고정 버전 및 잠금 파일을 변경하지 않는다. import 제한 규칙으로 역방향·비공개 경로 참조를 가능한 범위에서 검사하고, 순환 의존은 검사 도구가 지원하지 않는 범위까지 코드 리뷰에서 확인한다. 별도 패키지 추가는 승인 후 진행한다.
+- 각 앱 `tsconfig.json`의 경로 별칭은 `@/*` → `./src/*`를 기준으로 한다. 기능 외부에서는 같은 앱의 `@/features/report`처럼 공개 API를, 공통 코드는 같은 앱의 `@/shared/...`를 사용한다. 앱 경계 바깥을 향한 상대 경로 import를 금지한다.
+- 각 앱의 Biome·TypeScript·Vitest·Playwright 설정을 앱 디렉터리에서 실행한다. 회원·운영 API 생성 도구와 생성 결과도 각 앱 안에 둔다. 기존 기술 스택의 고정 버전 및 잠금 파일을 유지하고, 앱별 독립성을 완성하는 데 필요한 의존성 분리는 잠금 파일과 함께 반영한다. 계층 역방향·비공개 경로와 앱 간 import는 검사 및 리뷰에서 확인한다.
 
 ### 3.5 렌더링 및 상태 관리
 - 컴포넌트와 업무 로직, API 및 브라우저 접근을 분리한다. 서버 상태는 TanStack Query, 공유 UI 상태는 Zustand, 지역 상태는 useState/useReducer로 구분한다. API 응답을 두 저장소에 중복 저장하지 않는다. QueryClient/Zustand는 SSR 요청 또는 Provider 범위로 격리하고 사용자 데이터를 공유 캐시에 저장하지 않는다. 렌더링은 CSR-first SPA를 기본으로 한다. 메인, 검토 상세, 마이페이지, 관리자 및 사용 가이드 등 업무 화면은 Client Component 중심으로 구현하고 필요한 클라이언트 진입점에 `use client`를 지정한다. 업무 데이터는 TanStack Query가 Axios를 사용해 브라우저에서 동일 출처 FastAPI `/api/v1`에 직접 요청한다. 업로드도 Axios를 사용하고 SSE는 EventSource로 연결한다. Axios로 SSE를 대체하지 않는다. 최초 HTML 사전 렌더링, 필요한 Server Component 및 현재 요청의 세션을 사용한 제한적 서버 내부 조회는 허용하되 일괄 SSR·서버 데이터 prefetch·Next BFF/API 중계 계층을 기본으로 강제하지 않는다. 인증·인가와 업무 규칙은 FastAPI가 담당하며 Next 서버에 중복 구현하지 않는다. 모든 컴포넌트에 `use client`를 붙이거나 정적 export를 강제하지 않는다.
-- API는 `src/shared/api/`의 Axios 공통 클라이언트와 [공통 OpenAPI 원본](https://github.com/clockout-tf/haejwo-docs/blob/main/openapi.yaml) 기반 `src/shared/api/generated/` 생성 타입을 사용한다. 생성 코드는 수동 수정하지 않는다. API JSON snake_case는 그대로 유지하고 내부 변환이 필요하면 공통 매핑 함수를 사용한다. 현재 타입 생성·계약 검사 스크립트의 복구 및 새 OpenAPI 적용은 관련 이슈에서 처리한다.
+- 각 앱 API는 자체 `src/shared/api/` Axios 클라이언트와 공통 OpenAPI 원본에서 앱별로 생성한 `src/shared/api/generated/` 타입을 사용한다. 생성 코드는 수동 수정하지 않는다. API JSON snake_case는 그대로 유지하고 내부 변환이 필요하면 앱 내부의 매핑 함수를 사용한다. 생성 및 검사 명령은 앱별 README를 따른다.
 - PC 입력 폴더의 읽기와 별도 저장 폴더의 쓰기(File System Access API, IndexedDB), 녹음(MediaRecorder), 알림음(Web Audio), 상태 전달(SSE/EventSource 및 REST 재조회)은 독립 어댑터로 분리한다. 브라우저 권한·미지원·재접속·다중 탭을 처리한다.
 - 로딩과 진행 상태는 실제 API 상태에서 파생한다. 승인·전달·증빙 완료를 UI에서 확정하지 않는다. 와이어프레임의 가상 인증, 샘플 성공, 가상 진행률을 제품 동작으로 사용하지 않는다.
 
 ### 기능 경계 (현행 상세 기능 명세 및 설계 계약)
-- 통합 메인은 모든 가입자에게 새 업무·내 체크리스트·검토 대기 업무·현재 기본값 네 영역과 전체 이력 조회를 제공한다. 타인 검토는 자신의 활성 슬롯과 독립이다. 검토 상세, 마이페이지, 팀 관리자, 서비스 관리자(신규 `/ops`), 가이드 및 비로그인 공개 `/privacy`를 지원한다. 업무별 역할·배정·자원 권한은 서버 계약을 따른다. 팀 관리자와 서비스 관리자 화면·권한을 분리하며 운영 화면은 서버가 허용한 팀 관리와 사용량 DTO만 사용한다.
+- 사용자 앱 통합 메인은 모든 가입자에게 새 업무·내 체크리스트·검토 대기 업무·현재 기본값 네 영역과 전체 이력 조회를 제공한다. 타인 검토는 자신의 활성 슬롯과 독립이다. 검토 상세, 마이페이지, 팀 관리자, 가이드 및 비로그인 공개 `/privacy`를 지원한다. 서비스 관리자 콘솔은 별도 `apps/operator/` 앱과 origin에서 제공한다. 업무별 역할·배정·자원 권한은 서버 계약을 따른다. 팀 관리자와 서비스 관리자 화면·권한을 분리하며 운영 화면은 서버가 허용한 팀 관리와 사용량 DTO만 사용한다.
 - 녹음·자동 수집·직접 입력·병행 및 정기 실행을 지원한다. 입력 선택 종료와 탐색 확정 후 모든 비제외 입력 및 선택 녹음 전사가 유효하고 유효 입력이 하나 이상일 때만 자동 생성이 진행된다. 실제 실패는 재확보 또는 명시 제외, 검색 0건은 범위 변경/추가로 안내한다. 화자 구분·전사 편집·양식별 필수 입력 자료 지정은 제외한다. 5초 조각 저장·전송·복구 및 읽기 전용 전사 원문/보정/발화 시간 근거를 제공하고 오류는 보고서에서 수정한다.
 - 구조화 JSON Revision, 5초 임시 저장과 10초 편집 신호/30초 만료, 예상 버전 충돌, 내부 복원·최신본 없음, 표시 이름과 실제 제목 분리, 승인 선행 시 계속/중단 및 슬롯 재확보를 구현한다. 검토 요청 전에 고정 PDF·첨부·구성 해시를 준비하고 독립 승인 후 해당 승인 ID의 발송·저장·증빙은 새 버전과 독립이다. AI는 별도 최초 검수·재검수 후보만 제공하며 부분·전체 재생성은 제외한다. 공개 범위는 서버에서 제한한다.
 - 증빙은 허용 외부 링크·설명·필수 입력값 및 인증된 시스템 기록으로 제출하고 규칙 또는 독립 검토자가 판정한다. 증빙 원본 업로드/다운로드·임시 저장 및 AI 증빙 기능은 제외한다. 웹·Slack·Discord 마스코트 알림, 본인 업무별 간격, 부재·전체 제외, 관리자 사실 검토·정정, 팀 단어집, 보존·백업/재등록·삭제 및 가이드 데이터 분리를 지원한다. PDF 존재·바이트 일치·복구 구성·복원 가능 여부와 PDF 단독 보존 선택을 구분한다. 자동 감점·순위·인사 조치는 금지한다.
@@ -158,7 +134,7 @@ src/shared/ui/         # button, input, dialog, card 등
 
 ## 5. 품질 도구 및 테스트
 - npm + package-lock.json, Axios, Biome(린트·포맷·import 정렬), TypeScript tsc, Playwright(E2E), Vitest(회귀·단위 테스트), Storybook 및 Style Dictionary(기술 스택에 별도 채택 후 검증·도입). 기본 E2E에서 MSW로 FastAPI 전체를 대체하지 않으며 MSW는 현재 고정 스택에 포함되지 않는다. ESLint/Prettier/pnpm은 사용하지 않는다.
-- `npm ci`, `npm run check` (`biome check .`), `npm run typecheck`, `npm run test:e2e`, `npm run build`는 현재 package.json 기준 실행 명령이다. `npm run test`는 현재 정의되어 있지 않으므로 Vitest 테스트 및 스크립트 복구 이슈에서 추가한다. 기존 명령의 실행 성공을 보장하는 것은 아니다. 기술 스택 고정값, `.node-version`, `.npmrc` strict-peer-deps/engine-strict/save-exact, 기존 lock 기준을 유지한다. Storybook·토큰 도입 후 별도 `tokens:build`, `storybook`, `build-storybook` 명령을 제공한다.
+- `apps/user/`와 `apps/operator/`에서 각각 `npm ci`, `npm run verify:deps`, `npm run check`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e`를 실행한다. 생성 의존성·lock 검사와 CI 경계 검사는 루트 스크립트 및 워크플로를 확인한다. 기존 실행 성공을 보장하는 것은 아니다. 기술 스택 고정값과 각 앱의 `.node-version`, `.npmrc`, lock 기준을 유지한다. Storybook·토큰 도입 후 별도 명령을 제공한다.
 - 초기 구현 및 인수 검증: backlog Task별 Given–When–Then을 기준으로 사용자 E2E 정상·실패 시나리오를 구현하고 권한·경합 등 해당 인수 조건을 모두 검증한 증빙 및 검토에 따라 인수 완료를 판정한다. 모든 함수의 단위 테스트나 일률적인 커버리지 목표를 강제하지 않는다.
 - 사이드 이펙트 발견: 재현 가능한 회귀 테스트를 추가하고 수정 후 재검증한다. 운영 반영 이후 추가·수정은 TDD(Red → Green → Refactor)로 진행하고 기존 E2E를 재실행한다.
 - 테스트명은 한국어 기본: `test('test_보고서_정상_승인_테스트', ...)`. 파일·제품 코드 이름은 영어. Mock/Fake는 실제 외부 연동과 분리하고 실제 검증 완료로 표시하지 않는다.
@@ -166,7 +142,7 @@ src/shared/ui/         # button, input, dialog, card 등
 ### 로컬 통합 테스트
 - Playwright 사용자 E2E는 Next.js와 실제 FastAPI, 실제 PostgreSQL/Redis/Elasticsearch+Nori/Celery를 연결한다. 외부 공급자만 테스트 전용 어댑터로 교체한다. 동일 Origin Gateway에서 페이지/정적 자산은 Next.js, `/api/v1`의 REST·업로드·SSE는 FastAPI에 연결한다. 브라우저의 CSR 업무 데이터 조회, 세션/CSRF/권한, hydration 및 사용자별 캐시 격리, SSE 단절 후 REST 재동기화를 실제로 검증한다. CI에서는 가능하면 제품 빌드로 실행한다.
 - 테스트는 실행별 격리된 데이터, 가상 계정·자료로 재현한다. 실패 시 screenshot/trace 및 정제된 로그를 남기며 개인정보·토큰·쿠키 등은 증빙에도 노출하지 않는다. OS 폴더 선택, 브라우저 권한 및 오디오 실제 동작은 자동화 한계를 명시하고 실제 지원 브라우저로 별도 검증한다.
-- 상세 실행 구성은 각 저장소 README 및 현재 스크립트(`scripts/run_integrated.sh`, `scripts/run_isolated_e2e.sh`)를 확인한다. 제품 코드를 임시 Mock 성공으로 바꾸지 않는다.
+- 상세 실행 구성은 앱별 README 및 루트 통합 스크립트(`scripts/run_integrated.sh`, `scripts/run_isolated_e2e.sh`)를 확인한다. 제품 코드를 임시 Mock 성공으로 바꾸지 않는다.
 
 ## 6. 공통 API 및 Git 협업
 - API URL은 kebab-case, 리소스 복수형, JSON/상태값은 snake_case, 오류 코드는 UPPER_SNAKE_CASE를 기본으로 하되 확정 OpenAPI가 우선한다.

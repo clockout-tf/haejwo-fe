@@ -1,0 +1,70 @@
+name: Frontend app isolation
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  source-boundary:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.1
+      - run: node scripts/verify-app-isolation.mjs
+
+  isolated-apps:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [user, operator]
+    env:
+      APP_COPY: ${{ runner.temp }}/haejwo-${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.1
+          cache: npm
+          cache-dependency-path: apps/${{ matrix.app }}/package-lock.json
+      - run: npm install --global npm@12.2.3 --no-audit --no-fund
+      - name: Copy only the selected app
+        run: |
+          mkdir -p "$APP_COPY"
+          cp -R "apps/${{ matrix.app }}/." "$APP_COPY/"
+      - name: Install and verify dependencies
+        run: |
+          cd "$APP_COPY"
+          node scripts/verify-dependencies.mjs --locked
+          npm ci --include=dev --no-audit --no-fund
+      - name: Check formatting and types
+        run: |
+          cd "$APP_COPY"
+          npm run check
+          npm run typecheck
+      - name: Run unit and contract tests
+        run: cd "$APP_COPY" && npm run test
+      - name: Build the isolated app
+        env:
+          NEXT_PUBLIC_LOCAL_TEST_LOGIN: "false"
+          NEXT_PUBLIC_MASCOT_URL: ""
+        run: cd "$APP_COPY" && npm run build
+      - name: Check the user bundle for operator code
+        if: matrix.app == 'user'
+        run: node scripts/verify-app-isolation.mjs --user-build "$APP_COPY"
+      - name: Start the isolated app
+        run: |
+          cd "$APP_COPY"
+          HOSTNAME=127.0.0.1 PORT=3000 npm run start > "$RUNNER_TEMP/haejwo-${{ matrix.app }}.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/haejwo-${{ matrix.app }}.log"
+          exit 1

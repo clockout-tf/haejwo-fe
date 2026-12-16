@@ -1,0 +1,214 @@
+import type { ReactNode } from 'react';
+import { ApiError, download, StaleResponseError } from '@/shared/api/client';
+import type { VersionDiff } from '@/shared/api/generated/types';
+import { ThemeMascot } from '@/shared/theme/ThemeProvider';
+import { formatErrorOwner } from './errorOwner';
+import { keyed } from './keys';
+export function ErrorState({ error }: { error: unknown }) {
+  if (!error) return null;
+  const info = error instanceof ApiError ? error.info : undefined;
+  return (
+    <div className="error" role="alert">
+      <ThemeMascot />
+      <strong>
+        {error instanceof Error
+          ? error.message
+          : typeof error === 'string'
+            ? error
+            : '오류가 발생했습니다.'}
+      </strong>
+      {info && (
+        <small>
+          {info.code} · {info.stage} · 해결 담당: {formatErrorOwner(info.resolution_owner)}
+          <br />
+          요청 ID {info.request_id}
+          {info.external_result === 'unknown' && ' · 결과 불명확: 자동 재전송 금지'}
+        </small>
+      )}
+    </div>
+  );
+}
+export function Panel({
+  title,
+  children,
+  sub,
+  action,
+}: {
+  title: string;
+  children: ReactNode;
+  sub?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>{title}</h2>
+        {action || (sub && <small>{sub}</small>)}
+      </div>
+      {action && sub && <p className="muted">{sub}</p>}
+      {children}
+    </section>
+  );
+}
+export function Status({ value }: { value: string }) {
+  return (
+    <span className="status" data-state={value}>
+      {labels[value] || value}
+    </span>
+  );
+}
+const labels: Record<string, string> = {
+  collecting: '자료 확보 중',
+  generating: 'AI 생성 중',
+  checking: 'AI 검수 중',
+  editing: '작성 중',
+  review_pending: '검토 대기',
+  approved: '승인 확정',
+  finalized: '개인 완료',
+  blocked: '해결 필요',
+  ended: '종료',
+  pending: '대기',
+  running: '진행 중',
+  succeeded: '성공',
+  failed: '실패',
+  unknown: '결과 확인 필요',
+  valid: '사용 가능',
+  selected: '선택됨',
+  acquiring: '확보 중',
+  excluded: '제외',
+  rejected: '반려',
+  open: '미완료',
+  completed: '완료',
+  closed: '종료',
+  accepted: '발송 접수',
+  waiting_slot: '슬롯 대기',
+  awaiting_choice: '작성자 선택 대기',
+  satisfied: '충족',
+  unsatisfied: '미충족',
+  unverified: '미검증',
+  active: '연결됨',
+  disconnected: '연결 해제',
+  reauth_required: '재승인 필요',
+  revoked: '권한 회수',
+  confirmed: '확인',
+  unconfirmed: '미확인',
+  unavailable: '확인 불가',
+  cancelled: '취소',
+  retry_wait: '재시도 대기',
+  writing: '저장 중',
+  ready: '준비 완료',
+  uploading: '전송 중',
+  staged: '전송 완료',
+  reserved: '예약',
+  committed: '확정',
+  expired: '만료',
+  released: '해제',
+};
+export function FileButton({ file }: { file: { id: string; filename: string } | null }) {
+  return file ? (
+    <button
+      className="secondary"
+      type="button"
+      onClick={() =>
+        void download(file).catch(() => alert('파일 접근 권한 및 보존 상태를 확인하세요.'))
+      }
+    >
+      다운로드 · {file.filename}
+    </button>
+  ) : (
+    <span>파일 접근 불가</span>
+  );
+}
+export function Empty({ text = '항목이 없습니다.' }: { text?: string }) {
+  return <p className="muted empty">{text}</p>;
+}
+export function QueryState({
+  query,
+  children,
+}: {
+  query: { isPending: boolean; error: unknown; data?: unknown; refetch: () => unknown };
+  children: ReactNode;
+}) {
+  if (query.isPending)
+    return (
+      <div className="query-loading" role="status">
+        <span aria-hidden="true" className="loading-dot" />
+        불러오는 중…
+      </div>
+    );
+  const preserveCachedView = query.error instanceof StaleResponseError && query.data !== undefined;
+  if (query.error && !preserveCachedView)
+    return (
+      <>
+        <ErrorState error={query.error} />
+        <button type="submit" onClick={() => void query.refetch()}>
+          다시 조회
+        </button>
+      </>
+    );
+  return (
+    <>
+      {children}
+      {preserveCachedView && (
+        <>
+          <ErrorState error={query.error} />
+          <button type="button" onClick={() => void query.refetch()}>
+            다시 조회
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+export function Result({ error, notice }: { error: unknown; notice: string }) {
+  return (
+    <>
+      <ErrorState error={error} />
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+}
+export function Details({ data }: { data: unknown }) {
+  return <pre className="details">{JSON.stringify(data, null, 2)}</pre>;
+}
+
+export function PageMore({
+  query,
+}: {
+  query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
+}) {
+  return query.hasNextPage ? (
+    <button
+      type="button"
+      className="secondary"
+      disabled={query.isFetchingNextPage}
+      onClick={() => void query.fetchNextPage()}
+    >
+      {query.isFetchingNextPage ? '불러오는 중…' : '더 보기'}
+    </button>
+  ) : null;
+}
+
+export function VersionChanges({ diff }: { diff: VersionDiff }) {
+  const labels = { added: '추가', removed: '삭제', modified: '수정', moved: '순서 이동' };
+  return (
+    <section aria-label="버전 비교 결과">
+      <p>비교 기준: {diff.mode}</p>
+      {diff.limitation && <p className="muted">{diff.limitation}</p>}
+      {!diff.changes.length && <Empty text="비교 가능한 범위에서 변경 사항이 없습니다." />}
+      {keyed(diff.changes).map(({ value: change, key }) => (
+        <div key={key} className="item">
+          <strong>
+            {labels[change.kind]} · {change.item_id}
+          </strong>
+          {change.before !== undefined && <p className="section-text">이전: {change.before}</p>}
+          {change.after !== undefined && <p className="section-text">이후: {change.after}</p>}
+        </div>
+      ))}
+    </section>
+  );
+}

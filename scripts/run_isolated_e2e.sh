@@ -44,8 +44,8 @@ if docker network inspect "$HAEJWO_NETWORK" >/dev/null 2>&1; then exit 2; fi
 mkdir -p .e2e
 printf '%s\n' "격리 실행: $run (자동 삭제 없음)" "테스트 종료 후 docker compose -p $HAEJWO_BACKEND_PROJECT stop / docker compose -p $HAEJWO_FRONTEND_PROJECT stop"
 sh scripts/run_integrated.sh
-node scripts/verify-dependencies.mjs --locked
-npm ci --include=dev --no-audit --no-fund
+(cd apps/user && node scripts/verify-dependencies.mjs --locked && npm ci --include=dev --no-audit --no-fund)
+(cd apps/operator && node scripts/verify-dependencies.mjs --locked && npm ci --include=dev --no-audit --no-fund)
 # Browser installation is an explicit prerequisite, not silently mocked.
 case "$suite_mode" in
   standard)

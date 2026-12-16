@@ -200,12 +200,16 @@ function changeGrant(backendDirectory, backendProject, action, userId) {
     );
 }
 
-function runPlaywright(env, specs) {
-  const result = spawnSync(process.execPath, ['node_modules/.bin/playwright', 'test', ...specs], {
-    cwd: process.cwd(),
-    env,
-    stdio: 'inherit',
-  });
+function runPlaywright(env, specs, appDirectory) {
+  const result = spawnSync(
+    process.execPath,
+    [resolve(appDirectory, 'node_modules/.bin/playwright'), 'test', ...specs],
+    {
+      cwd: appDirectory,
+      env,
+      stdio: 'inherit',
+    },
+  );
   if (result.status !== 0) throw new Error(`서비스 운영 E2E 실패: 종료 코드 ${result.status}`);
 }
 
@@ -311,6 +315,7 @@ export async function runOpsE2e({
         E2E_COMPANY_PC_OUTPUT: companyPcOutputOnly ? '1' : '0',
       },
       specs,
+      resolve(companySurface ? 'apps/user' : 'apps/operator'),
     );
   } finally {
     try {

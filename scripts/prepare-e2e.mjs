@@ -482,6 +482,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
           ...fixture.env,
           E2E_TEMPLATE_REGISTRATION: registrationOnly ? '1' : '0',
         },
+        cwd: resolve('apps/user'),
         stdio: 'inherit',
       },
     );
