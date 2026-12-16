@@ -18,6 +18,7 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { deviceId } from '@/shared/browser/storage';
 import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
+import { GoogleOAuthCancellationNotice } from './GoogleOAuthCancellationNotice';
 import { requestGoogleLogin } from './google-login';
 import { Sync } from './Sync';
 import { expireSession } from './session-expiration';
@@ -160,6 +161,7 @@ export function SessionGate({
                 세션이 종료되었습니다. 다시 로그인해주세요.
               </p>
             )}
+            <GoogleOAuthCancellationNotice screen="login" />
             <button
               type="submit"
               className="google-button"

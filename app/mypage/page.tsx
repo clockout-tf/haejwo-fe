@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useSession } from '@/features/auth';
+import { GoogleOAuthCancellationNotice, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
 import { Preferences } from '@/features/personalization';
@@ -64,6 +64,7 @@ function MyPage() {
           <p className="muted">다음 업무에 적용할 기본값과 연결을 관리합니다.</p>
         </div>
       </div>
+      <GoogleOAuthCancellationNotice screen="mypage" />
       <PcAgent />
       <div className="settings-layout">
         <aside className="settings-nav" aria-label="마이페이지 메뉴">
