@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: 26.13.1
       - run: node scripts/verify-app-isolation.mjs
+      - run: node --test scripts/app-import-boundary.test.mjs
 
   isolated-apps:
     runs-on: ubuntu-24.04
@@ -20,8 +21,6 @@ jobs:
       fail-fast: false
       matrix:
         app: [user, operator]
-    env:
-      APP_COPY: ${{ runner.temp }}/haejwo-${{ matrix.app }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,8 +31,10 @@ jobs:
       - run: npm install --global npm@12.2.3 --no-audit --no-fund
       - name: Copy only the selected app
         run: |
+          APP_COPY="$RUNNER_TEMP/haejwo-${{ matrix.app }}"
           mkdir -p "$APP_COPY"
           cp -R "apps/${{ matrix.app }}/." "$APP_COPY/"
+          echo "APP_COPY=$APP_COPY" >> "$GITHUB_ENV"
       - name: Install and verify dependencies
         run: |
           cd "$APP_COPY"
@@ -51,9 +52,20 @@ jobs:
           NEXT_PUBLIC_LOCAL_TEST_LOGIN: "false"
           NEXT_PUBLIC_MASCOT_URL: ""
         run: cd "$APP_COPY" && npm run build
+      - name: Build the isolated runtime image
+        run: docker build --tag "haejwo-${{ matrix.app }}:${GITHUB_SHA}" "$APP_COPY"
       - name: Check the user bundle for operator code
         if: matrix.app == 'user'
         run: node scripts/verify-app-isolation.mjs --user-build "$APP_COPY"
+      - name: Inspect the final runtime image for cross-app artifacts
+        run: |
+          docker run --rm --entrypoint node \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/verify-app-image.mjs,dst=/tmp/verify-app-image.mjs,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/apps/user/src,dst=/tmp/user-src,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/apps/operator/src,dst=/tmp/operator-src,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/apps/user/src/shared/api/generated/contract.ts,dst=/tmp/user-contract.ts,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/apps/operator/src/shared/api/generated/contract.ts,dst=/tmp/operator-contract.ts,readonly" \
+            "haejwo-${{ matrix.app }}:${GITHUB_SHA}" /tmp/verify-app-image.mjs "${{ matrix.app }}"
       - name: Start the isolated app
         run: |
           cd "$APP_COPY"

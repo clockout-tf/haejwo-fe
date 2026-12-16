@@ -2,19 +2,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyLocalImports } from './app-import-boundary.mjs';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sourceExtensions = new Set(['.css', '.js', '.jsx', '.mjs', '.ts', '.tsx']);
-const importPattern = /\b(?:from\s*|import\s*(?:\(\s*)?)['"]([^'"]+)['"]/g;
-const cssImportPattern = /@import\s+['"]([^'"]+)['"]/g;
-const operatorOnlyMarkers = [
-  '/api/v1/ops/teams',
-  'listOpsTeams',
-  'OpsUserLookupResult',
-  'OpsUsage',
-  'OpsTeam',
-];
-
 function isWithin(directory, candidate) {
   const pathFromDirectory = relative(directory, candidate);
   return (
@@ -38,24 +28,6 @@ function listFiles(directory) {
     else files.push(path);
   }
   return files;
-}
-
-function verifyLocalImports(appRoot) {
-  for (const file of listFiles(appRoot).filter((path) => sourceExtensions.has(extname(path)))) {
-    const source = readFileSync(file, 'utf8');
-    for (const pattern of [importPattern, cssImportPattern]) {
-      pattern.lastIndex = 0;
-      for (const match of source.matchAll(pattern)) {
-        const specifier = match[1];
-        if (!specifier.startsWith('.')) continue;
-        const target = resolve(dirname(file), specifier);
-        assert.ok(
-          isWithin(appRoot, target),
-          `${relative(repositoryRoot, file)} imports outside its app: ${specifier}`,
-        );
-      }
-    }
-  }
 }
 
 function verifyAppPackage(appName) {
@@ -111,7 +83,49 @@ function verifyComposeContexts() {
   }
 }
 
-function verifyUserBuild(appRoot) {
+function parseGeneratedContract(contractPath) {
+  const source = readFileSync(contractPath, 'utf8');
+  const start = source.indexOf('= {');
+  const end = source.lastIndexOf('};');
+  assert.ok(start >= 0 && end > start, `Cannot parse generated contract: ${contractPath}`);
+  return JSON.parse(source.slice(start + 2, end + 1));
+}
+
+function buildContractMarkers(operatorRoot, userRoot) {
+  const operatorContract = parseGeneratedContract(
+    join(operatorRoot, 'src/shared/api/generated/contract.ts'),
+  );
+  const userContract = parseGeneratedContract(join(userRoot, 'src/shared/api/generated/contract.ts'));
+  const userSource = listFiles(join(userRoot, 'src'))
+    .filter((path) => ['.css', '.js', '.jsx', '.mjs', '.ts', '.tsx'].includes(extname(path)))
+    .map((path) => readFileSync(path, 'utf8'))
+    .join('\n');
+  const markers = new Set();
+  for (const [operationId, operation] of Object.entries(operatorContract.operations)) {
+    if (userContract.operations[operationId]) continue;
+    markers.add(operationId);
+    markers.add(operation.path);
+    markers.add(`/api/v1${operation.path}`);
+  }
+  for (const schemaName of Object.keys(operatorContract.schemas)) {
+    if (userContract.schemas[schemaName] || new RegExp(`\\b${schemaName}\\b`).test(userSource))
+      continue;
+    markers.add(schemaName);
+    markers.add(`#/components/schemas/${schemaName}`);
+  }
+  assert.ok(markers.size > 0, 'No operator-only contract markers were derived');
+  return markers;
+}
+
+function containsMarker(content, marker) {
+  if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(marker)) {
+    const escaped = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}\\b`).test(content);
+  }
+  return content.includes(marker);
+}
+
+function verifyUserBuild(appRoot, markers) {
   for (const directory of [join(appRoot, '.next'), join(appRoot, 'out'), join(appRoot, 'public')]) {
     if (!statSync(directory, { throwIfNoEntry: false })) continue;
     for (const file of listFiles(directory)) {
@@ -119,9 +133,9 @@ function verifyUserBuild(appRoot) {
         continue;
       const content = readFileSync(file, 'utf8');
       if (content.includes('\u0000')) continue;
-      for (const marker of operatorOnlyMarkers) {
+      for (const marker of markers) {
         assert.ok(
-          !content.includes(marker),
+          !containsMarker(content, marker),
           `User build contains operator-only code or contract data (${marker}): ${relative(appRoot, file)}`,
         );
       }
@@ -145,7 +159,7 @@ const userBuildIndex = process.argv.indexOf('--user-build');
 if (userBuildIndex !== -1) {
   const buildRoot = process.argv[userBuildIndex + 1];
   assert.ok(buildRoot && isAbsolute(buildRoot), '--user-build must use an absolute app path');
-  verifyUserBuild(buildRoot);
+  verifyUserBuild(buildRoot, buildContractMarkers(operatorRoot, userRoot));
 }
 
 console.log('PASS: user and operator source, contracts, installs, and build contexts are isolated');
