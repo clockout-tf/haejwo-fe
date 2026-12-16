@@ -48,6 +48,8 @@ let csrf = '';
 // Pin a tab to its first authenticated account until navigation, even after a 401.
 let sessionUserId = '';
 let epoch = 0;
+// OAuth start freshness is independent from protected-session invalidation.
+let oauthStartGeneration = 0;
 let latestVersion = -1;
 let sessionListener: (() => void) | undefined;
 export function resetApi(): void {
@@ -83,7 +85,19 @@ export function pathFor(op: OperationId, path: Record<string, string | number> =
 }
 export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<unknown> {
   const m = operations[op];
+  if (m.contentType === 'application/json') {
+    const errors = validate(m.body, opts.body ?? {});
+    if (errors.length) throw new ApiError(errors.slice(0, 5).join('\n'));
+  }
+  const startsGoogleLogin = op === 'startGoogleLogin';
+  const oauthGeneration = startsGoogleLogin ? ++oauthStartGeneration : undefined;
+  if (startsGoogleLogin) {
+    // Keep the account pin and invalidate older protected requests.
+    resetApi();
+  }
   const generation = epoch;
+  const isResponseCurrent = () =>
+    startsGoogleLogin ? oauthGeneration === oauthStartGeneration : generation === epoch;
   const expectedUser = opts.expectedUserId || sessionUserId;
   const headers: Record<string, string> = {};
   if (m.csrf || op === 'getRequest') {
@@ -91,17 +105,13 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     if (!csrf) throw new ApiError('세션 확인이 필요합니다.');
     headers['X-CSRF-Token'] = csrf;
   }
-  if (generation !== epoch || (expectedUser && sessionUserId && expectedUser !== sessionUserId))
+  if (!isResponseCurrent() || (expectedUser && sessionUserId && expectedUser !== sessionUserId))
     throw new ApiError('계정이 변경되어 요청을 중단했습니다.');
-  const requestUser = expectedUser || sessionUserId;
+  const requestUser = startsGoogleLogin ? '' : expectedUser || sessionUserId;
   if (requestUser) headers['X-Haejwo-User'] = requestUser;
   if (m.idempotency) headers['Idempotency-Key'] = opts.key || crypto.randomUUID();
   if (m.contentType && m.contentType !== 'multipart/form-data')
     headers['Content-Type'] = m.contentType;
-  if (m.contentType === 'application/json') {
-    const errors = validate(m.body, opts.body ?? {});
-    if (errors.length) throw new ApiError(errors.slice(0, 5).join('\n'));
-  }
   const binary = isBinaryResponse(m);
   try {
     const res = await http.request<unknown>({
@@ -114,7 +124,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
       responseType: binary ? 'blob' : 'json',
       timeout: op === 'uploadContent' || op === 'putAudioChunk' ? 120_000 : 60_000,
     });
-    if (generation !== epoch) throw new ApiError('계정이 변경되어 이전 응답을 폐기했습니다.');
+    if (!isResponseCurrent()) throw new ApiError('계정이 변경되어 이전 응답을 폐기했습니다.');
     if (binary) {
       if (!(res.data instanceof Blob)) throw new ApiError('파일 응답 형식 오류');
       return res.data;
@@ -134,7 +144,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     }
     const errors = validate(m.responseSchema, envelope.data);
     if (errors.length)
-      throw new ApiError('서버 데이터 형식이 계약과 다릅니다. 요청 ID: ' + envelope.request_id);
+      throw new ApiError(`서버 데이터 형식이 계약과 다릅니다. 요청 ID: ${envelope.request_id}`);
     if (op === 'getMe' && isRecord(envelope.data) && typeof envelope.data.id === 'string') {
       if (sessionUserId && sessionUserId !== envelope.data.id) {
         resetApi();
