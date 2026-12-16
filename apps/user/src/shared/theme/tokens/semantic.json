@@ -1,0 +1,14 @@
+{
+  "text": "{ink}",
+  "secondary-text": "{muted}",
+  "primary": "{brand}",
+  "primary-hover": "{brandDark}",
+  "surface": "{paper}",
+  "canvas": "{background}",
+  "line": "{border}",
+  "error": "{danger}",
+  "alert": "{warning}",
+  "rounded": "{radius}",
+  "spacing": "{gap}",
+  "elevation": "{shadow}"
+}

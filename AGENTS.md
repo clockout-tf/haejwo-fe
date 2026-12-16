@@ -26,7 +26,7 @@
 
 ## 2. 구현 지침
 
-- Next.js App Router, CSR-first SPA와 `app/ → src/features/ → src/shared/` 의존 방향을 유지한다. Axios 공통 HTTP/업로드, TanStack Query 서버 상태, EventSource SSE, Zustand UI 상태를 분리한다. 생성 타입은 수동 편집하지 않는다.
+- `apps/user/`와 `apps/operator/`를 독립 Next.js App Router 앱으로 유지한다. 각 앱 안에서 `app/ → src/features/ → src/shared/` 의존 방향을 지키며 다른 앱이나 저장소 루트 소스를 import하지 않는다. 앱별 API 클라이언트·생성 계약·테스트·설정·의존성·정적 자산을 사용한다. Axios 공통 HTTP/업로드, TanStack Query 서버 상태, EventSource SSE, Zustand UI 상태를 분리한다. 생성 타입은 수동 편집하지 않는다.
 - 인증·인가·업무 상태의 원본은 FastAPI다. UI에서 승인·발송·증빙 완료를 임의 확정하거나 오류를 성공으로 숨기지 않는다. 브라우저 권한·계정/탭 격리·재접속·편집 복구를 유지한다.
 - 공통 UI·테마·마스코트 경계를 유지한다. 승인된 디자인만 적용하고, 이미지가 표시되지 않아도 텍스트·행동 안내를 제공한다. 팀 관리자와 신규 서비스 관리자 UI를 구분하고 서버가 허용한 운영 DTO만 표시한다.
 - 기술 선정과 실제 설치·검증 상태를 분리한다. 의존성·lock·모델·API·업무 정책은 승인 없이 변경하지 않는다. 모순이 있으면 원문 위치와 영향을 기록하고 해결에 필요한 계약을 명시한다. 제외 기능을 임의로 추가하지 않는다.
@@ -36,7 +36,7 @@
 
 - 이슈의 Given–When–Then과 인수 조건에 해당하는 정상·실패·권한·경합 E2E 및 회귀를 실행한다. 운영 반영 이후 추가·수정은 TDD(Red → Green → Refactor)를 적용한다. 테스트명은 한국어 기본이며 파일·제품 코드 식별자는 영어로 쓴다.
 - 실제 실행 명령, 종료 코드, 테스트 범위, 실패·미실행 사유 및 대상 커밋을 기록한다. 테스트 코드 존재나 PoC 성공만으로 제품 인수 완료를 주장하지 않는다.
-- 현재 검사 명령: `npm ci`, `npm run check`, `npm run typecheck`, `npm run build`, `npm run test:e2e`. 통합/격리 실행은 README와 스크립트를 확인한다. `npm run test` 및 생성 타입/계약 검사 스크립트는 복구 후 사용한다.
+- 앱별 검사 명령은 해당 앱 디렉터리에서 `npm ci`, `npm run verify:deps`, `npm run check`, `npm run typecheck`, `npm run test`, `npm run build`를 실행한다. Playwright는 앱별 `npm run test:e2e`를 사용하고 백엔드 통합 E2E는 루트의 격리 스크립트를 사용한다. 앱 경계는 루트의 `node scripts/verify-app-isolation.mjs`로 확인한다.
 - 전용 컨벤션 검사는 현재 코드 리뷰로 진행하고 공개 전환 및 CI 구축 단계에서 자동화한다. 해당 검사기가 구현되기 전에는 실행 또는 통과를 주장하지 않는다.
 
 ## 4. Git 및 협업
