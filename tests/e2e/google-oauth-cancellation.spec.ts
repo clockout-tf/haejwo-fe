@@ -35,11 +35,18 @@ test('첫 로그인 취소 안내를 보여주고 request_id와 fragment를 보�
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
   });
 
+  await page.goto(`/?request_id=${requestId}`);
+  await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
+  const liveRegion = page.locator('p[role="status"][aria-live="polite"]');
+  await expect(liveRegion).toBeAttached();
+  await expect(liveRegion).toBeEmpty();
+
   await page.goto(`/?oauth=cancelled&request_id=${requestId}#login`);
 
   await expect(
     page.getByRole('status').filter({ hasText: 'Google 로그인이 취소되었습니다.' }),
   ).toBeVisible();
+  await expect(liveRegion).toHaveAttribute('aria-live', 'polite');
   await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
   await expect(page).toHaveURL(`/?request_id=${requestId}#login`);
 

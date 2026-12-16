@@ -12,13 +12,14 @@ export function GoogleOAuthCancellationNotice({ screen }: { screen: 'login' | 'm
     window.history.replaceState(window.history.state, '', cleanUrl);
   }, []);
 
-  if (!isCancelled) return null;
+  const message =
+    screen === 'login'
+      ? 'Google 로그인이 취소되었습니다. 원하시면 Google 로그인 버튼으로 다시 시도할 수 있습니다.'
+      : 'Google 추가 권한 동의가 취소되었습니다. 기존 계정과 연동 상태는 유지됩니다. 필요한 권한을 선택해 다시 연결할 수 있습니다.';
 
   return (
-    <p className="notice" role="status" aria-live="polite">
-      {screen === 'login'
-        ? 'Google 로그인이 취소되었습니다. 원하시면 Google 로그인 버튼으로 다시 시도할 수 있습니다.'
-        : 'Google 추가 권한 동의가 취소되었습니다. 기존 계정과 연동 상태는 유지됩니다. 필요한 권한을 선택해 다시 연결할 수 있습니다.'}
+    <p className={isCancelled ? 'notice' : 'visually-hidden'} role="status" aria-live="polite">
+      {isCancelled ? message : ''}
     </p>
   );
 }
