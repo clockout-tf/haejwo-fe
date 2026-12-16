@@ -250,6 +250,14 @@ export async function runOpsE2e({
     fixtureDirectory,
     `ops-session-operator-${process.pid}-${Date.now()}.json`,
   );
+  const sharedContextMemberStatePath = resolve(
+    fixtureDirectory,
+    `ops-session-shared-context-member-${process.pid}-${Date.now()}.json`,
+  );
+  const sharedContextOperatorStatePath = resolve(
+    fixtureDirectory,
+    `ops-session-shared-context-operator-${process.pid}-${Date.now()}.json`,
+  );
   const vacancyPaths = [];
   try {
     changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
@@ -294,9 +302,24 @@ export async function runOpsE2e({
       throw new Error('세션 독립성 테스트 전용 계정의 역할을 확인하지 못했습니다.');
     }
 
+    const sharedContextMember = await issueSession(memberBase, 'haejwo_session');
+    const sharedContextOperator = await issueSession(operatorBase, 'haejwo_test_ops_session');
+    const sharedContextMemberUser = await getUser(memberBase, sharedContextMember);
+    const sharedContextOperatorUser = await getUser(operatorBase, sharedContextOperator);
+    if (
+      sharedContextMemberUser.id !== firstSession.userId ||
+      !sharedContextMemberUser.is_service_admin ||
+      sharedContextOperatorUser.id !== firstSession.userId ||
+      !sharedContextOperatorUser.is_service_admin
+    ) {
+      throw new Error('같은 브라우저 세션 테스트 전용 계정의 역할을 확인하지 못했습니다.');
+    }
+
     writeSession(statePath, operatorBase, operatorSession);
     writeSession(sessionIndependenceMemberStatePath, memberBase, sessionIndependenceMember);
     writeSession(sessionIndependenceOperatorStatePath, operatorBase, sessionIndependenceOperator);
+    writeSession(sharedContextMemberStatePath, memberBase, sharedContextMember);
+    writeSession(sharedContextOperatorStatePath, operatorBase, sharedContextOperator);
     const vacancyEnv =
       companyVacancyOnly || companyReviewOnly || companyOwnershipOnly || companyPcOutputOnly
         ? await prepareVacancySessions(
@@ -346,6 +369,8 @@ export async function runOpsE2e({
         E2E_OPS_STATE: statePath,
         E2E_OPS_SESSION_MEMBER_STATE: sessionIndependenceMemberStatePath,
         E2E_OPS_SESSION_OPERATOR_STATE: sessionIndependenceOperatorStatePath,
+        E2E_OPS_SHARED_CONTEXT_MEMBER_STATE: sharedContextMemberStatePath,
+        E2E_OPS_SHARED_CONTEXT_OPERATOR_STATE: sharedContextOperatorStatePath,
         E2E_OPS_INITIAL_ADMIN_EMAIL: 'admin@example.test',
         E2E_OPS_MEMBER_EMAIL: 'reviewer@example.test',
         E2E_OPS_ALLOW_MUTATIONS: '1',
@@ -366,6 +391,8 @@ export async function runOpsE2e({
         statePath,
         sessionIndependenceMemberStatePath,
         sessionIndependenceOperatorStatePath,
+        sharedContextMemberStatePath,
+        sharedContextOperatorStatePath,
         ...vacancyPaths,
       ])
         rmSync(path, { force: true });

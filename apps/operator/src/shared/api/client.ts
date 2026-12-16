@@ -156,7 +156,8 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     if (e instanceof ApiError) throw e;
     if (axios.isAxiosError(e)) {
       const status = e.response?.status;
-      if (status === 403 && m.path.startsWith('/ops/')) opsAccessDeniedListener?.();
+      if (generation === epoch && status === 403 && m.path.startsWith('/ops/'))
+        opsAccessDeniedListener?.();
       // Only a request sent under an established identity can invalidate that session.
       if (generation === epoch && status === 401 && requestUser) {
         resetApi();

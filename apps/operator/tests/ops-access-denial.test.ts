@@ -10,7 +10,7 @@ vi.mock('axios', () => {
   };
 });
 
-import { ApiError, callRaw, onOpsAccessDenied } from '../src/shared/api/client';
+import { ApiError, callRaw, onOpsAccessDenied, resetApi } from '../src/shared/api/client';
 
 const deniedOperatorQueries = [
   ['고객 문의', 'listOpsSupportTickets'],
@@ -19,7 +19,10 @@ const deniedOperatorQueries = [
   ['사용량', 'getOpsUsage'],
 ] as const;
 
-afterEach(() => requestMock.mockReset());
+afterEach(() => {
+  requestMock.mockReset();
+  resetApi();
+});
 
 describe.each(deniedOperatorQueries)('%s 권한 거부', (_label, operation) => {
   it('공통 경계의 권한 회수 처리를 호출한다', async () => {
@@ -43,6 +46,26 @@ it('운영 API가 아닌 권한 거부는 운영자 접근 회수로 처리하�
 
   try {
     await expect(callRaw('getMe')).rejects.toBeInstanceOf(ApiError);
+    expect(reportRevoked).not.toHaveBeenCalled();
+  } finally {
+    unsubscribe();
+  }
+});
+
+it('이전 세션 세대의 운영 API 403은 현재 세션 권한 회수로 처리하지 않는다', async () => {
+  const reportRevoked = vi.fn();
+  const unsubscribe = onOpsAccessDenied(reportRevoked);
+  let rejectRequest!: (error: unknown) => void;
+  requestMock.mockImplementationOnce(
+    () => new Promise((_resolve, reject) => (rejectRequest = reject)),
+  );
+
+  try {
+    const pendingRequest = callRaw('listOpsTeams');
+    resetApi();
+    rejectRequest({ isAxiosError: true, response: { status: 403 } });
+
+    await expect(pendingRequest).rejects.toMatchObject({ status: 403 });
     expect(reportRevoked).not.toHaveBeenCalled();
   } finally {
     unsubscribe();
