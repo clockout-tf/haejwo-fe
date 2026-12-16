@@ -5,9 +5,10 @@ cd "$(dirname "$0")/.."
 [ "${1:-}" = --isolated ] || { echo '실행하려면 --isolated를 명시하세요.' >&2; exit 2; }
 case "${2:-}" in
   '') suite_mode=standard ;;
+  --user-core) suite_mode=user-core ;;
   --template-registration) suite_mode=registration ;;
   --company-copy) suite_mode=company-copy ;;
-  *) echo '지원 옵션은 --template-registration, --company-copy입니다.' >&2; exit 2 ;;
+  *) echo '지원 옵션은 --user-core, --template-registration, --company-copy입니다.' >&2; exit 2 ;;
 esac
 command -v docker >/dev/null || { echo 'Docker Engine 및 Compose 필요' >&2; exit 1; }
 command -v node >/dev/null || { echo 'Node 26.13.1 필요' >&2; exit 1; }
@@ -51,6 +52,11 @@ sh scripts/run_integrated.sh
 case "$suite_mode" in
   standard)
     node scripts/prepare-e2e.mjs --run
+    node scripts/run_ops_e2e.mjs
+    ;;
+  user-core)
+    node scripts/prepare-e2e.mjs --run-core
+    node scripts/run_ops_e2e.mjs --session-independence-only
     node scripts/run_ops_e2e.mjs
     ;;
   registration)

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-const memberState = process.env.E2E_OPS_MEMBER_STATE;
-const operatorState = process.env.E2E_OPS_STATE;
+const memberState = process.env.E2E_OPS_SESSION_MEMBER_STATE;
+const operatorState = process.env.E2E_OPS_SESSION_OPERATOR_STATE;
 const memberOrigin = process.env.E2E_MEMBER_ORIGIN || '';
 const operatorOrigin = process.env.E2E_OPERATOR_BASE_URL || '';
 
@@ -10,7 +10,7 @@ test('회원과 운영자 앱의 브라우저 세션은 독립 로그아웃 후�
 }) => {
   test.skip(
     !memberState || !operatorState || !memberOrigin || !operatorOrigin,
-    '격리된 회원·운영자 세션과 두 앱 origin이 필요합니다.',
+    '이 테스트 전용 회원·운영자 세션과 두 앱 origin이 필요합니다.',
   );
 
   const member = await browser.newContext({ baseURL: memberOrigin, storageState: memberState });

@@ -465,18 +465,27 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     resolve(process.env.E2E_FIXTURE_DIR || '.e2e', process.env.HAEJWO_E2E_RUN_ID || 'invalid'),
   );
   const registrationOnly = process.argv.includes('--run-template-registration');
-  if (process.argv.includes('--run') || registrationOnly) {
+  const runCore = process.argv.includes('--run-core');
+  if (registrationOnly && runCore) throw new Error('두 E2E 실행 범위는 함께 지정할 수 없습니다.');
+  if (process.argv.includes('--run') || registrationOnly || runCore) {
     const { spawn } = await import('node:child_process');
     const interval = setInterval(() => void fixture.heartbeat().catch(() => {}), 20000);
+    const specs = registrationOnly
+      ? ['tests/e2e/template-registration.spec.ts']
+      : runCore
+        ? [
+            'tests/e2e/product.spec.ts',
+            'tests/e2e/role-access.spec.ts',
+            'tests/e2e/session-expired-requests.spec.ts',
+          ]
+        : ['--grep-invert', 'ops-(admin|auth|support)[.]spec'];
     const child = spawn(
       'npm',
       [
         'run',
         'test:e2e',
         '--',
-        ...(registrationOnly
-          ? ['tests/e2e/template-registration.spec.ts']
-          : ['--grep-invert', 'ops-(admin|auth|support)[.]spec']),
+        ...specs,
       ],
       {
         env: {

@@ -242,9 +242,13 @@ export async function runOpsE2e({
     fixtureDirectory,
     `ops-operator-${process.pid}-${Date.now()}.json`,
   );
-  const memberStatePath = resolve(
+  const sessionIndependenceMemberStatePath = resolve(
     fixtureDirectory,
-    `ops-member-${process.pid}-${Date.now()}.json`,
+    `ops-session-member-${process.pid}-${Date.now()}.json`,
+  );
+  const sessionIndependenceOperatorStatePath = resolve(
+    fixtureDirectory,
+    `ops-session-operator-${process.pid}-${Date.now()}.json`,
   );
   const vacancyPaths = [];
   try {
@@ -271,8 +275,28 @@ export async function runOpsE2e({
       throw new Error('서비스 운영자 권한을 새 세션에서 확인하지 못했습니다.');
     }
 
+    const sessionIndependenceMember = await issueSession(memberBase, 'haejwo_session');
+    const sessionIndependenceOperator = await issueSession(
+      operatorBase,
+      'haejwo_test_ops_session',
+    );
+    const sessionIndependenceMemberUser = await getUser(memberBase, sessionIndependenceMember);
+    const sessionIndependenceOperatorUser = await getUser(
+      operatorBase,
+      sessionIndependenceOperator,
+    );
+    if (
+      sessionIndependenceMemberUser.id !== firstSession.userId ||
+      !sessionIndependenceMemberUser.is_service_admin ||
+      sessionIndependenceOperatorUser.id !== firstSession.userId ||
+      !sessionIndependenceOperatorUser.is_service_admin
+    ) {
+      throw new Error('세션 독립성 테스트 전용 계정의 역할을 확인하지 못했습니다.');
+    }
+
     writeSession(statePath, operatorBase, operatorSession);
-    writeSession(memberStatePath, memberBase, firstSession);
+    writeSession(sessionIndependenceMemberStatePath, memberBase, sessionIndependenceMember);
+    writeSession(sessionIndependenceOperatorStatePath, operatorBase, sessionIndependenceOperator);
     const vacancyEnv =
       companyVacancyOnly || companyReviewOnly || companyOwnershipOnly || companyPcOutputOnly
         ? await prepareVacancySessions(
@@ -292,7 +316,7 @@ export async function runOpsE2e({
       companyOwnershipOnly ||
       companyPcOutputOnly;
     const specs = sessionIndependenceOnly
-      ? ['tests/e2e/ops-z-session-independence.spec.ts']
+      ? ['tests/e2e/ops-session-independence.spec.ts']
       : supportOnly
         ? ['tests/e2e/ops-support.spec.ts']
       : companyPcOutputOnly
@@ -307,9 +331,9 @@ export async function runOpsE2e({
                 ? ['tests/e2e/company-copy.spec.ts']
                 : [
                     'tests/e2e/ops-auth.spec.ts',
+                    'tests/e2e/ops-session-independence.spec.ts',
                     'tests/e2e/ops-support.spec.ts',
                     'tests/e2e/ops-admin.spec.ts',
-                    'tests/e2e/ops-z-session-independence.spec.ts',
                   ];
     runPlaywright(
       {
@@ -320,7 +344,8 @@ export async function runOpsE2e({
         E2E_MEMBER_ORIGIN: memberBase,
         E2E_OPERATOR_BASE_URL: operatorBase,
         E2E_OPS_STATE: statePath,
-        E2E_OPS_MEMBER_STATE: memberStatePath,
+        E2E_OPS_SESSION_MEMBER_STATE: sessionIndependenceMemberStatePath,
+        E2E_OPS_SESSION_OPERATOR_STATE: sessionIndependenceOperatorStatePath,
         E2E_OPS_INITIAL_ADMIN_EMAIL: 'admin@example.test',
         E2E_OPS_MEMBER_EMAIL: 'reviewer@example.test',
         E2E_OPS_ALLOW_MUTATIONS: '1',
@@ -337,7 +362,12 @@ export async function runOpsE2e({
     try {
       changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
     } finally {
-      for (const path of [statePath, memberStatePath, ...vacancyPaths])
+      for (const path of [
+        statePath,
+        sessionIndependenceMemberStatePath,
+        sessionIndependenceOperatorStatePath,
+        ...vacancyPaths,
+      ])
         rmSync(path, { force: true });
     }
   }

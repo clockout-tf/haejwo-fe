@@ -52,6 +52,7 @@ npm run start
 
 ```sh
 sh scripts/run_isolated_e2e.sh --isolated
+sh scripts/run_isolated_e2e.sh --isolated --user-core
 sh scripts/run_isolated_e2e.sh --isolated --template-registration
 sh scripts/run_isolated_e2e.sh --isolated --company-copy
 ```

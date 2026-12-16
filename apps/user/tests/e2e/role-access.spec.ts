@@ -37,6 +37,9 @@ test.describe('팀 밖 사용자', () => {
   test.beforeEach(() => test.skip(!states.outsider, '격리 외부인 세션 필요'));
 
   test('배정된 검토와 받은 보고서가 없고 다른 사람의 업무를 볼 수 없다', async ({ page }) => {
+    const operatorApi = await page.request.get('/api/v1/ops/teams');
+    expect(operatorApi.status()).toBe(404);
+
     await openMain(page);
     await expect(page.getByText('배정된 검토 업무가 없습니다.')).toBeVisible();
     const received = await openReceived(page);
