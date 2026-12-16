@@ -49,6 +49,25 @@ test.describe('서비스 운영 origin 분리', () => {
     );
     expect([401, 403]).toContain(operatorApi.status());
   });
+
+  test('회사 관리자 세션은 회원 관리 화면을 열고 운영 API 접근은 거부된다', async ({ page }) => {
+    test.skip(!memberOrigin || !operatorOrigin, 'member와 operator 전용 origin이 필요합니다.');
+    test.skip(!process.env.E2E_ADMIN_STATE, '격리된 회사 관리자 세션이 필요합니다.');
+
+    const memberSession = await page.request.get(new URL('/api/v1/me', memberOrigin).toString());
+    expect(memberSession.status()).toBe(200);
+    const user = (await memberSession.json()).data;
+    expect(user.is_org_admin).toBe(true);
+    expect(user.is_service_admin).toBe(false);
+
+    await page.goto(new URL('/admin', memberOrigin).toString());
+    await expect(page.getByRole('heading', { name: /회사 관리자|팀 관리자/ })).toBeVisible();
+
+    const operatorApi = await page.request.get(
+      new URL('/api/v1/ops/teams', operatorOrigin).toString(),
+    );
+    expect([401, 403]).toContain(operatorApi.status());
+  });
 });
 
 test.describe('실제 서비스 운영 통합 흐름', () => {

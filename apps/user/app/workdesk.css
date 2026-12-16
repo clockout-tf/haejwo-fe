@@ -553,8 +553,8 @@
   gap: 18px;
 }
 
-.desk-start-links a,
-.desk-start-links button {
+.workdesk .desk-start-links a,
+.workdesk .desk-start-links button {
   color: var(--primary);
   font-size: 13px;
   font-weight: 650;
@@ -636,7 +636,7 @@
   max-width: none;
 }
 
-.desk-card-custom-width > .panel {
+.workdesk .desk-card-custom-width > .panel {
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
@@ -707,10 +707,6 @@
   transform: translateY(-50%);
 }
 
-.desk-card-resize-width:hover {
-  background: transparent;
-}
-
 .desk-card-resize-height {
   right: auto;
   left: 50%;
@@ -738,15 +734,14 @@
   height: 3px;
 }
 
-.desk-card-resize-handle:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
-}
-
 .desk-card-resize-handle {
   background: transparent;
   border-radius: 0;
   padding: 0;
+}
+.desk-card-resize-handle:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
 }
 .desk-card-resize-handle:hover {
   background: transparent;
@@ -768,19 +763,22 @@
   height: 10px;
   transform: none;
 }
+.desk-card-resize-width:hover {
+  background: transparent;
+}
 .sidebar-account {
   margin-top: auto;
   padding: 16px;
   border-top: 1px solid var(--line);
 }
-.sidebar-account > a {
+.app-sidebar .sidebar-account > a {
   display: flex;
   align-items: center;
   gap: 10px;
   color: inherit;
   text-decoration: none;
 }
-.sidebar-account small {
+.workspace.workdesk .app-sidebar .sidebar-account small {
   display: block;
   color: var(--secondary-text);
 }
@@ -790,7 +788,7 @@
   min-height: 0;
 }
 
-.desk-card-custom-height > .panel {
+.workdesk .desk-card-custom-height > .panel {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -798,11 +796,16 @@
   padding-bottom: 56px;
 }
 
-.desk-card-compact > .panel {
+.workdesk .desk-card-compact > .panel {
   padding: 16px;
 }
 
-.desk-card-compact .panel-head h2 {
+.workdesk .guide-tour h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.workdesk .desk-card-compact .panel-head h2 {
   font-size: 17px;
 }
 
@@ -822,9 +825,9 @@
   background: rgb(29 24 36 / 48%);
 }
 
-.guide-tour-target {
-  position: relative !important;
-  z-index: 60 !important;
+.workdesk .guide-tour-target {
+  position: relative;
+  z-index: 60;
   outline: 3px solid var(--primary);
   outline-offset: 4px;
   box-shadow: 0 0 0 9999px rgb(29 24 36 / 48%);
@@ -849,11 +852,6 @@
   color: var(--primary);
   font-size: 12px;
   font-weight: 800;
-}
-
-.guide-tour h2 {
-  margin: 0;
-  font-size: 20px;
 }
 
 .guide-tour > p {
@@ -952,7 +950,7 @@
     font-size: 11px;
   }
 
-  .account-menu {
+  .app-header .account-menu {
     gap: 4px;
   }
 

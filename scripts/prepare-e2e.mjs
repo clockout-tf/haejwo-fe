@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { verifyIsolatedServer } from '../tests/e2e/support/isolation.ts';
+import { verifyIsolatedServer } from '../apps/user/tests/e2e/support/isolation.ts';
 
 async function login(base, role) {
   const response = await fetch(`${base}/test/session?email=${role}%40example.test`, {

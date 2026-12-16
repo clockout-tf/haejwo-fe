@@ -134,7 +134,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     }
     const errors = validate(m.responseSchema, envelope.data);
     if (errors.length)
-      throw new ApiError('서버 데이터 형식이 계약과 다릅니다. 요청 ID: ' + envelope.request_id);
+      throw new ApiError(`서버 데이터 형식이 계약과 다릅니다. 요청 ID: ${envelope.request_id}`);
     if (op === 'getMe' && isRecord(envelope.data) && typeof envelope.data.id === 'string') {
       if (sessionUserId && sessionUserId !== envelope.data.id) {
         resetApi();

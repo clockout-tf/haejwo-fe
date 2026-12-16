@@ -48,13 +48,13 @@ async function seedPcFolder(
     approvedBytes: Buffer;
   },
 ) {
-  await page.route('**' + PC_FOLDER_SETUP_PATH, (route) =>
+  await page.route(`**${PC_FOLDER_SETUP_PATH}`, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>test setup</title>' }),
   );
   await page.goto(PC_FOLDER_SETUP_PATH);
   return page.evaluate(
     async ({ userId, deviceId, locator, directoryName, relativePath, encodedBytes }) => {
-      localStorage.setItem('haejwo-device-' + userId, deviceId);
+      localStorage.setItem(`haejwo-device-${userId}`, deviceId);
       const root = await navigator.storage.getDirectory();
       const directory = await root.getDirectoryHandle(directoryName, { create: true });
       const fileName = relativePath.split('/').at(-1);
@@ -79,7 +79,7 @@ async function seedPcFolder(
       await new Promise<void>((resolve, reject) => {
         const transaction = database.transaction('records', 'readwrite');
         transaction.objectStore('records').put({
-          key: userId + ':folder:' + locator,
+          key: `${userId}:folder:${locator}`,
           userId,
           kind: 'folder',
           value: directory,
@@ -449,7 +449,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
   expect(automaticFixture.reportId).not.toBe(manualFixture.reportId);
 
   const base = await verifyIsolatedServer(baseURL || '', expectedRunId);
-  const identityResponse = await page.request.get(base + '/api/v1/me');
+  const identityResponse = await page.request.get(`${base}/api/v1/me`);
   expect(identityResponse.status()).toBe(200);
   const userId = assertVirtualActor('author', (await identityResponse.json()).data);
   const writeCommands = automaticFixture.commands.filter((command) => command.action === 'write');
@@ -471,7 +471,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
     throw new Error('자동 대조 fixture의 저장 대상 계약이 유효하지 않습니다.');
   }
 
-  const sourcesResponse = await page.request.get(base + '/api/v1/sources?limit=100');
+  const sourcesResponse = await page.request.get(`${base}/api/v1/sources?limit=100`);
   expect(sourcesResponse.status()).toBe(200);
   const sources = (await sourcesResponse.json()).data as SourceList;
   const source = sources.items.find((item) => item.id === automaticFixture.sourceId);
@@ -485,19 +485,19 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
   expect(source.locator).not.toBe(manualSource.locator);
 
   const deliveryResponse = await page.request.get(
-    base + '/api/v1/approvals/' + automaticFixture.approvalId + '/delivery',
+    `${base}/api/v1/approvals/${automaticFixture.approvalId}/delivery`,
   );
   expect(deliveryResponse.status()).toBe(200);
   const initialDelivery = (await deliveryResponse.json()).data as DeliverySummary;
   expect(initialDelivery.storage.some((task) => task.job_id === jobId)).toBe(true);
 
-  const fileResponse = await page.request.get(base + '/api/v1/files/' + fileRefId);
+  const fileResponse = await page.request.get(`${base}/api/v1/files/${fileRefId}`);
   expect(fileResponse.status()).toBe(200);
   const approvedBytes = await fileResponse.body();
   expect(createHash('sha256').update(approvedBytes).digest('hex')).toBe(expectedSha256);
   expect(approvedBytes.byteLength).toBe(expectedSize);
 
-  const directoryName = 'pc-auto-reconciliation-' + randomUUID();
+  const directoryName = `pc-auto-reconciliation-${randomUUID()}`;
   const claimRoute = '**/api/v1/pc-commands/*/claim';
   const writeCommandIds = new Set(writeCommands.map((command) => command.id));
   let allowWriteClaims = false;
@@ -543,7 +543,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
       }
       await route.continue();
     });
-    const reconcilePath = '**/api/v1/jobs/' + jobId + '/reconcile';
+    const reconcilePath = `**/api/v1/jobs/${jobId}/reconcile`;
     await page.route(reconcilePath, async (route) => {
       reconcileRequestEntered = true;
       await reconcileRequestReleased;
@@ -557,10 +557,10 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
     owner = await actor(authorState || '', 'author');
     const claimed = await owner.call<{ claim_token: string }>(
       'POST',
-      '/pc-commands/' + firstWrite.id + '/claim',
+      `/pc-commands/${firstWrite.id}/claim`,
       { device_id: automaticFixture.deviceId },
     );
-    await owner.call('POST', '/pc-commands/' + firstWrite.id + '/result', {
+    await owner.call('POST', `/pc-commands/${firstWrite.id}/result`, {
       device_id: automaticFixture.deviceId,
       claim_token: claimed.claim_token,
       outcome: 'unknown',
@@ -581,23 +581,20 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
       if (!session.ok || !csrf || !user.id)
         throw new Error('세션 또는 CSRF 토큰을 확인할 수 없습니다.');
 
-      const response = await fetch(
-        '/api/v1/jobs/' + encodeURIComponent(targetJobId) + '/reconcile',
-        {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': csrf,
-            'X-Haejwo-User': user.id,
-            'Idempotency-Key': crypto.randomUUID(),
-          },
-          body: JSON.stringify({
-            resolution: 'request_reconciliation',
-            reason: 'E2E 자동·수동 대조 경합',
-          }),
+      const response = await fetch(`/api/v1/jobs/${encodeURIComponent(targetJobId)}/reconcile`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrf,
+          'X-Haejwo-User': user.id,
+          'Idempotency-Key': crypto.randomUUID(),
         },
-      );
+        body: JSON.stringify({
+          resolution: 'request_reconciliation',
+          reason: 'E2E 자동·수동 대조 경합',
+        }),
+      });
 
       return {
         status: response.status,
@@ -611,7 +608,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
       .poll(() => checkClaimStarted, { timeout: 90000, intervals: [1000, 3000, 5000] })
       .toBe(true);
     const pendingCommandsResponse = await page.request.get(
-      base + '/api/v1/devices/' + automaticFixture.deviceId + '/commands',
+      `${base}/api/v1/devices/${automaticFixture.deviceId}/commands`,
     );
     expect(pendingCommandsResponse.status()).toBe(200);
     const pendingCommands = (await pendingCommandsResponse.json()).data as PcCommandList;
@@ -626,7 +623,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
       .poll(
         async () => {
           const response = await page.request.get(
-            base + '/api/v1/approvals/' + automaticFixture.approvalId + '/delivery',
+            `${base}/api/v1/approvals/${automaticFixture.approvalId}/delivery`,
           );
           if (!response.ok()) return false;
           const delivery = (await response.json()).data as DeliverySummary;
@@ -653,7 +650,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
       'INVALID_STATE',
     );
     const latestDeliveryResponse = await page.request.get(
-      base + '/api/v1/approvals/' + automaticFixture.approvalId + '/delivery',
+      `${base}/api/v1/approvals/${automaticFixture.approvalId}/delivery`,
     );
     expect(latestDeliveryResponse.status()).toBe(200);
     const latestDelivery = (await latestDeliveryResponse.json()).data as DeliverySummary;

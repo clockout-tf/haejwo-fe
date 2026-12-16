@@ -214,6 +214,7 @@ function runPlaywright(env, specs, appDirectory) {
 }
 
 export async function runOpsE2e({
+  sessionIndependenceOnly = false,
   companyCopyOnly = false,
   companyVacancyOnly = false,
   companyReviewOnly = false,
@@ -237,6 +238,7 @@ export async function runOpsE2e({
 
   const firstSession = await issueSession(memberBase, 'haejwo_session');
   const statePath = resolve(fixtureDirectory, `ops-operator-${process.pid}.json`);
+  const memberStatePath = resolve(fixtureDirectory, `ops-member-${process.pid}.json`);
   const vacancyPaths = [];
   try {
     changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
@@ -263,6 +265,7 @@ export async function runOpsE2e({
     }
 
     writeSession(statePath, operatorBase, operatorSession);
+    writeSession(memberStatePath, memberBase, firstSession);
     const vacancyEnv =
       companyVacancyOnly || companyReviewOnly || companyOwnershipOnly || companyPcOutputOnly
         ? await prepareVacancySessions(
@@ -281,21 +284,24 @@ export async function runOpsE2e({
       companyReviewOnly ||
       companyOwnershipOnly ||
       companyPcOutputOnly;
-    const specs = companyPcOutputOnly
-      ? ['tests/e2e/company-ownership.spec.ts', '--grep', 'AT-C13']
-      : companyOwnershipOnly
-        ? ['tests/e2e/company-ownership.spec.ts']
-        : companyReviewOnly
-          ? ['tests/e2e/company-review.spec.ts']
-          : companyVacancyOnly
-            ? ['tests/e2e/company-vacancy.spec.ts']
-            : companyCopyOnly
-              ? ['tests/e2e/company-copy.spec.ts']
-              : [
-                  'tests/e2e/ops-auth.spec.ts',
-                  'tests/e2e/ops-support.spec.ts',
-                  'tests/e2e/ops-admin.spec.ts',
-                ];
+    const specs = sessionIndependenceOnly
+      ? ['tests/e2e/ops-session-independence.spec.ts']
+      : companyPcOutputOnly
+        ? ['tests/e2e/company-ownership.spec.ts', '--grep', 'AT-C13']
+        : companyOwnershipOnly
+          ? ['tests/e2e/company-ownership.spec.ts']
+          : companyReviewOnly
+            ? ['tests/e2e/company-review.spec.ts']
+            : companyVacancyOnly
+              ? ['tests/e2e/company-vacancy.spec.ts']
+              : companyCopyOnly
+                ? ['tests/e2e/company-copy.spec.ts']
+                : [
+                    'tests/e2e/ops-auth.spec.ts',
+                    'tests/e2e/ops-support.spec.ts',
+                    'tests/e2e/ops-admin.spec.ts',
+                    'tests/e2e/ops-session-independence.spec.ts',
+                  ];
     runPlaywright(
       {
         ...process.env,
@@ -305,6 +311,7 @@ export async function runOpsE2e({
         E2E_MEMBER_ORIGIN: memberBase,
         E2E_OPERATOR_BASE_URL: operatorBase,
         E2E_OPS_STATE: statePath,
+        E2E_OPS_MEMBER_STATE: memberStatePath,
         E2E_OPS_INITIAL_ADMIN_EMAIL: 'admin@example.test',
         E2E_OPS_MEMBER_EMAIL: 'reviewer@example.test',
         E2E_OPS_ALLOW_MUTATIONS: '1',
@@ -321,7 +328,8 @@ export async function runOpsE2e({
     try {
       changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
     } finally {
-      for (const path of [statePath, ...vacancyPaths]) rmSync(path, { force: true });
+      for (const path of [statePath, memberStatePath, ...vacancyPaths])
+        rmSync(path, { force: true });
     }
   }
 }
@@ -331,6 +339,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (
     mode &&
     ![
+      '--session-independence-only',
       '--company-copy-only',
       '--company-vacancy-only',
       '--company-review-only',
@@ -340,6 +349,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   )
     throw new Error('지원하지 않는 격리 운영 E2E 옵션입니다.');
   await runOpsE2e({
+    sessionIndependenceOnly: mode === '--session-independence-only',
     companyCopyOnly: mode === '--company-copy-only',
     companyVacancyOnly: mode === '--company-vacancy-only',
     companyReviewOnly: mode === '--company-review-only',

@@ -101,22 +101,18 @@
   position: relative;
 }
 
-.flow-block:has(> h3 + .flow-chart) > h3 {
-  padding-inline-end: 9rem;
+.flow-chart[data-title-suppressed="true"] {
+  margin-block-start: 1.3em;
 }
 
-.flow-block > h3 + .flow-chart > details:not([open]) {
+.flow-chart[data-title-suppressed="true"] > details:not([open]) {
   position: absolute;
   inset-block-end: 100%;
   inset-inline-end: 0;
   background: white;
 }
 
-.flow-chart[data-title-suppressed="true"] {
-  margin-block-start: 1.3em;
-}
-
-.flow-chart[data-title-suppressed="true"] > details:not([open]) {
+.flow-block > h3 + .flow-chart > details:not([open]) {
   position: absolute;
   inset-block-end: 100%;
   inset-inline-end: 0;
@@ -370,6 +366,12 @@
   overflow-wrap: anywhere;
 }
 
+.flow-repeat-inline > .flow-block,
+.flow-repeat-inline > .flow-block > :is(h3, p) {
+  display: inline;
+  margin: 0;
+}
+
 .flow-report-paper .flow-paper-footer .flow-block {
   display: inline;
 }
@@ -406,25 +408,13 @@
   vertical-align: baseline;
 }
 
-.flow-print-region[data-flow="inline"]:has(> .flow-block:first-of-type textarea):has(
-  > .flow-block ~ .flow-block textarea
-) {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.25em;
-
-  & > .flow-block:first-of-type {
-    flex: 0 1 auto;
-    max-width: 50%;
-  }
-
-  & > .flow-block:not(:first-of-type):has(textarea) {
-    flex: 1 1 0;
-  }
-
-  & > .flow-block:not(:first-of-type):has(textarea) textarea {
-    width: 100%;
-  }
+.flow-repeat-inline > .flow-block textarea {
+  display: inline-block;
+  width: auto;
+  min-width: 4ch;
+  max-width: 100%;
+  min-height: 1.45em;
+  vertical-align: baseline;
 }
 
 .flow-block[data-label-placement="inline"] > .flow-inline-label,
@@ -438,21 +428,6 @@
   width: auto;
   min-width: 4ch;
   max-width: 100%;
-  vertical-align: baseline;
-}
-
-.flow-repeat-inline > .flow-block,
-.flow-repeat-inline > .flow-block > :is(h3, p) {
-  display: inline;
-  margin: 0;
-}
-
-.flow-repeat-inline > .flow-block textarea {
-  display: inline-block;
-  width: auto;
-  min-width: 4ch;
-  max-width: 100%;
-  min-height: 1.45em;
   vertical-align: baseline;
 }
 
@@ -1246,5 +1221,30 @@
 
   .flow-report-paper .flow-table-scroll tr {
     break-inside: avoid;
+  }
+}
+
+.flow-block:has(> h3 + .flow-chart) > h3 {
+  padding-inline-end: 9rem;
+}
+
+.flow-print-region[data-flow="inline"]:has(> .flow-block:first-of-type textarea):has(
+  > .flow-block ~ .flow-block textarea
+) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25em;
+
+  & > .flow-block:first-of-type {
+    flex: 0 1 auto;
+    max-width: 50%;
+  }
+
+  & > .flow-block:not(:first-of-type):has(textarea) {
+    flex: 1 1 0;
+  }
+
+  & > .flow-block:not(:first-of-type):has(textarea) textarea {
+    width: 100%;
   }
 }

@@ -259,9 +259,9 @@ export async function releaseRecordingRun(
 
   if (recordingId) {
     try {
-      const recording = await owner.call<{ status: string }>('GET', '/recordings/' + recordingId);
+      const recording = await owner.call<{ status: string }>('GET', `/recordings/${recordingId}`);
       if (recording.status === 'recording' || recording.status === 'uploading')
-        await owner.call('POST', '/recordings/' + recordingId + '/interrupt', {});
+        await owner.call('POST', `/recordings/${recordingId}/interrupt`, {});
     } catch (error) {
       failures.push(error);
     }
@@ -283,7 +283,7 @@ export async function releaseRecordingRun(
     const details = failures
       .map((error, index) => {
         const message = error instanceof Error ? error.message : String(error);
-        return String(index + 1) + ': ' + message;
+        return `${String(index + 1)}: ${message}`;
       })
       .join('; ');
     throw new AggregateError(failures, `녹음 및 업무 정리 실패: ${details}`);

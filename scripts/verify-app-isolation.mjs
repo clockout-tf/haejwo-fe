@@ -100,13 +100,9 @@ function buildContractMarkers(operatorRoot, userRoot) {
     .join('\n');
   const markers = new Set();
   for (const marker of operatorApiMarkers(operatorContract, userContract)) markers.add(marker);
-  for (const [operationId, operation] of Object.entries(operatorContract.operations)) {
+  for (const operationId of Object.keys(operatorContract.operations)) {
     if (userContract.operations[operationId]) continue;
     markers.add(operationId);
-    if (operation.path === '/ops' || operation.path.startsWith('/ops/')) {
-      markers.add(operation.path);
-      markers.add(`/api/v1${operation.path}`);
-    }
   }
   for (const schemaName of Object.keys(operatorContract.schemas)) {
     if (userContract.schemas[schemaName] || new RegExp(`\\b${schemaName}\\b`).test(userSource))

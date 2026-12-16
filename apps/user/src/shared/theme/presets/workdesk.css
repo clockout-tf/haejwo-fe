@@ -252,46 +252,6 @@ h2,
 h3 {
   font-family: var(--heading-font);
 }
-:root[data-theme="pixel"] h1,
-:root[data-theme="terminal"] h1 {
-  letter-spacing: -0.025em;
-}
-:root[data-theme="sci-fi"] .topbar {
-  border-bottom-color: var(--brand);
-}
-:root[data-theme="minimal"] .hero-art {
-  display: none;
-}
-:root[data-theme="terminal"] .hero-art {
-  display: none;
-}
-:root[data-theme="terminal"] .hero,
-:root[data-theme="terminal"] .rail {
-  border-style: solid;
-}
-:root[data-theme="terminal"] .navlink[aria-current="page"],
-:root[data-theme="terminal"] .run-steps [aria-current="step"] {
-  background: var(--brand);
-  color: var(--on-brand);
-}
-:root[data-theme="sketch"] .body-col {
-  background-image: var(--pattern);
-  background-size: 24px 24px;
-}
-:root[data-theme="sketch"] .panel {
-  border-style: dashed;
-}
-:root[data-theme="ukiyo-e"] .run-steps [aria-current="step"] {
-  border-bottom: 2px solid var(--brand);
-}
-:root[data-theme="platformer"] .step-icon {
-  box-shadow: var(--depth);
-}
-:root[data-theme="3d"] .step-icon {
-  border-radius: 50%;
-  box-shadow: var(--depth);
-}
-
 .rail {
   background-color: var(--light);
   overflow-y: auto;
@@ -372,10 +332,7 @@ dialog {
   color: var(--ink);
   box-shadow: var(--depth);
 }
-.btn:hover:not(:disabled) {
-  border-color: var(--brand);
-  background: var(--tint);
-}
+
 .btn.primary,
 .guide-jumps [aria-current="step"],
 .skip {
@@ -425,9 +382,7 @@ dialog {
 .over-steps li:not(:last-child)::after {
   background-color: var(--rule);
 }
-.over-steps li:not(:last-child)::before {
-  border-color: var(--edge);
-}
+
 .workrow:hover .work-title {
   text-decoration-color: var(--brand);
 }
@@ -687,6 +642,7 @@ dialog.wide {
     padding-inline: 0;
   }
 }
+
 @media (max-width: 360px) {
   .top-tools {
     gap: 4px;
@@ -714,6 +670,11 @@ dialog.wide {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 14px;
+}
+.layout-order li {
+  position: relative;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
 }
 .screen-list {
   padding-inline-start: 1.4rem;
@@ -825,14 +786,6 @@ dialog.wide {
   list-style: none;
   padding: 0;
   margin: 12px 0 0;
-}
-.standalone .status-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 9px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--rule);
 }
 
 @media (max-width: 760px) {
@@ -962,11 +915,6 @@ dialog.wide {
 .layout-order {
   margin-top: 9px;
   padding-inline-start: 1.45rem;
-}
-.layout-order li {
-  position: relative;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--rule);
 }
 .layout-moves {
   display: inline-flex;
@@ -1213,4 +1161,63 @@ dialog.wide {
   .layout-moves {
     margin-inline-start: 0;
   }
+}
+
+/* Theme overrides follow their base styles so the cascade is predictable. */
+:root[data-theme="pixel"] h1,
+:root[data-theme="terminal"] h1 {
+  letter-spacing: -0.025em;
+}
+:root[data-theme="sci-fi"] .topbar {
+  border-bottom-color: var(--brand);
+}
+:root[data-theme="minimal"] .hero-art {
+  display: none;
+}
+:root[data-theme="terminal"] .hero-art {
+  display: none;
+}
+:root[data-theme="terminal"] .hero,
+:root[data-theme="terminal"] .rail {
+  border-style: solid;
+}
+:root[data-theme="terminal"] .navlink[aria-current="page"],
+:root[data-theme="terminal"] .run-steps [aria-current="step"] {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+:root[data-theme="sketch"] .body-col {
+  background-image: var(--pattern);
+  background-size: 24px 24px;
+}
+:root[data-theme="sketch"] .panel {
+  border-style: dashed;
+}
+:root[data-theme="ukiyo-e"] .run-steps [aria-current="step"] {
+  border-bottom: 2px solid var(--brand);
+}
+:root[data-theme="platformer"] .step-icon {
+  box-shadow: var(--depth);
+}
+:root[data-theme="3d"] .step-icon {
+  border-radius: 50%;
+  box-shadow: var(--depth);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--brand);
+  background: var(--tint);
+}
+
+.over-steps li:not(:last-child)::before {
+  border-color: var(--edge);
+}
+
+.standalone .status-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 9px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
 }

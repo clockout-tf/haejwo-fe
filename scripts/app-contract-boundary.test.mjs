@@ -28,14 +28,11 @@ test('양쪽 계약에 같은 operationId가 있어도 회원 계약의 운영 �
 });
 
 test('경로가 정확히 /ops이거나 /ops 하위인 경우 운영 경로로 판별한다', () => {
-  const contract = {
-    operations: {
-      getOpsRoot: { path: '/ops' },
-      getOpsUsage: { path: '/ops/usage' },
-      getNestedOpsUsage: { path: '/api/v1/ops/usage' },
-      getTopics: { path: '/support/topics' },
-    },
-  };
-
-  assert.throws(() => assertMemberContractExcludesOperatorApis(contract), /getOpsRoot/);
+  for (const path of ['/ops', '/ops/usage', '/api/v1/ops/usage']) {
+    const contract = { operations: { getRoute: { path } } };
+    assert.throws(() => assertMemberContractExcludesOperatorApis(contract), /getRoute/);
+  }
+  assert.doesNotThrow(() =>
+    assertMemberContractExcludesOperatorApis({ operations: { getTopics: { path: '/support/topics' } } }),
+  );
 });

@@ -53,13 +53,9 @@ if (appName === 'user') {
   for (const marker of operatorApiMarkers(otherContract, currentContract))
     forbiddenMarkers.add(marker);
 }
-for (const [operationId, operation] of Object.entries(otherContract.operations)) {
+for (const operationId of Object.keys(otherContract.operations)) {
   if (currentContract.operations[operationId]) continue;
   forbiddenMarkers.add(operationId);
-  if (appName === 'user' && (operation.path === '/ops' || operation.path.startsWith('/ops/'))) {
-    forbiddenMarkers.add(operation.path);
-    forbiddenMarkers.add(`/api/v1${operation.path}`);
-  }
 }
 if (appName === 'user') {
   for (const schemaName of Object.keys(otherContract.schemas)) {

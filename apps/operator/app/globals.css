@@ -51,6 +51,14 @@ header {
   object-fit: contain;
   border-radius: 10px;
 }
+a {
+  color: var(--primary-hover);
+  font-weight: 600;
+}
+summary {
+  cursor: pointer;
+  color: var(--primary-hover);
+}
 nav {
   display: flex;
   gap: 12px;
@@ -162,6 +170,17 @@ button,
   text-decoration: none;
   min-height: 40px;
 }
+button,
+.button,
+input,
+select,
+textarea {
+  font-size: 14px;
+}
+button,
+.button {
+  gap: 8px;
+}
 button:hover,
 .button:hover {
   background: var(--primary-hover);
@@ -219,10 +238,6 @@ textarea {
 :focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 3px;
-}
-a {
-  color: var(--primary-hover);
-  font-weight: 600;
 }
 .error {
   color: var(--text);
@@ -337,8 +352,8 @@ a {
   margin-inline-end: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    --motion-duration: 0ms !important;
+  body {
+    --motion-duration: 0ms;
   }
 }
 
@@ -346,20 +361,9 @@ a {
 body {
   letter-spacing: -0.015em;
 }
-button,
-.button,
-input,
-select,
-textarea {
-  font-size: 14px;
-}
 button:disabled,
 .button:disabled {
   opacity: 0.48;
-}
-button,
-.button {
-  gap: 8px;
 }
 button.quiet,
 .text-button {
@@ -367,10 +371,6 @@ button.quiet,
   border-color: transparent;
   color: var(--primary);
   box-shadow: none;
-}
-button.quiet:hover,
-.text-button:hover {
-  background: var(--selection-bg);
 }
 .text-button {
   padding: 6px 8px;
@@ -383,19 +383,23 @@ button.quiet:hover,
   font-weight: 750;
   border-radius: var(--button-radius);
 }
+button.quiet:hover,
+.text-button:hover {
+  background: var(--selection-bg);
+}
 .dark-button,
 .primary-wide {
   background: var(--action-dark);
   color: var(--button-text);
 }
-.dark-button:hover,
-.primary-wide:hover {
-  background: var(--primary-hover);
-}
 .primary-wide {
   width: 100%;
   min-height: 46px;
   margin-top: 12px;
+}
+.dark-button:hover,
+.primary-wide:hover {
+  background: var(--primary-hover);
 }
 .outline-accent {
   color: var(--primary);
@@ -567,7 +571,7 @@ button.quiet:hover,
   font-size: 28px;
   letter-spacing: -0.045em;
 }
-.login-form-top p {
+.login-form .login-form-top p {
   font-size: 14px;
 }
 .google-button {
@@ -679,11 +683,11 @@ button.quiet:hover,
   align-items: center;
   gap: 5px;
 }
-.dashboard-grid .panel-head h2 {
+:where(.dashboard-grid) .panel-head h2 {
   font-size: 19px;
   letter-spacing: -0.04em;
 }
-.dashboard-grid .panel-head > small {
+:where(.dashboard-grid) .panel-head > small {
   color: var(--primary);
   font-weight: 750;
 }
@@ -699,11 +703,6 @@ button.quiet:hover,
   font-size: 13px;
   font-weight: 750;
   margin-bottom: 7px;
-}
-.template-fieldset legend small {
-  color: var(--secondary-text);
-  margin-left: 6px;
-  font-weight: 500;
 }
 .template-grid,
 .mode-grid {
@@ -746,8 +745,8 @@ label.mode-option {
   display: block;
   font-size: 15px;
 }
-.template-option small,
-.mode-option small {
+.workdesk .template-option small,
+.workdesk .mode-option small {
   display: block;
   font-size: 12px;
   margin-top: 2px;
@@ -789,7 +788,7 @@ label.mode-option {
   display: block;
   line-height: 1.4;
 }
-.checklist-content small {
+.workdesk .checklist-content small {
   display: block;
   margin-top: 4px;
   font-size: 11px;
@@ -886,7 +885,7 @@ label.mode-option {
   gap: 10px;
   margin-bottom: 16px;
 }
-.dialog-heading h2 {
+.flow-dialog .dialog-heading h2 {
   font-size: 23px;
 }
 .dialog-heading .quiet {
@@ -956,10 +955,6 @@ label.mode-option {
   font-weight: 750;
   font-size: 14px;
 }
-.review-check > summary small {
-  float: right;
-  color: var(--primary);
-}
 .review-evidence {
   font-size: 13px;
   margin: 9px 0;
@@ -997,7 +992,7 @@ label.mode-option {
 .settings-profile div {
   min-width: 0;
 }
-.settings-profile small {
+.workspace .settings-profile small {
   display: block;
   overflow-wrap: anywhere;
   font-size: 11px;
@@ -1028,7 +1023,7 @@ button.settings-link.selected {
 .settings-section-heading {
   margin-bottom: 12px;
 }
-.settings-section-heading h2 {
+.workspace .settings-section-heading h2 {
   font-size: 22px;
 }
 .settings-content {
@@ -1061,7 +1056,7 @@ button.settings-link.selected {
   border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
 }
-.metric small {
+.admin-metrics .metric small {
   color: var(--secondary-text);
   font-weight: 650;
   display: block;
@@ -1074,7 +1069,7 @@ button.settings-link.selected {
   line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
-.metric span {
+.admin-metrics .metric span {
   color: var(--secondary-text);
   font-size: 11px;
   display: block;
@@ -1112,10 +1107,6 @@ button.settings-link.selected {
 .report-table th {
   background: var(--canvas);
   font-weight: 750;
-}
-.admin-table td small {
-  display: block;
-  font-size: 11px;
 }
 .status[data-state="approved"],
 .status[data-state="completed"],
@@ -1167,10 +1158,6 @@ button.settings-link.selected {
   to {
     transform: rotate(360deg);
   }
-}
-summary {
-  cursor: pointer;
-  color: var(--primary-hover);
 }
 .diagnostic-details {
   color: var(--secondary-text);
@@ -1387,14 +1374,14 @@ summary {
   border-top: 1px solid var(--line);
   padding-block: 0.9rem;
 }
-.review-queue a {
+.workspace .review-queue a {
   display: inline-block;
   padding-block: 0.25rem;
   color: var(--text);
   overflow-wrap: anywhere;
   text-underline-offset: 0.2em;
 }
-.review-queue small {
+.workspace .review-queue small {
   display: block;
 }
 .review-queue .status {
@@ -1429,4 +1416,20 @@ summary {
 }
 .receipt-record dt {
   color: var(--secondary-text);
+}
+
+.workdesk .template-fieldset legend small {
+  color: var(--secondary-text);
+  margin-left: 6px;
+  font-weight: 500;
+}
+
+.workspace .review-check > summary small {
+  float: right;
+  color: var(--primary);
+}
+
+.admin-workdesk .admin-table td small {
+  display: block;
+  font-size: 11px;
 }

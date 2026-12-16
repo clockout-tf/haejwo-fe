@@ -23,16 +23,18 @@ export function assertMemberContractExcludesOperatorApis(contract) {
 
 export function operatorApiMarkers(operatorContract, memberContract) {
   const markers = new Set();
+  const addOperationMarkers = (operationId, operation) => {
+    const path = operation.path.replace(/^\/api\/v1(?=\/|$)/, '');
+    markers.add(operationId);
+    markers.add(path);
+    markers.add(`/api/v1${path}`);
+  };
   for (const [operationId, operation] of Object.entries(operatorContract.operations)) {
     if (!isOperatorApiPath(operation.path)) continue;
-    markers.add(operationId);
-    markers.add(operation.path);
-    markers.add(`/api/v1${operation.path}`);
+    addOperationMarkers(operationId, operation);
   }
   for (const [operationId, operation] of operatorOperations(memberContract)) {
-    markers.add(operationId);
-    markers.add(operation.path);
-    markers.add(`/api/v1${operation.path}`);
+    addOperationMarkers(operationId, operation);
   }
   return markers;
 }

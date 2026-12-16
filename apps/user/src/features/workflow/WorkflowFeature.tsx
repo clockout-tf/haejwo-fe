@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { DirectUpload, InputList } from '@/features/document';
@@ -155,7 +156,7 @@ export function NewWorkflow({
     <Panel
       title="새 업무"
       action={
-        <img
+        <Image
           className="desk-work-mascot"
           src="/desk-assets/mascots/kickoff.webp"
           alt=""

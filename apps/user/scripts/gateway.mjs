@@ -27,7 +27,6 @@ function createSecurityHeaders(nonce) {
 
   return headers;
 }
-const sharedPaths = new Set(['/api/v1/health', '/api/v1/me']);
 const documentation = new Set(['/docs', '/redoc', '/openapi.json']);
 const server = http.createServer((req, res) => {
   const nonce = randomBytes(16).toString('base64');

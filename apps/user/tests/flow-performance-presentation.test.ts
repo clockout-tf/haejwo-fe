@@ -2227,16 +2227,18 @@ test('원본 양식의 구획과 표 머리글을 적용하고 읽기에는 편�
     ...document,
     blocks: [horizontalTable, sidebar],
     print_layout: {
-      ...document.print_layout!,
+      ...originalLayout,
       tables: {
         documents: {
-          ...document.print_layout!.tables!.documents,
+          ...originalLayout.tables.documents,
           row_rule: 'horizontal' as const,
           border_width_pt: 0.5,
         },
       },
     },
   };
+  const horizontalLayout = horizontalDocument.print_layout;
+  if (!horizontalLayout?.tables?.documents) throw new Error('가로 구분선 표 레이아웃이 없습니다.');
   const horizontal = renderToStaticMarkup(
     createElement(BoundDocumentView, { document: horizontalDocument }),
   );
@@ -2246,16 +2248,18 @@ test('원본 양식의 구획과 표 머리글을 적용하고 읽기에는 편�
   expect(horizontal).not.toContain('data-top-rule=');
   expect(html).not.toContain('data-precise-row-rule');
   const topRulePolicy = {
-    ...horizontalDocument.print_layout!.tables!.documents,
+    ...horizontalLayout.tables.documents,
     top_rule: true,
   };
   const topRuleDocument = {
     ...horizontalDocument,
     print_layout: {
-      ...horizontalDocument.print_layout!,
-      tables: { ...horizontalDocument.print_layout!.tables, documents: topRulePolicy },
+      ...horizontalLayout,
+      tables: { ...horizontalLayout.tables, documents: topRulePolicy },
     },
   };
+  const topRuleLayout = topRuleDocument.print_layout;
+  if (!topRuleLayout?.tables) throw new Error('상단 구분선 표 레이아웃이 없습니다.');
   const topRule = renderToStaticMarkup(
     createElement(BoundDocumentView, { document: topRuleDocument }),
   );
@@ -2263,9 +2267,9 @@ test('원본 양식의 구획과 표 머리글을 적용하고 읽기에는 편�
   const transposedTopRuleDocument = {
     ...topRuleDocument,
     print_layout: {
-      ...topRuleDocument.print_layout,
+      ...topRuleLayout,
       tables: {
-        ...topRuleDocument.print_layout!.tables,
+        ...topRuleLayout.tables,
         documents: { ...topRulePolicy, transpose_header_column: 'date' },
       },
     },
@@ -2278,15 +2282,17 @@ test('원본 양식의 구획과 표 머리글을 적용하고 읽기에는 편�
   const bottomDocument = {
     ...horizontalDocument,
     print_layout: {
-      ...horizontalDocument.print_layout,
+      ...horizontalLayout,
       tables: {
         documents: {
-          ...horizontalDocument.print_layout.tables.documents,
+          ...horizontalLayout.tables.documents,
           row_rule: 'bottom' as const,
         },
       },
     },
   };
+  const bottomLayout = bottomDocument.print_layout;
+  if (!bottomLayout?.tables?.documents) throw new Error('하단 구분선 표 레이아웃이 없습니다.');
   const bottom = renderToStaticMarkup(
     createElement(BoundDocumentView, { document: bottomDocument }),
   );
@@ -2304,10 +2310,10 @@ test('원본 양식의 구획과 표 머리글을 적용하고 읽기에는 편�
   const bodyRuleDocument = {
     ...bottomDocument,
     print_layout: {
-      ...bottomDocument.print_layout,
+      ...bottomLayout,
       tables: {
         documents: {
-          ...bottomDocument.print_layout.tables.documents,
+          ...bottomLayout.tables.documents,
           row_rule: 'body_horizontal' as const,
         },
       },
