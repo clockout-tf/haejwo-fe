@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
+import {
+  assertMemberContractExcludesOperatorApis,
+  operatorApiMarkers,
+} from './app-contract-boundary.mjs';
 
 const appName = process.argv[2];
 assert.ok(['user', 'operator'].includes(appName), 'Pass user or operator as the image surface');
@@ -39,21 +43,30 @@ function containsMarker(content, marker) {
 
 const currentContract = readContract(appName);
 const otherContract = readContract(otherAppName);
+if (appName === 'user') assertMemberContractExcludesOperatorApis(currentContract);
 const currentSource = listFiles(sourceRoot, false)
   .filter((path) => ['.css', '.js', '.jsx', '.mjs', '.ts', '.tsx'].includes(extname(path)))
   .map((path) => readFileSync(path, 'utf8'))
   .join('\n');
 const forbiddenMarkers = new Set();
+if (appName === 'user') {
+  for (const marker of operatorApiMarkers(otherContract, currentContract))
+    forbiddenMarkers.add(marker);
+}
 for (const [operationId, operation] of Object.entries(otherContract.operations)) {
   if (currentContract.operations[operationId]) continue;
   forbiddenMarkers.add(operationId);
-  forbiddenMarkers.add(operation.path);
-  forbiddenMarkers.add(`/api/v1${operation.path}`);
+  if (appName === 'user' && (operation.path === '/ops' || operation.path.startsWith('/ops/'))) {
+    forbiddenMarkers.add(operation.path);
+    forbiddenMarkers.add(`/api/v1${operation.path}`);
+  }
 }
-for (const schemaName of Object.keys(otherContract.schemas)) {
-  if (currentContract.schemas[schemaName] || new RegExp(`\\b${schemaName}\\b`).test(currentSource))
-    continue;
-  forbiddenMarkers.add(schemaName);
+if (appName === 'user') {
+  for (const schemaName of Object.keys(otherContract.schemas)) {
+    if (currentContract.schemas[schemaName] || new RegExp(`\\b${schemaName}\\b`).test(currentSource))
+      continue;
+    forbiddenMarkers.add(schemaName);
+  }
 }
 
 const otherSourceFiles = listFiles(otherSourceRoot, false);

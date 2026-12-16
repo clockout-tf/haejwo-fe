@@ -3,6 +3,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyLocalImports } from './app-import-boundary.mjs';
+import {
+  assertMemberContractExcludesOperatorApis,
+  operatorApiMarkers,
+} from './app-contract-boundary.mjs';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 function isWithin(directory, candidate) {
@@ -62,16 +66,10 @@ function verifySourceBoundary(userRoot, operatorRoot) {
     }),
   );
 
-  const memberContract = readFileSync(join(userRoot, 'src/shared/api/generated/contract.ts'), 'utf8');
-  for (const marker of ['/api/v1/ops/teams', 'listOpsTeams', 'OpsUserLookupResult', 'OpsTeam']) {
-    assert.ok(!memberContract.includes(marker), `User contract includes operator API data: ${marker}`);
-  }
-
-  const operatorContract = readFileSync(
-    join(operatorRoot, 'src/shared/api/generated/contract.ts'),
-    'utf8',
+  const memberContract = parseGeneratedContract(
+    join(userRoot, 'src/shared/api/generated/contract.ts'),
   );
-  assert.ok(operatorContract.includes('listOpsTeams'));
+  assertMemberContractExcludesOperatorApis(memberContract);
 }
 
 function verifyComposeContexts() {
@@ -101,11 +99,14 @@ function buildContractMarkers(operatorRoot, userRoot) {
     .map((path) => readFileSync(path, 'utf8'))
     .join('\n');
   const markers = new Set();
+  for (const marker of operatorApiMarkers(operatorContract, userContract)) markers.add(marker);
   for (const [operationId, operation] of Object.entries(operatorContract.operations)) {
     if (userContract.operations[operationId]) continue;
     markers.add(operationId);
-    markers.add(operation.path);
-    markers.add(`/api/v1${operation.path}`);
+    if (operation.path === '/ops' || operation.path.startsWith('/ops/')) {
+      markers.add(operation.path);
+      markers.add(`/api/v1${operation.path}`);
+    }
   }
   for (const schemaName of Object.keys(operatorContract.schemas)) {
     if (userContract.schemas[schemaName] || new RegExp(`\\b${schemaName}\\b`).test(userSource))

@@ -7,6 +7,7 @@
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -15,8 +16,6 @@ import yaml
 METHODS = ('get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace')
 APP_ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = APP_ROOT / 'src' / 'shared' / 'api' / 'generated'
-INCLUDE_OPERATOR_PATHS = True
-OPS_PREFIX = '/ops/'
 SOURCE_METADATA = Path(__file__).with_name('openapi-source.json')
 
 
@@ -45,10 +44,6 @@ def op_params(doc, op, item):
     return [resolve(doc, p) for p in (item.get('parameters') or []) + (op.get('parameters') or [])]
 
 
-def is_operator_path(path):
-    return path == '/ops' or path.startswith(OPS_PREFIX)
-
-
 def referenced_schemas(value):
     if isinstance(value, dict):
         ref = value.get('$ref')
@@ -73,10 +68,27 @@ def schema_closure(schemas, roots):
     return {name: schema for name, schema in schemas.items() if name in retained}
 
 
-def build_contract(doc, include_operator=False):
+def referenced_schema_ids(schemas):
+    referenced = set()
+    for root in (APP_ROOT / 'app', APP_ROOT / 'src'):
+        for path in root.rglob('*'):
+            if not path.is_file() or path.suffix not in ('.js', '.jsx', '.ts', '.tsx'):
+                continue
+            if 'generated' in path.parts or 'node_modules' in path.parts:
+                continue
+            content = path.read_text(encoding='utf-8')
+            referenced.update(
+                schema_id
+                for schema_id in schemas
+                if re.search(rf'\b{re.escape(schema_id)}\b', content)
+            )
+    return referenced
+
+
+def build_contract(doc, operation_ids, schema_ids):
     operations = {}
     for method, path, op, item in iter_ops(doc):
-        if is_operator_path(path) and not include_operator:
+        if op['operationId'] not in operation_ids:
             continue
         params = op_params(doc, op, item)
         request = resolve(doc, op.get('requestBody')) if op.get('requestBody') else None
@@ -114,11 +126,10 @@ def build_contract(doc, include_operator=False):
             'uiErrorAction': op.get('x-ui-error-action', ''),
         }
     schemas = doc['components']['schemas']
-    if not include_operator:
-        roots = []
-        for operation in operations.values():
-            roots.extend(referenced_schemas(operation))
-        schemas = schema_closure(schemas, roots)
+    roots = list(schema_ids)
+    for operation in operations.values():
+        roots.extend(referenced_schemas(operation))
+    schemas = schema_closure(schemas, roots)
     return {'operations': operations, 'schemas': schemas}
 
 
@@ -176,13 +187,13 @@ def params_ts(params):
     return '{ ' + '; '.join(fields) + ' }'
 
 
-def build_types(doc, contract, header, include_operator=False):
+def build_types(doc, contract, header, operation_ids):
     lines = [header]
     for name, schema in contract['schemas'].items():
         lines.append(f'export type {name} = {ts(schema)};')
     lines.append('export interface Operations {')
-    for _method, path, op, item in iter_ops(doc):
-        if is_operator_path(path) and not include_operator:
+    for _method, _path, op, item in iter_ops(doc):
+        if op['operationId'] not in operation_ids:
             continue
         meta = contract['operations'][op['operationId']]
         params = op_params(doc, op, item)
@@ -214,12 +225,50 @@ def build_contract_ts(contract, header):
     )
 
 
-def generate(source, include_operator=False):
+def referenced_operation_ids(operation_ids):
+    referenced = set()
+    for root in (APP_ROOT / 'app', APP_ROOT / 'src'):
+        for path in root.rglob('*'):
+            if not path.is_file() or path.suffix not in ('.js', '.jsx', '.ts', '.tsx'):
+                continue
+            if 'generated' in path.parts or 'node_modules' in path.parts:
+                continue
+            content = path.read_text(encoding='utf-8')
+            referenced.update(
+                operation_id
+                for operation_id in operation_ids
+                if re.search(rf'\b{re.escape(operation_id)}\b', content)
+            )
+    return referenced
+
+
+def generate(source):
     metadata = json.loads(SOURCE_METADATA.read_text(encoding='utf-8'))
     digest = hashlib.sha256(Path(source).read_bytes()).hexdigest()
     if digest != metadata['sha256']:
         raise ValueError('OpenAPI 원본이 기준 문서와 다릅니다. scripts/openapi-source.json을 갱신하세요.')
     doc = load(source)
+    operation_ids = set(metadata.get('operator_operation_ids', []))
+    openapi_operation_ids = {op['operationId'] for _, _, op, _ in iter_ops(doc)}
+    missing_from_openapi = operation_ids - openapi_operation_ids
+    if missing_from_openapi:
+        raise ValueError(
+            '운영자 계약에 OpenAPI에 없는 operationId가 있습니다: '
+            + ', '.join(sorted(missing_from_openapi))
+        )
+    source_operation_ids = referenced_operation_ids(openapi_operation_ids)
+    unlisted_references = source_operation_ids - operation_ids
+    if unlisted_references:
+        raise ValueError(
+            '운영자 앱이 참조하지만 생성 범위에 없는 operationId가 있습니다: '
+            + ', '.join(sorted(unlisted_references))
+        )
+    unused_operations = operation_ids - source_operation_ids
+    if unused_operations:
+        raise ValueError(
+            '운영자 앱에서 참조하지 않는 operationId가 계약에 포함되어 있습니다: '
+            + ', '.join(sorted(unused_operations))
+        )
     revision = metadata['revision']
     source_revision = (
         f'(working tree SHA {revision.removeprefix("WORKTREE@")})'
@@ -230,10 +279,14 @@ def generate(source, include_operator=False):
         f'// Generated from haejwo-docs openapi.yaml v{doc["info"]["version"]} '
         f'{source_revision}. Do not edit.'
     )
-    contract = build_contract(doc, include_operator)
+    contract = build_contract(
+        doc,
+        operation_ids,
+        referenced_schema_ids(doc['components']['schemas']),
+    )
     return {
         'contract.ts': build_contract_ts(contract, header),
-        'types.ts': build_types(doc, contract, header, include_operator),
+        'types.ts': build_types(doc, contract, header, operation_ids),
     }
 
 
@@ -245,11 +298,10 @@ def main(argv):
     if any(flag != '--check' for flag in flags) or len(set(flags)) != len(flags):
         print('사용법: generate_api_contract.py <openapi.yaml> [--check]', file=sys.stderr)
         return 2
-    include_operator = INCLUDE_OPERATOR_PATHS
     checking = '--check' in flags
     out_dir = OUT_DIR
     try:
-        outputs = generate(argv[0], include_operator)
+        outputs = generate(argv[0])
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
