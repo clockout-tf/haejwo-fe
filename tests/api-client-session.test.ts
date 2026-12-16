@@ -3,6 +3,7 @@ import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Reply = { status: number; body: unknown; headers?: Record<string, string> };
+type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void };
 
 const server = vi.hoisted(() => ({
   reply: (_config: { url?: string }) => ({ status: 500, body: null }) as Reply | Promise<Reply>,
@@ -33,14 +34,26 @@ vi.mock('axios', async (importOriginal) => {
   return { ...actual, default: { ...actual.default, create } };
 });
 
-const { call, onSessionExpired, resetApi } = await import('../src/shared/api/client');
-const { requestGoogleLogin } = await import('../src/features/auth/google-login');
-const { expireSession } = await import('../src/features/auth/session-expiration');
+type ApiClient = typeof import('../src/shared/api/client');
+type RequestGoogleLogin = typeof import('../src/features/auth/google-login')['requestGoogleLogin'];
+type ExpireSession = typeof import('../src/features/auth/session-expiration')['expireSession'];
+
+let apiClient: ApiClient;
+let requestGoogleLogin: RequestGoogleLogin;
+let expireSession: ExpireSession;
 
 const userA = 'd5949981-26e8-402b-a69c-0b35667b71de';
 const userB = 'f1f9860f-a292-48c8-baa2-b3a1298f9184';
 const requestId = '0b8f6a52-6f0e-4d44-9d3c-5a1e2f3b4c5d';
 const serverTime = '2026-12-16T00:00:00Z';
+
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
+}
 
 function envelope(data: unknown) {
   return { data, request_id: requestId, server_time: serverTime };
@@ -90,18 +103,21 @@ function expiredResponse() {
   };
 }
 
-function userRequest(url: string) {
-  return server.requests.find((request) => request.url === url);
+function requestsTo(url: string) {
+  return server.requests.filter((request) => request.url === url);
 }
 
 describe('세션 만료 후 Google 재로그인', () => {
-  beforeEach(() => {
-    resetApi({ clearSessionUserId: true });
+  beforeEach(async () => {
+    vi.resetModules();
+    apiClient = await import('../src/shared/api/client');
+    ({ requestGoogleLogin } = await import('../src/features/auth/google-login'));
+    ({ expireSession } = await import('../src/features/auth/session-expiration'));
     server.requests = [];
     server.reply = () => ({ status: 500, body: null });
   });
 
-  it('test_세션_만료_후_로그인_요청에_이전_사용자_ID를_보내지_않는다', async () => {
+  it('세션 만료 후 로그인 요청은 ID 헤더를 생략하고 탭의 계정 고정을 유지한다', async () => {
     server.reply = (config) => {
       if (config.url === '/me')
         return { status: 200, body: userResponse(userA), headers: { 'x-csrf-token': 'csrf-a' } };
@@ -111,117 +127,136 @@ describe('세션 만료 후 Google 재로그인', () => {
       return { status: 404, body: expiredResponse() };
     };
 
-    await call('getMe');
+    await apiClient.call('getMe');
     const onExpired = vi.fn();
     const queryClient = new QueryClient();
     queryClient.setQueryData(['private', userA], { reportTitle: '기존 계정 자료' });
-    const unsubscribe = onSessionExpired(() => expireSession(queryClient, onExpired));
-    await expect(call('getSync')).rejects.toMatchObject({ status: 401 });
-    unsubscribe();
+    const unsubscribe = apiClient.onSessionExpired(() => expireSession(queryClient, onExpired));
+
+    await expect(apiClient.call('getSync')).rejects.toMatchObject({ status: 401 });
     expect(onExpired).toHaveBeenCalledOnce();
     expect(queryClient.getQueryData(['private', userA])).toBeUndefined();
+    expect(requestsTo('/sync')[0]?.userId).toBe(userA);
+
+    await requestGoogleLogin(['identity'], '/');
+    await expect(apiClient.call('getSync')).rejects.toMatchObject({ status: 401 });
+
+    expect(requestsTo('/auth/google/start')[0]?.userId).toBeUndefined();
+    expect(requestsTo('/sync').map((request) => request.userId)).toEqual([userA, userA]);
+    expect(onExpired).toHaveBeenCalledOnce();
+    unsubscribe();
     queryClient.clear();
-    expect(userRequest('/sync')?.userId).toBe(userA);
-
-    await requestGoogleLogin(['identity'], '/');
-
-    expect(userRequest('/auth/google/start')?.userId).toBeUndefined();
   });
 
-  it('test_같은_계정으로_재로그인하면_새_세션을_계속_사용한다', async () => {
-    let currentUser = userA;
-    server.reply = (config) => {
-      if (config.url === '/me')
-        return {
-          status: 200,
-          body: userResponse(currentUser),
-          headers: { 'x-csrf-token': 'csrf' },
-        };
-      if (config.url === '/auth/google/start')
-        return { status: 200, body: authorizationResponse() };
-      if (config.url === '/sync') return { status: 200, body: syncResponse() };
-      return { status: 404, body: expiredResponse() };
-    };
-
-    await call('getMe');
-    await requestGoogleLogin(['identity'], '/');
-    currentUser = userA;
-    const me = await call('getMe');
-    await call('getSync');
-
-    expect(me.id).toBe(userA);
-    expect(userRequest('/sync')?.userId).toBe(userA);
-  });
-
-  it('test_다른_계정으로_재로그인하면_새_계정만_조회한다', async () => {
-    let currentUser = userA;
-    server.reply = (config) => {
-      if (config.url === '/me')
-        return {
-          status: 200,
-          body: userResponse(currentUser),
-          headers: { 'x-csrf-token': 'csrf' },
-        };
-      if (config.url === '/auth/google/start')
-        return { status: 200, body: authorizationResponse() };
-      if (config.url === '/sync') return { status: 200, body: syncResponse() };
-      return { status: 404, body: expiredResponse() };
-    };
-
-    await call('getMe');
-    await requestGoogleLogin(['identity'], '/');
-    currentUser = userB;
-    const me = await call('getMe');
-    await call('getSync');
-
-    expect(me.id).toBe(userB);
-    expect(userRequest('/auth/google/start')?.userId).toBeUndefined();
-    expect(userRequest('/sync')?.userId).toBe(userB);
-    expect(
-      server.requests.some((request) => request.url === '/sync' && request.userId === userA),
-    ).toBe(false);
-  });
-
-  it('test_일반_resetApi는_기존_사용자_ID_고정을_유지한다', async () => {
-    server.reply = (config) => {
-      if (config.url === '/me')
-        return { status: 200, body: userResponse(userA), headers: { 'x-csrf-token': 'csrf-a' } };
-      if (config.url === '/auth/google/start')
-        return { status: 200, body: authorizationResponse() };
-      return { status: 404, body: expiredResponse() };
-    };
-
-    await call('getMe');
-    resetApi();
-    await call('startGoogleLogin', { body: { requested_scopes: ['identity'], return_to: '/' } });
-
-    expect(userRequest('/auth/google/start')?.userId).toBe(userA);
-  });
-
-  it('test_초기화_이전_요청의_지연_응답은_epoch_검증으로_폐기한다', async () => {
-    let releaseSync: (reply: Reply) => void = () => {};
-    let markSyncStarted: () => void = () => {};
-    const syncStarted = new Promise<void>((resolve) => {
-      markSyncStarted = resolve;
-    });
+  it('로그인 중 이전 401과 늦은 보호 요청이 OAuth 응답을 무효화하지 않는다', async () => {
+    const firstSyncReply = deferred<Reply>();
+    const lateSyncReply = deferred<Reply>();
+    const googleLoginReply = deferred<Reply>();
+    const firstSyncStarted = deferred<void>();
+    const lateSyncStarted = deferred<void>();
+    const googleLoginStarted = deferred<void>();
+    const continueOldWork = deferred<void>();
+    let syncCount = 0;
     server.reply = (config) => {
       if (config.url === '/me')
         return { status: 200, body: userResponse(userA), headers: { 'x-csrf-token': 'csrf-a' } };
       if (config.url === '/sync') {
-        markSyncStarted();
-        return new Promise<Reply>((resolve) => {
-          releaseSync = resolve;
-        });
+        syncCount += 1;
+        if (syncCount === 1) {
+          firstSyncStarted.resolve();
+          return firstSyncReply.promise;
+        }
+        lateSyncStarted.resolve();
+        return lateSyncReply.promise;
+      }
+      if (config.url === '/auth/google/start') {
+        googleLoginStarted.resolve();
+        return googleLoginReply.promise;
       }
       return { status: 404, body: expiredResponse() };
     };
 
-    await call('getMe');
-    const pending = call('getSync');
-    await syncStarted;
-    resetApi({ clearSessionUserId: true });
-    releaseSync({ status: 200, body: syncResponse() });
+    await apiClient.call('getMe');
+    const onExpired = vi.fn();
+    const unsubscribe = apiClient.onSessionExpired(onExpired);
+    const previousRequest = apiClient.call('getSync');
+    await firstSyncStarted.promise;
 
-    await expect(pending).rejects.toThrow('계정이 변경되어 이전 응답을 폐기했습니다.');
+    const oldAsyncWork = (async () => {
+      await continueOldWork.promise;
+      return apiClient.call('getSync');
+    })();
+    const loginRequest = requestGoogleLogin(['identity'], '/');
+    await googleLoginStarted.promise;
+    continueOldWork.resolve();
+    const lateProtectedRequest = oldAsyncWork;
+    await lateSyncStarted.promise;
+
+    firstSyncReply.resolve({ status: 401, body: expiredResponse() });
+    await expect(previousRequest).rejects.toMatchObject({ status: 401 });
+    lateSyncReply.resolve({ status: 401, body: expiredResponse() });
+    await expect(lateProtectedRequest).rejects.toMatchObject({ status: 401 });
+
+    expect(requestsTo('/sync').map((request) => request.userId)).toEqual([userA, userA]);
+    expect(requestsTo('/auth/google/start')[0]?.userId).toBeUndefined();
+    expect(onExpired).not.toHaveBeenCalled();
+
+    googleLoginReply.resolve({ status: 200, body: authorizationResponse() });
+    await expect(loginRequest).resolves.toMatchObject({
+      authorization_url: 'https://accounts.google.com/o/oauth2/v2/auth',
+    });
+    unsubscribe();
+  });
+
+  it('다른 계정은 현재 문맥에서 거부하고 페이지 이동 뒤에만 고정한다', async () => {
+    let currentUser = userA;
+    server.reply = (config) => {
+      if (config.url === '/me')
+        return {
+          status: 200,
+          body: userResponse(currentUser),
+          headers: { 'x-csrf-token': `csrf-${currentUser}` },
+        };
+      if (config.url === '/auth/google/start')
+        return { status: 200, body: authorizationResponse() };
+      if (config.url === '/sync') return { status: 200, body: syncResponse() };
+      return { status: 404, body: expiredResponse() };
+    };
+
+    await apiClient.call('getMe');
+    await requestGoogleLogin(['identity'], '/');
+    currentUser = userB;
+    await expect(apiClient.call('getMe')).rejects.toThrow(
+      '계정이 변경되었습니다. 다시 로그인하세요.',
+    );
+    expect(requestsTo('/me').at(-1)?.userId).toBe(userA);
+
+    const navigatedRequestsIndex = server.requests.length;
+    vi.resetModules();
+    apiClient = await import('../src/shared/api/client');
+    const userAfterNavigation = await apiClient.call('getMe');
+    await apiClient.call('getSync');
+    const requestsAfterNavigation = server.requests.slice(navigatedRequestsIndex);
+
+    expect(userAfterNavigation.id).toBe(userB);
+    expect(
+      requestsAfterNavigation.find((request) => request.url === '/me')?.userId,
+    ).toBeUndefined();
+    expect(requestsAfterNavigation.find((request) => request.url === '/sync')?.userId).toBe(userB);
+  });
+
+  it('일반 API 초기화는 기존 사용자 ID 고정을 유지한다', async () => {
+    server.reply = (config) => {
+      if (config.url === '/me')
+        return { status: 200, body: userResponse(userA), headers: { 'x-csrf-token': 'csrf-a' } };
+      if (config.url === '/sync') return { status: 200, body: syncResponse() };
+      return { status: 404, body: expiredResponse() };
+    };
+
+    await apiClient.call('getMe');
+    apiClient.resetApi();
+    await apiClient.call('getSync');
+
+    expect(requestsTo('/sync')[0]?.userId).toBe(userA);
   });
 });

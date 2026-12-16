@@ -50,11 +50,11 @@ let sessionUserId = '';
 let epoch = 0;
 let latestVersion = -1;
 let sessionListener: (() => void) | undefined;
-export function resetApi(options: { clearSessionUserId?: boolean } = {}): void {
+let googleLoginRedirectPending = false;
+export function resetApi(): void {
   csrf = '';
   epoch += 1;
   latestVersion = -1;
-  if (options.clearSessionUserId) sessionUserId = '';
 }
 export function onSessionExpired(fn: () => void): () => void {
   sessionListener = fn;
@@ -84,6 +84,16 @@ export function pathFor(op: OperationId, path: Record<string, string | number> =
 }
 export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<unknown> {
   const m = operations[op];
+  if (m.contentType === 'application/json') {
+    const errors = validate(m.body, opts.body ?? {});
+    if (errors.length) throw new ApiError(errors.slice(0, 5).join('\n'));
+  }
+  const startsGoogleLogin = op === 'startGoogleLogin';
+  if (startsGoogleLogin) {
+    // Keep the account pin, invalidate older requests, and protect this OAuth response from stale 401s.
+    resetApi();
+    googleLoginRedirectPending = true;
+  }
   const generation = epoch;
   const expectedUser = opts.expectedUserId || sessionUserId;
   const headers: Record<string, string> = {};
@@ -94,15 +104,11 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
   }
   if (generation !== epoch || (expectedUser && sessionUserId && expectedUser !== sessionUserId))
     throw new ApiError('계정이 변경되어 요청을 중단했습니다.');
-  const requestUser = expectedUser || sessionUserId;
+  const requestUser = startsGoogleLogin ? '' : expectedUser || sessionUserId;
   if (requestUser) headers['X-Haejwo-User'] = requestUser;
   if (m.idempotency) headers['Idempotency-Key'] = opts.key || crypto.randomUUID();
   if (m.contentType && m.contentType !== 'multipart/form-data')
     headers['Content-Type'] = m.contentType;
-  if (m.contentType === 'application/json') {
-    const errors = validate(m.body, opts.body ?? {});
-    if (errors.length) throw new ApiError(errors.slice(0, 5).join('\n'));
-  }
   const binary = isBinaryResponse(m);
   try {
     const res = await http.request<unknown>({
@@ -135,11 +141,13 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     }
     const errors = validate(m.responseSchema, envelope.data);
     if (errors.length)
-      throw new ApiError('서버 데이터 형식이 계약과 다릅니다. 요청 ID: ' + envelope.request_id);
+      throw new ApiError(`서버 데이터 형식이 계약과 다릅니다. 요청 ID: ${envelope.request_id}`);
     if (op === 'getMe' && isRecord(envelope.data) && typeof envelope.data.id === 'string') {
       if (sessionUserId && sessionUserId !== envelope.data.id) {
-        resetApi();
-        sessionListener?.();
+        if (!googleLoginRedirectPending) {
+          resetApi();
+          sessionListener?.();
+        }
         throw new ApiError('계정이 변경되었습니다. 다시 로그인하세요.');
       }
       sessionUserId = envelope.data.id;
@@ -147,11 +155,12 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     }
     return envelope.data;
   } catch (e) {
+    if (startsGoogleLogin) googleLoginRedirectPending = false;
     if (e instanceof ApiError) throw e;
     if (axios.isAxiosError(e)) {
       const status = e.response?.status;
       // Only a request sent under an established identity can invalidate that session.
-      if (generation === epoch && status === 401 && requestUser) {
+      if (!googleLoginRedirectPending && generation === epoch && status === 401 && requestUser) {
         resetApi();
         sessionListener?.();
       }
