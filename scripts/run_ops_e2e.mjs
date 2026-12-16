@@ -215,6 +215,7 @@ function runPlaywright(env, specs, appDirectory) {
 
 export async function runOpsE2e({
   sessionIndependenceOnly = false,
+  supportOnly = false,
   companyCopyOnly = false,
   companyVacancyOnly = false,
   companyReviewOnly = false,
@@ -237,8 +238,14 @@ export async function runOpsE2e({
   await verifyIsolation(operatorBase, runId);
 
   const firstSession = await issueSession(memberBase, 'haejwo_session');
-  const statePath = resolve(fixtureDirectory, `ops-operator-${process.pid}.json`);
-  const memberStatePath = resolve(fixtureDirectory, `ops-member-${process.pid}.json`);
+  const statePath = resolve(
+    fixtureDirectory,
+    `ops-operator-${process.pid}-${Date.now()}.json`,
+  );
+  const memberStatePath = resolve(
+    fixtureDirectory,
+    `ops-member-${process.pid}-${Date.now()}.json`,
+  );
   const vacancyPaths = [];
   try {
     changeGrant(backendDirectory, backendProject, 'revoke', firstSession.userId);
@@ -285,7 +292,9 @@ export async function runOpsE2e({
       companyOwnershipOnly ||
       companyPcOutputOnly;
     const specs = sessionIndependenceOnly
-      ? ['tests/e2e/ops-session-independence.spec.ts']
+      ? ['tests/e2e/ops-z-session-independence.spec.ts']
+      : supportOnly
+        ? ['tests/e2e/ops-support.spec.ts']
       : companyPcOutputOnly
         ? ['tests/e2e/company-ownership.spec.ts', '--grep', 'AT-C13']
         : companyOwnershipOnly
@@ -300,7 +309,7 @@ export async function runOpsE2e({
                     'tests/e2e/ops-auth.spec.ts',
                     'tests/e2e/ops-support.spec.ts',
                     'tests/e2e/ops-admin.spec.ts',
-                    'tests/e2e/ops-session-independence.spec.ts',
+                    'tests/e2e/ops-z-session-independence.spec.ts',
                   ];
     runPlaywright(
       {
@@ -340,6 +349,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     mode &&
     ![
       '--session-independence-only',
+      '--support-only',
       '--company-copy-only',
       '--company-vacancy-only',
       '--company-review-only',
@@ -350,6 +360,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     throw new Error('지원하지 않는 격리 운영 E2E 옵션입니다.');
   await runOpsE2e({
     sessionIndependenceOnly: mode === '--session-independence-only',
+    supportOnly: mode === '--support-only',
     companyCopyOnly: mode === '--company-copy-only',
     companyVacancyOnly: mode === '--company-vacancy-only',
     companyReviewOnly: mode === '--company-review-only',

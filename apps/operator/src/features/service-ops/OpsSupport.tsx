@@ -4,7 +4,8 @@ import { useRef, useState } from 'react';
 import { TicketContents } from '@/features/support/TicketContents';
 import { call } from '@/shared/api/client';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
-import { Empty, PageMore, Panel, QueryState, Result } from '@/shared/ui';
+import { Empty, PageMore, Panel, Result } from '@/shared/ui';
+import { OpsQueryState } from './OpsAccess';
 
 function TicketDetail({ ticketId }: { ticketId: string }) {
   const detail = useApi('getOpsSupportTicket', { path: { ticket_id: ticketId } });
@@ -12,7 +13,7 @@ function TicketDetail({ ticketId }: { ticketId: string }) {
   const requestKey = useRef<string | null>(null);
   const reply = useAction();
   return (
-    <QueryState query={detail}>
+    <OpsQueryState query={detail}>
       {detail.data && (
         <>
           <TicketContents ticket={detail.data} />
@@ -53,7 +54,7 @@ function TicketDetail({ ticketId }: { ticketId: string }) {
           <Result error={reply.error} notice={reply.notice} />
         </>
       )}
-    </QueryState>
+    </OpsQueryState>
   );
 }
 
@@ -62,7 +63,7 @@ export function OpsSupport() {
   const [selected, setSelected] = useState('');
   return (
     <Panel title="고객 문의">
-      <QueryState query={tickets}>
+      <OpsQueryState query={tickets}>
         {tickets.data?.items.length === 0 && <Empty text="접수된 문의가 없습니다." />}
         {tickets.data?.items.map((ticket) => (
           <button
@@ -76,7 +77,7 @@ export function OpsSupport() {
           </button>
         ))}
         <PageMore query={tickets} />
-      </QueryState>
+      </OpsQueryState>
       {selected && <TicketDetail key={selected} ticketId={selected} />}
     </Panel>
   );

@@ -8,6 +8,7 @@
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +23,26 @@ SOURCE_METADATA = Path(__file__).with_name('openapi-source.json')
 def load(path):
     with open(path, encoding='utf-8') as f:
         return yaml.safe_load(f)
+
+
+def load_pinned_source(source, metadata):
+    source_path = Path(source).resolve()
+    content = source_path.read_bytes()
+    if hashlib.sha256(content).hexdigest() != metadata['sha256']:
+        revision = metadata['revision']
+        if revision.startswith('WORKTREE@') or not re.fullmatch(r'[0-9a-f]{40}', revision):
+            raise ValueError('OpenAPI 원본이 기준 문서와 다릅니다. scripts/openapi-source.json을 갱신하세요.')
+        result = subprocess.run(
+            ['git', '-C', str(source_path.parent), 'show', f'{revision}:{source_path.name}'],
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise ValueError('고정된 OpenAPI 커밋을 haejwo-docs 저장소에서 찾을 수 없습니다.')
+        content = result.stdout
+        if hashlib.sha256(content).hexdigest() != metadata['sha256']:
+            raise ValueError('고정된 OpenAPI 커밋의 SHA256이 scripts/openapi-source.json과 다릅니다.')
+    return yaml.safe_load(content)
 
 
 def resolve(doc, node):
@@ -227,6 +248,10 @@ def build_contract_ts(contract, header):
 
 def referenced_operation_ids(operation_ids):
     referenced = set()
+    operation_call = re.compile(
+        r"\b(?:call|callRaw|useApi|usePagedApi)\(\s*['\"]([A-Za-z][A-Za-z0-9_]*)['\"]"
+    )
+    operation_prop = re.compile(r"\bop\s*=\s*['\"]([A-Za-z][A-Za-z0-9_]*)['\"]")
     for root in (APP_ROOT / 'app', APP_ROOT / 'src'):
         for path in root.rglob('*'):
             if not path.is_file() or path.suffix not in ('.js', '.jsx', '.ts', '.tsx'):
@@ -234,20 +259,15 @@ def referenced_operation_ids(operation_ids):
             if 'generated' in path.parts or 'node_modules' in path.parts:
                 continue
             content = path.read_text(encoding='utf-8')
-            referenced.update(
-                operation_id
-                for operation_id in operation_ids
-                if re.search(rf'\b{re.escape(operation_id)}\b', content)
-            )
+            candidates = {match.group(1) for match in operation_call.finditer(content)}
+            candidates.update(match.group(1) for match in operation_prop.finditer(content))
+            referenced.update(candidates & operation_ids)
     return referenced
 
 
 def generate(source):
     metadata = json.loads(SOURCE_METADATA.read_text(encoding='utf-8'))
-    digest = hashlib.sha256(Path(source).read_bytes()).hexdigest()
-    if digest != metadata['sha256']:
-        raise ValueError('OpenAPI 원본이 기준 문서와 다릅니다. scripts/openapi-source.json을 갱신하세요.')
-    doc = load(source)
+    doc = load_pinned_source(source, metadata)
     operation_ids = set(metadata.get('operator_operation_ids', []))
     openapi_operation_ids = {op['operationId'] for _, _, op, _ in iter_ops(doc)}
     missing_from_openapi = operation_ids - openapi_operation_ids

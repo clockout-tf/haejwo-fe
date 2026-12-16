@@ -18,7 +18,7 @@ export default function OperatorSessionGate() {
   const session = useApi('getMe');
   const [loginNotice, setLoginNotice] = useState('');
   const login = useAction();
-  const logout = useAction();
+  const signOutAction = useAction();
   const user = session.data ?? null;
 
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function OperatorSessionGate() {
   }
 
   async function signOut() {
-    await logout.run(async () => {
+    await signOutAction.run(async () => {
       await call('logoutOps');
       await queryClient.cancelQueries();
       queryClient.clear();
@@ -139,10 +139,10 @@ export default function OperatorSessionGate() {
           <p className="eyebrow">접근 권한 없음</p>
           <h1>서비스 운영 권한을 확인할 수 없습니다.</h1>
           <p>승인된 운영 계정인지 확인한 뒤 다시 로그인하세요.</p>
-          <button type="button" disabled={logout.busy} onClick={() => void signOut()}>
-            {logout.busy ? '로그아웃 중…' : '로그아웃 후 다시 로그인'}
+          <button type="button" disabled={signOutAction.busy} onClick={() => void signOut()}>
+            {signOutAction.busy ? '로그아웃 중…' : '로그아웃 후 다시 로그인'}
           </button>
-          {Boolean(logout.error) && (
+          {Boolean(signOutAction.error) && (
             <p className="error" role="alert">
               로그아웃에 실패했습니다. 다시 시도하세요.
             </p>
@@ -163,12 +163,12 @@ export default function OperatorSessionGate() {
         <div className="operator-account">
           <span>{user.display_name}</span>
           <span className="operator-role">서비스 운영자</span>
-          <button type="button" disabled={logout.busy} onClick={() => void signOut()}>
-            {logout.busy ? '로그아웃 중…' : '로그아웃'}
+          <button type="button" disabled={signOutAction.busy} onClick={() => void signOut()}>
+            {signOutAction.busy ? '로그아웃 중…' : '로그아웃'}
           </button>
         </div>
       </header>
-      {logout.error && (
+      {signOutAction.error && (
         <p className="error operator-logout-error" role="alert">
           로그아웃에 실패했습니다. 다시 시도하세요.
         </p>

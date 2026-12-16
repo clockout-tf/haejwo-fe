@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ApiError, download, StaleResponseError } from '@/shared/api/client';
+import { ApiError, StaleResponseError } from '@/shared/api/client';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { formatErrorOwner } from './errorOwner';
@@ -104,21 +104,6 @@ const labels: Record<string, string> = {
   expired: '만료',
   released: '해제',
 };
-export function FileButton({ file }: { file: { id: string; filename: string } | null }) {
-  return file ? (
-    <button
-      className="secondary"
-      type="button"
-      onClick={() =>
-        void download(file).catch(() => alert('파일 접근 권한 및 보존 상태를 확인하세요.'))
-      }
-    >
-      다운로드 · {file.filename}
-    </button>
-  ) : (
-    <span>파일 접근 불가</span>
-  );
-}
 export function Empty({ text = '항목이 없습니다.' }: { text?: string }) {
   return <p className="muted empty">{text}</p>;
 }

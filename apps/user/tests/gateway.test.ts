@@ -63,6 +63,7 @@ beforeAll(async () => {
     response.end(
       JSON.stringify({
         protocol: request.headers['x-forwarded-proto'],
+        requestUrl: request.url,
         contentSecurityPolicy: request.headers['content-security-policy'],
         nonce: request.headers['x-nonce'],
       }),
@@ -84,7 +85,10 @@ describe('운영 게이트웨이', () => {
     const response = await fetch(`${gatewayUrl}/api/v1/health`, {
       headers: { 'x-forwarded-proto': 'http' },
     });
-    expect(await response.json()).toEqual({ protocol: 'https' });
+    expect(await response.json()).toEqual({
+      protocol: 'https',
+      requestUrl: '/api/v1/health',
+    });
   });
 
   it('게이트웨이가 직접 차단한 응답에도 보안 헤더를 설정한다', async () => {
@@ -98,6 +102,16 @@ describe('운영 게이트웨이', () => {
   it('회원 origin에서 운영 경로를 차단한다', async () => {
     const response = await fetch(`${gatewayUrl}/api/v1/ops/teams`);
     expect(response.status).toBe(404);
+  });
+
+  it('정규화된 운영 경로를 차단하고 모호한 인코딩은 전달 전에 거부한다', async () => {
+    const encodedOperation = await fetch(`${gatewayUrl}/api/v1/%6f%70%73/teams`);
+    const encodedSeparator = await fetch(`${gatewayUrl}/api/v1/ops%2fteams`);
+    const doubleEncodedSeparator = await fetch(`${gatewayUrl}/api/v1/ops%252fteams`);
+
+    expect(encodedOperation.status).toBe(404);
+    expect(encodedSeparator.status).toBe(400);
+    expect(doubleEncodedSeparator.status).toBe(400);
   });
 
   it('HTTPS 응답에 요청별 CSP nonce와 짧은 HSTS를 설정하고 서버 헤더를 숨긴다', async () => {

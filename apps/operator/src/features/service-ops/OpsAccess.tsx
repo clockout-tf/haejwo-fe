@@ -1,10 +1,19 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
-import { ApiError } from '@/shared/api/client';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { ApiError, onOpsAccessDenied } from '@/shared/api/client';
 import type { User } from '@/shared/api/generated/types';
 import { formatErrorOwner } from '@/shared/ui/errorOwner';
+import { clearOperatorCache } from './operator-cache';
 import styles from './service-ops.module.css';
 
 type OpsAccess = { reportError: (error: unknown) => void };
@@ -13,12 +22,6 @@ const AccessContext = createContext<OpsAccess | null>(null);
 function isForbidden(error: unknown): boolean {
   return (
     error instanceof ApiError && (error.status === 403 || error.info?.code === 'ACCESS_DENIED')
-  );
-}
-
-function isOpsQuery(query: { queryKey: readonly unknown[] }): boolean {
-  return ['listOpsTeams', 'listOpsTeamMembers', 'getOpsUsage', 'getOpsUserAiUsage'].includes(
-    String(query.queryKey[0]),
   );
 }
 
@@ -55,16 +58,22 @@ export function OpsAccessBoundary({
   onSignOut: () => void;
 }) {
   const queryClient = useQueryClient();
+  const revoking = useRef(false);
   const [revoked, setRevoked] = useState(false);
+  const revokeAccess = useCallback(() => {
+    if (revoking.current) return;
+    revoking.current = true;
+    setRevoked(true);
+    void clearOperatorCache(queryClient);
+  }, [queryClient]);
   const reportError = useCallback(
     (error: unknown) => {
       if (!isForbidden(error)) return;
-      void queryClient.cancelQueries({ predicate: isOpsQuery });
-      queryClient.removeQueries({ predicate: isOpsQuery });
-      setRevoked(true);
+      revokeAccess();
     },
-    [queryClient],
+    [revokeAccess],
   );
+  useEffect(() => onOpsAccessDenied(revokeAccess), [revokeAccess]);
 
   if (revoked) return <AccessDenied revoked onSignOut={onSignOut} />;
   if (!user?.is_service_admin) return <AccessDenied onSignOut={onSignOut} />;

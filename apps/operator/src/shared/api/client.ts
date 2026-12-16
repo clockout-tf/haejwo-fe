@@ -50,6 +50,13 @@ let sessionUserId = '';
 let epoch = 0;
 let latestVersion = -1;
 let sessionListener: (() => void) | undefined;
+let opsAccessDeniedListener: (() => void) | undefined;
+export function onOpsAccessDenied(fn: () => void): () => void {
+  opsAccessDeniedListener = fn;
+  return () => {
+    if (opsAccessDeniedListener === fn) opsAccessDeniedListener = undefined;
+  };
+}
 export function resetApi(): void {
   csrf = '';
   epoch += 1;
@@ -86,7 +93,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
   const generation = epoch;
   const expectedUser = opts.expectedUserId || sessionUserId;
   const headers: Record<string, string> = {};
-  if (m.csrf || op === 'getRequest') {
+  if (m.csrf) {
     if (!csrf) await callRaw('getMe', { expectedUserId: expectedUser || undefined });
     if (!csrf) throw new ApiError('세션 확인이 필요합니다.');
     headers['X-CSRF-Token'] = csrf;
@@ -112,7 +119,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
       headers,
       signal: opts.signal,
       responseType: binary ? 'blob' : 'json',
-      timeout: op === 'uploadContent' || op === 'putAudioChunk' ? 120_000 : 60_000,
+      timeout: 60_000,
     });
     if (generation !== epoch) throw new ApiError('계정이 변경되어 이전 응답을 폐기했습니다.');
     if (binary) {
@@ -149,6 +156,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     if (e instanceof ApiError) throw e;
     if (axios.isAxiosError(e)) {
       const status = e.response?.status;
+      if (status === 403 && m.path.startsWith('/ops/')) opsAccessDeniedListener?.();
       // Only a request sent under an established identity can invalidate that session.
       if (generation === epoch && status === 401 && requestUser) {
         resetApi();
@@ -177,15 +185,4 @@ export async function call<K extends OperationId>(
 ): Promise<Operations[K]['data']> {
   // OpenAPI 검증을 통과한 데이터만 생성 타입으로 좁힌다.
   return (await callRaw(op, opts)) as Operations[K]['data'];
-}
-export async function download(ref: { id: string; filename: string }): Promise<void> {
-  saveBlob(await call('downloadFile', { path: { file_ref_id: ref.id } }), ref.filename);
-}
-export function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -28,19 +28,58 @@ function createSecurityHeaders(nonce) {
   return headers;
 }
 const documentation = new Set(['/docs', '/redoc', '/openapi.json']);
+function normalizeTarget(requestTarget) {
+  const queryIndex = requestTarget.indexOf('?');
+  const rawPath = queryIndex < 0 ? requestTarget : requestTarget.slice(0, queryIndex);
+  const query = queryIndex < 0 ? '' : requestTarget.slice(queryIndex);
+  if (
+    !rawPath.startsWith('/') ||
+    rawPath.startsWith('//') ||
+    rawPath.includes('\\') ||
+    rawPath.includes('#')
+  )
+    return null;
+
+  const rawSegments = rawPath === '/' ? [] : rawPath.split('/').slice(1);
+  const hasTrailingSlash = rawPath.length > 1 && rawPath.endsWith('/');
+  if (hasTrailingSlash) rawSegments.pop();
+  if (rawSegments.some((segment) => segment === '')) return null;
+
+  const segments = [];
+  try {
+    for (const rawSegment of rawSegments) {
+      const segment = decodeURIComponent(rawSegment);
+      if (
+        segment === '.' ||
+        segment === '..' ||
+        segment.includes('/') ||
+        segment.includes('\\') ||
+        segment.includes('%') ||
+        [...segment].some((character) => {
+          const code = character.charCodeAt(0);
+          return code < 0x20 || code === 0x7f;
+        })
+      )
+        return null;
+      segments.push(encodeURIComponent(segment));
+    }
+  } catch {
+    return null;
+  }
+
+  const pathname = `/${segments.join('/')}` || '/';
+  return { pathname, path: `${pathname}${query}` };
+}
 const server = http.createServer((req, res) => {
   const nonce = randomBytes(16).toString('base64');
   const headers = createSecurityHeaders(nonce);
   for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
-  const path = req.url || '/';
-  let pathname;
-  try {
-    pathname =
-      decodeURIComponent(new URL(path, 'http://local').pathname).replace(/\/+$/, '') || '/';
-  } catch {
+  const normalized = normalizeTarget(req.url || '/');
+  if (!normalized) {
     res.writeHead(400).end();
     return;
   }
+  const { path, pathname } = normalized;
   const api = pathname === '/api/v1' || pathname.startsWith('/api/v1/');
   const opsApi = pathname === '/api/v1/ops' || pathname.startsWith('/api/v1/ops/');
   if (

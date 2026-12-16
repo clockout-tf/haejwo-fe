@@ -7,6 +7,8 @@
 
 import hashlib
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -23,6 +25,26 @@ SOURCE_METADATA = Path(__file__).with_name('openapi-source.json')
 def load(path):
     with open(path, encoding='utf-8') as f:
         return yaml.safe_load(f)
+
+
+def load_pinned_source(source, metadata):
+    source_path = Path(source).resolve()
+    content = source_path.read_bytes()
+    if hashlib.sha256(content).hexdigest() != metadata['sha256']:
+        revision = metadata['revision']
+        if revision.startswith('WORKTREE@') or not re.fullmatch(r'[0-9a-f]{40}', revision):
+            raise ValueError('OpenAPI 원본이 기준 문서와 다릅니다. scripts/openapi-source.json을 갱신하세요.')
+        result = subprocess.run(
+            ['git', '-C', str(source_path.parent), 'show', f'{revision}:{source_path.name}'],
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise ValueError('고정된 OpenAPI 커밋을 haejwo-docs 저장소에서 찾을 수 없습니다.')
+        content = result.stdout
+        if hashlib.sha256(content).hexdigest() != metadata['sha256']:
+            raise ValueError('고정된 OpenAPI 커밋의 SHA256이 scripts/openapi-source.json과 다릅니다.')
+    return yaml.safe_load(content)
 
 
 def resolve(doc, node):
@@ -216,10 +238,7 @@ def build_contract_ts(contract, header):
 
 def generate(source, include_operator=False):
     metadata = json.loads(SOURCE_METADATA.read_text(encoding='utf-8'))
-    digest = hashlib.sha256(Path(source).read_bytes()).hexdigest()
-    if digest != metadata['sha256']:
-        raise ValueError('OpenAPI 원본이 기준 문서와 다릅니다. scripts/openapi-source.json을 갱신하세요.')
-    doc = load(source)
+    doc = load_pinned_source(source, metadata)
     revision = metadata['revision']
     source_revision = (
         f'(working tree SHA {revision.removeprefix("WORKTREE@")})'

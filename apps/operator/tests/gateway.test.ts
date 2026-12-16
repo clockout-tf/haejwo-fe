@@ -63,6 +63,7 @@ beforeAll(async () => {
     response.end(
       JSON.stringify({
         protocol: request.headers['x-forwarded-proto'],
+        requestUrl: request.url,
         contentSecurityPolicy: request.headers['content-security-policy'],
         nonce: request.headers['x-nonce'],
       }),
@@ -84,7 +85,10 @@ describe('운영 게이트웨이', () => {
     const response = await fetch(`${gatewayUrl}/api/v1/health`, {
       headers: { 'x-forwarded-proto': 'http' },
     });
-    expect(await response.json()).toEqual({ protocol: 'https' });
+    expect(await response.json()).toEqual({
+      protocol: 'https',
+      requestUrl: '/api/v1/health',
+    });
   });
 
   it('게이트웨이가 직접 차단한 문서 응답에도 보안 헤더를 설정한다', async () => {
@@ -101,6 +105,24 @@ describe('운영 게이트웨이', () => {
 
     expect(opsResponse.status).toBe(200);
     expect(memberResponse.status).toBe(404);
+  });
+
+  it('운영 경로는 검사와 업스트림 전달에 같은 정규화 경로를 사용한다', async () => {
+    const response = await fetch(`${gatewayUrl}/api/v1/%6f%70%73/teams?cursor=a%2Fb`);
+    const body = (await response.json()) as { requestUrl: string };
+
+    expect(response.status).toBe(200);
+    expect(body.requestUrl).toBe('/api/v1/ops/teams?cursor=a%2Fb');
+  });
+
+  it('인코딩된 회원 경로는 차단하고 모호한 경로 인코딩은 업스트림에 전달하지 않는다', async () => {
+    const encodedMemberPath = await fetch(`${gatewayUrl}/api/v1/%73ettings`);
+    const encodedSeparator = await fetch(`${gatewayUrl}/api/v1/ops%2f..%2fsettings`);
+    const doubleEncodedSeparator = await fetch(`${gatewayUrl}/api/v1/ops%252fsettings`);
+
+    expect(encodedMemberPath.status).toBe(404);
+    expect(encodedSeparator.status).toBe(400);
+    expect(doubleEncodedSeparator.status).toBe(400);
   });
 
   it('운영 콘솔 경로를 프런트엔드로 전달한다', async () => {
