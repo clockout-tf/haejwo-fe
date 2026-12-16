@@ -26,16 +26,34 @@ export const defaultPreferences: PersonalizationPreferences = {
   mascot: 'coffee',
 };
 
+const themeAliases: Record<string, ThemeName> = {
+  'rofl-pixel': 'pixel',
+  'sci-fi': 'rofl-sci-fi',
+  'rofl-minimal': 'minimal',
+  'ukiyo-e': 'rofl-ukiyo-e',
+  platformer: 'rofl-platformer',
+  'rofl-terminal': 'terminal',
+  sketch: 'rofl-sketch',
+  'rofl-3d': '3d',
+};
+
+function resolveTheme(value: unknown): ThemeName {
+  if (typeof value !== 'string') return defaultPreferences.theme;
+  if (Object.hasOwn(presets, value)) return value as ThemeName;
+  return themeAliases[value] || defaultPreferences.theme;
+}
+
 export function readPreferences(userId: string): PersonalizationPreferences {
   try {
     const value: unknown = JSON.parse(
       localStorage.getItem(`haejwo.personalization:${userId}`) || 'null',
     );
     if (!value || typeof value !== 'object') return defaultPreferences;
-    const saved = value as Partial<PersonalizationPreferences>;
+    const saved = value as Partial<Omit<PersonalizationPreferences, 'theme'>> & {
+      theme?: unknown;
+    };
     return {
-      theme:
-        saved.theme && Object.hasOwn(presets, saved.theme) ? saved.theme : defaultPreferences.theme,
+      theme: resolveTheme(saved.theme),
       companionEnabled: saved.companionEnabled !== false,
       companionPaused: saved.companionPaused === true,
       mascot: deskMascots.some(({ id }) => id === saved.mascot)
@@ -210,12 +228,14 @@ export type DeskCardDimensions = {
   anchor: 'start' | 'end' | null;
 };
 export type DeskLayout = {
+  version: 3;
   order: DeskCardId[];
   hidden: DeskCardId[];
   sizes: Record<DeskCardId, DeskCardSize>;
   dimensions: Record<DeskCardId, DeskCardDimensions>;
 };
 export const defaultDeskLayout: DeskLayout = {
+  version: 3,
   order: ['reviews', 'work', 'checklist', 'defaults'],
   hidden: [],
   sizes: { work: 'regular', checklist: 'regular', reviews: 'regular', defaults: 'regular' },
@@ -252,12 +272,12 @@ export function readDeskLayout(userId: string, scope?: DeskLayoutScope): DeskLay
     const legacyValue = scope ? localStorage.getItem(deskLayoutKey(userId)) : null;
     const value: unknown = JSON.parse(savedValue ?? legacyValue ?? 'null');
     if (!value || typeof value !== 'object') return defaultDeskLayout;
-    const saved = value as Partial<DeskLayout>;
+    const saved = value as Partial<Omit<DeskLayout, 'version'>> & { version?: unknown };
+    if (saved.version === 2) return defaultDeskLayout;
+    if (saved.version !== undefined && saved.version !== 3) return defaultDeskLayout;
     const order = Array.isArray(saved.order) ? saved.order.filter(isDeskCardId) : [];
     const uniqueOrder = [...new Set([...order, ...deskCardIds])];
-    const hidden = Array.isArray(saved.hidden)
-      ? [...new Set(saved.hidden.filter(isDeskCardId))]
-      : [];
+    const hiddenCards = new Set(Array.isArray(saved.hidden) ? saved.hidden.filter(isDeskCardId) : []);
     const sizes = { ...defaultDeskLayout.sizes };
     for (const id of deskCardIds) {
       const size = saved.sizes?.[id];
@@ -270,7 +290,7 @@ export function readDeskLayout(userId: string, scope?: DeskLayoutScope): DeskLay
         dimensions[id] = normalizeDeskCardDimensions(savedDimensions);
       }
     }
-    return { order: uniqueOrder, hidden, sizes, dimensions };
+    return { version: 3, order: uniqueOrder, hidden: [...hiddenCards], sizes, dimensions };
   } catch {
     return defaultDeskLayout;
   }

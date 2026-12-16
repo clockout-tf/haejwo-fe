@@ -1,5 +1,7 @@
 'use client';
 import { useState } from 'react';
+import { useFlowPracticeNavigation } from '@/features/auth';
+import { FlowPracticeGuide } from '@/features/auth/FlowPracticeGuide';
 import { EvidenceRefs, RevisionView, revisionItems } from '@/features/report';
 import { call } from '@/shared/api/client';
 import type { VersionDiff } from '@/shared/api/generated/types';
@@ -9,6 +11,7 @@ import { keyed } from '@/shared/ui/keys';
 import { ReviewFindings } from './ReviewFindings';
 
 export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void }) {
+  const practice = useFlowPracticeNavigation();
   const q = useApi('getReview', { path: { review_id: id } });
   const action = useAction();
   const [reason, setReason] = useState('');
@@ -41,7 +44,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
       <QueryState query={q}>
         {d && (
           <>
-            <div className="review-heading">
+            <div className="review-heading" id="flow-practice-review-heading">
               <div>
                 <p className="eyebrow">검토 상세</p>
                 <h1>{d.revision.title}</h1>
@@ -51,6 +54,41 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 <strong>{d.revision.display_label || `v${d.revision.version_no}`}</strong>
               </div>
             </div>
+            <FlowPracticeGuide
+              enabled={practice?.role === 'reviewer'}
+              tourId={`review-detail-${id}`}
+              label="검토 실습 안내 다시 보기"
+              steps={[
+                {
+                  element: '#flow-practice-review-heading',
+                  popover: {
+                    title: '요청된 보고서를 확인하세요',
+                    description:
+                      '보고서 제목과 버전을 확인한 뒤 본문을 읽습니다. 수정 중 상태면 확정할 수 없습니다.',
+                    side: 'bottom',
+                  },
+                },
+                {
+                  element: '#flow-practice-review-content',
+                  popover: {
+                    title: '본문과 근거를 대조하세요',
+                    description:
+                      '원문 근거, 변경 사항, 검토 의견, 수신 범위와 고정 PDF를 확인합니다.',
+                    side: 'left',
+                  },
+                },
+                {
+                  element: '#flow-practice-review-approve',
+                  advanceOn: 'click',
+                  popover: {
+                    title: '검토 결과를 결정하세요',
+                    description:
+                      '전체 실습을 이어가려면 승인 버튼을 누르고 확인창에서 승인합니다. Flow 실습 계정은 승인 뒤 수신 화면으로 자동 이동합니다. 반려하면 보고서는 전달되지 않습니다.',
+                    side: 'top',
+                  },
+                },
+              ]}
+            />
             <div className={d.review.editing ? 'error' : 'review-banner'}>
               {d.review.editing
                 ? '작성자가 수정 중입니다. 미확정 변경은 승인할 수 없습니다.'
@@ -58,7 +96,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   ? '최신 정식 버전과 전달 범위를 확인하세요.'
                   : '최신 정식 버전과 고정 PDF를 확인하세요.'}
             </div>
-            <div className="review-grid">
+            <div className="review-grid" id="flow-practice-review-content">
               <Panel title="보고서 초안">
                 <RevisionView revision={d.revision} showHeading={false} />
               </Panel>
@@ -196,7 +234,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 </div>
               </Panel>
             )}
-            <div className="review-actions">
+            <div className="review-actions" id="flow-practice-review-actions">
               <button type="submit" className="text-button" onClick={onDone}>
                 ← 검토 목록으로
               </button>
@@ -210,6 +248,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   반려
                 </button>
                 <button
+                  id="flow-practice-review-approve"
                   type="submit"
                   className="dark-button"
                   disabled={!d.can_approve || action.busy}
@@ -231,7 +270,11 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                             expected_config_digest: d.review.config_digest,
                           },
                         });
-                        onDone();
+                        if (practice?.role === 'reviewer') {
+                          await practice.switchRole('recipient');
+                        } else {
+                          onDone();
+                        }
                       });
                   }}
                 >

@@ -2223,14 +2223,21 @@ test('원본 양식의 구획과 표 머리글을 적용하고 읽기에는 편�
     style: { ...table.style, padding_pt: 3.5, padding_x_pt: 5.3 },
     cells: table.cells.map((cell) => ({ ...cell, style: { ...cell.style, padding_x_pt: 5.3 } })),
   };
+  const originalPrintLayout = document.print_layout;
+  const originalTableLayouts = originalPrintLayout?.tables;
+  const originalDocumentsLayout = originalTableLayouts?.documents;
+  if (!originalPrintLayout || !originalTableLayouts || !originalDocumentsLayout) {
+    throw new Error('문서의 표 레이아웃이 필요합니다.');
+  }
   const horizontalDocument = {
     ...document,
     blocks: [horizontalTable, sidebar],
     print_layout: {
-      ...document.print_layout!,
+      ...originalPrintLayout,
       tables: {
+        ...originalTableLayouts,
         documents: {
-          ...document.print_layout!.tables!.documents,
+          ...originalDocumentsLayout,
           row_rule: 'horizontal' as const,
           border_width_pt: 0.5,
         },
@@ -2246,14 +2253,16 @@ test('원본 양식의 구획과 표 머리글을 적용하고 읽기에는 편�
   expect(horizontal).not.toContain('data-top-rule=');
   expect(html).not.toContain('data-precise-row-rule');
   const topRulePolicy = {
-    ...horizontalDocument.print_layout!.tables!.documents,
+    ...originalDocumentsLayout,
+    row_rule: 'horizontal' as const,
+    border_width_pt: 0.5,
     top_rule: true,
   };
   const topRuleDocument = {
     ...horizontalDocument,
     print_layout: {
-      ...horizontalDocument.print_layout!,
-      tables: { ...horizontalDocument.print_layout!.tables, documents: topRulePolicy },
+      ...originalPrintLayout,
+      tables: { ...originalTableLayouts, documents: topRulePolicy },
     },
   };
   const topRule = renderToStaticMarkup(
@@ -2265,7 +2274,7 @@ test('원본 양식의 구획과 표 머리글을 적용하고 읽기에는 편�
     print_layout: {
       ...topRuleDocument.print_layout,
       tables: {
-        ...topRuleDocument.print_layout!.tables,
+        ...originalTableLayouts,
         documents: { ...topRulePolicy, transpose_header_column: 'date' },
       },
     },

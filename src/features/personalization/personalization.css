@@ -47,6 +47,7 @@
   margin: auto;
   width: min(580px, calc(100vw - 28px));
   max-width: calc(100vw - 28px);
+  box-sizing: border-box;
   max-height: min(84vh, 820px);
   padding: 20px;
   overflow: auto;
@@ -144,6 +145,7 @@
   color: var(--secondary-text);
   font-size: 0.78rem;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .theme-choice input {
   position: absolute;
@@ -210,12 +212,14 @@
 }
 .layout-order {
   display: grid;
+  min-width: 0;
   gap: 10px;
   padding: 0;
   list-style: none;
 }
 .layout-order li {
   display: grid;
+  min-width: 0;
   grid-template-columns: 1fr auto;
   gap: 8px 14px;
   align-items: center;
@@ -231,6 +235,7 @@
 }
 .layout-moves {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .layout-moves button {
@@ -352,12 +357,6 @@
   text-align: center;
   font-size: 12px;
   font-weight: 800;
-}
-.desk-calendar-weekdays span:first-child {
-  color: var(--calendar-sunday);
-}
-.desk-calendar-weekdays span:last-child {
-  color: var(--calendar-saturday);
 }
 .desk-calendar-day {
   position: relative;
@@ -482,10 +481,6 @@
   user-select: none;
   -webkit-user-drag: none;
 }
-.calendar-sticker-layer.is-editing .calendar-sticker-move,
-.calendar-sticker-resize {
-  pointer-events: auto;
-}
 .calendar-sticker-resize {
   position: absolute;
   right: -3px;
@@ -499,10 +494,14 @@
   cursor: nwse-resize;
   touch-action: none;
 }
-.calendar-sticker-move:focus-visible,
-.calendar-sticker-resize:focus-visible {
+.calendar-sticker-move:where(:focus-visible),
+.calendar-sticker-resize:where(:focus-visible) {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
+}
+:where(.calendar-sticker-layer.is-editing .calendar-sticker-move),
+.calendar-sticker-resize {
+  pointer-events: auto;
 }
 .calendar-tool-tray {
   position: relative;
@@ -527,6 +526,7 @@
 }
 .calendar-tool-buttons {
   display: grid;
+  min-width: 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
@@ -558,11 +558,11 @@
   background: color-mix(in srgb, var(--primary) 11%, var(--surface));
   box-shadow: inset 0 0 0 1px var(--primary);
 }
-.calendar-tool-button:focus-visible,
-.calendar-ink-swatch:focus-visible,
-.calendar-undo:focus-visible,
-.desk-calendar-sticker-choice:focus-visible,
-.desk-calendar-applied-sticker:focus-visible {
+.calendar-tool-button:where(:focus-visible),
+.calendar-ink-swatch:where(:focus-visible),
+.calendar-undo:where(:focus-visible),
+.desk-calendar-sticker-choice:where(:focus-visible),
+.desk-calendar-applied-sticker:where(:focus-visible) {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
@@ -588,6 +588,7 @@
 }
 .calendar-ink-controls label {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -598,9 +599,13 @@
 .calendar-ink-controls input[type="text"],
 .calendar-ink-controls input:not([type]) {
   width: 100px;
+  min-width: 0;
+  max-width: 60%;
+  box-sizing: border-box;
 }
 .calendar-ink-controls input[type="range"] {
   width: 60%;
+  min-width: 0;
 }
 .calendar-recent-colors {
   display: flex;
@@ -741,6 +746,12 @@
 .calendar-agenda-empty {
   color: var(--secondary-text);
   font-size: 12px;
+}
+.desk-calendar-weekdays span:last-child {
+  color: var(--calendar-saturday);
+}
+.desk-calendar-weekdays span:first-child {
+  color: var(--calendar-sunday);
 }
 .calendar-agenda-empty {
   margin: 0;
@@ -978,6 +989,17 @@ body:has(#active-panel .report-workspace-draft .flow-document) .desk-effects {
   .desk-calendar-sticker-choice img {
     width: 34px;
     height: 34px;
+  }
+}
+@media (max-width: 420px) {
+  .calendar-stationery-art {
+    display: none;
+  }
+  .calendar-month-switcher {
+    flex: 1 1 100%;
+  }
+  .calendar-ink-controls label {
+    flex-wrap: wrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {

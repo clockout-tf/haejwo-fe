@@ -43,16 +43,6 @@
 :root:is([data-theme="3d"], [data-theme="rofl-3d"]) .workdesk .panel {
   box-shadow: var(--side-shadow);
 }
-:root[data-theme="rofl-3d"] .workdesk .desk-card > .panel {
-  border-radius: 26px;
-  box-shadow:
-    0 5px 0 var(--edge),
-    0 12px 24px color-mix(in srgb, var(--primary) 18%, transparent);
-}
-:root[data-theme="rofl-platformer"] .workdesk .desk-card > .panel {
-  border-radius: 8px;
-  box-shadow: 0 5px 0 var(--edge);
-}
 :root:is([data-theme="minimal"], [data-theme="rofl-minimal"]) .workdesk .panel {
   box-shadow: none;
 }
@@ -273,6 +263,16 @@
   border-radius: 8px 18px 9px 15px;
   box-shadow: 4px 5px 0 #d9c6b0;
 }
+:root[data-theme="rofl-platformer"] .workdesk .desk-card > .panel {
+  border-radius: 8px;
+  box-shadow: 0 5px 0 var(--edge);
+}
+:root[data-theme="rofl-3d"] .workdesk .desk-card > .panel {
+  border-radius: 26px;
+  box-shadow:
+    0 5px 0 var(--edge),
+    0 12px 24px color-mix(in srgb, var(--primary) 18%, transparent);
+}
 :root[data-theme="rofl-sketch"] :is(.workdesk h1, .workdesk h2, .workdesk h3) {
   color: #60483b;
 }
@@ -284,11 +284,6 @@
   background: var(--pfRivets), var(--pfGold);
   color: #2c210b;
 }
-:root[data-theme="rofl-platformer"]
-  .desk-card[data-card="work"]
-  .primary-wide:hover:not(:disabled) {
-  background: var(--pfGoldHi);
-}
 :root[data-theme="sketch"] .active-work {
   background: #e0eff9;
 }
@@ -298,6 +293,11 @@
 :root[data-theme="rofl-sketch"] .desk-card[data-card="work"] .primary-wide {
   background: #795744;
   color: #fffdf6;
+}
+:root[data-theme="rofl-platformer"]
+  .desk-card[data-card="work"]
+  .primary-wide:hover:not(:disabled) {
+  background: var(--pfGoldHi);
 }
 
 /* User-selected theme typography. */

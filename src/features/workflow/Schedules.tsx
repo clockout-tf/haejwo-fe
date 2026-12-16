@@ -9,8 +9,8 @@ import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui'
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { CompanyScheduleForm } from './CompanyScheduleForm';
 import { scheduleTemplateChange } from './scheduleTemplate';
-import { templatesForWorkContext } from './template-context';
-import { usePersonalTemplateIds } from './usePersonalTemplateIds';
+import { mergeEnabledPersonalTemplates, templatesForWorkContext } from './template-context';
+import { usePersonalTemplates } from './usePersonalTemplates';
 
 export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; timezone: string }) {
   const q = usePagedApi('listSchedules', { query: { limit: 100 } });
@@ -171,14 +171,15 @@ function ScheduleTemplateSelection({
   const [templateId, setTemplateId] = useState('');
   const [scope, setScope] = useState<'future' | 'pending' | ''>('');
   const context = schedule.config.defaults.work_context ?? { kind: 'personal' };
-  const { ids: personalTemplateIds, error: personalTemplatesError } = usePersonalTemplateIds(
-    context.kind === 'company',
-  );
-  const templates = templatesForWorkContext(
+  const personalCatalog = usePersonalTemplates(true);
+  const availableTemplates = mergeEnabledPersonalTemplates(
     dashboard.data?.templates ?? [],
-    context,
-    personalTemplateIds,
+    personalCatalog.templates,
   );
+  const templates =
+    context.kind === 'company' && !personalCatalog.templates
+      ? []
+      : templatesForWorkContext(availableTemplates, context, personalCatalog.ids);
 
   async function save() {
     if (!templates.some((item) => item.id === templateId) || !scope) return;
@@ -211,6 +212,7 @@ function ScheduleTemplateSelection({
             ))}
           </select>
         </label>
+        {personalCatalog.isLoading && <p role="status">등록한 양식을 확인하고 있습니다.</p>}
         {templates.length === 0 && <p>사용 가능한 양식이 없습니다.</p>}
       </QueryState>
       <fieldset>
@@ -248,7 +250,7 @@ function ScheduleTemplateSelection({
       <button type="button" className="secondary" disabled={action.busy} onClick={onClose}>
         닫기
       </button>
-      <Result error={action.error || personalTemplatesError} notice={action.notice} />
+      <Result error={action.error || personalCatalog.error} notice={action.notice} />
     </section>
   );
 }

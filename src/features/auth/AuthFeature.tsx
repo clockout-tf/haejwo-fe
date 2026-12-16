@@ -1,6 +1,7 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
+import type { Driver } from 'driver.js';
 import { usePathname } from 'next/navigation';
 import {
   createContext,
@@ -22,6 +23,45 @@ import { GoogleOAuthCancellationNotice } from './GoogleOAuthCancellationNotice';
 import { requestGoogleLogin } from './google-login';
 import { Sync } from './Sync';
 import { expireSession } from './session-expiration';
+import { getWorkspaceNavigation, type WorkspaceDestination } from './workspace-navigation';
+
+const localTestRoles = [
+  { role: 'flow', label: 'Flow 실습 계정' },
+  { role: 'author', label: '작성자' },
+  { role: 'reviewer', label: '독립 검토자' },
+  { role: 'recipient', label: '수신자' },
+] as const;
+
+const flowPracticeRoles = [
+  { role: 'flow', label: '작성', href: '/' },
+  { role: 'reviewer', label: '검토', href: '/review' },
+  {
+    role: 'recipient',
+    label: '수신',
+    href: '/?view=library',
+  },
+] as const;
+
+type LocalTestRole = (typeof localTestRoles)[number]['role'];
+type FlowPracticeRole = (typeof flowPracticeRoles)[number]['role'];
+type FlowPracticeContextValue = {
+  role: FlowPracticeRole;
+  switchRole: (role: FlowPracticeRole) => Promise<void>;
+  nickname: string | null;
+  reviewerReady: boolean;
+  recipientUserId: string | null;
+};
+
+const FlowPracticeContext = createContext<FlowPracticeContextValue | null>(null);
+export const useFlowPracticeNavigation = () => useContext(FlowPracticeContext);
+
+const flowPracticeNicknames: Record<FlowPracticeRole, string> = {
+  flow: 'Flow 작성자',
+  reviewer: 'Flow 검토자',
+  recipient: 'Flow 수신자',
+};
+const FLOW_PRACTICE_REVIEWER_READY_KEY = 'haejwo.flow-practice-reviewer-ready';
+const FLOW_PRACTICE_ACCOUNT_ID_KEY = 'haejwo.flow-practice-account-id';
 
 function NavigationIcon({ name }: { name: string }) {
   return (
@@ -84,24 +124,250 @@ export function SessionGate({
   const qc = useQueryClient();
   const action = useAction();
   const [scopes, setScopes] = useState<LoginStart['requested_scopes']>(['identity']);
-  const [testRole, setTestRole] = useState('flow');
+  const [testRole, setTestRole] = useState<LocalTestRole>('flow');
   const prev = useRef<string | undefined>(undefined);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [activeView, setActiveView] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const [switchingPracticeRole, setSwitchingPracticeRole] = useState(false);
+  const [practiceRoleError, setPracticeRoleError] = useState('');
+  const [practiceTourReady, setPracticeTourReady] = useState(false);
+  const practiceTour = useRef<Driver | null>(null);
+  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<string, boolean>>(
+    {},
+  );
   const user = !expired && query.data?.status === 'active' ? query.data : null;
+  const activePracticeRole =
+    process.env.NEXT_PUBLIC_LOCAL_TEST_LOGIN === 'true'
+      ? flowPracticeRoles.find(({ role }) => user?.email === `${role}@example.test`)
+      : undefined;
+  const activePracticeRoleType = activePracticeRole?.role;
+  const practiceUserId = user?.id || '';
+  const practiceNickname = useApi('getMyNickname', {}, Boolean(activePracticeRole));
+  const {
+    data: practiceNicknameData,
+    isError: practiceNicknameIsError,
+    isPending: practiceNicknameIsPending,
+    refetch: refetchPracticeNickname,
+  } = practiceNickname;
+  const [practiceNicknameError, setPracticeNicknameError] = useState('');
+  const [practiceReviewerReady, setPracticeReviewerReady] = useState(false);
+  const [practiceAccountIds, setPracticeAccountIds] = useState<
+    Partial<Record<FlowPracticeRole, string>>
+  >({});
+  const nicknameSetupAttempt = useRef<string | null>(null);
+  useEffect(() => {
+    try {
+      setPracticeReviewerReady(localStorage.getItem(FLOW_PRACTICE_REVIEWER_READY_KEY) === 'ready');
+      setPracticeAccountIds({
+        flow: localStorage.getItem(`${FLOW_PRACTICE_ACCOUNT_ID_KEY}:flow`) || undefined,
+        reviewer: localStorage.getItem(`${FLOW_PRACTICE_ACCOUNT_ID_KEY}:reviewer`) || undefined,
+        recipient: localStorage.getItem(`${FLOW_PRACTICE_ACCOUNT_ID_KEY}:recipient`) || undefined,
+      });
+    } catch {
+      setPracticeReviewerReady(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (!activePracticeRoleType || !practiceUserId) return;
+    setPracticeAccountIds((current) => ({ ...current, [activePracticeRoleType]: practiceUserId }));
+    try {
+      localStorage.setItem(
+        `${FLOW_PRACTICE_ACCOUNT_ID_KEY}:${activePracticeRoleType}`,
+        practiceUserId,
+      );
+    } catch {
+      // Role navigation remains available when browser storage is disabled.
+    }
+  }, [activePracticeRoleType, practiceUserId]);
+  useEffect(() => {
+    if (activePracticeRoleType !== 'reviewer' || !practiceNicknameData?.nickname) return;
+    try {
+      localStorage.setItem(FLOW_PRACTICE_REVIEWER_READY_KEY, 'ready');
+    } catch {
+      // The current reviewer account is ready even when browser persistence is unavailable.
+    }
+    setPracticeReviewerReady(true);
+  }, [activePracticeRoleType, practiceNicknameData?.nickname]);
   useEffect(() => {
     const syncView = () => {
       const currentPathname = window.location.pathname.replace(/\/+$/, '') || '/';
 
       if (currentPathname !== pathname) return;
 
-      setActiveView(new URLSearchParams(window.location.search).get('view') || '');
+      const params = new URLSearchParams(window.location.search);
+      setActiveView(params.get('view') || '');
     };
     syncView();
     window.addEventListener('popstate', syncView);
     return () => window.removeEventListener('popstate', syncView);
   }, [pathname]);
   useEffect(() => onSessionExpired(() => expireSession(qc, () => setExpired(true))), [qc]);
+  async function handleLogout() {
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      await call('logout', { body: {} });
+    } catch (error) {
+      const status =
+        error instanceof Error && 'status' in error && typeof error.status === 'number'
+          ? error.status
+          : undefined;
+      if (status !== 401) {
+        setLogoutError(error instanceof Error ? error.message : '로그아웃에 실패했습니다.');
+        setLoggingOut(false);
+        return;
+      }
+    }
+    resetApi();
+    await qc.cancelQueries();
+    qc.clear();
+    window.location.replace('/');
+  }
+  async function switchFlowPracticeRole(role: FlowPracticeRole) {
+    const target = flowPracticeRoles.find((option) => option.role === role);
+    if (!target || switchingPracticeRole) return;
+    if (role === activePracticeRole?.role) {
+      const destination = new URL(target.href, window.location.origin);
+      if (
+        window.location.pathname === destination.pathname &&
+        window.location.search === destination.search
+      )
+        return;
+      window.location.assign(target.href);
+      return;
+    }
+
+    setSwitchingPracticeRole(true);
+    setPracticeRoleError('');
+    try {
+      await axios.post('/test/session', null, {
+        params: { email: `${role}@example.test` },
+        headers: { 'X-Test-Key': 'local-test-only' },
+      });
+      resetApi();
+      await qc.cancelQueries();
+      qc.clear();
+      window.location.replace(target.href);
+    } catch {
+      setPracticeRoleError('실습 화면을 전환하지 못했습니다. 다시 시도해 주세요.');
+      setSwitchingPracticeRole(false);
+    }
+  }
+  useEffect(() => {
+    if (
+      !activePracticeRoleType ||
+      !practiceUserId ||
+      practiceNicknameIsPending ||
+      practiceNicknameIsError ||
+      !practiceNicknameData ||
+      practiceNicknameData.nickname !== null ||
+      nicknameSetupAttempt.current === practiceUserId
+    )
+      return;
+
+    nicknameSetupAttempt.current = practiceUserId;
+    setPracticeNicknameError('');
+    void call('updateMyNickname', {
+      body: { nickname: flowPracticeNicknames[activePracticeRoleType] },
+    })
+      .then(() => refetchPracticeNickname())
+      .catch(() => setPracticeNicknameError('실습 계정의 검토자 검색 이름을 준비하지 못했습니다.'));
+  }, [
+    activePracticeRoleType,
+    practiceNicknameData,
+    practiceNicknameIsError,
+    practiceNicknameIsPending,
+    practiceUserId,
+    refetchPracticeNickname,
+  ]);
+  useEffect(() => {
+    if (!activePracticeRoleType || !practiceUserId) {
+      practiceTour.current = null;
+      setPracticeTourReady(false);
+      return;
+    }
+
+    let disposed = false;
+    let tour: Driver | null = null;
+    setPracticeTourReady(false);
+
+    void import('driver.js').then(({ driver }) => {
+      if (disposed) return;
+      tour = driver({
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        allowClose: true,
+        overlayOpacity: 0.58,
+        popoverClass: 'haejwo-flow-practice-tour',
+        showProgress: true,
+        progressText: '{{current}} / {{total}}',
+        nextBtnText: '다음',
+        prevBtnText: '이전',
+        doneBtnText: '실습 시작',
+        closeBtnLabel: '안내 닫기',
+        steps: [
+          {
+            element: '#flow-practice-roles',
+            popover: {
+              title: '역할만 전환하는 실습 계정입니다',
+              description:
+                '각 버튼은 같은 Flow 실습 계정의 작성·검토·수신 화면을 전환합니다. 실제 안내는 현재 화면의 버튼과 입력 항목을 따라가며 이어집니다.',
+              side: 'bottom',
+              align: 'start',
+            },
+          },
+          {
+            element: '#flow-practice-role-flow',
+            popover: {
+              title: '1. 작성',
+              description:
+                '보고서 본문과 전달 대상을 저장한 다음 검토 요청 준비에서 검토자를 지정하고 PDF를 만들어 요청하세요.',
+              side: 'bottom',
+              align: 'center',
+            },
+          },
+          {
+            element: '#flow-practice-role-reviewer',
+            popover: {
+              title: '2. 검토',
+              description:
+                '요청을 보낸 뒤에만 검토 대기함에 업무가 나타납니다. 보고서와 근거를 확인하고 승인하거나 반려하세요.',
+              side: 'bottom',
+              align: 'center',
+            },
+          },
+          {
+            element: '#flow-practice-role-recipient',
+            popover: {
+              title: '3. 수신·증빙',
+              description:
+                '승인·전달이 끝나면 받은 보고서에서 열람과 수신 확인을 기록하고, 별도 증빙 목록에서 후속 업무를 제출하세요.',
+              side: 'bottom',
+              align: 'center',
+            },
+          },
+          {
+            element: '#flow-practice-tour-replay',
+            popover: {
+              title: '언제든 다시 보기',
+              description: '실습 경로가 기억나지 않으면 이 버튼으로 안내를 다시 시작합니다.',
+              side: 'bottom',
+              align: 'end',
+            },
+          },
+        ],
+      });
+      practiceTour.current = tour;
+      setPracticeTourReady(true);
+    });
+
+    return () => {
+      disposed = true;
+      if (tour?.isActive()) tour.destroy();
+      if (practiceTour.current === tour) practiceTour.current = null;
+    };
+  }, [activePracticeRoleType, practiceUserId]);
   useEffect(() => {
     if (user && prev.current && user.id !== prev.current) {
       void qc.cancelQueries();
@@ -245,13 +511,16 @@ export function SessionGate({
                 <summary>로컬 가상 계정 (외부 연동 없음)</summary>
                 <label>
                   테스트 역할
-                  <select value={testRole} onChange={(e) => setTestRole(e.target.value)}>
-                    {[
-                      { role: 'flow', label: 'Flow 실습 작성자' },
-                      { role: 'author', label: '작성자' },
-                      { role: 'reviewer', label: '독립 검토자' },
-                      { role: 'recipient', label: '수신자' },
-                    ].map(({ role, label }) => (
+                  <select
+                    value={testRole}
+                    onChange={(event) => {
+                      const selected = localTestRoles.find(
+                        ({ role }) => role === event.target.value,
+                      );
+                      if (selected) setTestRole(selected.role);
+                    }}
+                  >
+                    {localTestRoles.map(({ role, label }) => (
                       <option key={role} value={role}>
                         {label}
                       </option>
@@ -323,165 +592,211 @@ export function SessionGate({
     window.history.pushState({}, '', targetUrl);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
+  function destinationIsCurrent(id: WorkspaceDestination) {
+    if (id === 'desk') return pathname === '/' && !activeView;
+    if (id === 'checklist' || id === 'history' || id === 'library')
+      return pathname === '/' && activeView === id;
+    if (id === 'review') return pathname.startsWith('/review');
+    if (id === 'admin') return pathname.startsWith('/admin');
+    if (id === 'mypage') return pathname === '/mypage';
+    return false;
+  }
+  const navigationEntries = getWorkspaceNavigation(user.is_org_admin);
+  function renderNavigationLink(
+    item: { id: WorkspaceDestination; label: string; icon: string; href: string },
+    groupTitle?: string,
+  ) {
+    const view =
+      item.id === 'checklist' || item.id === 'history' || item.id === 'library'
+        ? item.id
+        : item.id === 'desk'
+          ? ''
+          : null;
+
+    return (
+      <a
+        key={item.id}
+        href={item.href}
+        aria-current={destinationIsCurrent(item.id) ? 'page' : undefined}
+        onClick={(event) => {
+          if (groupTitle) {
+            setExpandedNavigationGroups((current) => ({ ...current, [groupTitle]: true }));
+          }
+          if (view !== null) selectView(view, event);
+          else setMobileNavigationOpen(false);
+        }}
+      >
+        <NavigationIcon name={item.icon} /> {item.label}
+      </a>
+    );
+  }
   return (
     <Session.Provider value={user}>
-      <Sync key={user.id} user={user} />
-      <DeskEffects userId={user.id} />
-      <header className="app-header">
-        <div className="header-inner">
-          <a className="brand" href="/">
-            <ThemeLogo />
-            해줘
-          </a>
-          <p className="header-breadcrumb">
-            <span>워크스페이스</span>
-            <span aria-hidden="true">›</span>
-            <strong>
-              {pathname.startsWith('/admin')
-                ? '팀 관리자'
-                : pathname.startsWith('/mypage')
-                  ? '마이페이지'
-                  : pathname.startsWith('/review')
-                    ? '검토 대기함'
-                    : activeView === 'calendar'
-                      ? '내 일정 달력'
-                      : activeView === 'checklist'
-                        ? '내 체크리스트'
-                        : activeView === 'history'
-                          ? '업무 이력'
-                          : activeView === 'library'
-                            ? '받은 보고서·증빙'
-                            : '업무 데스크'}
-            </strong>
-          </p>
-          <div className="header-actions">
-            <ThemePicker userId={user.id} />
-            <a className="header-guide-link" href="/?guide=1">
-              가이드
-            </a>
-          </div>
-          <div className="account-menu">
-            <button
-              type="button"
-              className="mobile-navigation-toggle"
-              aria-expanded={mobileNavigationOpen}
-              aria-controls="app-navigation"
-              onClick={() => setMobileNavigationOpen((open) => !open)}
-            >
-              {mobileNavigationOpen ? '메뉴 닫기' : '메뉴'}
-            </button>
-          </div>
-        </div>
-      </header>
-      <div className="authenticated-layout">
-        <aside
-          id="app-navigation"
-          className={`app-sidebar${mobileNavigationOpen ? ' is-open' : ''}`}
-        >
-          <div className="workspace-label">
-            <span aria-hidden="true">●</span> 워크스페이스
-          </div>
-          <nav className="workspace-navigation" aria-label="업무 메뉴">
-            <section className="app-nav-group" aria-labelledby="nav-work-title">
-              <h2 id="nav-work-title">업무</h2>
-              <a
-                href="/"
-                aria-current={pathname === '/' && !activeView ? 'page' : undefined}
-                onClick={(event) => selectView('', event)}
-              >
-                <NavigationIcon name="PanelsTopLeft" /> 업무 데스크
-              </a>
-              <a
-                href="/?view=checklist"
-                aria-current={pathname === '/' && activeView === 'checklist' ? 'page' : undefined}
-                onClick={(event) => selectView('checklist', event)}
-              >
-                <NavigationIcon name="ListChecks" /> 내 체크리스트
-              </a>
-              <a
-                href="/review"
-                aria-current={pathname.startsWith('/review') ? 'page' : undefined}
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <NavigationIcon name="ClipboardCheck" /> 검토 대기함
-              </a>
-              <a
-                href="/?view=history"
-                aria-current={pathname === '/' && activeView === 'history' ? 'page' : undefined}
-                onClick={(event) => selectView('history', event)}
-              >
-                <NavigationIcon name="History" /> 업무 이력
-              </a>
-            </section>
-            <section className="app-nav-group" aria-labelledby="nav-data-title">
-              <h2 id="nav-data-title">자료</h2>
-              <a
-                href="/?view=library"
-                aria-current={pathname === '/' && activeView === 'library' ? 'page' : undefined}
-                onClick={(event) => selectView('library', event)}
-              >
-                <NavigationIcon name="MailOpen" /> 받은 보고서·증빙
-              </a>
-              <a href="/mypage?section=sources" onClick={() => setMobileNavigationOpen(false)}>
-                <NavigationIcon name="FolderInput" /> 자료 입력
-              </a>
-            </section>
-            <section className="app-nav-group" aria-labelledby="nav-settings-title">
-              <h2 id="nav-settings-title">설정</h2>
-              <a href="/mypage?section=report" onClick={() => setMobileNavigationOpen(false)}>
-                <NavigationIcon name="CalendarClock" /> 정기 보고 설정
-              </a>
-              <a
-                href="/mypage?section=report&focus=templates"
-                onClick={() => setMobileNavigationOpen(false)}
-              >
-                <NavigationIcon name="NotebookPen" /> 보고서 양식
-              </a>
-            </section>
-            {user.is_org_admin && (
-              <section className="app-nav-group" aria-labelledby="nav-admin-title">
-                <h2 id="nav-admin-title">관리</h2>
-                <a
-                  href="/admin"
-                  aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
-                  onClick={() => setMobileNavigationOpen(false)}
-                >
-                  <NavigationIcon name="UserRound" /> 팀 관리자
-                </a>
-              </section>
-            )}
-          </nav>
-          <div className="sidebar-account">
-            <a href="/mypage" onClick={() => setMobileNavigationOpen(false)}>
-              <span className="account-avatar" aria-hidden="true">
-                {user.display_name.slice(0, 1) || '해'}
-              </span>
-              <span>
-                <strong>{user.display_name} 님</strong>
-                <small>마이페이지</small>
-              </span>
-            </a>
-            <button
-              type="button"
-              className="quiet"
-              disabled={action.busy}
-              onClick={() =>
-                void action.run(async () => {
-                  await call('logout', { body: {} });
-                  resetApi();
-                  await qc.cancelQueries();
-                  qc.clear();
-                  window.location.assign('/');
-                })
+      <FlowPracticeContext.Provider
+        value={
+          activePracticeRole
+            ? {
+                role: activePracticeRole.role,
+                switchRole: switchFlowPracticeRole,
+                nickname: practiceNickname.data?.nickname || null,
+                reviewerReady: practiceReviewerReady,
+                recipientUserId: practiceAccountIds.recipient || null,
               }
-            >
-              로그아웃
-            </button>
+            : null
+        }
+      >
+        <Sync key={user.id} user={user} />
+        <DeskEffects userId={user.id} />
+        <header className="app-header">
+          <div className="header-inner">
+            <a className="brand" href="/">
+              <ThemeLogo />
+              해줘
+            </a>
+            <p className="header-breadcrumb">
+              <span>워크스페이스</span>
+              <span aria-hidden="true">›</span>
+              <strong>
+                {pathname.startsWith('/admin')
+                  ? '팀 관리자'
+                  : pathname.startsWith('/mypage')
+                    ? '마이페이지'
+                    : pathname.startsWith('/review')
+                      ? '검토 대기함'
+                      : activeView === 'calendar'
+                        ? '내 일정 달력'
+                        : activeView === 'checklist'
+                          ? '내 체크리스트'
+                          : activeView === 'history'
+                            ? '업무 이력'
+                            : activeView === 'library'
+                              ? '받은 보고서·증빙'
+                              : '업무 데스크'}
+              </strong>
+            </p>
+            <div className="header-actions">
+              <ThemePicker userId={user.id} />
+              <a className="header-guide-link" href="/?guide=1">
+                가이드
+              </a>
+            </div>
+            <div className="account-menu">
+              <button
+                type="button"
+                className="mobile-navigation-toggle"
+                aria-expanded={mobileNavigationOpen}
+                aria-controls="app-navigation"
+                onClick={() => setMobileNavigationOpen((open) => !open)}
+              >
+                {mobileNavigationOpen ? '메뉴 닫기' : '메뉴'}
+              </button>
+            </div>
           </div>
-        </aside>
-        <div className="authenticated-content">{children}</div>
-      </div>
-      <Result error={action.error} notice="" />
+        </header>
+        {activePracticeRole && (
+          <nav className="flow-practice-launcher" aria-label="Flow 실습 역할">
+            <fieldset className="flow-practice-roles" id="flow-practice-roles">
+              <legend className="visually-hidden">실습할 역할</legend>
+              {flowPracticeRoles.map(({ role, label }, index) => (
+                <button
+                  key={role}
+                  id={`flow-practice-role-${role}`}
+                  type="button"
+                  className="flow-practice-role"
+                  aria-pressed={activePracticeRole.role === role}
+                  aria-busy={switchingPracticeRole}
+                  disabled={switchingPracticeRole}
+                  onClick={() => void switchFlowPracticeRole(role)}
+                >
+                  <span className="flow-practice-number" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <span className="flow-practice-role-copy">
+                    <strong>
+                      {label}
+                      {activePracticeRole.role === role && (
+                        <span className="flow-practice-current">현재 역할</span>
+                      )}
+                    </strong>
+                  </span>
+                </button>
+              ))}
+            </fieldset>
+            <div className="flow-practice-tools">
+              <button
+                id="flow-practice-tour-replay"
+                type="button"
+                className="secondary"
+                disabled={!practiceTourReady || switchingPracticeRole}
+                onClick={() => practiceTour.current?.drive()}
+              >
+                역할 전환 안내
+              </button>
+              {(switchingPracticeRole || practiceRoleError) && (
+                <span
+                  className="flow-practice-feedback"
+                  role={practiceRoleError ? 'alert' : 'status'}
+                >
+                  {practiceRoleError || '선택한 실습 화면을 여는 중…'}
+                </span>
+              )}
+              {practiceNicknameError && (
+                <span className="flow-practice-feedback" role="alert">
+                  {practiceNicknameError}
+                </span>
+              )}
+            </div>
+          </nav>
+        )}
+        <div className="authenticated-layout">
+          <aside
+            id="app-navigation"
+            className={`app-sidebar${mobileNavigationOpen ? ' is-open' : ''}`}
+          >
+            <nav className="workspace-navigation" aria-label="주 메뉴">
+              {navigationEntries.map((entry) => {
+                if (entry.kind === 'link') return renderNavigationLink(entry.link);
+                const links = entry.links.map((item) => renderNavigationLink(item, entry.title));
+                return (
+                  <details
+                    className="app-nav-group app-nav-disclosure"
+                    key={entry.title}
+                    open={expandedNavigationGroups[entry.title] ?? true}
+                    onToggle={(event) => {
+                      const isOpen = event.currentTarget.open;
+                      setExpandedNavigationGroups((current) => ({
+                        ...current,
+                        [entry.title]: isOpen,
+                      }));
+                    }}
+                  >
+                    <summary>{entry.title}</summary>
+                    <div className="app-nav-submenu">{links}</div>
+                  </details>
+                );
+              })}
+            </nav>
+            <div className="sidebar-account">
+              <button
+                type="button"
+                className="quiet"
+                disabled={loggingOut}
+                aria-busy={loggingOut}
+                onClick={() => void handleLogout()}
+              >
+                {loggingOut ? '로그아웃 중…' : '로그아웃'}
+              </button>
+              {logoutError && (
+                <p className="sidebar-logout-error" role="alert">
+                  {logoutError}
+                </p>
+              )}
+            </div>
+          </aside>
+          <div className="authenticated-content">{children}</div>
+        </div>
+        <Result error={action.error} notice="" />
+      </FlowPracticeContext.Provider>
     </Session.Provider>
   );
 }

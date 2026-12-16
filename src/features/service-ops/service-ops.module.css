@@ -4,7 +4,11 @@
   --ops-line: #dce7df;
   --ops-soft: #f2f7f1;
   --ops-accent: #246f50;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   max-width: 1440px;
+  margin-inline: auto;
   color: var(--ops-ink);
 }
 
@@ -83,11 +87,13 @@
 
 .content {
   display: grid;
+  min-width: 0;
   gap: 18px;
 }
 
 .metrics {
   display: grid;
+  min-width: 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
@@ -122,6 +128,7 @@
 
 .grid {
   display: grid;
+  min-width: 0;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 18px;
   align-items: start;
@@ -141,6 +148,8 @@
 .summaryRows > div,
 .usageFacts > div {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 16px;
   padding: 10px 0;
@@ -149,7 +158,14 @@
 
 .summaryRows span,
 .usageFacts dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--ops-muted);
+}
+
+.summaryRows strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .primaryButton,
@@ -234,7 +250,13 @@
 
 .teamList {
   display: grid;
+  min-width: 0;
   gap: 8px;
+}
+
+.lookupResult > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .teamRow,
@@ -244,6 +266,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
+  min-width: 0;
   min-height: 68px;
   border: 1px solid var(--ops-line);
   border-radius: 12px;
@@ -262,6 +285,7 @@
 .teamSelected > span:first-child {
   display: grid;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .teamRow small,
@@ -308,6 +332,7 @@
 
 .lookupForm {
   grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
   align-items: end;
 }
 
@@ -318,15 +343,26 @@
 .membershipEditor {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
-  min-width: 260px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .membershipEditor select {
-  max-width: 150px;
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.membershipEditor button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
 }
 
 .tableWrap {
+  min-width: 0;
   overflow-x: auto;
 }
 
@@ -377,6 +413,7 @@
 
 .usageFacts dd {
   margin: 0;
+  min-width: 0;
   max-width: 60%;
   font-weight: 700;
   text-align: right;
@@ -447,6 +484,9 @@
   .teamRow > span:last-child,
   .teamSelected > span:last-child {
     grid-column: 1 / -1;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .lookupForm {
@@ -454,7 +494,7 @@
   }
 
   .membershipEditor {
-    min-width: 230px;
+    width: 100%;
   }
 
   .usageFacts > div {

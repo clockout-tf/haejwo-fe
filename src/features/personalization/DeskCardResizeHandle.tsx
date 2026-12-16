@@ -2,19 +2,17 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { DeskCardDimensions, DeskCardId } from './preferences';
 
+type ResizeEdge = 'top' | 'right' | 'bottom' | 'left';
 type ResizeAnchor = 'start' | 'end';
-type ResizeAxis = 'width' | 'height' | 'both';
-type ResizedDimensions = { width: number; height: number; anchor: ResizeAnchor };
-type ResizedWidth = { percent: number; pixels: number };
 type CardDrag = {
   pointerId: number;
   card: HTMLElement;
-  axis: ResizeAxis;
+  edge: ResizeEdge;
   anchor: ResizeAnchor;
   startX: number;
   startY: number;
   gridWidth: number;
-  cellWidth: number;
+  cardWidth: number;
   width: number;
   height: number;
   moved: boolean;
@@ -22,47 +20,38 @@ type CardDrag = {
   originalHeight: string;
   originalPreviewWidth: string;
   hadCustomWidth: boolean;
+  hadNarrowCustomWidth: boolean;
+  hadWideCustomWidth: boolean;
   hadCustomHeight: boolean;
   originalAnchor: ResizeAnchor | null;
   preserveGridCell: boolean;
 };
 
+function getGridElement(card: HTMLElement) {
+  return card.closest<HTMLElement>('.dashboard-grid') ?? card.parentElement;
+}
+
+function getGridWidth(card: HTMLElement) {
+  return getGridElement(card)?.getBoundingClientRect().width || card.offsetWidth;
+}
+
 function measuredDimensions(card: HTMLElement, dimensions: DeskCardDimensions) {
-  const gridWidth = card.parentElement?.getBoundingClientRect().width || card.offsetWidth;
+  const gridWidth = getGridWidth(card);
   return {
     width: dimensions.width ?? Math.round((card.getBoundingClientRect().width / gridWidth) * 100),
     height: dimensions.height ?? Math.round(card.getBoundingClientRect().height),
   };
 }
 
-function resizeDimensions(
-  width: number,
-  height: number,
-  deltaX: number,
-  deltaY: number,
-  gridWidth: number,
-  anchor: ResizeAnchor,
-  widthPercent?: number,
-): ResizedDimensions {
+function resizeWidth(startWidth: number, deltaX: number, gridWidth: number, anchor: ResizeAnchor) {
   const direction = anchor === 'end' ? -1 : 1;
-  return {
-    width:
-      widthPercent ??
-      Math.min(100, Math.max(30, Math.round(width + (deltaX / gridWidth) * 100 * direction))),
-    height: Math.min(1000, Math.max(128, Math.round(height + deltaY))),
-    anchor,
-  };
+  const pixels = Math.min(gridWidth, Math.max(gridWidth * 0.3, startWidth + deltaX * direction));
+  return (pixels / gridWidth) * 100;
 }
 
-function resizeWidth(
-  startWidthPx: number,
-  deltaX: number,
-  gridWidth: number,
-  anchor: ResizeAnchor,
-): ResizedWidth {
-  const direction = anchor === 'end' ? -1 : 1;
-  const pixels = Math.min(gridWidth, Math.max(gridWidth * 0.3, startWidthPx + deltaX * direction));
-  return { percent: (pixels / gridWidth) * 100, pixels };
+function resizeHeight(startHeight: number, deltaY: number, edge: ResizeEdge) {
+  const direction = edge === 'top' ? -1 : 1;
+  return Math.min(1000, Math.max(128, Math.round(startHeight + deltaY * direction)));
 }
 
 function describeSize(width: number | null, height: number | null) {
@@ -75,23 +64,30 @@ function applyCardPreview(
   width: number | null,
   height: number | null,
   anchor: ResizeAnchor,
-  preview?: { width: number; cellWidth: number },
+  preview?: { width: number; cardWidth: number },
 ) {
   if (width !== null) {
     card.style.setProperty('--desk-card-width', `${width}%`);
     card.classList.add('desk-card-custom-width');
     card.classList.remove('desk-card-custom-width-start', 'desk-card-custom-width-end');
     card.classList.add(`desk-card-custom-width-${anchor}`);
+    card.classList.toggle('desk-card-custom-width-narrow', width < 50);
+    card.classList.toggle('desk-card-custom-width-wide', width > 50);
   }
   if (height !== null) {
     card.style.setProperty('--desk-card-height', `${height}px`);
     card.classList.add('desk-card-custom-height');
   }
   if (preview) {
-    const cellPercent = (preview.width / preview.cellWidth) * 100;
-    card.style.setProperty('--desk-card-preview-width', `${cellPercent}%`);
+    card.style.setProperty(
+      '--desk-card-preview-width',
+      `${(preview.width / preview.cardWidth) * 100}%`,
+    );
     card.classList.add('desk-card-resizing');
-    card.classList.toggle('desk-card-resize-in-cell', !card.classList.contains('desk-card-wide'));
+    card.classList.toggle(
+      'desk-card-resize-in-cell',
+      !card.classList.contains('desk-card-wide') && width !== null && width <= 50,
+    );
   }
 }
 
@@ -105,9 +101,12 @@ function restoreCardPreview(drag: CardDrag) {
   else drag.card.style.removeProperty('--desk-card-preview-width');
   drag.card.classList.remove('desk-card-resizing', 'desk-card-resize-in-cell');
   drag.card.classList.toggle('desk-card-custom-width', drag.hadCustomWidth);
+  drag.card.classList.toggle('desk-card-custom-width-narrow', drag.hadNarrowCustomWidth);
+  drag.card.classList.toggle('desk-card-custom-width-wide', drag.hadWideCustomWidth);
   drag.card.classList.toggle('desk-card-custom-height', drag.hadCustomHeight);
   drag.card.classList.remove('desk-card-custom-width-start', 'desk-card-custom-width-end');
   if (drag.originalAnchor) drag.card.classList.add(`desk-card-custom-width-${drag.originalAnchor}`);
+  delete drag.card.dataset.resizeEdge;
 }
 
 export function DeskCardResizeHandle({
@@ -126,24 +125,27 @@ export function DeskCardResizeHandle({
   onReset: (id: DeskCardId) => void;
 }) {
   const drag = useRef<CardDrag | null>(null);
+  const keyboardControl = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<ResizeAnchor>(dimensions.anchor ?? 'start');
   const [valueText, setValueText] = useState(() =>
     describeSize(dimensions.width, dimensions.height),
   );
+  const current = useRef({ dimensions, onResize, onReset, anchor });
+  current.current = { dimensions, onResize, onReset, anchor };
 
-  // Recompute DOM geometry when the card moves to another grid position.
+  // The card can move when its saved order changes; recalculate which side keyboard width keys use.
   // biome-ignore lint/correctness/useExhaustiveDependencies: orderIndex affects the card's position.
   useEffect(() => {
+    const card = keyboardControl.current?.closest<HTMLElement>('.desk-card');
+    const grid = card && getGridElement(card);
+    if (!card || !grid) return;
     function syncAnchor() {
-      if (drag.current) return;
-      if (dimensions.anchor) {
-        setAnchor(dimensions.anchor);
+      if (drag.current || !card || !grid) return;
+      const savedAnchor = current.current.dimensions.anchor;
+      if (savedAnchor) {
+        setAnchor(savedAnchor);
         return;
       }
-      const handle = document.querySelector<HTMLElement>(`[data-resize-handle="${id}"]`);
-      const card = handle?.closest<HTMLElement>('.desk-card');
-      const grid = card?.parentElement;
-      if (!card || !grid) return;
       const cardRect = card.getBoundingClientRect();
       const gridRect = grid.getBoundingClientRect();
       setAnchor(
@@ -161,62 +163,33 @@ export function DeskCardResizeHandle({
     setValueText(describeSize(dimensions.width, dimensions.height));
   }, [dimensions.width, dimensions.height]);
 
-  function resizeByKeyboard(event: KeyboardEvent<HTMLButtonElement>, axis: ResizeAxis) {
-    if (event.key.toLowerCase() === 'r') {
-      event.preventDefault();
-      onReset(id);
-      return;
-    }
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  function beginDrag(event: PointerEvent<HTMLButtonElement>, edge: ResizeEdge) {
+    if (!event.isPrimary || event.button !== 0 || drag.current) return;
     const card = event.currentTarget.closest<HTMLElement>('.desk-card');
     if (!card) return;
     event.preventDefault();
-    const current = measuredDimensions(card, dimensions);
-    const step = event.shiftKey ? 10 : 2;
-    const pixelStep = event.shiftKey ? 64 : 16;
-    const widthDirection = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    const heightDirection = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-    if ((axis === 'width' && !widthDirection) || (axis === 'height' && !heightDirection)) return;
-    const next = {
-      ...resizeDimensions(
-        current.width,
-        current.height,
-        (widthDirection *
-          step *
-          (card.parentElement?.getBoundingClientRect().width || card.offsetWidth)) /
-          100,
-        heightDirection * pixelStep,
-        card.parentElement?.getBoundingClientRect().width || card.offsetWidth,
-        anchor,
-      ),
-    };
-    applyCardPreview(card, axis === 'height' ? null : next.width, next.height, anchor);
-    setValueText(describeSize(next.width, next.height));
-    onResize(id, axis === 'height' ? { height: next.height } : next);
-  }
-
-  function beginDrag(event: PointerEvent<HTMLButtonElement>, axis: ResizeAxis) {
-    if (!event.isPrimary || event.button !== 0) return;
-    const card = event.currentTarget.closest<HTMLElement>('.desk-card');
-    if (!card) return;
-    event.preventDefault();
-    const current = measuredDimensions(card, dimensions);
+    const { dimensions: latestDimensions } = current.current;
+    const measured = measuredDimensions(card, latestDimensions);
+    const nextAnchor = edge === 'left' ? 'end' : edge === 'right' ? 'start' : anchor;
+    const cardRect = card.getBoundingClientRect();
     drag.current = {
       pointerId: event.pointerId,
       card,
-      axis,
-      anchor,
+      edge,
+      anchor: nextAnchor,
       startX: event.clientX,
       startY: event.clientY,
-      gridWidth: card.parentElement?.getBoundingClientRect().width || card.offsetWidth,
-      cellWidth: card.getBoundingClientRect().width,
-      width: current.width,
-      height: current.height,
+      gridWidth: getGridWidth(card),
+      cardWidth: cardRect.width,
+      width: measured.width,
+      height: measured.height,
       moved: false,
       originalWidth: card.style.getPropertyValue('--desk-card-width'),
       originalHeight: card.style.getPropertyValue('--desk-card-height'),
       originalPreviewWidth: card.style.getPropertyValue('--desk-card-preview-width'),
       hadCustomWidth: card.classList.contains('desk-card-custom-width'),
+      hadNarrowCustomWidth: card.classList.contains('desk-card-custom-width-narrow'),
+      hadWideCustomWidth: card.classList.contains('desk-card-custom-width-wide'),
       hadCustomHeight: card.classList.contains('desk-card-custom-height'),
       originalAnchor: card.classList.contains('desk-card-custom-width-end')
         ? 'end'
@@ -227,96 +200,145 @@ export function DeskCardResizeHandle({
         !card.classList.contains('desk-card-custom-width') &&
         !card.classList.contains('desk-card-wide'),
     };
+    card.dataset.resizeEdge = edge;
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function moveDrag(event: PointerEvent<HTMLButtonElement>) {
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
-    const deltaX = active.axis === 'height' ? 0 : event.clientX - active.startX;
-    const deltaY = active.axis === 'width' ? 0 : event.clientY - active.startY;
+    const deltaX = event.clientX - active.startX;
+    const deltaY = event.clientY - active.startY;
     if (!active.moved && Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 3) return;
     active.moved = true;
-    const width = resizeWidth(active.cellWidth, deltaX, active.gridWidth, active.anchor);
-    const next = resizeDimensions(
-      active.width,
-      active.height,
-      0,
-      deltaY,
-      active.gridWidth,
-      active.anchor,
-      width.percent,
-    );
+    const resizingWidth = active.edge === 'left' || active.edge === 'right';
+    const width = resizingWidth
+      ? resizeWidth(active.cardWidth, deltaX, active.gridWidth, active.anchor)
+      : null;
+    const height = resizingWidth
+      ? active.height
+      : resizeHeight(active.height, deltaY, active.edge);
     applyCardPreview(
       active.card,
-      active.axis === 'height' ? null : next.width,
-      next.height,
+      width,
+      height,
       active.anchor,
-      active.axis !== 'height' && active.preserveGridCell
-        ? { width: width.pixels, cellWidth: active.cellWidth }
+      width !== null && active.preserveGridCell
+        ? {
+            width: (width / 100) * active.gridWidth,
+            cardWidth: active.cardWidth,
+          }
         : undefined,
     );
-    setValueText(describeSize(next.width, next.height));
+    setValueText(describeSize(width ?? active.width, height ?? active.height));
   }
 
   function endDrag(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     drag.current = null;
-    if (commit && active.moved) {
-      const width = resizeWidth(
-        active.cellWidth,
+    const resizingWidth = active.edge === 'left' || active.edge === 'right';
+    const changes: Partial<DeskCardDimensions> = {};
+    if (commit && active.moved && resizingWidth) {
+      changes.width = resizeWidth(
+        active.cardWidth,
         event.clientX - active.startX,
         active.gridWidth,
         active.anchor,
       );
-      const deltaY = active.axis === 'width' ? 0 : event.clientY - active.startY;
-      restoreCardPreview(active);
-      const next = resizeDimensions(
-        active.width,
-        active.height,
-        0,
-        deltaY,
-        active.gridWidth,
-        active.anchor,
-        width.percent,
+      changes.anchor = active.anchor;
+      if (current.current.dimensions.height === null) changes.height = active.height;
+    } else if (commit && active.moved) {
+      changes.height = resizeHeight(active.height, event.clientY - active.startY, active.edge);
+    }
+    restoreCardPreview(active);
+    if (Object.keys(changes).length) {
+      setAnchor(active.anchor);
+      current.current.onResize(id, changes);
+      setValueText(
+        describeSize(
+          changes.width ?? current.current.dimensions.width,
+          changes.height ?? current.current.dimensions.height,
+        ),
       );
-      onResize(id, active.axis === 'height' ? { height: next.height } : next);
-    } else {
-      restoreCardPreview(active);
     }
   }
 
+  function resizeByKeyboard(event: KeyboardEvent<HTMLButtonElement>) {
+    const card = event.currentTarget.closest<HTMLElement>('.desk-card');
+    if (!card) return;
+    if (event.key.toLowerCase() === 'r') {
+      event.preventDefault();
+      current.current.onReset(id);
+      return;
+    }
+    const widthDirection = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const heightDirection = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (!widthDirection && !heightDirection) return;
+    event.preventDefault();
+    const size = measuredDimensions(card, current.current.dimensions);
+    const direction = current.current.anchor === 'end' ? -1 : 1;
+    const width = widthDirection
+      ? Math.min(
+          100,
+          Math.max(30, size.width + widthDirection * (event.shiftKey ? 10 : 2) * direction),
+        )
+      : null;
+    let height: number | null = null;
+    if (heightDirection !== 0) {
+      height = Math.min(
+        1000,
+        Math.max(128, size.height + heightDirection * (event.shiftKey ? 64 : 16)),
+      );
+    } else if (width !== null && current.current.dimensions.height === null) {
+      height = size.height;
+    }
+    const changes: Partial<DeskCardDimensions> = {};
+    if (width !== null) {
+      changes.width = width;
+      changes.anchor = current.current.anchor;
+    }
+    if (height !== null) changes.height = height;
+    applyCardPreview(card, width, height, current.current.anchor);
+    current.current.onResize(id, changes);
+    setValueText(describeSize(width ?? size.width, height ?? size.height));
+  }
+
+  const edges: ResizeEdge[] = ['top', 'right', 'bottom', 'left'];
   return (
     <>
-      {(['width', 'height', 'both'] as const).map((axis) => (
+      {edges.map((edge) => (
         <button
-          key={axis}
+          key={edge}
           type="button"
-          className={`desk-card-resize-handle desk-card-resize-${axis}${anchor === 'end' && axis !== 'height' ? ' desk-card-resize-handle-left' : ''}`}
-          data-resize-handle={axis === 'both' ? id : undefined}
-          data-resize-axis={axis}
-          aria-label={`${label} ${axis === 'width' ? '가로' : axis === 'height' ? '세로' : '가로와 세로'} 크기 조절`}
-          aria-describedby={`desk-resize-help-${id}-${axis} desk-resize-value-${id}-${axis}`}
-          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown R"
-          title="드래그로 크기 조절 · 방향키로 변경 · R로 자동 크기"
-          onPointerDown={(event) => beginDrag(event, axis)}
+          className={`desk-card-resize-edge desk-card-resize-edge-${edge}`}
+          aria-hidden="true"
+          tabIndex={-1}
+          onPointerDown={(event) => beginDrag(event, edge)}
           onPointerMove={moveDrag}
           onPointerUp={(event) => endDrag(event, true)}
           onPointerCancel={(event) => endDrag(event, false)}
           onLostPointerCapture={(event) => endDrag(event, false)}
-          onKeyDown={(event) => resizeByKeyboard(event, axis)}
-        >
-          <span aria-hidden="true" />
-          <span className="visually-hidden" id={`desk-resize-help-${id}-${axis}`}>
-            드래그하거나 방향키를 눌러 크기를 조절합니다. Shift와 방향키를 함께 누르면 크게
-            변경합니다. R을 누르면 자동 크기로 돌아갑니다.
-          </span>
-          <span className="visually-hidden" id={`desk-resize-value-${id}-${axis}`}>
-            {valueText}
-          </span>
-        </button>
+        />
       ))}
+      <button
+        ref={keyboardControl}
+        type="button"
+        className="desk-card-resize-keyboard visually-hidden"
+        aria-label={`${label} 크기 조절`}
+        aria-describedby={`desk-resize-help-${id} desk-resize-value-${id}`}
+        aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown R"
+        title="좌우 가장자리는 너비, 상하 가장자리는 높이를 조절합니다. R로 자동 크기로 초기화합니다."
+        onKeyDown={resizeByKeyboard}
+      >
+        <span className="visually-hidden" id={`desk-resize-help-${id}`}>
+          좌우 가장자리로 너비를, 상하 가장자리로 높이를 조절합니다. 방향키로 크기를 바꾸고 Shift와
+          방향키를 함께 누르면 크게 변경합니다. R을 누르면 자동 크기로 돌아갑니다.
+        </span>
+        <span className="visually-hidden" id={`desk-resize-value-${id}`}>
+          {valueText}
+        </span>
+      </button>
     </>
   );
 }
