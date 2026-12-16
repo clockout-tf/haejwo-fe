@@ -5,8 +5,11 @@ import { useSession } from '@/features/auth';
 import { TranscriptView } from '@/features/document';
 import { ApiError, call } from '@/shared/api/client';
 import type {
+  EditableBodyV2,
   EditDraft,
   EditSession,
+  Finding,
+  LegacyEditDraft,
   Report,
   ReportSection,
   Revision,
@@ -31,7 +34,22 @@ import { DateTime } from '@/shared/ui/DateTime';
 import { keyed } from '@/shared/ui/keys';
 import { ReviewerPicker } from '@/shared/ui/ReviewerPicker';
 import { Field } from '@/shared/ui/SchemaForm';
+import { BoundDocumentView } from './BoundDocumentView';
+import { CompanyPcOutputPicker } from './CompanyPcOutputPicker';
+import { canSelectCompanyPcOutput, selectCompanyPcOutput } from './company-report-pc-output';
 import { DeliveryEditor } from './DeliveryEditor';
+import { makeEditableFlow } from './flow-document-edit';
+import { PersonalCompletion } from './PersonalCompletion';
+import { revisionItems } from './revision-presentation';
+
+const findingKindLabels: Record<Finding['kind'], string> = {
+  duplicate: '중복 가능성',
+  missing: '누락 정보',
+  contradiction: '상충 가능성',
+  uncertain: '원문 확인',
+  link_warning: '외부 링크 확인',
+  instruction_warning: 'AI 지시 인용',
+};
 
 function DocumentEvidence({ source }: { source: SourceRef }) {
   const [open, setOpen] = useState(false);
@@ -140,14 +158,32 @@ export function RevisionView({
   showHeading?: boolean;
 }) {
   const timezone = useSession()?.timezone;
+  const legacySections = revision.body && 'sections' in revision.body ? revision.body.sections : [];
+  const followups = revision.body?.followups ?? [];
   return (
     <article className="report-sheet">
-      {showHeading && <h2>{revision.title}</h2>}
+      {showHeading && !revision.document?.print_layout?.header_text && <h2>{revision.title}</h2>}
       <p className="muted">
         {revision.display_label || `v${revision.version_no}`} · 보존 기한{' '}
         <DateTime value={revision.expires_at} timezone={timezone} />
       </p>
-      {revision.body.sections
+      {revision.recalculation_blocked_reason === 'source_unavailable' && (
+        <p role="status">
+          생성에 사용한 원본이 만료되었거나 삭제되어 같은 자료로 재계산할 수 없습니다.
+        </p>
+      )}
+      {revision.document && (
+        <BoundDocumentView
+          document={revision.document}
+          title={revision.title}
+          provenance={
+            revision.body && 'body_format' in revision.body
+              ? revision.body.data.provenance
+              : undefined
+          }
+        />
+      )}
+      {legacySections
         .slice()
         .sort((a, b) => a.order - b.order)
         .map((s) => (
@@ -158,8 +194,8 @@ export function RevisionView({
             <EvidenceRefs refs={s.source_refs} />
           </section>
         ))}
-      {revision.body.followups.length > 0 && <h3>후속 업무 및 확정값</h3>}
-      {revision.body.followups.map((f) => (
+      {followups.length > 0 && <h3>후속 업무 및 확정값</h3>}
+      {followups.map((f) => (
         <div className="item" key={f.action_key}>
           {f.description}
           <p>
@@ -172,180 +208,356 @@ export function RevisionView({
     </article>
   );
 }
+export type ReportPanelStage = 'draft' | 'review-request' | 'review' | 'delivery';
+
 export function ReportPanel({
   reportId,
   onClose,
   extras,
+  stage = 'draft',
+  readOnly = false,
+  companyOwned = false,
 }: {
   reportId: string;
   onClose: () => void;
   extras?: (report: Report) => ReactNode;
+  stage?: ReportPanelStage;
+  readOnly?: boolean;
+  companyOwned?: boolean;
 }) {
   const q = useApi('getReport', { path: { report_id: reportId } });
+  const action = useAction();
+  const [editing, setEditing] = useState<EditSession>();
+  const r = q.data;
+  const rev = r?.current_revision;
+  const isPrivate = rev?.completion_policy === 'private_finalize';
+  const panelTitle = {
+    draft: '보고서',
+    'review-request': isPrivate ? '개인 보고서 완료' : '검토 요청 준비',
+    review: '검토 상태',
+    delivery: '전달·확인',
+  }[stage];
+
+  const closeButton = (
+    <button type="button" className="secondary" onClick={onClose}>
+      닫기
+    </button>
+  );
+
+  return (
+    <div className={`report-workspace report-workspace-${stage}`}>
+      <QueryState query={q}>
+        {r && (
+          <>
+            {rev && (
+              <div hidden={stage !== 'draft'}>
+                <Panel
+                  title="보고서 본문"
+                  sub={`${rev.display_label || `v${rev.version_no}`} · 실제 정식 버전`}
+                  action={closeButton}
+                >
+                  <section className="report-document-panel" aria-label="보고서 본문">
+                    {(!editing || readOnly) && <RevisionView revision={rev} />}
+                    {!editing && rev.body && !readOnly && (
+                      <button
+                        type="button"
+                        disabled={action.busy}
+                        onClick={() =>
+                          void action.run(async () => {
+                            let observedApproval: string | null = null;
+                            for await (const approval of walkPages('listApprovals', {
+                              path: { report_id: r.id },
+                              query: { limit: 100 },
+                            })) {
+                              if (approval.revision_id === rev.id) {
+                                observedApproval = approval.id;
+                                break;
+                              }
+                            }
+                            const session = await call('startEdit', {
+                              path: { report_id: r.id },
+                              body: {
+                                expected_revision_id: rev.id,
+                                observed_review_id:
+                                  r.reviewer_assignment?.pending_review_id || null,
+                                observed_approval_id: observedApproval,
+                              },
+                            });
+                            setEditing(session);
+                          })
+                        }
+                      >
+                        보고서 수정
+                      </button>
+                    )}
+                    {readOnly && <p role="status">회사 기록 읽기 전용</p>}
+                    {editing && rev.body && !readOnly && (
+                      <ReportEditor
+                        key={editing.id}
+                        session={editing}
+                        revision={rev}
+                        revisionBody={rev.body}
+                        onFinish={() => setEditing(undefined)}
+                      />
+                    )}
+                  </section>
+                </Panel>
+              </div>
+            )}
+            {editing && stage !== 'draft' && (
+              <p role="status" className="muted">
+                보고서 편집 상태를 유지하고 있습니다. 작성 단계로 돌아오면 이어서 수정할 수
+                있습니다.
+              </p>
+            )}
+            {stage === 'draft' && rev && (
+              <div className="report-draft-support">
+                {isPrivate && <PersonalCompletion report={r} revision={rev} editing={!!editing} />}
+                <section className="panel report-support-panel" aria-label="AI 검수 결과">
+                  <Checks id={rev.id} />
+                </section>
+                <ReportVersionHistory
+                  reportId={r.id}
+                  readOnly={readOnly}
+                  currentRevisionId={rev.id}
+                  latestRevisionId={r.latest_revision_id}
+                />
+              </div>
+            )}
+            {stage === 'draft' && !rev && (
+              <>
+                <Panel title="보고서" action={closeButton}>
+                  <p className="error">
+                    최신 정식 버전이 없습니다. 유효한 과거 버전을 명시 복원하세요. 이전 버전을 자동
+                    승격하지 않습니다.
+                  </p>
+                </Panel>
+                <ReportVersionHistory
+                  reportId={r.id}
+                  readOnly={readOnly}
+                  currentRevisionId={undefined}
+                  latestRevisionId={r.latest_revision_id}
+                />
+              </>
+            )}
+            {!readOnly && (stage === 'review-request' || (isPrivate && stage !== 'draft')) && (
+              <Panel title={isPrivate ? '개인 보고서 완료' : panelTitle} action={closeButton}>
+                <section className="report-stage-section">
+                  {rev && isPrivate ? (
+                    <PersonalCompletion report={r} revision={rev} editing={!!editing} />
+                  ) : rev ? (
+                    <>
+                      <div className="report-stage-summary">
+                        <strong>{rev.title}</strong>
+                        <span>{rev.display_label || `v${rev.version_no}`}</span>
+                        <p className="muted">
+                          {companyOwned
+                            ? '회사 내부 검토용 PDF를 준비하고 독립 검토자를 지정합니다.'
+                            : '검토·승인·전달에 사용할 보고서와 대상별 PDF를 준비합니다.'}
+                        </p>
+                      </div>
+                      <ReviewPreparation
+                        key={rev.id}
+                        report={r}
+                        revision={rev}
+                        companyOwned={companyOwned}
+                      />
+                    </>
+                  ) : (
+                    <Empty text="검토를 요청할 정식 보고서 버전이 없습니다." />
+                  )}
+                </section>
+              </Panel>
+            )}
+            {stage === 'review' && !isPrivate && !readOnly && (
+              <Panel title={panelTitle} action={closeButton}>
+                <section className="report-stage-section">
+                  <div className="report-stage-summary">
+                    <strong>{rev?.title || '보고서 검토'}</strong>
+                    {rev && <span>{rev.display_label || `v${rev.version_no}`}</span>}
+                    <p>
+                      작성자는 본인 보고서를 승인하거나 반려할 수 없습니다. 실제 검토와 결정은
+                      배정된 검토자의 검토 대기함에서 진행합니다.
+                    </p>
+                  </div>
+                  <p>
+                    {r.reviewer_assignment?.pending_review_id
+                      ? '검토 요청이 접수되었습니다. 검토 결과는 서버의 업무 상태를 다시 조회해 확인하세요.'
+                      : r.reviewer_assignment?.reviewer_id
+                        ? '검토자가 지정되어 있습니다. 현재 대기 중인 검토 요청은 없습니다.'
+                        : '독립 검토자가 지정되지 않았습니다. 이전 단계에서 검토 요청을 준비하세요.'}
+                  </p>
+                  <a className="text-button" href="/review">
+                    검토 대기함 열기 →
+                  </a>
+                </section>
+              </Panel>
+            )}
+            {stage === 'delivery' && !isPrivate && !readOnly && (
+              <Panel title={panelTitle} action={closeButton}>
+                <section className="report-stage-section">
+                  <p className="muted">
+                    Gmail 접수, 수신 확인, 외부 저장 결과와 복구 상태를 각각 확인합니다.
+                  </p>
+                  {extras?.(r) || <Empty text="연결된 전달 및 보존 이력이 없습니다." />}
+                </section>
+              </Panel>
+            )}
+          </>
+        )}
+      </QueryState>
+      <Result error={action.error} notice={action.notice} />
+    </div>
+  );
+}
+
+function ReportVersionHistory({
+  reportId,
+  currentRevisionId,
+  latestRevisionId,
+  readOnly = false,
+}: {
+  reportId: string;
+  currentRevisionId?: string;
+  latestRevisionId: string | null;
+  readOnly?: boolean;
+}) {
   const revisions = usePagedApi('listReportRevisions', {
     path: { report_id: reportId },
     query: { limit: 100 },
   });
   const action = useAction();
-  const [editing, setEditing] = useState<EditSession>();
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
   const [diff, setDiff] = useState<VersionDiff>();
   const [past, setPast] = useState<Revision>();
-  const r = q.data;
-  const rev = r?.current_revision;
+
   return (
-    <Panel title="보고서">
-      <button type="submit" className="secondary" onClick={onClose}>
-        닫기
-      </button>
-      <QueryState query={q}>
-        {r && (
-          <>
-            {rev ? (
-              <>
-                <RevisionView revision={rev} />
-                <Checks id={rev.id} />
-                {!editing && (
-                  <button
-                    type="submit"
-                    disabled={action.busy}
-                    onClick={() =>
-                      void action.run(async () => {
-                        let observedApproval: string | null = null;
-                        for await (const approval of walkPages('listApprovals', {
-                          path: { report_id: r.id },
-                          query: { limit: 100 },
-                        })) {
-                          if (approval.revision_id === rev.id) {
-                            observedApproval = approval.id;
-                            break;
-                          }
-                        }
-                        const s = await call('startEdit', {
-                          path: { report_id: r.id },
-                          body: {
-                            expected_revision_id: rev.id,
-                            observed_review_id: r.reviewer_assignment?.pending_review_id || null,
-                            observed_approval_id: observedApproval,
-                          },
-                        });
-                        setEditing(s);
-                      })
-                    }
-                  >
-                    직접 수정 시작
-                  </button>
-                )}
-                {editing && (
-                  <ReportEditor
-                    key={editing.id}
-                    session={editing}
-                    revision={rev}
-                    onFinish={() => setEditing(undefined)}
-                  />
-                )}
-                <ReviewPreparation key={rev.id} report={r} revision={rev} />
-              </>
-            ) : (
-              <p className="error">
-                최신 정식 버전이 없습니다. 아래 유효한 과거 버전을 명시 복원하세요. 이전 버전을 자동
-                승격하지 않습니다.
-              </p>
-            )}
-            <h3>버전 이력</h3>
-            <QueryState query={revisions}>
-              {revisions.data?.items.map((v) => (
-                <div className="item" key={v.id}>
-                  <div className="row">
-                    <button type="submit" className="secondary" onClick={() => setPast(v)}>
-                      {v.display_label || `v${v.version_no}`} · {v.title}
-                    </button>
-                    <button
-                      type="submit"
-                      className="secondary"
-                      disabled={action.busy}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            '선택 내용을 새 정식 버전으로 복원합니다. 기존 승인 기록은 유지됩니다.',
-                          )
-                        )
-                          void action.run(() =>
-                            call('restoreReport', {
-                              path: { report_id: r.id },
-                              body: {
-                                source_version_id: v.id,
-                                expected_latest_id: r.latest_revision_id,
-                              },
-                            }),
-                          );
-                      }}
-                    >
-                      명시 복원
-                    </button>
+    <section
+      className="panel report-support-panel report-version-panel"
+      aria-labelledby="report-version-title"
+    >
+      <div className="panel-head">
+        <h3 id="report-version-title">버전 이력</h3>
+        <small>최근 변경순</small>
+      </div>
+      <p className="muted">보고서 버전과 업무 시작 시 고정한 양식 버전은 서로 다릅니다.</p>
+      <QueryState query={revisions}>
+        {revisions.data?.items.length ? (
+          <ol className="report-version-timeline">
+            {revisions.data.items.map((version) => {
+              const isCurrent = version.id === currentRevisionId;
+              return (
+                <li
+                  className={isCurrent ? 'report-version-entry is-current' : 'report-version-entry'}
+                  key={version.id}
+                >
+                  <div className="report-version-content">
+                    <div className="report-version-heading">
+                      <strong>{version.display_label || `v${version.version_no}`}</strong>
+                      {isCurrent && <span className="report-version-current">최신 정식 버전</span>}
+                    </div>
+                    <p className="report-version-title">{version.title}</p>
+                    <p className="muted">
+                      보존 기한 <DateTime value={version.expires_at} />
+                    </p>
+                    <div className="row">
+                      <button type="button" className="secondary" onClick={() => setPast(version)}>
+                        내용 보기
+                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={isCurrent || action.busy}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                '선택 내용을 새 정식 버전으로 복원합니다. 기존 승인 기록은 유지됩니다.',
+                              )
+                            ) {
+                              void action.run(
+                                () =>
+                                  call('restoreReport', {
+                                    path: { report_id: reportId },
+                                    body: {
+                                      source_version_id: version.id,
+                                      expected_latest_id: latestRevisionId,
+                                    },
+                                  }),
+                                '과거 버전 복원을 요청했습니다. 최신 보고서 상태를 확인하세요.',
+                              );
+                            }
+                          }}
+                        >
+                          명시 복원
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
-              <PageMore query={revisions} />
-              <div className="field-row">
-                <label>
-                  이전
-                  <select value={left} onChange={(e) => setLeft(e.target.value)}>
-                    <option value="">선택</option>
-                    {revisions.data?.items.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        v{v.version_no}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  이후
-                  <select value={right} onChange={(e) => setRight(e.target.value)}>
-                    <option value="">선택</option>
-                    {revisions.data?.items.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        v{v.version_no}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <button
-                type="submit"
-                disabled={!left || !right || left === right || action.busy}
-                onClick={() =>
-                  void action.run(async () =>
-                    setDiff(
-                      await call('diffReport', {
-                        path: { report_id: r.id },
-                        query: { left_id: left, right_id: right },
-                      }),
-                    ),
-                  )
-                }
-              >
-                버전 비교
-              </button>
-            </QueryState>
-            {diff && <VersionChanges diff={diff} />}
-            {past && (
-              <div className="subtle">
-                <button type="submit" className="secondary" onClick={() => setPast(undefined)}>
-                  과거 버전 닫기
-                </button>
-                <RevisionView revision={past} />
-              </div>
-            )}
-            {extras?.(r)}
-          </>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <Empty text="표시할 보고서 버전이 없습니다." />
         )}
+        <PageMore query={revisions} />
+        <div className="field-row report-version-compare">
+          <label>
+            이전 버전
+            <select value={left} onChange={(event) => setLeft(event.target.value)}>
+              <option value="">선택</option>
+              {revisions.data?.items.map((version) => (
+                <option key={version.id} value={version.id}>
+                  {version.display_label || `v${version.version_no}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            이후 버전
+            <select value={right} onChange={(event) => setRight(event.target.value)}>
+              <option value="">선택</option>
+              {revisions.data?.items.map((version) => (
+                <option key={version.id} value={version.id}>
+                  {version.display_label || `v${version.version_no}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <button
+          type="button"
+          disabled={!left || !right || left === right || action.busy}
+          onClick={() =>
+            void action.run(async () =>
+              setDiff(
+                await call('diffReport', {
+                  path: { report_id: reportId },
+                  query: { left_id: left, right_id: right },
+                }),
+              ),
+            )
+          }
+        >
+          버전 비교
+        </button>
       </QueryState>
+      {diff && <VersionChanges diff={diff} />}
+      {past && (
+        <div className="subtle report-version-preview">
+          <button type="button" className="secondary" onClick={() => setPast(undefined)}>
+            과거 버전 닫기
+          </button>
+          <RevisionView revision={past} />
+        </div>
+      )}
       <Result error={action.error} notice={action.notice} />
-    </Panel>
+    </section>
   );
 }
+
 function Checks({
   id,
   draft,
@@ -363,7 +575,7 @@ function Checks({
             <Status value={c.status} />
             {keyed(c.findings).map(({ value: f, key }) => (
               <div key={key}>
-                {f.kind} · {f.message}
+                <strong>{findingKindLabels[f.kind]}</strong> · {f.message}
                 <EvidenceRefs refs={f.source_refs} />
               </div>
             ))}
@@ -376,33 +588,36 @@ function Checks({
   );
 }
 // Form fields may contain incomplete values until the save boundary validates them.
-type EditableDraft = Omit<EditDraft, 'body'> & {
-  body: Omit<EditDraft['body'], 'followups'> & { followups: unknown };
-};
+type LegacyDraftBody = Omit<LegacyEditDraft['body'], 'followups'> & { followups: unknown };
+
+type EditableDraft = Omit<EditDraft, 'body'> & { body: LegacyDraftBody | EditableBodyV2 };
 
 export function ReportEditor({
   session,
   revision,
+  revisionBody,
   onFinish,
 }: {
   session: EditSession;
   revision: Revision;
+  revisionBody: NonNullable<Revision['body']>;
   onFinish: () => void;
 }) {
+  const userId = useSession()?.id;
   const qc = useQueryClient();
   const q = useApi('getEdit', { path: { edit_id: session.id } });
   const action = useAction();
   const [draft, setDraft] = useState<EditableDraft>(
     session.draft || {
       title: revision.title,
-      body: revision.body,
+      body: 'body_format' in revisionBody ? makeEditableFlow(revisionBody) : revisionBody,
       delivery_config: revision.delivery_config,
     },
   );
   const state = useRef(session);
   const current = useRef(draft);
   const saved = useRef(JSON.stringify(draft));
-  const busy = useRef(false);
+  const busy = useRef<Promise<boolean> | null>(null);
   const blocked = useRef(false);
   const [note, setNote] = useState('정식 버전과 임시 저장을 분리합니다.');
   const [error, setError] = useState<unknown>();
@@ -414,8 +629,12 @@ export function ReportEditor({
     state.current = s;
     qc.setQueryData(['getEdit', { edit_id: session.id }, {}], s);
   }
-  async function flush() {
-    if (busy.current || blocked.current || state.current.status !== 'editing') return false;
+  async function flush(): Promise<boolean> {
+    if (busy.current) {
+      if (!(await busy.current)) return false;
+      return flush();
+    }
+    if (blocked.current || state.current.status !== 'editing') return false;
     const snapshot = current.current;
     const serialized = JSON.stringify(snapshot);
     if (serialized === saved.current) return true;
@@ -424,29 +643,37 @@ export function ReportEditor({
       setNote('임시 저장 전 필드 형식을 확인하세요.');
       return false;
     }
-    busy.current = true;
+    const saving = (async () => {
+      try {
+        const s = await call('saveDraft', {
+          path: { edit_id: session.id },
+          body: {
+            expected_revision_id: state.current.base_revision_id,
+            expected_draft_version: state.current.draft_version,
+            draft: snapshot as EditDraft,
+          },
+        });
+        update(s);
+        saved.current = serialized;
+        setNote(`임시 저장 확인 · ${new Date().toLocaleTimeString('ko-KR')}`);
+        return true;
+      } catch (e) {
+        setError(e);
+        blocked.current = true;
+        setConflict(true);
+        void q.refetch();
+        return false;
+      }
+    })();
+    busy.current = saving;
+    let succeeded: boolean;
     try {
-      const s = await call('saveDraft', {
-        path: { edit_id: session.id },
-        body: {
-          expected_revision_id: state.current.base_revision_id,
-          expected_draft_version: state.current.draft_version,
-          draft: snapshot as EditDraft,
-        },
-      });
-      update(s);
-      saved.current = serialized;
-      setNote('임시 저장 확인 · ' + new Date().toLocaleTimeString('ko-KR'));
-      return true;
-    } catch (e) {
-      setError(e);
-      blocked.current = true;
-      setConflict(true);
-      void q.refetch();
-      return false;
+      succeeded = await saving;
     } finally {
-      busy.current = false;
+      if (busy.current === saving) busy.current = null;
     }
+    if (!succeeded) return false;
+    return serialized === JSON.stringify(current.current) || (await flush());
   }
   useEffect(() => {
     const s = q.data;
@@ -465,24 +692,28 @@ export function ReportEditor({
   const autoSave = useEffectEvent(() => void flush());
   const heartbeat = useEffectEvent(() => {
     if (busy.current || blocked.current || state.current.status !== 'editing') return;
-    busy.current = true;
-    void call('heartbeatEdit', {
+    const beating = call('heartbeatEdit', {
       path: { edit_id: session.id },
       body: {
         expected_revision_id: state.current.base_revision_id,
         expected_draft_version: state.current.draft_version,
       },
     })
-      .then(update)
+      .then((session) => {
+        update(session);
+        return true;
+      })
       .catch((e) => {
         setError(e);
         blocked.current = true;
         setConflict(true);
         void q.refetch();
+        return false;
       })
       .finally(() => {
-        busy.current = false;
+        if (busy.current === beating) busy.current = null;
       });
+    busy.current = beating;
   });
   useEffect(() => {
     if (!session.id) return;
@@ -495,6 +726,16 @@ export function ReportEditor({
   }, [session.id]);
   const status = q.data?.status || state.current.status;
   const disabled = status !== 'editing' || conflict;
+  const bound = q.data?.document ?? state.current.document ?? revision.document;
+  const flow = 'body_format' in draft.body ? draft.body : undefined;
+  const template = useApi(
+    'getTemplate',
+    { path: { template_id: revision.template_id ?? '' } },
+    !!flow && !!revision.template_id,
+  );
+  const legacySections = 'sections' in draft.body ? draft.body.sections : [];
+  const disclosureItems = bound?.groups ?? legacySections;
+  const editedItems = bound?.blocks ?? legacySections;
   return (
     <div className="subtle">
       <h3>보고서 직접 편집</h3>
@@ -566,7 +807,20 @@ export function ReportEditor({
             onChange={(e) => setDraft((old) => ({ ...old, title: e.target.value }))}
           />
         </label>
-        {draft.body.sections.map((s, i) => (
+        {flow && bound && (
+          <BoundDocumentView
+            document={bound}
+            title={draft.title}
+            provenance={'body_format' in revisionBody ? revisionBody.data.provenance : undefined}
+            edit={{
+              body: flow,
+              onChange: (body) => setDraft((old) => ({ ...old, body })),
+              spec: template.data?.editor_definition?.document_spec,
+            }}
+          />
+        )}
+        {flow && !bound && <p role="alert">편집할 문서 모델을 서버에서 받지 못했습니다.</p>}
+        {legacySections.map((s, i) => (
           <div className="item" key={s.id}>
             <label>
               {s.title}
@@ -577,8 +831,8 @@ export function ReportEditor({
                     ...old,
                     body: {
                       ...old.body,
-                      sections: old.body.sections.map((section, j) =>
-                        j === i ? { ...section, text: e.target.value } : section,
+                      sections: ('sections' in old.body ? old.body.sections : []).map(
+                        (section, j) => (j === i ? { ...section, text: e.target.value } : section),
                       ),
                     },
                   }))
@@ -595,10 +849,11 @@ export function ReportEditor({
                     ...old,
                     body: {
                       ...old.body,
-                      sections: old.body.sections.map((section, j) =>
-                        j === i
-                          ? { ...section, tables: value as ReportSection['tables'] }
-                          : section,
+                      sections: ('sections' in old.body ? old.body.sections : []).map(
+                        (section, j) =>
+                          j === i
+                            ? { ...section, tables: value as ReportSection['tables'] }
+                            : section,
                       ),
                     },
                   }))
@@ -608,23 +863,51 @@ export function ReportEditor({
             <EvidenceRefs refs={s.source_refs} />
           </div>
         ))}
-        <Field
-          schema={{
-            type: 'array',
-            items: { $ref: '#/components/schemas/Followup' },
-            description: '후속 업무·담당자·기한·증빙 조건',
-          }}
-          name="followups"
-          value={draft.body.followups}
-          onChange={(value) =>
-            setDraft((old) => ({ ...old, body: { ...old.body, followups: value } }))
-          }
-        />
-        <DeliveryEditor
-          value={draft.delivery_config}
-          sections={draft.body.sections}
-          onChange={(delivery_config) => setDraft((old) => ({ ...old, delivery_config }))}
-        />
+        {!flow && (
+          <Field
+            schema={{
+              type: 'array',
+              items: { $ref: '#/components/schemas/Followup' },
+              description: '후속 업무·담당자·기한·증빙 조건',
+            }}
+            name="followups"
+            value={draft.body.followups}
+            onChange={(value) =>
+              setDraft((old) =>
+                'sections' in old.body ? { ...old, body: { ...old.body, followups: value } } : old,
+              )
+            }
+          />
+        )}
+        {flow && canSelectCompanyPcOutput(revision, userId) && (
+          <CompanyPcOutputPicker
+            selected={draft.delivery_config.output_source_ids}
+            onToggle={(sourceId, checked) => {
+              setDraft((old) => ({
+                ...old,
+                delivery_config: selectCompanyPcOutput(old.delivery_config, sourceId, checked),
+              }));
+            }}
+            onRemoveUnavailable={(sourceIds) => {
+              setDraft((old) => ({
+                ...old,
+                delivery_config: {
+                  ...old.delivery_config,
+                  output_source_ids: old.delivery_config.output_source_ids.filter(
+                    (id) => !sourceIds.includes(id),
+                  ),
+                },
+              }));
+            }}
+          />
+        )}
+        {revision.completion_policy !== 'private_finalize' && (
+          <DeliveryEditor
+            value={draft.delivery_config}
+            sections={disclosureItems}
+            onChange={(delivery_config) => setDraft((old) => ({ ...old, delivery_config }))}
+          />
+        )}
         <div className="row">
           <button
             type="button"
@@ -639,7 +922,7 @@ export function ReportEditor({
                     revision_id: state.current.base_revision_id,
                     edit_session_id: session.id,
                     expected_draft_version: version,
-                    section_ids: current.current.body.sections.map((s) => s.id),
+                    section_ids: editedItems.map((s) => s.id),
                   },
                 });
                 setCheck({ id: job.job_id, version });
@@ -712,24 +995,44 @@ export function ReportEditor({
     </div>
   );
 }
-function ReviewPreparation({ report, revision }: { report: Report; revision: Revision }) {
+function ReviewPreparation({
+  report,
+  revision,
+  companyOwned,
+}: {
+  report: Report;
+  revision: Revision;
+  companyOwned: boolean;
+}) {
   const outputs = useApi('listOutputs', { path: { revision_id: revision.id } });
+  const reportQuery = useApi('getReport', { path: { report_id: report.id } });
   const action = useAction();
   const [reviewer, setReviewer] = useState(report.reviewer_assignment?.reviewer_id || '');
+  const currentReport = reportQuery.data || report;
+  const assignment = currentReport.reviewer_assignment;
+  const assignedReviewerId = assignment?.reviewer_id || '';
+  const reviewRequestPending = Boolean(assignment?.pending_review_id);
+
+  useEffect(() => {
+    setReviewer(assignedReviewerId);
+  }, [assignedReviewerId]);
+
   return (
     <section className="subtle">
-      <h3>검토 및 고정 PDF 준비</h3>
       <ReviewerPicker selectedId={reviewer} onSelect={setReviewer} />
       <button
         type="submit"
-        disabled={!reviewer || action.busy}
+        disabled={!reviewer || reviewer === assignedReviewerId || action.busy}
         onClick={() =>
-          void action.run(() =>
-            call('setReviewer', {
+          void action.run(async () => {
+            const result = await call('setReviewer', {
               path: { report_id: report.id },
               body: { reviewer_id: reviewer, expected_revision_id: revision.id },
-            }),
-          )
+            });
+            const refreshed = await reportQuery.refetch({ throwOnError: true });
+            setReviewer(refreshed.data?.reviewer_assignment?.reviewer_id || '');
+            return result;
+          })
         }
       >
         독립 검토자 지정
@@ -746,7 +1049,7 @@ function ReviewPreparation({ report, revision }: { report: Report; revision: Rev
                   path: { report_id: report.id },
                   body: {
                     revision_id: revision.id,
-                    section_ids: revision.body.sections.map((s) => s.id),
+                    section_ids: revisionItems(revision).map((s) => s.id),
                   },
                 }),
               'AI 재검수 작업 접수. 본문은 변경하지 않습니다.',
@@ -763,13 +1066,16 @@ function ReviewPreparation({ report, revision }: { report: Report; revision: Rev
               () =>
                 call('prepareOutputs', {
                   path: { revision_id: revision.id },
-                  body: { expected_revision_id: revision.id },
+                  body: {
+                    expected_revision_id: revision.id,
+                    ...(revision.document ? { purpose: 'review' } : {}),
+                  },
                 }),
-              'PDF 준비 작업 접수. 준비된 파일을 확인하세요.',
+              'PDF 준비 작업을 접수했습니다. 준비된 파일을 확인하세요.',
             )
           }
         >
-          전달용 PDF 준비
+          {companyOwned ? '내부 검토용 PDF 준비' : '전달용 PDF 준비'}
         </button>
       </div>
       <QueryState query={outputs}>
@@ -781,29 +1087,34 @@ function ReviewPreparation({ report, revision }: { report: Report; revision: Rev
           </div>
         ))}
       </QueryState>
+      {reviewRequestPending && (
+        <p role="status">검토 요청이 이미 접수되었습니다. 검토자 응답을 기다려 주세요.</p>
+      )}
       <button
         type="submit"
         disabled={
           action.busy ||
+          reviewRequestPending ||
           !outputs.data?.items.length ||
           !outputs.data.items.every((o) => o.file) ||
-          !report.reviewer_assignment?.reviewer_id
+          !assignedReviewerId ||
+          reviewer !== assignedReviewerId
         }
         onClick={() =>
-          void action.run(
-            () =>
-              call('requestReview', {
-                path: { report_id: report.id },
-                body: {
-                  expected_revision_id: revision.id,
-                  output_ids: outputs.data?.items.map((o) => o.id) || [],
-                },
-              }),
-            '검토 요청을 서버에 등록했습니다.',
-          )
+          void action.run(async () => {
+            const result = await call('requestReview', {
+              path: { report_id: report.id },
+              body: {
+                expected_revision_id: revision.id,
+                output_ids: outputs.data?.items.map((o) => o.id) || [],
+              },
+            });
+            await reportQuery.refetch({ throwOnError: true });
+            return result;
+          }, '검토 요청을 서버에 등록했습니다.')
         }
       >
-        독립 검토 요청
+        {reviewRequestPending ? '검토 요청 접수됨' : '독립 검토 요청'}
       </button>
       <Result error={action.error} notice={action.notice} />
     </section>

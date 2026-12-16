@@ -1,5 +1,5 @@
-import { SessionGate } from '@/features/auth';
 import { MemberSupport, ServiceStatus } from '@/features/support';
+import { MemberSessionGate } from '../member-session-gate';
 
 export default function SupportPage() {
   const email = process.env.SUPPORT_EMAIL?.trim() || 'haejwo.help@gmail.com';
@@ -17,9 +17,9 @@ export default function SupportPage() {
         )}
       </section>
       <ServiceStatus />
-      <SessionGate signedOut={null}>
+      <MemberSessionGate signedOut={null}>
         <MemberSupport />
-      </SessionGate>
+      </MemberSessionGate>
     </div>
   );
 }

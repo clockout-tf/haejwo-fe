@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.13.4 (commit 2ea25f2e36071dcfbe35fbe41037652b8cf5597c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.14.0 (commit 4d114182bc0a9efdaa72714c4b8ff7f97c95372c). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -63,7 +63,7 @@ export const contract: Contract<OperationId> = {
       "responseSchema": {
         "$ref": "#/components/schemas/ReviewerLookup"
       },
-      "uiErrorAction": ""
+      "uiErrorAction": "429는 Retry-After 이후 다시 시도하고, 503은 제한 저장소의 일시 장애로 구분해 안내한다."
     },
     "listMyTemplates": {
       "method": "GET",
@@ -856,6 +856,26 @@ export const contract: Contract<OperationId> = {
         "$ref": "#/components/schemas/Run"
       },
       "uiErrorAction": "현재 단계·오류·슬롯을 갱신한다."
+    },
+    "resumeCompanyRun": {
+      "method": "POST",
+      "path": "/runs/{run_id}/resume",
+      "summary": "회사 업무 명시 재개",
+      "pathParams": [
+        "run_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ResumeRunInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Run"
+      },
+      "uiErrorAction": "회사 소속·담당자·상태 버전을 확인하고, 슬롯 대기 중에는 기존 대기 순서를 따른다."
     },
     "endRun": {
       "method": "POST",
@@ -2705,7 +2725,7 @@ export const contract: Contract<OperationId> = {
       "responseSchema": {
         "$ref": "#/components/schemas/TeamMemberLookupResult"
       },
-      "uiErrorAction": ""
+      "uiErrorAction": "429는 Retry-After 이후 다시 시도하고, 503은 제한 저장소의 일시 장애로 구분해 안내한다."
     },
     "adminAddTeamMember": {
       "method": "PUT",
@@ -3441,6 +3461,920 @@ export const contract: Contract<OperationId> = {
         "$ref": "#/components/schemas/BackupPreservationChoice"
       },
       "uiErrorAction": "검증된 PDF와 해당 버전의 보존 선택을 확인한다."
+    },
+    "listTemplateRegistrations": {
+      "method": "GET",
+      "path": "/template-registrations",
+      "summary": "listTemplateRegistrations",
+      "pathParams": [],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        },
+        {
+          "name": "company_id",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/TemplateRegistrationList"
+      },
+      "uiErrorAction": ""
+    },
+    "createTemplateRegistration": {
+      "method": "POST",
+      "path": "/template-registrations",
+      "summary": "createTemplateRegistration",
+      "pathParams": [],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/RegistrationCreate"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Registration"
+      },
+      "uiErrorAction": ""
+    },
+    "getTemplateRegistration": {
+      "method": "GET",
+      "path": "/template-registrations/{registration_id}",
+      "summary": "getTemplateRegistration",
+      "pathParams": [
+        "registration_id"
+      ],
+      "queryParams": [],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Registration"
+      },
+      "uiErrorAction": ""
+    },
+    "updateTemplateRegistration": {
+      "method": "PATCH",
+      "path": "/template-registrations/{registration_id}",
+      "summary": "updateTemplateRegistration",
+      "pathParams": [
+        "registration_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/RegistrationUpdate"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Registration"
+      },
+      "uiErrorAction": ""
+    },
+    "retryTemplateAnalysis": {
+      "method": "POST",
+      "path": "/template-registrations/{registration_id}/analyze",
+      "summary": "retryTemplateAnalysis",
+      "pathParams": [
+        "registration_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ExpectedRevision"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Registration"
+      },
+      "uiErrorAction": ""
+    },
+    "validateTemplateRegistration": {
+      "method": "POST",
+      "path": "/template-registrations/{registration_id}/validate",
+      "summary": "validateTemplateRegistration",
+      "pathParams": [
+        "registration_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/RegistrationValidate"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Registration"
+      },
+      "uiErrorAction": ""
+    },
+    "cancelTemplateRegistration": {
+      "method": "POST",
+      "path": "/template-registrations/{registration_id}/cancel",
+      "summary": "cancelTemplateRegistration",
+      "pathParams": [
+        "registration_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ExpectedRevision"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Registration"
+      },
+      "uiErrorAction": ""
+    },
+    "activateTemplateRegistration": {
+      "method": "POST",
+      "path": "/template-registrations/{registration_id}/activate",
+      "summary": "activateTemplateRegistration",
+      "pathParams": [
+        "registration_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/RegistrationActivate"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/TemplateVersionSummary"
+      },
+      "uiErrorAction": ""
+    },
+    "finalizePersonalReport": {
+      "method": "POST",
+      "path": "/reports/{report_id}/finalize",
+      "summary": "finalizePersonalReport",
+      "pathParams": [
+        "report_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/PersonalFinalizeInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/PersonalFinalization"
+      },
+      "uiErrorAction": ""
+    },
+    "forkTemplateFromRevision": {
+      "method": "POST",
+      "path": "/templates/from-revision",
+      "summary": "forkTemplateFromRevision",
+      "pathParams": [],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/RevisionForkInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Registration"
+      },
+      "uiErrorAction": ""
+    },
+    "listMyCompanies": {
+      "method": "GET",
+      "path": "/companies/mine",
+      "summary": "listMyCompanies",
+      "pathParams": [],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/MyCompanyList"
+      },
+      "uiErrorAction": ""
+    },
+    "listCompanyMembers": {
+      "method": "GET",
+      "path": "/admin/companies/{company_id}/members",
+      "summary": "listCompanyMembers",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyMemberList"
+      },
+      "uiErrorAction": ""
+    },
+    "lookupCompanyMember": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/members/lookup",
+      "summary": "lookupCompanyMember",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyLookupInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyLookupResult"
+      },
+      "uiErrorAction": ""
+    },
+    "setCompanyMembership": {
+      "method": "PUT",
+      "path": "/admin/companies/{company_id}/members/{user_id}",
+      "summary": "setCompanyMembership",
+      "pathParams": [
+        "company_id",
+        "user_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyMembershipSet"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyMember"
+      },
+      "uiErrorAction": ""
+    },
+    "renameCompany": {
+      "method": "PATCH",
+      "path": "/admin/companies/{company_id}",
+      "summary": "renameCompany",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyRename"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/Company"
+      },
+      "uiErrorAction": ""
+    },
+    "listCompanyTeams": {
+      "method": "GET",
+      "path": "/admin/companies/{company_id}/teams",
+      "summary": "listCompanyTeams",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyTeamList"
+      },
+      "uiErrorAction": ""
+    },
+    "createCompanyTeam": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/teams",
+      "summary": "createCompanyTeam",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyTeamCreate"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyTeam"
+      },
+      "uiErrorAction": ""
+    },
+    "attachCompanyTeam": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/teams/attach",
+      "summary": "attachCompanyTeam",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyTeamAttach"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyTeam"
+      },
+      "uiErrorAction": ""
+    },
+    "setCompanyTeamMembership": {
+      "method": "PUT",
+      "path": "/admin/companies/{company_id}/teams/{org_id}/members/{user_id}",
+      "summary": "setCompanyTeamMembership",
+      "pathParams": [
+        "company_id",
+        "org_id",
+        "user_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TeamMembershipSet"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyTeam"
+      },
+      "uiErrorAction": ""
+    },
+    "retireCompanyTeam": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/teams/{org_id}/retire",
+      "summary": "retireCompanyTeam",
+      "pathParams": [
+        "company_id",
+        "org_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyTeamRetire"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyTeam"
+      },
+      "uiErrorAction": ""
+    },
+    "getCompanyWorkSummary": {
+      "method": "GET",
+      "path": "/admin/companies/{company_id}/work-summary",
+      "summary": "getCompanyWorkSummary",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [
+        {
+          "name": "start_at",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        {
+          "name": "end_at",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        {
+          "name": "org_id",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyWorkSummary"
+      },
+      "uiErrorAction": ""
+    },
+    "listCompanyWorkflows": {
+      "method": "GET",
+      "path": "/admin/companies/{company_id}/workflows",
+      "summary": "listCompanyWorkflows",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        },
+        {
+          "name": "org_id",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyWorkItemList"
+      },
+      "uiErrorAction": ""
+    },
+    "getCompanyUsage": {
+      "method": "GET",
+      "path": "/admin/companies/{company_id}/usage",
+      "summary": "getCompanyUsage",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [
+        {
+          "name": "start_at",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        {
+          "name": "end_at",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyUsage"
+      },
+      "uiErrorAction": ""
+    },
+    "listCompanyAssets": {
+      "method": "GET",
+      "path": "/companies/{company_id}/assets",
+      "summary": "listCompanyAssets",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        },
+        {
+          "name": "kind",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "document",
+              "template",
+              "report"
+            ]
+          }
+        },
+        {
+          "name": "org_id",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyAssetList"
+      },
+      "uiErrorAction": ""
+    },
+    "importCompanyDocument": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/documents",
+      "summary": "importCompanyDocument",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyDocumentImport"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyDocumentResult"
+      },
+      "uiErrorAction": ""
+    },
+    "copyDocumentToCompany": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/documents/copy",
+      "summary": "copyDocumentToCompany",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyCopyInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyDocumentResult"
+      },
+      "uiErrorAction": ""
+    },
+    "listCompanyGrants": {
+      "method": "GET",
+      "path": "/admin/companies/{company_id}/grants",
+      "summary": "listCompanyGrants",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        },
+        {
+          "name": "resource_id",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyGrantList"
+      },
+      "uiErrorAction": ""
+    },
+    "setCompanyGrant": {
+      "method": "PUT",
+      "path": "/admin/companies/{company_id}/grants",
+      "summary": "setCompanyGrant",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyGrantSet"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyGrant"
+      },
+      "uiErrorAction": ""
+    },
+    "reassignCompanyWorkflow": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/workflows/{workflow_id}/reassign",
+      "summary": "reassignCompanyWorkflow",
+      "pathParams": [
+        "company_id",
+        "workflow_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ReassignInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyWorkItem"
+      },
+      "uiErrorAction": ""
+    },
+    "reassignCompanySchedule": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/schedules/{schedule_id}/reassign",
+      "summary": "reassignCompanySchedule",
+      "pathParams": [
+        "company_id",
+        "schedule_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyScheduleReassign"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyScheduleSummary"
+      },
+      "uiErrorAction": ""
+    },
+    "previewCompanyAssetDelete": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/assets/delete-preview",
+      "summary": "previewCompanyAssetDelete",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyAssetRef"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyAssetDeletePreview"
+      },
+      "uiErrorAction": ""
+    },
+    "deleteCompanyAsset": {
+      "method": "POST",
+      "path": "/admin/companies/{company_id}/assets/delete",
+      "summary": "deleteCompanyAsset",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyAssetDeleteConfirm"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyAssetDeletion"
+      },
+      "uiErrorAction": ""
+    },
+    "setCompanyTemplateEnabled": {
+      "method": "PATCH",
+      "path": "/admin/companies/{company_id}/templates/{template_id}",
+      "summary": "setCompanyTemplateEnabled",
+      "pathParams": [
+        "company_id",
+        "template_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/TemplateVersionEnable"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/TemplateVersionSummary"
+      },
+      "uiErrorAction": ""
+    },
+    "importOwnerBackup": {
+      "method": "POST",
+      "path": "/backups/import-v2",
+      "summary": "importOwnerBackup",
+      "pathParams": [],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/OwnerBackupImport"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/OwnerBackupResult"
+      },
+      "uiErrorAction": ""
     }
   },
   "schemas": {
@@ -4093,7 +5027,9 @@ export const contract: Contract<OperationId> = {
         "email": {
           "type": "string",
           "format": "email",
-          "description": "이메일"
+          "maxLength": 254,
+          "description": "이메일",
+          "pattern": "^(?=[^@]{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?=[^@]{1,253}(?![\\s\\S]))[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*(?![\\s\\S])"
         },
         "address_kind": {
           "type": "string",
@@ -4108,7 +5044,7 @@ export const contract: Contract<OperationId> = {
           "items": {
             "type": "string"
           },
-          "description": "공개할 보고서 항목 식별자 목록"
+          "description": "legacy: section IDs; flow_v2: disclosure group IDs from the fixed definition. Server projects before binding. No client-expanded facts."
         },
         "attachment_ref_ids": {
           "type": "array",
@@ -4211,6 +5147,7 @@ export const contract: Contract<OperationId> = {
         },
         "recipients": {
           "type": "array",
+          "maxItems": 50,
           "items": {
             "$ref": "#/components/schemas/RecipientInput"
           },
@@ -4246,6 +5183,15 @@ export const contract: Contract<OperationId> = {
           "minItems": 1,
           "maxItems": 3,
           "description": "녹음·자동 수집·직접 입력 선택 목록. 값: recording=녹음; automatic=자동 수집; direct=직접 입력"
+        },
+        "work_context": {
+          "$ref": "#/components/schemas/WorkContext"
+        },
+        "completion_policy": {
+          "$ref": "#/components/schemas/CompletionPolicy"
+        },
+        "scope_values": {
+          "$ref": "#/components/schemas/ScopeValues"
         }
       },
       "additionalProperties": false,
@@ -4628,6 +5574,45 @@ export const contract: Contract<OperationId> = {
           "type": "object",
           "additionalProperties": true,
           "description": "양식 항목·형식 정의"
+        },
+        "definition_format": {
+          "type": "string",
+          "enum": [
+            "docx_v1",
+            "flow_v2"
+          ]
+        },
+        "catalog_visibility": {
+          "type": "string",
+          "enum": [
+            "official",
+            "template_only",
+            "excluded"
+          ]
+        },
+        "owner": {
+          "$ref": "#/components/schemas/TemplateOwner"
+        },
+        "definition_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "editor_definition": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/EditorDefinition"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -4669,6 +5654,35 @@ export const contract: Contract<OperationId> = {
         "enabled": {
           "type": "boolean",
           "description": "개인 양식 버전의 사용 가능 상태"
+        },
+        "definition_format": {
+          "type": "string",
+          "enum": [
+            "docx_v1",
+            "flow_v2"
+          ]
+        },
+        "catalog_visibility": {
+          "type": "string",
+          "enum": [
+            "official",
+            "template_only",
+            "excluded"
+          ]
+        },
+        "owner": {
+          "$ref": "#/components/schemas/TemplateOwner"
+        },
+        "definition_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -4727,9 +5741,15 @@ export const contract: Contract<OperationId> = {
           "description": "업무 기록의 고유 ID."
         },
         "owner_id": {
-          "type": "string",
-          "format": "uuid",
-          "description": "개인 소유 사용자 식별자"
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "active_run_id": {
           "anyOf": [
@@ -4759,6 +5779,9 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "format": "date-time",
           "description": "생성 시각"
+        },
+        "actor_scope": {
+          "$ref": "#/components/schemas/ActorScope"
         }
       },
       "additionalProperties": false,
@@ -4804,9 +5827,25 @@ export const contract: Contract<OperationId> = {
             "review_pending",
             "approved",
             "blocked",
-            "ended"
+            "ended",
+            "finalized"
           ],
           "description": "업무 작성 실행의 상태. 값: waiting_slot=활성 업무 슬롯 확보 대기; collecting=입력 확보 중; generating=AI 초안 생성 중; checking=최초 AI 검수 중; editing=편집 중; review_pending=독립 보고서 검토 대기; approved=승인 확정; blocked=해결 대기 또는 실행 차단; ended=명시 종료"
+        },
+        "input_modes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "recording",
+              "automatic",
+              "direct"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "description": "해당 실행에 적용된 입력 방식. 사용자 현재 기본값과 구분."
         },
         "period_start": {
           "type": "string",
@@ -4846,6 +5885,12 @@ export const contract: Contract<OperationId> = {
           "type": "integer",
           "format": "int64",
           "description": "사용자에게 보이는 확정 상태 변경 번호"
+        },
+        "assignment_epoch": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "회사 업무에서 현재 담당자 배정을 식별하는 세대 번호. 회사 Run 조회 응답에 포함한다."
         },
         "input_selection_closed_at": {
           "anyOf": [
@@ -4887,6 +5932,23 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "해결 대기 원인"
+        },
+        "actor_scope": {
+          "$ref": "#/components/schemas/ActorScope"
+        },
+        "completion_policy": {
+          "$ref": "#/components/schemas/CompletionPolicy"
+        },
+        "scope_values": {
+          "$ref": "#/components/schemas/ScopeValues"
+        },
+        "calculation_input_roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputRole"
+          },
+          "maxItems": 16,
+          "description": "현재 실행 담당자가 파일을 선택할 때 사용하는 고정 양식 버전의 자료 역할. 검토자·수신자 응답에서는 생략한다."
         }
       },
       "additionalProperties": false,
@@ -4895,6 +5957,7 @@ export const contract: Contract<OperationId> = {
         "workflow_id",
         "kind",
         "status",
+        "input_modes",
         "period_start",
         "period_end",
         "deadline_at",
@@ -4956,6 +6019,15 @@ export const contract: Contract<OperationId> = {
           "minItems": 1,
           "maxItems": 3,
           "description": "녹음·자동 수집·직접 입력 선택 목록. 값: recording=녹음; automatic=자동 수집; direct=직접 입력"
+        },
+        "work_context": {
+          "$ref": "#/components/schemas/WorkContext"
+        },
+        "completion_policy": {
+          "$ref": "#/components/schemas/CompletionPolicy"
+        },
+        "scope_values": {
+          "$ref": "#/components/schemas/ScopeValues"
         }
       },
       "additionalProperties": false,
@@ -5061,6 +6133,18 @@ export const contract: Contract<OperationId> = {
         "config": {
           "$ref": "#/components/schemas/ScheduleInput",
           "description": "구성"
+        },
+        "assignee_user_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "회사가 소유한 일정의 현재 담당자. 재배정 대기 상태면 null. 개인 일정에서는 생략한다."
         }
       },
       "additionalProperties": false,
@@ -5488,6 +6572,13 @@ export const contract: Contract<OperationId> = {
             "$ref": "#/components/schemas/Template"
           },
           "description": "요청자가 선택할 수 있는 활성 양식 버전 목록"
+        },
+        "company_contexts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/MyCompany"
+          },
+          "maxItems": 500
         }
       },
       "additionalProperties": false,
@@ -5509,7 +6600,8 @@ export const contract: Contract<OperationId> = {
             "drive",
             "pc",
             "direct",
-            "recording"
+            "recording",
+            "company_library"
           ],
           "description": "실제 입력 자료의 출처 종류. 값: drive=Google Drive; pc=브라우저 PC; direct=직접 입력; recording=녹음"
         },
@@ -5538,7 +6630,15 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "description": "사용자가 제공한 파일명",
           "minLength": 1,
-          "maxLength": 255
+          "maxLength": 255,
+          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+(?![\\s\\S])"
+        },
+        "company_document_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role_id": {
+          "$ref": "#/components/schemas/Key"
         }
       },
       "additionalProperties": false,
@@ -5601,6 +6701,47 @@ export const contract: Contract<OperationId> = {
               "recording_id"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "source_kind": {
+                "const": "company_library"
+              }
+            },
+            "required": [
+              "source_kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "company_document_version_id"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "source_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "external_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "upload_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "recording_id"
+                  ]
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -5623,7 +6764,8 @@ export const contract: Contract<OperationId> = {
             "drive",
             "pc",
             "direct",
-            "recording"
+            "recording",
+            "company_library"
           ],
           "description": "실제 입력 자료의 출처 종류. 값: drive=Google Drive; pc=브라우저 PC; direct=직접 입력; recording=녹음"
         },
@@ -5772,6 +6914,9 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "서버가 기록한 실제 확보 오류. error_code와 일치."
+        },
+        "role_id": {
+          "$ref": "#/components/schemas/Key"
         }
       },
       "additionalProperties": false,
@@ -5975,7 +7120,9 @@ export const contract: Contract<OperationId> = {
           "enum": [
             "input",
             "backup",
-            "pc_result"
+            "pc_result",
+            "template_registration",
+            "company_library"
           ],
           "description": "입력 파일/복구용 백업/PC 읽기 결과. 증빙 업로드 금지"
         },
@@ -5994,7 +7141,8 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "description": "파일명",
           "minLength": 1,
-          "maxLength": 255
+          "maxLength": 255,
+          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+(?![\\s\\S])"
         },
         "media_type": {
           "type": "string",
@@ -6014,6 +7162,9 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "format": "uuid",
           "description": "선택 입력 자료"
+        },
+        "owner": {
+          "$ref": "#/components/schemas/OwnerRef"
         }
       },
       "additionalProperties": false,
@@ -6120,7 +7271,9 @@ export const contract: Contract<OperationId> = {
           "enum": [
             "input",
             "backup",
-            "pc_result"
+            "pc_result",
+            "template_registration",
+            "company_library"
           ],
           "description": "입력 파일/복구용 백업/PC 읽기 결과. 증빙 업로드 금지"
         },
@@ -6176,6 +7329,9 @@ export const contract: Contract<OperationId> = {
           "minimum": 0,
           "format": "int64",
           "description": "신고 바이트 수"
+        },
+        "owner": {
+          "$ref": "#/components/schemas/OwnerRef"
         }
       },
       "additionalProperties": false,
@@ -6358,6 +7514,10 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "자료 출처 식별자"
+        },
+        "copy_to_company_allowed": {
+          "type": "boolean",
+          "description": "요청자가 소유한 직접 입력 문서의 유효한 최신 버전을 회사 사본의 원본으로 선택할 수 있는지 표시한다. 명시적 true일 때만 선택하며, 복제 요청 시 서버가 대상 회사 권한과 보존 상태를 다시 확인한다."
         }
       },
       "additionalProperties": false,
@@ -7260,36 +8420,12 @@ export const contract: Contract<OperationId> = {
       ],
       "description": "초안·편집용 후속 업무. 미확정 값은 null과 후보/근거로 표현. 승인 전 실제 가입 담당자, 필수 기한·조건, 판정자 조건과 권한을 서버에서 확정한다."
     },
-    "ReportBody": {
-      "type": "object",
-      "properties": {
-        "sections": {
-          "type": "array",
-          "items": {
-            "$ref": "#/components/schemas/ReportSection"
-          },
-          "description": "보고서 항목 목록"
-        },
-        "followups": {
-          "type": "array",
-          "items": {
-            "$ref": "#/components/schemas/Followup"
-          },
-          "description": "후속 업무 목록"
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "sections",
-        "followups"
-      ],
-      "description": "생성 및 편집용 보고서 JSON. 필수 양식/실제 후속 실행의 미확정 값은 승인 전 해소. 양식별 데이터 타입·필수 항목은 업무 시작 시 고정한 버전의 JSON Schema에서 검증한다."
-    },
     "DeliveryConfig": {
       "type": "object",
       "properties": {
         "recipients": {
           "type": "array",
+          "maxItems": 50,
           "items": {
             "$ref": "#/components/schemas/RecipientInput"
           },
@@ -7362,8 +8498,17 @@ export const contract: Contract<OperationId> = {
           "description": "실제 제목"
         },
         "body": {
-          "$ref": "#/components/schemas/ReportBody",
-          "description": "보고서 본문"
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/LegacyReportBody"
+            },
+            {
+              "$ref": "#/components/schemas/TemplateDataV2"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "delivery_config": {
           "$ref": "#/components/schemas/DeliveryConfig",
@@ -7385,6 +8530,47 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "format": "date-time",
           "description": "해당 기록의 만료 시각"
+        },
+        "actor_scope": {
+          "$ref": "#/components/schemas/ActorScope"
+        },
+        "template_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completion_policy": {
+          "$ref": "#/components/schemas/CompletionPolicy"
+        },
+        "access_mode": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "projected"
+          ]
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/BoundDocument"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recalculation_blocked_reason": {
+          "type": "string",
+          "enum": [
+            "source_unavailable"
+          ],
+          "description": "본인 또는 회사 담당자가 조회할 때, 생성에 사용한 원본 중 하나 이상이 만료·삭제되어 같은 입력으로 재계산할 수 없으면 표시한다. 승인 파일과 기존 버전의 내용에는 영향을 주지 않는다. 미확인 또는 해당 없음이면 생략한다."
         }
       },
       "additionalProperties": false,
@@ -7399,7 +8585,94 @@ export const contract: Contract<OperationId> = {
         "parent_revision_id",
         "expires_at"
       ],
-      "description": "보고서 정식 버전"
+      "description": "보고서 정식 버전",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "access_mode": {
+                "const": "projected"
+              }
+            },
+            "required": [
+              "access_mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "body": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "document"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "body": {
+                "type": "object",
+                "required": [
+                  "body_format"
+                ],
+                "properties": {
+                  "body_format": {
+                    "const": "template_data_v2"
+                  }
+                }
+              }
+            },
+            "required": [
+              "body"
+            ]
+          },
+          "then": {
+            "required": [
+              "actor_scope",
+              "template_id",
+              "completion_policy",
+              "access_mode",
+              "document"
+            ],
+            "properties": {
+              "access_mode": {
+                "const": "editor"
+              },
+              "document": {
+                "$ref": "#/components/schemas/BoundDocument"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "body": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "body"
+            ]
+          },
+          "then": {
+            "required": [
+              "access_mode",
+              "document"
+            ],
+            "properties": {
+              "access_mode": {
+                "const": "projected"
+              },
+              "document": {
+                "$ref": "#/components/schemas/BoundDocument"
+              }
+            }
+          }
+        }
+      ]
     },
     "Report": {
       "type": "object",
@@ -7579,6 +8852,16 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "임시 편집 내용"
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/BoundDocument"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -7596,28 +8879,14 @@ export const contract: Contract<OperationId> = {
       "description": "편집 상태 및 임시 저장본"
     },
     "EditDraft": {
-      "type": "object",
-      "properties": {
-        "title": {
-          "type": "string",
-          "description": "실제 제목"
+      "oneOf": [
+        {
+          "$ref": "#/components/schemas/LegacyEditDraft"
         },
-        "body": {
-          "$ref": "#/components/schemas/ReportBody",
-          "description": "보고서 본문"
-        },
-        "delivery_config": {
-          "$ref": "#/components/schemas/DeliveryConfig",
-          "description": "수신·참조·첨부·출력·저장 구성"
+        {
+          "$ref": "#/components/schemas/EditDraftV2"
         }
-      },
-      "additionalProperties": false,
-      "required": [
-        "title",
-        "body",
-        "delivery_config"
-      ],
-      "description": "미확정 편집 내용"
+      ]
     },
     "DraftInput": {
       "type": "object",
@@ -7734,7 +9003,7 @@ export const contract: Contract<OperationId> = {
           "items": {
             "type": "string"
           },
-          "description": "보고서 항목 식별자 목록"
+          "description": "legacy section IDs or v2 stable semantic block IDs. Server resolves authorized data."
         }
       },
       "additionalProperties": false,
@@ -7808,7 +9077,7 @@ export const contract: Contract<OperationId> = {
       "properties": {
         "section_id": {
           "type": "string",
-          "description": "보고서 항목 식별자"
+          "description": "legacy section ID or v2 semantic block ID (stable across row order changes)."
         },
         "kind": {
           "type": "string",
@@ -7816,9 +9085,11 @@ export const contract: Contract<OperationId> = {
             "duplicate",
             "missing",
             "contradiction",
-            "uncertain"
+            "uncertain",
+            "link_warning",
+            "instruction_warning"
           ],
-          "description": "AI 검수 후보와 근거에서 구분하는 종류. 값: duplicate=중복 후보; missing=AI 누락 후보; contradiction=모순 후보; uncertain=AI 불확실 정보 후보"
+          "description": "AI 검수 후보와 서버 안전 경고 종류. 값: duplicate=중복 후보; missing=AI 누락 후보; contradiction=모순 후보; uncertain=AI 불확실 정보 후보; link_warning=원문 근거 또는 허용 정책 확인이 필요한 외부 링크; instruction_warning=원문 AI 지시 인용"
         },
         "message": {
           "type": "string",
@@ -7830,6 +9101,36 @@ export const contract: Contract<OperationId> = {
             "$ref": "#/components/schemas/SourceRef"
           },
           "description": "원본 문서·전사 등 근거 참조 목록"
+        },
+        "field_id": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/Key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row_id": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/Key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/Key"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -7839,7 +9140,7 @@ export const contract: Contract<OperationId> = {
         "message",
         "source_refs"
       ],
-      "description": "AI 검수 후보와 근거"
+      "description": "AI 검수 후보 또는 서버 안전 경고와 근거"
     },
     "ReviewerInput": {
       "type": "object",
@@ -7904,7 +9205,7 @@ export const contract: Contract<OperationId> = {
           "items": {
             "$ref": "#/components/schemas/Finding"
           },
-          "description": "검수 후보와 근거"
+          "description": "검수 후보와 현재 정식 버전에 대해 계산한 서버 안전 경고. 안전 경고는 AI 검수 작업 성공 여부와 무관하게 제공한다."
         },
         "permitted_attachments": {
           "type": "array",
@@ -7947,7 +9248,7 @@ export const contract: Contract<OperationId> = {
         "can_reject",
         "blocking_codes"
       ],
-      "description": "배정된 검토 상세"
+      "description": "배정된 검토 상세. findings의 서버 안전 경고는 현재 정식 버전을 기준으로 계산한다."
     },
     "Output": {
       "type": "object",
@@ -7986,6 +9287,35 @@ export const contract: Contract<OperationId> = {
         "author_name": {
           "type": "string",
           "description": "PDF에 표시할 인증된 작성자 이름"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "review",
+            "personal_export"
+          ]
+        },
+        "render_spec_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "document_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -8006,6 +9336,13 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "format": "uuid",
           "description": "요청자가 알고 있는 정식 버전 식별자"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "review",
+            "personal_export"
+          ]
         }
       },
       "additionalProperties": false,
@@ -8273,6 +9610,30 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "해당 전달 메시지의 Gmail 접수 확인 시각. 실제 도착·열람 시각이 아니다."
+        },
+        "viewed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "가입 수신자가 서비스에서 전달본을 실제로 연 시각"
+        },
+        "confirmed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "가입 수신자가 전달본을 명시적으로 확인한 시각"
         }
       },
       "additionalProperties": false,
@@ -8284,7 +9645,9 @@ export const contract: Contract<OperationId> = {
         "receipt_id",
         "delivery_roles",
         "message_id",
-        "accepted_at"
+        "accepted_at",
+        "viewed_at",
+        "confirmed_at"
       ],
       "description": "메시지별 수신 대상 정보"
     },
@@ -9550,6 +10913,9 @@ export const contract: Contract<OperationId> = {
             "account"
           ],
           "description": "이 기록이 적용되는 권한·자료·팀 범위. 값: source_only=원본만 삭제; include_derived=파생 자료까지 포함; connection_only=연결만 해제; account=계정 전체"
+        },
+        "owner": {
+          "$ref": "#/components/schemas/OwnerRef"
         }
       },
       "additionalProperties": false,
@@ -9594,6 +10960,9 @@ export const contract: Contract<OperationId> = {
           "items": {
             "$ref": "#/components/schemas/LastAdminTeam"
           }
+        },
+        "company_impacts": {
+          "$ref": "#/components/schemas/CompanyAccountImpactList"
         }
       },
       "additionalProperties": false,
@@ -11110,28 +12479,13 @@ export const contract: Contract<OperationId> = {
       ]
     },
     "ConfirmedReportBody": {
-      "type": "object",
-      "description": "승인 스냅샷에 고정하는 확정 JSON 구조. 공개 범위별 projection은 서버에서 수행.",
-      "properties": {
-        "sections": {
-          "type": "array",
-          "items": {
-            "$ref": "#/components/schemas/ReportSection"
-          },
-          "description": "확정 항목"
+      "oneOf": [
+        {
+          "$ref": "#/components/schemas/LegacyConfirmedReportBody"
         },
-        "followups": {
-          "type": "array",
-          "items": {
-            "$ref": "#/components/schemas/ConfirmedFollowup"
-          },
-          "description": "확정 후속 업무"
+        {
+          "$ref": "#/components/schemas/ConfirmedTemplateDataV2"
         }
-      },
-      "additionalProperties": false,
-      "required": [
-        "sections",
-        "followups"
       ]
     },
     "ReviewApprove": {
@@ -11179,7 +12533,7 @@ export const contract: Contract<OperationId> = {
           },
           "minItems": 1,
           "uniqueItems": true,
-          "description": "반려 항목"
+          "description": "legacy section IDs or v2 stable semantic block IDs; nonempty."
         }
       },
       "additionalProperties": false,
@@ -11410,6 +12764,8170 @@ export const contract: Contract<OperationId> = {
         "choice",
         "chosen_at"
       ]
+    },
+    "Key": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+    },
+    "OwnerRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "user"
+            },
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "user_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "company"
+            },
+            "company_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "company_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "TemplateOwner": {
+      "oneOf": [
+        {
+          "$ref": "#/components/schemas/OwnerRef"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "public"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "WorkContext": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "personal"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "team"
+            },
+            "org_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "org_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "company"
+            },
+            "company_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "org_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "company_id",
+            "org_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "CompletionPolicy": {
+      "type": "string",
+      "enum": [
+        "private_finalize",
+        "independent_review"
+      ]
+    },
+    "ValueStatus": {
+      "type": "string",
+      "enum": [
+        "available",
+        "not_observed",
+        "missing",
+        "not_applicable",
+        "conflict",
+        "insufficient_sample",
+        "rule_unconfirmed",
+        "unsupported"
+      ]
+    },
+    "Fact": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "integer",
+            "boolean",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "$ref": "#/components/schemas/ValueStatus"
+        },
+        "verification": {
+          "type": "string",
+          "enum": [
+            "raw_computed",
+            "aggregate_reconciled",
+            "source_quoted",
+            "system_verified",
+            "scenario"
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "value",
+        "unit",
+        "status",
+        "verification",
+        "evidence_ids"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "available"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "integer",
+                  "boolean"
+                ]
+              },
+              "evidence_ids": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "InputRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "document",
+            "transcript"
+          ]
+        },
+        "version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "extraction_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "required": [
+        "kind",
+        "version_id",
+        "extraction_version",
+        "locator"
+      ],
+      "additionalProperties": false
+    },
+    "Evidence": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "direct"
+            },
+            "refs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/InputRef"
+              },
+              "maxItems": 100,
+              "minItems": 1
+            },
+            "value_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "refs",
+            "value_sha256"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "calculation"
+            },
+            "rule_key": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "rule_version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "input_version_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "input_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "scope": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "timezone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "start",
+                "end",
+                "timezone"
+              ],
+              "additionalProperties": false
+            },
+            "selection_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "counts": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "maxProperties": 80
+            },
+            "numerator": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]{0,29})(\\.[0-9]{1,18})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "denominator": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(0|[1-9][0-9]{0,29})(\\.[0-9]{1,18})?$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "normalizer_version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "selection_manifest_ref_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "rule_key",
+            "rule_version",
+            "input_version_ids",
+            "input_digest",
+            "scope",
+            "selection_digest",
+            "counts",
+            "numerator",
+            "denominator",
+            "normalizer_version",
+            "selection_manifest_ref_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "system"
+            },
+            "field": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "snapshot_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "field",
+            "snapshot_sha256"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "sample"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "kind",
+            "label"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "FactRowSet": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "rows": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "maxProperties": 100
+          },
+          "maxProperties": 1000
+        }
+      },
+      "required": [
+        "order",
+        "rows"
+      ],
+      "additionalProperties": false
+    },
+    "AuthoredRowSet": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 3000,
+          "uniqueItems": true
+        },
+        "rows": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null"
+              ]
+            },
+            "maxProperties": 100
+          },
+          "maxProperties": 3000
+        }
+      },
+      "required": [
+        "order",
+        "rows"
+      ],
+      "additionalProperties": false
+    },
+    "Facts": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/components/schemas/Key"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Fact"
+          },
+          {
+            "$ref": "#/components/schemas/FactRowSet"
+          }
+        ]
+      },
+      "maxProperties": 1000
+    },
+    "Authored": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/components/schemas/Key"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": [
+              "string",
+              "integer",
+              "boolean",
+              "null"
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/AuthoredRowSet"
+          }
+        ]
+      },
+      "maxProperties": 1000
+    },
+    "AuthoredEvidence": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/components/schemas/Key"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "maxItems": 1000,
+        "uniqueItems": true
+      },
+      "maxProperties": 1000
+    },
+    "Style": {
+      "type": "object",
+      "properties": {
+        "text_align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "vertical_align": {
+          "type": "string",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "font_size_pt": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 48
+        },
+        "line_height": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "padding_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "padding_x_pt": {
+          "description": "표 머리글과 본문 셀의 좌우 여백(pt). 생략하면 padding_pt를 사용한다. 사용자가 전체 여백을 지정하면 동일 범위에 별도 좌우 여백 지정이 없는 한 좌우에도 적용한다.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "paragraph_gap_pt": {
+          "description": "본문 작성 필드의 명시적 개행에만 추가하는 문단 간격(pt). 생략하면 0이며 자동 줄바꿈에는 적용하지 않는다.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 36
+        },
+        "space_after_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 36
+        },
+        "foreground": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "background": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "column_width_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "min_row_height_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "border_color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "border_width_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "border_style": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted",
+            "none"
+          ]
+        },
+        "first_paragraph_style": {
+          "description": "Explicit presentation override for the first nonempty newline-delimited paragraph of a field. Automatic wrapping stays within that paragraph. Text, numbers and editing permissions remain unchanged. Omission preserves legacy rendering.",
+          "type": "object",
+          "properties": {
+            "foreground": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "bold": {
+              "type": "boolean"
+            },
+            "font_size_pt": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 48
+            },
+            "line_height": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 3
+            }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        },
+        "border_bottom_color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "문단 또는 셀의 아래쪽 구분선 색상. 텍스트 영역의 실제 폭을 따르며 사방 테두리와 구별한다."
+        },
+        "border_bottom_width_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "아래쪽 구분선 굵기(pt). 0이면 선을 표시하지 않는다. 생략 시 기존 출력 유지."
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "border_bottom_color"
+            ]
+          },
+          "then": {
+            "required": [
+              "border_bottom_width_pt"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "border_bottom_width_pt"
+            ]
+          },
+          "then": {
+            "required": [
+              "border_bottom_color"
+            ]
+          }
+        }
+      ]
+    },
+    "DataRef": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "enum": [
+            "facts",
+            "authored"
+          ]
+        },
+        "field_id": {
+          "$ref": "#/components/schemas/Key"
+        }
+      },
+      "required": [
+        "origin",
+        "field_id"
+      ],
+      "additionalProperties": false
+    },
+    "CellBinding": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "row"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "field_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "authored_overlay"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "column_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "field_id",
+            "column_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "fixed"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 20000
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "field"
+            },
+            "ref": {
+              "$ref": "#/components/schemas/DataRef"
+            }
+          },
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Column": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "binding": {
+          "$ref": "#/components/schemas/CellBinding"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "authored",
+            "fact",
+            "fixed"
+          ]
+        },
+        "style": {
+          "$ref": "#/components/schemas/Style"
+        },
+        "fixed_decimals_by_unit": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "maxProperties": 32
+        },
+        "fixed_decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Exact decimals explicitly required by the source field. Apply HALF_UP once at display and retain trailing zeros. The legacy one-decimal cap applies only without this option."
+        },
+        "display_decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+        },
+        "row_bindings": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "$ref": "#/components/schemas/CellBinding"
+          },
+          "maxProperties": 1000,
+          "description": "Explicit source-cell bindings by stable base row ID. Overrides binding only on that row; references must name declared fields. Never used to authorize custom cells on protected source columns."
+        },
+        "thousands_separator": {
+          "type": "boolean",
+          "description": "Display numeric values with grouping separators. Does not change the canonical fact value, unit, provenance or edit permission."
+        },
+        "show_positive_sign": {
+          "type": "boolean"
+        },
+        "negative_foreground": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Optional negative-value text color for a declared numeric cell. Compare the canonical available value before display rounding. Zero, positive and unavailable values retain the base style. Authored prose is never parsed to infer a sign. Explicit user style overrides remain."
+        },
+        "prefix_fact_column": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "prefix_separator": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Explicit separator between a readonly factual prefix and the editable cell body. Required by binding validation when prefix_fact_column is set. Does not move the two parts into separate rows or columns."
+        },
+        "title_fact_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "not_applicable_marker": {
+          "type": "string",
+          "enum": [
+            "—"
+          ]
+        },
+        "suffix_fact_column": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "short_date_separator": {
+          "type": "string",
+          "enum": [
+            ".",
+            "/",
+            "-"
+          ]
+        },
+        "display_unit_label": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "셀의 명시적 단위 접미사. 빈 문자열은 헤더에 단위가 있어 반복 표시하지 않음, 생략 시 기존 자동 표기를 유지한다.",
+          "anyOf": [
+            {
+              "const": ""
+            },
+            {
+              "pattern": "\\S"
+            }
+          ]
+        },
+        "not_observed_marker": {
+          "type": "string",
+          "enum": [
+            "—"
+          ],
+          "description": "Explicit display for not_observed cells only. Omission retains the legacy marker; underlying status/value and zero semantics remain unchanged."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "binding",
+        "role",
+        "style"
+      ],
+      "additionalProperties": false
+    },
+    "SourceAnchor": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "element_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "page"
+      ],
+      "additionalProperties": false
+    },
+    "Block": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "fixed"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "heading",
+                "paragraph",
+                "caption"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "text",
+            "level"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "field"
+            },
+            "binding": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "heading",
+                "paragraph",
+                "metric",
+                "caption"
+              ]
+            },
+            "fixed_decimals": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8,
+              "description": "Exact decimals explicitly required by the source field. Apply HALF_UP once at display and retain trailing zeros. The legacy one-decimal cap applies only without this option."
+            },
+            "display_decimals": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8,
+              "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+            },
+            "display_time": {
+              "type": "boolean",
+              "description": "날짜와 함께 관측 시각과 시간대도 표시합니다. 원자료의 날짜와 시각은 변경하지 않습니다."
+            },
+            "display_unit_label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "description": "Explicit source metric unit presentation such as \" 명\", \" 건\" or \" %\". Replaces the default unit suffix in displayed field text for available nonempty values. Does not alter facts, canonical units, evidence or table values. Missing/unobserved status labels receive no suffix.",
+              "pattern": "\\S"
+            },
+            "label_placement": {
+              "type": "string",
+              "enum": [
+                "block",
+                "inline"
+              ],
+              "description": "Inline keeps the fixed label and editable value in one wrapping paragraph."
+            },
+            "date_presentation": {
+              "type": "string",
+              "enum": [
+                "kst_timestamp",
+                "inclusive_end_day",
+                "dotted_day",
+                "inclusive_end_dotted",
+                "month_day_dotted",
+                "inclusive_end_month_day_dotted"
+              ]
+            },
+            "minimum_integer_digits": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "thousands_separator": {
+              "type": "boolean"
+            },
+            "show_positive_sign": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "binding",
+            "label",
+            "level"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "table"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Column"
+              },
+              "maxItems": 32,
+              "minItems": 1
+            },
+            "repeat_header": {
+              "type": "boolean"
+            },
+            "empty_policy": {
+              "type": "string",
+              "enum": [
+                "empty_message",
+                "hide"
+              ]
+            },
+            "group_by_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dynamic_columns": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "origin": {
+                      "const": "facts"
+                    },
+                    "field_id": {
+                      "$ref": "#/components/schemas/Key"
+                    }
+                  },
+                  "required": [
+                    "origin",
+                    "field_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "title_field": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "style": {
+                  "$ref": "#/components/schemas/Style"
+                },
+                "highlight": {
+                  "type": "object",
+                  "properties": {
+                    "field_id": {
+                      "$ref": "#/components/schemas/Key"
+                    },
+                    "equals": {
+                      "type": "integer"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/Style"
+                    }
+                  },
+                  "required": [
+                    "field_id",
+                    "equals",
+                    "style"
+                  ],
+                  "additionalProperties": false
+                },
+                "display_decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+                },
+                "fixed_decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Exact decimals explicitly required by the source field. Apply HALF_UP once at display and retain trailing zeros. The legacy one-decimal cap applies only without this option."
+                },
+                "display_unit_label": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "description": "셀의 명시적 단위 접미사. 빈 문자열은 헤더에 단위가 있어 반복 표시하지 않음, 생략 시 기존 자동 표기를 유지한다.",
+                  "anyOf": [
+                    {
+                      "const": ""
+                    },
+                    {
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "show_positive_sign": {
+                  "type": "boolean"
+                },
+                "thousands_separator": {
+                  "type": "boolean",
+                  "description": "Display numeric values with grouping separators. Does not change the canonical fact value, unit, provenance or edit permission."
+                }
+              },
+              "required": [
+                "source",
+                "title_field",
+                "style"
+              ],
+              "additionalProperties": false,
+              "description": "Declared facts-backed columns. Each source row ID is the column ID and the main fact-row cell key. Columns retain fact protection and use the existing table edit and transpose engines; no values or roles are inferred from labels."
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "title",
+            "row_source",
+            "columns",
+            "repeat_header",
+            "empty_policy"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "chart"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "chart_kind": {
+              "type": "string",
+              "enum": [
+                "bar",
+                "line",
+                "bubble",
+                "stacked_bar",
+                "interval",
+                "heatmap",
+                "composition",
+                "inline_bars",
+                "waterfall"
+              ]
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "x_field": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "y_fields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "maxItems": 8,
+              "minItems": 1
+            },
+            "size_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "series_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "x_label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "y_label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "empty_policy": {
+              "type": "string",
+              "enum": [
+                "empty_message",
+                "hide"
+              ]
+            },
+            "series_labels": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "$ref": "#/components/schemas/DataRef"
+                  }
+                ]
+              },
+              "maxItems": 32,
+              "description": "y_fields와 같은 순서의 원본 계열 이름. 고정 문자열 또는 선언된 데이터 참조로 바인딩한다."
+            },
+            "y_label_fact_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "secondary_point_label_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Readonly text fact rendered in a separate right-hand value column for a one-series horizontal bar or magnitude track. Primary point_label_field stays at the declared bar-end position. Missing values remain unavailable, never zero. Omission preserves old output."
+            },
+            "point_label_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "선언한 행 텍스트 필드의 값 라벨. 숫자 좌표·단위·분모와 별도로 바인딩하며 미지정 시 기존 표현을 유지한다."
+            },
+            "observation_state_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Explicitoptional rowtextfield for pointobservation state complete/partial; nullunknown, no stringpatterninference."
+            },
+            "observation_note_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Optionaldeclared readonlytextcell usedasobservationbandnote, notvalue label."
+            },
+            "x_tick_priority_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Optional readonly boolean fact-row field explicitly marking important categorical X ticks (for example a calendar boundary). True keeps its tick even when the selected stride would omit it. No label/string inference and no value/axis/order changes."
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "title",
+            "chart_kind",
+            "row_source",
+            "x_field",
+            "y_fields",
+            "size_field",
+            "series_field",
+            "x_label",
+            "y_label",
+            "empty_policy"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "repeat"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "item_blocks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RepeatItem"
+              },
+              "maxItems": 40,
+              "minItems": 1
+            },
+            "section_headings": {
+              "type": "object",
+              "properties": {
+                "primary_rows": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "primary_heading": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                },
+                "following_heading": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                },
+                "items_per_section": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "heading_style": {
+                  "$ref": "#/components/schemas/Style"
+                },
+                "caption": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                },
+                "caption_style": {
+                  "$ref": "#/components/schemas/Style"
+                },
+                "footer": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/Style"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "style"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A fixed source note after the final item of each section, including the last partial section. Primary and following section boundaries are evaluated independently. Rendered after item content with a stable bound block ID."
+                }
+              },
+              "required": [
+                "primary_rows",
+                "primary_heading",
+                "following_heading",
+                "items_per_section",
+                "heading_style",
+                "caption",
+                "caption_style"
+              ],
+              "additionalProperties": false,
+              "description": "Consecutive primary items follow the authored primary row count. Preserve item order. Group numbers count sections, never physical pages."
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "title",
+            "row_source",
+            "item_blocks"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "image"
+            },
+            "asset_key": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "alt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "width_pct": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "asset_key",
+            "alt",
+            "width_pct"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RepeatItem": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "field"
+            },
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "heading",
+                "paragraph",
+                "caption"
+              ]
+            },
+            "binding": {
+              "$ref": "#/components/schemas/CellBinding"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "authored",
+                "fact",
+                "fixed"
+              ]
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "display_decimals": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8,
+              "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+            },
+            "thousands_separator": {
+              "type": "boolean"
+            },
+            "label_placement": {
+              "type": "string",
+              "enum": [
+                "block",
+                "inline"
+              ],
+              "description": "Inline keeps the fixed label and editable value in one wrapping paragraph."
+            },
+            "inline_separator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12
+            },
+            "style_when": {
+              "type": "object",
+              "properties": {
+                "fact_field_id": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "equals": {
+                  "type": "string",
+                  "maxLength": 20000
+                },
+                "style": {
+                  "$ref": "#/components/schemas/Style"
+                }
+              },
+              "required": [
+                "fact_field_id",
+                "equals",
+                "style"
+              ],
+              "additionalProperties": false,
+              "description": "Optional style override matched to a declared immutable fact in the same fact-backed repeat row. Authored text stays fully editable; user style overrides remain last."
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "label",
+            "level"
+          ],
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "field_id"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "binding"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "role"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "binding",
+                "role"
+              ],
+              "not": {
+                "required": [
+                  "field_id"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "child_table"
+            },
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "parent_field_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Column"
+              },
+              "maxItems": 32,
+              "minItems": 1
+            },
+            "repeat_header": {
+              "type": "boolean"
+            },
+            "dynamic_columns": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "origin": {
+                      "const": "facts"
+                    },
+                    "field_id": {
+                      "$ref": "#/components/schemas/Key"
+                    }
+                  },
+                  "required": [
+                    "origin",
+                    "field_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "title_field": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "style": {
+                  "$ref": "#/components/schemas/Style"
+                },
+                "highlight": {
+                  "type": "object",
+                  "properties": {
+                    "field_id": {
+                      "$ref": "#/components/schemas/Key"
+                    },
+                    "equals": {
+                      "type": "integer"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/Style"
+                    }
+                  },
+                  "required": [
+                    "field_id",
+                    "equals",
+                    "style"
+                  ],
+                  "additionalProperties": false
+                },
+                "display_decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+                },
+                "fixed_decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Exact decimals explicitly required by the source field. Apply HALF_UP once at display and retain trailing zeros. The legacy one-decimal cap applies only without this option."
+                },
+                "display_unit_label": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "description": "셀의 명시적 단위 접미사. 빈 문자열은 헤더에 단위가 있어 반복 표시하지 않음, 생략 시 기존 자동 표기를 유지한다.",
+                  "anyOf": [
+                    {
+                      "const": ""
+                    },
+                    {
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "show_positive_sign": {
+                  "type": "boolean"
+                },
+                "thousands_separator": {
+                  "type": "boolean",
+                  "description": "Display numeric values with grouping separators. Does not change the canonical fact value, unit, provenance or edit permission."
+                }
+              },
+              "required": [
+                "source",
+                "title_field",
+                "style"
+              ],
+              "additionalProperties": false,
+              "description": "Declared facts-backed columns. Each source row ID is the column ID and the main fact-row cell key. Columns retain fact protection and use the existing table edit and transpose engines; no values or roles are inferred from labels."
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "title",
+            "row_source",
+            "parent_field_id",
+            "columns",
+            "repeat_header"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "kind": {
+              "const": "child_chart"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "chart_kind": {
+              "type": "string",
+              "enum": [
+                "bar",
+                "line",
+                "bubble",
+                "stacked_bar",
+                "interval",
+                "heatmap",
+                "composition",
+                "inline_bars",
+                "waterfall"
+              ]
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "x_field": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "y_fields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "maxItems": 8,
+              "minItems": 1
+            },
+            "size_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "series_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "x_label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "y_label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "empty_policy": {
+              "type": "string",
+              "enum": [
+                "empty_message",
+                "hide"
+              ]
+            },
+            "series_labels": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "$ref": "#/components/schemas/DataRef"
+                  }
+                ]
+              },
+              "maxItems": 32,
+              "description": "y_fields와 같은 순서의 원본 계열 이름. 고정 문자열 또는 선언된 데이터 참조로 바인딩한다."
+            },
+            "y_label_fact_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "secondary_point_label_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Readonly text fact rendered in a separate right-hand value column for a one-series horizontal bar or magnitude track. Primary point_label_field stays at the declared bar-end position. Missing values remain unavailable, never zero. Omission preserves old output."
+            },
+            "point_label_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "선언한 행 텍스트 필드의 값 라벨. 숫자 좌표·단위·분모와 별도로 바인딩하며 미지정 시 기존 표현을 유지한다."
+            },
+            "observation_state_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Explicitoptional rowtextfield for pointobservation state complete/partial; nullunknown, no stringpatterninference."
+            },
+            "observation_note_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Optionaldeclared readonlytextcell usedasobservationbandnote, notvalue label."
+            },
+            "x_tick_priority_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Optional readonly boolean fact-row field explicitly marking important categorical X ticks (for example a calendar boundary). True keeps its tick even when the selected stride would omit it. No label/string inference and no value/axis/order changes."
+            },
+            "parent_field_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "id",
+            "style",
+            "kind",
+            "title",
+            "chart_kind",
+            "row_source",
+            "x_field",
+            "y_fields",
+            "size_field",
+            "series_field",
+            "x_label",
+            "y_label",
+            "empty_policy",
+            "parent_field_id"
+          ],
+          "additionalProperties": false,
+          "description": "A readonly chart for one fact-backed repeat parent. Filter declared child facts by parent_field_id before binding points; preserve the parent item order and all data."
+        }
+      ]
+    },
+    "DocumentSpec": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "object",
+          "properties": {
+            "size": {
+              "const": "A4"
+            },
+            "orientation": {
+              "type": "string",
+              "enum": [
+                "portrait",
+                "landscape"
+              ]
+            },
+            "margin_pt": {
+              "type": "number",
+              "minimum": 18,
+              "maximum": 72
+            },
+            "header": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "footer": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "page_numbers": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "size",
+            "orientation",
+            "margin_pt",
+            "header",
+            "footer",
+            "page_numbers"
+          ],
+          "additionalProperties": false
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 200,
+          "minItems": 1
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Block"
+          },
+          "maxItems": 500,
+          "minItems": 1
+        },
+        "default_style": {
+          "$ref": "#/components/schemas/Style"
+        }
+      },
+      "required": [
+        "page",
+        "groups",
+        "blocks",
+        "default_style"
+      ],
+      "additionalProperties": false
+    },
+    "StyleTarget": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "block"
+            },
+            "block_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "block_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "table"
+            },
+            "table_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "table_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "row"
+            },
+            "table_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "row_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "table_id",
+            "row_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "column"
+            },
+            "table_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "column_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "table_id",
+            "column_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "cell"
+            },
+            "table_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "row_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "column_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "table_id",
+            "row_id",
+            "column_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "TablePatch": {
+      "type": "object",
+      "properties": {
+        "table_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "row_order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "column_order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "added_row_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "added_columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        },
+        "custom_cells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "row_id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "column_id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "authored_field_id": {
+                "$ref": "#/components/schemas/Key"
+              }
+            },
+            "required": [
+              "row_id",
+              "column_id",
+              "authored_field_id"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16000
+        }
+      },
+      "required": [
+        "table_id",
+        "row_order",
+        "column_order",
+        "added_row_ids",
+        "added_columns",
+        "custom_cells"
+      ],
+      "additionalProperties": false
+    },
+    "LayoutPatch": {
+      "type": "object",
+      "properties": {
+        "block_order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "hidden_block_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/TablePatch"
+          },
+          "maxItems": 200
+        },
+        "styles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "$ref": "#/components/schemas/StyleTarget"
+              },
+              "style": {
+                "$ref": "#/components/schemas/Style"
+              }
+            },
+            "required": [
+              "target",
+              "style"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 4000
+        }
+      },
+      "required": [
+        "block_order",
+        "hidden_block_ids",
+        "tables",
+        "styles"
+      ],
+      "additionalProperties": false
+    },
+    "FlowContent": {
+      "type": "object",
+      "properties": {
+        "facts": {
+          "$ref": "#/components/schemas/Facts"
+        },
+        "authored": {
+          "$ref": "#/components/schemas/Authored"
+        },
+        "provenance": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "$ref": "#/components/schemas/Evidence"
+          },
+          "maxProperties": 10000
+        },
+        "authored_evidence": {
+          "$ref": "#/components/schemas/AuthoredEvidence"
+        }
+      },
+      "required": [
+        "facts",
+        "authored",
+        "provenance",
+        "authored_evidence"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateDataV2": {
+      "type": "object",
+      "properties": {
+        "body_format": {
+          "const": "template_data_v2"
+        },
+        "data": {
+          "$ref": "#/components/schemas/FlowContent"
+        },
+        "layout_patch": {
+          "$ref": "#/components/schemas/LayoutPatch"
+        },
+        "followups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Followup"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "body_format",
+        "data",
+        "layout_patch",
+        "followups"
+      ],
+      "additionalProperties": false
+    },
+    "EditableBodyV2": {
+      "type": "object",
+      "properties": {
+        "body_format": {
+          "const": "template_data_v2"
+        },
+        "authored": {
+          "$ref": "#/components/schemas/Authored"
+        },
+        "authored_evidence": {
+          "$ref": "#/components/schemas/AuthoredEvidence"
+        },
+        "layout_patch": {
+          "$ref": "#/components/schemas/LayoutPatch"
+        },
+        "followups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Followup"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "body_format",
+        "authored",
+        "authored_evidence",
+        "layout_patch",
+        "followups"
+      ],
+      "additionalProperties": false
+    },
+    "InputColumn": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "integer",
+            "decimal",
+            "boolean",
+            "datetime",
+            "date"
+          ]
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "nullable",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "InputRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "formats": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "json",
+              "jsonl",
+              "parquet",
+              "text_document"
+            ]
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputColumn"
+          },
+          "maxItems": 256
+        },
+        "key_columns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "time_column": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "duplicate_policy": {
+          "type": "string",
+          "enum": [
+            "reject",
+            "dedupe_identical"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "formats",
+        "columns",
+        "key_columns",
+        "time_column",
+        "timezone",
+        "duplicate_policy",
+        "required"
+      ],
+      "additionalProperties": false
+    },
+    "FieldRole": {
+      "type": "object",
+      "properties": {
+        "field_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "facts",
+            "authored"
+          ]
+        },
+        "meaning": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "value_type": {
+          "type": "string",
+          "enum": [
+            "integer",
+            "decimal",
+            "text",
+            "boolean",
+            "date",
+            "datetime",
+            "rows"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "required_for_completion": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "field_id",
+        "origin",
+        "meaning",
+        "value_type",
+        "unit",
+        "required_for_completion"
+      ],
+      "additionalProperties": false
+    },
+    "Filter": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "eq",
+            "ne",
+            "lt",
+            "lte",
+            "gt",
+            "gte",
+            "in",
+            "is_null",
+            "not_null"
+          ]
+        },
+        "value": {
+          "oneOf": [
+            {
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "maxItems": 100
+            }
+          ]
+        }
+      },
+      "required": [
+        "column",
+        "operator",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "RuleTest": {
+      "type": "object",
+      "properties": {
+        "case_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "inputs": {
+          "type": "object"
+        },
+        "expected": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "case_id",
+        "inputs",
+        "expected"
+      ],
+      "additionalProperties": false
+    },
+    "RuleStep": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "op": {
+              "const": "select"
+            },
+            "role_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "report_period",
+                "all"
+              ]
+            },
+            "filters": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Filter"
+              },
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "id",
+            "op",
+            "role_id",
+            "period",
+            "filters"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "op": {
+              "const": "aggregate"
+            },
+            "input_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "function": {
+              "type": "string",
+              "enum": [
+                "count",
+                "count_distinct",
+                "sum",
+                "mean",
+                "min",
+                "max"
+              ]
+            },
+            "column": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "group_by": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "maxItems": 8,
+              "uniqueItems": true
+            },
+            "null_policy": {
+              "type": "string",
+              "enum": [
+                "reject",
+                "exclude"
+              ]
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "id",
+            "op",
+            "input_id",
+            "function",
+            "column",
+            "group_by",
+            "null_policy",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "op": {
+              "const": "ratio_percent"
+            },
+            "numerator_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "denominator_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "unit": {
+              "const": "percent"
+            }
+          },
+          "required": [
+            "id",
+            "op",
+            "numerator_id",
+            "denominator_id",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "op": {
+              "const": "difference"
+            },
+            "left_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "right_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "id",
+            "op",
+            "left_id",
+            "right_id",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "op": {
+              "const": "direct_value"
+            },
+            "input_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "id",
+            "op",
+            "input_id",
+            "column",
+            "unit"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "CalculationPlan": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "none"
+            },
+            "input_roles": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/InputRole"
+              },
+              "maxItems": 16
+            },
+            "outputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "mode",
+            "input_roles",
+            "outputs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "domain"
+            },
+            "module_key": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "rule_version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "input_roles": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/InputRole"
+              },
+              "maxItems": 16,
+              "minItems": 1
+            },
+            "outputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "integer",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "maxProperties": 32
+            },
+            "tests": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RuleTest"
+              },
+              "maxItems": 100
+            }
+          },
+          "required": [
+            "mode",
+            "module_key",
+            "rule_version",
+            "input_roles",
+            "outputs",
+            "parameters",
+            "tests"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "declarative"
+            },
+            "rule_version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "input_roles": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/InputRole"
+              },
+              "maxItems": 16,
+              "minItems": 1
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RuleStep"
+              },
+              "maxItems": 100,
+              "minItems": 1
+            },
+            "outputs": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "additionalProperties": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "maxProperties": 100
+            },
+            "precision": {
+              "type": "object",
+              "properties": {
+                "scale": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 18
+                },
+                "rounding": {
+                  "type": "string",
+                  "enum": [
+                    "half_even",
+                    "half_up"
+                  ]
+                }
+              },
+              "required": [
+                "scale",
+                "rounding"
+              ],
+              "additionalProperties": false
+            },
+            "tests": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RuleTest"
+              },
+              "maxItems": 100,
+              "minItems": 2
+            }
+          },
+          "required": [
+            "mode",
+            "rule_version",
+            "input_roles",
+            "steps",
+            "outputs",
+            "precision",
+            "tests"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "InlineSchema": {
+      "type": "object",
+      "description": "JSON Schema 2020-12. Inline only; no $ref/$dynamicRef, bounded depth/size and keyword allowlist. Semantic validation separate."
+    },
+    "SampleData": {
+      "type": "object",
+      "properties": {
+        "facts": {
+          "$ref": "#/components/schemas/Facts"
+        },
+        "authored": {
+          "$ref": "#/components/schemas/Authored"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "facts",
+        "authored",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateDefinition": {
+      "type": "object",
+      "properties": {
+        "definition_format": {
+          "const": "flow_v2"
+        },
+        "template_key": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "catalog_visibility": {
+          "type": "string",
+          "enum": [
+            "official",
+            "template_only",
+            "excluded"
+          ]
+        },
+        "owner": {
+          "$ref": "#/components/schemas/TemplateOwner"
+        },
+        "facts_schema": {
+          "$ref": "#/components/schemas/InlineSchema"
+        },
+        "authored_schema": {
+          "$ref": "#/components/schemas/InlineSchema"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/FieldRole"
+          },
+          "maxItems": 500
+        },
+        "writing_guide": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50000
+        },
+        "calculation_plan": {
+          "$ref": "#/components/schemas/CalculationPlan"
+        },
+        "document_spec": {
+          "$ref": "#/components/schemas/DocumentSpec"
+        },
+        "sample_data": {
+          "$ref": "#/components/schemas/SampleData"
+        },
+        "asset_keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "render_spec": {
+          "type": "object",
+          "properties": {
+            "renderer_key": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "font_manifest_sha256": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "layout_version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "renderer_key",
+            "font_manifest_sha256",
+            "layout_version"
+          ],
+          "additionalProperties": false
+        },
+        "source_definition_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope_schema": {
+          "$ref": "#/components/schemas/InlineSchema"
+        }
+      },
+      "required": [
+        "definition_format",
+        "template_key",
+        "title",
+        "catalog_visibility",
+        "owner",
+        "facts_schema",
+        "authored_schema",
+        "fields",
+        "writing_guide",
+        "calculation_plan",
+        "document_spec",
+        "sample_data",
+        "asset_keys",
+        "render_spec",
+        "source_definition_digest",
+        "scope_schema"
+      ],
+      "additionalProperties": false
+    },
+    "BoundCell": {
+      "type": "object",
+      "properties": {
+        "row_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "column_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "fact_prefix": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 20032
+            },
+            "evidence_ids": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "maxItems": 1000,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "text",
+            "evidence_ids"
+          ],
+          "additionalProperties": false,
+          "description": "Readonly factual text, including its explicit separator, before the cell's authored text. Render both parts in the same cell and paragraph flow. Only the authored body uses edit_target; the prefix is never editable."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "authored",
+            "fact",
+            "fixed"
+          ]
+        },
+        "editable": {
+          "type": "boolean"
+        },
+        "style": {
+          "$ref": "#/components/schemas/Style"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "edit_target": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/EditTarget"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "row_id",
+        "column_id",
+        "text",
+        "role",
+        "editable",
+        "style",
+        "evidence_ids",
+        "edit_target"
+      ],
+      "additionalProperties": false
+    },
+    "BoundBlock": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "fixed",
+            "field",
+            "table",
+            "chart",
+            "repeat",
+            "image"
+          ]
+        },
+        "visibility_group": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "editable": {
+          "type": "boolean"
+        },
+        "style": {
+          "$ref": "#/components/schemas/Style"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        },
+        "row_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "row_separators": {
+          "type": "array",
+          "maxItems": 1000,
+          "description": "선언된 행 그룹이 바뀌는 표시 행의 위쪽 구분선. 서버가 잠긴 사실과 현재 행 순서로 계산한다.",
+          "items": {
+            "type": "object",
+            "required": [
+              "row_id",
+              "color",
+              "width_pt"
+            ],
+            "properties": {
+              "row_id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "width_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/BoundCell"
+          },
+          "maxItems": 16000
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "x": {
+                "type": [
+                  "string",
+                  "integer",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "ys": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?(0|[1-9][0-9]{0,29})(\\.[0-9]{1,30})?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 8
+              },
+              "size": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?(0|[1-9][0-9]{0,29})(\\.[0-9]{1,30})?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "series": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20000
+              },
+              "secondary_label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20000
+              },
+              "observation_state": {
+                "enum": [
+                  "complete",
+                  "partial",
+                  null
+                ],
+                "description": "Readonlydata-support metadata; absentlegacy, nullunknown."
+              },
+              "observation_note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 2000,
+                "description": "Readonlydata-support annotation; absentlegacy, nullnonote."
+              },
+              "x_tick_priority": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Readonly explicit tick-priority metadata. True preserves the X tick; false/null do not force it. Absent legacy charts keep existing tick selection."
+              }
+            },
+            "required": [
+              "id",
+              "x",
+              "ys",
+              "size",
+              "series"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 5000
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/BoundBlock"
+          },
+          "maxItems": 100
+        },
+        "asset_key": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/Key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "edit_target": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/EditTarget"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "heading",
+                "paragraph",
+                "metric",
+                "caption"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chart_kind": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "bar",
+                "line",
+                "bubble",
+                "stacked_bar",
+                "interval",
+                "heatmap",
+                "composition",
+                "inline_bars",
+                "waterfall"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "x_label": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "y_label": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "series_labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "maxItems": 8
+        },
+        "repeat_header": {
+          "type": "boolean"
+        },
+        "required_display": {
+          "type": "boolean"
+        },
+        "asset_width_pct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "empty_policy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "empty_message",
+                "hide"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "content_role": {
+          "type": "string",
+          "enum": [
+            "authored",
+            "fact",
+            "fixed"
+          ],
+          "description": "값의 출처와 편집 역할. 읽기 모드에서도 계산 및 원자료 값을 작성 문장과 구별한다."
+        },
+        "repeat_items": {
+          "description": "반복 블록의 작성 행별 바인딩 블록. repeat에서는 이 배열이 행 경계의 원본이며 children은 빈 배열이다. 행 ID는 내부 식별용으로 지면에 표시하지 않는다. 반복 이외의 children은 기존 계약을 따른다.",
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BoundBlock"
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [
+              "id",
+              "blocks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "chart_svg": {
+          "type": "string",
+          "maxLength": 2000000,
+          "description": "Server-generated self-contained vector chart from the same Drawing used for PDF, after audience projection and original-layout sizing. Noto text is glyph paths. No scripts, external URLs or client-supplied SVG. Omitted for non-charts, empty charts and paginated inline_bars. This is derived response data, never an editable body field."
+        },
+        "source_block_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "repeat_block_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "label_placement": {
+          "type": "string",
+          "enum": [
+            "block",
+            "inline"
+          ],
+          "description": "Inline keeps the fixed label and editable value in one wrapping paragraph."
+        },
+        "inline_separator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "visibility_group",
+        "title",
+        "text",
+        "editable",
+        "style",
+        "columns",
+        "row_ids",
+        "cells",
+        "points",
+        "children",
+        "asset_key",
+        "evidence_ids",
+        "edit_target",
+        "level",
+        "chart_kind",
+        "x_label",
+        "y_label",
+        "series_labels",
+        "repeat_header",
+        "required_display",
+        "asset_width_pct",
+        "empty_policy"
+      ],
+      "additionalProperties": false
+    },
+    "BoundDocument": {
+      "type": "object",
+      "properties": {
+        "template_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "document_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "audience_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/BoundBlock"
+          },
+          "maxItems": 500
+        },
+        "page": {
+          "type": "object",
+          "properties": {
+            "size": {
+              "const": "A4"
+            },
+            "orientation": {
+              "type": "string",
+              "enum": [
+                "portrait",
+                "landscape"
+              ]
+            },
+            "margin_pt": {
+              "type": "number",
+              "minimum": 18,
+              "maximum": 72
+            },
+            "header": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "footer": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "page_numbers": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "size",
+            "orientation",
+            "margin_pt",
+            "header",
+            "footer",
+            "page_numbers"
+          ],
+          "additionalProperties": false
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 200
+        },
+        "print_layout": {
+          "$ref": "#/components/schemas/PrintLayout"
+        }
+      },
+      "required": [
+        "template_version_id",
+        "revision_id",
+        "document_digest",
+        "audience_key",
+        "blocks",
+        "page",
+        "groups"
+      ],
+      "additionalProperties": false
+    },
+    "ActorScope": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "$ref": "#/components/schemas/OwnerRef"
+        },
+        "context": {
+          "$ref": "#/components/schemas/WorkContext"
+        },
+        "assignee_user_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_by": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authz_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "owner",
+        "context",
+        "assignee_user_id",
+        "created_by",
+        "authz_revision"
+      ],
+      "additionalProperties": false
+    },
+    "RegistrationCreate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "source_upload_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "owner": {
+              "$ref": "#/components/schemas/OwnerRef"
+            },
+            "previous_template_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "example_upload_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maxItems": 3,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "source_upload_id",
+            "title",
+            "owner",
+            "previous_template_id",
+            "example_upload_ids"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "clone_from_template_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "owner": {
+              "$ref": "#/components/schemas/OwnerRef"
+            },
+            "previous_template_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "example_upload_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "confirm_company_copy": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "clone_from_template_id",
+            "title",
+            "owner",
+            "previous_template_id",
+            "example_upload_ids",
+            "confirm_company_copy"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RegistrationStatus": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "analyzing",
+        "needs_confirmation",
+        "validating",
+        "ready",
+        "active",
+        "failed",
+        "cancelled",
+        "expired"
+      ]
+    },
+    "Registration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "owner": {
+          "$ref": "#/components/schemas/OwnerRef"
+        },
+        "status": {
+          "$ref": "#/components/schemas/RegistrationStatus"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "candidate_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validated_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidate": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/TemplateDefinition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "field_id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "prompt": {
+                "type": "string",
+                "maxLength": 20000
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "maxItems": 10
+              },
+              "required": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "field_id",
+              "prompt",
+              "options",
+              "required"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 200
+        },
+        "answers": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "maxProperties": 200
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "field_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Key"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 20000
+              },
+              "blocking": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "field_id",
+              "message",
+              "blocking"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 200
+        },
+        "preview_file_ref_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 20
+        },
+        "active_template_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "owner",
+        "status",
+        "revision",
+        "candidate_digest",
+        "validated_digest",
+        "candidate",
+        "questions",
+        "answers",
+        "issues",
+        "preview_file_ref_ids",
+        "active_template_id",
+        "job_id",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "RegistrationUpdate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "candidate": {
+          "$ref": "#/components/schemas/TemplateDefinition"
+        },
+        "answers": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "maxProperties": 200
+        }
+      },
+      "required": [
+        "expected_revision",
+        "candidate",
+        "answers"
+      ],
+      "additionalProperties": false
+    },
+    "ExpectedRevision": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "expected_revision"
+      ],
+      "additionalProperties": false
+    },
+    "RegistrationValidate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "candidate_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "candidate_digest"
+      ],
+      "additionalProperties": false
+    },
+    "RegistrationActivate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "validated_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "validated_digest"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalFinalizeInput": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expected_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expected_state_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "run_id",
+        "expected_revision_id",
+        "expected_state_version"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalFinalization": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "finalized_by": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "finalized_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "run_id",
+        "revision_id",
+        "finalized_by",
+        "finalized_at",
+        "snapshot_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "Company": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "admin_vacant",
+            "retired"
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "authz_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "quota_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "retired_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "purge_due_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status",
+        "revision",
+        "authz_revision",
+        "quota_bytes",
+        "retired_at",
+        "purge_due_at"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyMember": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "is_admin": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "user_id",
+        "display_name",
+        "active",
+        "is_admin",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyMembershipSet": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "expected_member_revision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "is_admin": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "expected_member_revision",
+        "active",
+        "is_admin"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyLookupInput": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        }
+      },
+      "required": [
+        "email"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyLookupResult": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "membership": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/CompanyMember"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "user_id",
+        "membership"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyTeamCreate": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "initial_admin_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "name",
+        "initial_admin_id"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyTeam": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "company_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "retired"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "company_id",
+        "name",
+        "revision",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "TeamMembershipSet": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "expected_org_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "is_admin": {
+          "type": "boolean"
+        },
+        "expected_active": {
+          "type": "boolean"
+        },
+        "expected_is_admin": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "expected_org_revision",
+        "active",
+        "is_admin",
+        "expected_active",
+        "expected_is_admin"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyGrantSet": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "resource_kind": {
+          "type": "string",
+          "enum": [
+            "document",
+            "report",
+            "template"
+          ]
+        },
+        "resource_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "reader",
+            "editor",
+            "manager"
+          ]
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "resource_kind",
+        "resource_id",
+        "user_id",
+        "role",
+        "active"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyGrant": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "resource_kind": {
+          "type": "string",
+          "enum": [
+            "document",
+            "report",
+            "template"
+          ]
+        },
+        "resource_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "reader",
+            "editor",
+            "manager"
+          ]
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "resource_kind",
+        "resource_id",
+        "user_id",
+        "role",
+        "active"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyWorkItem": {
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "report_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "org_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assignee_user_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workflow_id",
+        "report_id",
+        "run_id",
+        "title",
+        "status",
+        "org_id",
+        "assignee_user_id",
+        "state_version",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyAsset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "document",
+            "template",
+            "report"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "org_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "access_state": {
+          "type": "string",
+          "enum": [
+            "active",
+            "inaccessible"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "org_id",
+        "version_id",
+        "expires_at",
+        "access_state"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyUsage": {
+      "type": "object",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "storage": {
+          "type": "object",
+          "properties": {
+            "used_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "reserved_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "quota_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "used_bytes",
+            "reserved_bytes",
+            "quota_bytes"
+          ],
+          "additionalProperties": false
+        },
+        "ai": {
+          "type": "object",
+          "properties": {
+            "start_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "end_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "confirmed_input_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "confirmed_output_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "confirmed_cost_microusd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reserved_cost_microusd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown_attempt_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "coverage": {
+              "type": "string",
+              "enum": [
+                "complete",
+                "partial"
+              ]
+            }
+          },
+          "required": [
+            "start_at",
+            "end_at",
+            "confirmed_input_tokens",
+            "confirmed_output_tokens",
+            "confirmed_cost_microusd",
+            "reserved_cost_microusd",
+            "unknown_attempt_count",
+            "coverage"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "company_id",
+        "as_of",
+        "storage",
+        "ai"
+      ],
+      "additionalProperties": false
+    },
+    "ResumeRunInput": {
+      "type": "object",
+      "properties": {
+        "expected_state_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "expected_assignment_epoch": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "expected_state_version",
+        "expected_assignment_epoch"
+      ],
+      "additionalProperties": false
+    },
+    "ReassignInput": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "expected_state_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "assignee_user_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "expected_state_version",
+        "assignee_user_id"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyScheduleReassign": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "expected_schedule_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "assignee_user_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "expected_schedule_version",
+        "assignee_user_id"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyDocumentImport": {
+      "type": "object",
+      "properties": {
+        "upload_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "org_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "upload_id",
+        "org_id",
+        "title",
+        "expected_company_revision"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyMemberList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CompanyMember"
+          },
+          "maxItems": 200
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyTeamList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CompanyTeam"
+          },
+          "maxItems": 200
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyWorkItemList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CompanyWorkItem"
+          },
+          "maxItems": 200
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyAssetList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CompanyAsset"
+          },
+          "maxItems": 200
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyGrantList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CompanyGrant"
+          },
+          "maxItems": 200
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyDocumentResult": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "document_id",
+        "version_id",
+        "job_id"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyAssetRef": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "document",
+            "report",
+            "template"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyAssetDeletePreview": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "$ref": "#/components/schemas/CompanyAssetRef"
+        },
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "impact_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "affected_items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "resource",
+        "expected_company_revision",
+        "impact_digest",
+        "affected_items",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyAssetDeleteConfirm": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "$ref": "#/components/schemas/CompanyAssetRef"
+        },
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "impact_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "resource",
+        "expected_company_revision",
+        "impact_digest"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyAssetDeletion": {
+      "type": "object",
+      "properties": {
+        "deletion_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "deletion_id",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyCopyInput": {
+      "type": "object",
+      "properties": {
+        "source_document_version_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "confirm_company_copy": {
+          "const": true
+        },
+        "org_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source_document_version_id",
+        "expected_company_revision",
+        "confirm_company_copy",
+        "org_id"
+      ],
+      "additionalProperties": false
+    },
+    "EditTarget": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "field"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "field_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "row_cell"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "row_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "cell_field_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "field_id",
+            "row_id",
+            "cell_field_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "custom_cell"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "field_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "CompanyTeamAttach": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "org_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expected_org_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "org_id",
+        "expected_org_revision"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyTeamRetire": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "expected_org_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "expected_org_revision"
+      ],
+      "additionalProperties": false
+    },
+    "RevisionForkInput": {
+      "type": "object",
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "owner": {
+          "$ref": "#/components/schemas/OwnerRef"
+        },
+        "expected_revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "confirm_company_copy": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "revision_id",
+        "title",
+        "owner",
+        "expected_revision_id",
+        "confirm_company_copy"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateVersionSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "template_key": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "definition_format": {
+          "type": "string",
+          "enum": [
+            "docx_v1",
+            "flow_v2"
+          ]
+        },
+        "catalog_visibility": {
+          "type": "string",
+          "enum": [
+            "official",
+            "template_only",
+            "excluded"
+          ]
+        },
+        "owner": {
+          "$ref": "#/components/schemas/TemplateOwner"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "definition_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "template_key",
+        "version",
+        "title",
+        "definition_format",
+        "catalog_visibility",
+        "owner",
+        "enabled",
+        "definition_digest"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateVersionEnable": {
+      "type": "object",
+      "properties": {
+        "expected_definition_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected_definition_digest",
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "OwnerBackupImport": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "$ref": "#/components/schemas/OwnerRef"
+        },
+        "pdf_upload_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "json_upload_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "manifest_upload_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "conflict_choice": {
+          "type": "string",
+          "enum": [
+            "use_imported",
+            "keep_existing"
+          ]
+        }
+      },
+      "required": [
+        "owner",
+        "pdf_upload_id",
+        "json_upload_id",
+        "manifest_upload_id",
+        "conflict_choice"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyAccountImpact": {
+      "type": "object",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "last_admin": {
+          "type": "boolean"
+        },
+        "company_assets_retained": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "affected_runs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "company_id",
+        "name",
+        "last_admin",
+        "company_assets_retained",
+        "affected_runs"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyAccountImpactList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/components/schemas/CompanyAccountImpact"
+      },
+      "maxItems": 500
+    },
+    "OwnerBackupResult": {
+      "type": "object",
+      "properties": {
+        "revision_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "restored": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "revision_id",
+        "job_id",
+        "restored"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateRegistrationList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Registration"
+          },
+          "maxItems": 200
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyRename": {
+      "type": "object",
+      "properties": {
+        "expected_company_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "expected_company_revision",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "MyCompany": {
+      "type": "object",
+      "properties": {
+        "company": {
+          "$ref": "#/components/schemas/Company"
+        },
+        "membership": {
+          "$ref": "#/components/schemas/CompanyMember"
+        },
+        "teams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CompanyTeam"
+          },
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "company",
+        "membership",
+        "teams"
+      ],
+      "additionalProperties": false
+    },
+    "MyCompanyList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/MyCompany"
+          },
+          "maxItems": 200
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyWorkSummary": {
+      "type": "object",
+      "properties": {
+        "company_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "org_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "start_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "counts_by_status": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "company_id",
+        "org_id",
+        "as_of",
+        "start_at",
+        "end_at",
+        "counts_by_status"
+      ],
+      "additionalProperties": false
+    },
+    "EditorDefinition": {
+      "type": "object",
+      "properties": {
+        "definition_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "authored_schema": {
+          "$ref": "#/components/schemas/InlineSchema"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/FieldRole"
+          },
+          "maxItems": 500
+        },
+        "document_spec": {
+          "$ref": "#/components/schemas/DocumentSpec"
+        },
+        "scope_schema": {
+          "$ref": "#/components/schemas/InlineSchema"
+        }
+      },
+      "required": [
+        "definition_digest",
+        "authored_schema",
+        "fields",
+        "document_spec",
+        "scope_schema"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyScheduleSummary": {
+      "type": "object",
+      "properties": {
+        "schedule_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "assignee_user_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schedule_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "paused",
+            "active",
+            "ended"
+          ]
+        }
+      },
+      "required": [
+        "schedule_id",
+        "assignee_user_id",
+        "schedule_version",
+        "enabled",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "ScopeValues": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/components/schemas/Key"
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "integer",
+          "boolean",
+          "null"
+        ]
+      },
+      "maxProperties": 32
+    },
+    "PrintLayout": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "page": {
+          "type": "object",
+          "properties": {
+            "width_pt": {
+              "type": "number",
+              "minimum": 200,
+              "maximum": 1440
+            },
+            "height_pt": {
+              "type": "number",
+              "minimum": 200,
+              "maximum": 1440
+            },
+            "margin_top_pt": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 160
+            },
+            "margin_right_pt": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 160
+            },
+            "margin_bottom_pt": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 160
+            },
+            "margin_left_pt": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 160
+            }
+          },
+          "additionalProperties": false
+        },
+        "theme": {
+          "type": "object",
+          "properties": {
+            "accent": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "foreground": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "muted": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "default_font_size_pt": {
+              "type": "number",
+              "minimum": 6,
+              "maximum": 18
+            },
+            "body_line_height": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 2.5
+            },
+            "title_size_pt": {
+              "type": "number",
+              "minimum": 12,
+              "maximum": 48
+            },
+            "accent_band_height_pt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 24
+            }
+          },
+          "additionalProperties": false
+        },
+        "header_text": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kicker": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "footer_text": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "gap_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 48
+              },
+              "regions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "width_pct": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "block_ids": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Key"
+                      },
+                      "minItems": 1,
+                      "maxItems": 128,
+                      "uniqueItems": true
+                    },
+                    "background": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "padding_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 32
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "label_style": {
+                      "$ref": "#/components/schemas/Style"
+                    },
+                    "band": {
+                      "type": "boolean"
+                    },
+                    "min_height_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 700,
+                      "description": "첫 지면에서 확보하는 최소 높이. 긴 내용은 계속 흐르고 후속 페이지에 빈 공간을 강제하지 않는다."
+                    },
+                    "border_color": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "left_rule_color": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "border_width_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 4
+                    },
+                    "corner_radius_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 32
+                    },
+                    "left_rule_width_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 12
+                    },
+                    "border_style": {
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "dashed",
+                        "dotted",
+                        "none"
+                      ]
+                    },
+                    "flow": {
+                      "type": "string",
+                      "enum": [
+                        "stack",
+                        "inline"
+                      ],
+                      "default": "stack",
+                      "description": "Inline composes declared fixed/field blocks in source order with natural wrapping. Their independent edit/fact roles remain; no tables, charts, images or repeats in an inline region."
+                    },
+                    "padding_x_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 32,
+                      "description": "Explicit horizontal region padding in points. Omitted uses padding_pt as before; padding_pt remains vertical padding. Does not modify table cell padding or fixed document ordering."
+                    },
+                    "inline_space_after_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 36,
+                      "description": "Optional terminal paragraph gap for flow=inline, in points. Overrides only the combined paragraph gap, which cannot be derived from individual inline segment margins. Default omission preserves the previous 5pt gap. Does not change fonts, leading or region padding."
+                    },
+                    "left_rule_height_pt": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 700,
+                      "description": "선택적 좌측 강조선 높이(pt). 지정 시 본문 흐름과 독립적인 상단 기준 선을 그리며 영역 높이를 넘지 않는다. 미지정 시 기존 영역 전체 높이 선을 유지한다."
+                    },
+                    "left_rule_top_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 700,
+                      "description": "높이를 명시한 좌측 강조선의 영역 상단으로부터 거리(pt). 기본0. 본문이나 영역 크기를 변경하지 않는다. 높이 미지정 시 기존 전체 높이 선 정책을 따른다."
+                    },
+                    "stack_regions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "$ref": "#/components/schemas/PrintStackRegion"
+                      },
+                      "description": "Optional independent child cards stacked inside this region. Parent block_ids must exactly equal child block IDs flattened in order. Empty conditional children reserve neither frame nor gap. Omitted preserves legacy region rendering."
+                    },
+                    "stack_gap_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 80,
+                      "description": "Vertical gap only between visible child cards; requires stack_regions. Default0. Does not set a page count or clip growing contents."
+                    }
+                  },
+                  "required": [
+                    "width_pct",
+                    "block_ids"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 4
+              },
+              "page_break_before": {
+                "type": "boolean",
+                "description": "원본의 다음 지면을 시작하는 행. 첫 표시 행에는 빈 지면을 추가하지 않는다."
+              },
+              "space_before_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 720,
+                "description": "행 앞 원본 여백의 포인트 수. 본문 높이는 데이터에 따라 늘어난다."
+              },
+              "header_right_text": {
+                "type": "string",
+                "maxLength": 120,
+                "description": "Right masthead descriptor starting at this source section/page break and retained on overflow pages. Requires page_break_before true."
+              },
+              "rule_before": {
+                "type": "object",
+                "properties": {
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "space_after_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 36,
+                    "description": "Optional separation after the rule, in points. Omission retains the existing document spacing."
+                  },
+                  "width_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 4
+                  }
+                },
+                "required": [
+                  "color",
+                  "width_pt"
+                ],
+                "additionalProperties": false,
+                "description": "An explicit freestanding original separator before this content row. Excludes table/chart grid lines."
+              },
+              "connector": {
+                "type": "object",
+                "description": "원본 도식의 구획 사이를 연결한다. horizontal은 같은 행의 인접 구획을 잇고 from_above는 직전 행에서 이 행 중앙으로 내려온다.",
+                "properties": {
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "horizontal",
+                      "from_above"
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "width_pt": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 4
+                  }
+                },
+                "required": [
+                  "direction",
+                  "color",
+                  "width_pt"
+                ],
+                "additionalProperties": false
+              },
+              "header_left_text": {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "첫 행 또는 강제 section page break의 왼쪽 머리글. 가변 연속 페이지에도 유지하며 빈 문자열은 비운다. 생략 시 기존 머리글을 유지한다."
+              }
+            },
+            "required": [
+              "regions"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "header_right_text"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "page_break_before"
+                  ],
+                  "properties": {
+                    "page_break_before": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "label_styles": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/Style"
+          },
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxProperties": 500
+        },
+        "block_styles": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/Style"
+          },
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxProperties": 500
+        },
+        "tables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "header_alignments": {
+                "type": "object",
+                "description": "일반 표 머리글의 표시 열 ID별 수평 정렬. 명시되지 않은 열은 표 머리글 기본 정렬을 따른다.",
+                "propertyNames": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "center",
+                    "right"
+                  ]
+                },
+                "maxProperties": 128
+              },
+              "header_style": {
+                "type": "object",
+                "description": "원본 표의 머리글에만 적용하는 최소 높이와 정렬. 내용이 길면 행이 늘어난다.",
+                "properties": {
+                  "min_row_height_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "text_align": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "center",
+                      "right"
+                    ]
+                  },
+                  "vertical_align": {
+                    "type": "string",
+                    "enum": [
+                      "top",
+                      "middle",
+                      "bottom"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "header_background": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "header_foreground": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "border_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "alternate_start": {
+                "type": "string",
+                "enum": [
+                  "odd",
+                  "even"
+                ]
+              },
+              "alternate_background": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "border_width_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "space_after_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 36,
+                "description": "표 다음에 더할 간격(pt). 0은 추가 간격 없음이며 미지정 시 기존 표 여백 유지."
+              },
+              "row_rule": {
+                "type": "string",
+                "enum": [
+                  "grid",
+                  "horizontal",
+                  "body_horizontal",
+                  "bottom",
+                  "none"
+                ]
+              },
+              "match_fact_cell_style": {
+                "type": "object",
+                "description": "지정된 계산 텍스트 사실과 값이 같은 잠긴 표 셀에만 기본 스타일을 적용한다. 미관측은 매칭하지 않는다.",
+                "required": [
+                  "fact_field_id",
+                  "column_ids",
+                  "style"
+                ],
+                "properties": {
+                  "fact_field_id": {
+                    "$ref": "#/components/schemas/Key"
+                  },
+                  "column_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/components/schemas/Key"
+                    }
+                  },
+                  "style": {
+                    "$ref": "#/components/schemas/Style"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "row_group_rule": {
+                "type": "object",
+                "description": "선언된 연월 사실의 연도 변화에만 구분선을 표시한다. 첫 행과 미관측 값에는 선을 만들지 않는다.",
+                "required": [
+                  "field_id",
+                  "key_format",
+                  "group_by",
+                  "color",
+                  "width_pt"
+                ],
+                "properties": {
+                  "field_id": {
+                    "$ref": "#/components/schemas/Key"
+                  },
+                  "key_format": {
+                    "type": "string",
+                    "enum": [
+                      "year_month"
+                    ]
+                  },
+                  "group_by": {
+                    "type": "string",
+                    "enum": [
+                      "year"
+                    ]
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "width_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3
+                  }
+                },
+                "additionalProperties": false
+              },
+              "column_widths_pct": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "maxProperties": 500
+              },
+              "column_groups": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "title",
+                    "column_ids"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/components/schemas/Key"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "column_ids": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 128,
+                      "uniqueItems": true,
+                      "items": {
+                        "$ref": "#/components/schemas/Key"
+                      }
+                    },
+                    "width_pct": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 100
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "description": "하나의 표시 열에 배치할 의미 열 ID. 각 셀의 원래 편집 대상과 근거는 유지한다. 서버가 현재 수신자의 열로 투영하고 비어 있는 그룹을 제외한다."
+              },
+              "hidden_column_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "uniqueItems": true,
+                "maxItems": 200,
+                "description": "원본 인쇄 칸이 없는 내부 메타데이터 열. 바인딩과 권한 검사용 데이터에 유지한다."
+              },
+              "continuation_of": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "suppress_title": {
+                "type": "boolean"
+              },
+              "suppress_header": {
+                "type": "boolean"
+              },
+              "title_style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "level_backgrounds": {
+                "type": "object",
+                "description": "원본 등급표의 같은 행에 있는 서버 계산 등급에 따라 지정 열의 배경색을 선택한다. 미관측 등급에는 적용하지 않는다.",
+                "properties": {
+                  "column_id": {
+                    "$ref": "#/components/schemas/Key"
+                  },
+                  "field_id": {
+                    "$ref": "#/components/schemas/Key"
+                  },
+                  "colors": {
+                    "type": "object",
+                    "propertyNames": {
+                      "pattern": "^[0-9]{1,3}$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "minProperties": 1,
+                    "maxProperties": 16
+                  }
+                },
+                "required": [
+                  "column_id",
+                  "field_id",
+                  "colors"
+                ],
+                "additionalProperties": false
+              },
+              "cell_styles": {
+                "type": "object",
+                "description": "원본 표의 행 ID와 의미 열 ID별 기본 서식. 사용자 편집 서식이 이 기본값보다 우선한다.",
+                "propertyNames": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "maxProperties": 1000,
+                "additionalProperties": {
+                  "type": "object",
+                  "propertyNames": {
+                    "$ref": "#/components/schemas/Key"
+                  },
+                  "maxProperties": 500,
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/Style"
+                  }
+                }
+              },
+              "transpose_row_label_style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "transpose_header_column": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "top_rule": {
+                "type": "boolean",
+                "description": "Optional top horizontal rule above the first displayed table row, using border_color/border_width_pt. Default false preserves existing output. Repeated headers retain the rule after page breaks. Does not create vertical borders."
+              },
+              "transpose_inherit_column_background": {
+                "type": "boolean",
+                "default": false,
+                "description": "Opt in to inheriting a uniform explicit data-column background on its transpose row label. Mixed/missing backgrounds do not propagate; explicit label and user styles retain priority. Omission preserves legacy output."
+              }
+            },
+            "additionalProperties": false
+          },
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxProperties": 500
+        },
+        "charts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "height_pt": {
+                "type": "number",
+                "minimum": 20,
+                "maximum": 600
+              },
+              "palette": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "minItems": 1,
+                "maxItems": 8,
+                "description": "y_fields 순서에 대응하는 원본 계열 색상"
+              },
+              "render_mode": {
+                "type": "string",
+                "enum": [
+                  "line",
+                  "bar",
+                  "composition_bar",
+                  "horizontal_interval",
+                  "horizontal_bar",
+                  "magnitude_track"
+                ]
+              },
+              "point_colors": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "maxProperties": 1000
+              },
+              "y_scale": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              },
+              "point_radius_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "title_style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "y_label_position": {
+                "type": "string",
+                "enum": [
+                  "top-left",
+                  "below",
+                  "left-vertical"
+                ]
+              },
+              "show_legend": {
+                "type": "boolean"
+              },
+              "inner_title": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Mandatory fixed source copy inside the chart frame, distinct from the document section heading."
+              },
+              "inner_title_style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "subtitle": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Mandatory fixed source copy inside the chart frame, distinct from the document section heading."
+              },
+              "subtitle_style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "line_styles": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "solid",
+                    "dashed",
+                    "dotted"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 8,
+                "description": "Declared line style in y_fields order. When supplied, length must equal the chart series count."
+              },
+              "y_bands": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    },
+                    "color": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max",
+                    "color"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Source plot-background bands in ascending non-overlapping order. Require explicit y_scale, min < max, and each band within that scale. Never alter plotted observations."
+              },
+              "track_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "zero_line": {
+                "type": "object",
+                "description": "수평 막대의 실제 숫자 0 위치에 표시하는 기준선. 축 범위를 바꾸지 않는다.",
+                "required": [
+                  "color",
+                  "width_pt"
+                ],
+                "properties": {
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "width_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3
+                  }
+                },
+                "additionalProperties": false
+              },
+              "value_show_positive_sign": {
+                "type": "boolean",
+                "description": "수평 막대의 양수 계산 라벨에만 +를 표시한다. 명시된 문장 라벨과0·결측값은 바꾸지 않는다."
+              },
+              "track_radius_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 16
+              },
+              "size_label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "value_suffix": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "domain_step": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000
+              },
+              "label_style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "value_style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "category_colors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                },
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "maxProperties": 500
+              },
+              "legend_columns": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              },
+              "scatter_lines": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "description": "단일 수치 계열 산점도의 실제 유효 관측값으로 계산한 선형 적합선 또는 동일값 기준선. 현재 표시 축에 잘라 그리며 관측값이나 축 범위를 바꾸지 않는다. 생략 시 기존 출력 유지.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "linear_fit",
+                        "identity"
+                      ]
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "style": {
+                      "type": "object",
+                      "properties": {
+                        "foreground": {
+                          "type": "string",
+                          "pattern": "^#[0-9A-Fa-f]{6}$"
+                        },
+                        "border_style": {
+                          "type": "string",
+                          "enum": [
+                            "solid",
+                            "dashed",
+                            "dotted"
+                          ]
+                        },
+                        "border_width_pt": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 3
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "quadrant_labels": {
+                "type": "array",
+                "description": "단일 수치 계열 산점도에서 관측 x·y 중앙값으로 나눈 네 영역의 이름. 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래 순서이며 점 번호는 series_field에서 가져온다.",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                }
+              },
+              "y_reference_lines": {
+                "type": "array",
+                "maxItems": 16,
+                "description": "원본에 지정된 수치 y축 기준선. 관측값을 바꾸지 않으며 자동 축 범위에 기준값을 포함한다.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "number"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/Style"
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "line_legend_style": {
+                "$ref": "#/components/schemas/Style"
+              },
+              "legend_position": {
+                "type": "string",
+                "enum": [
+                  "bottom",
+                  "top_right"
+                ],
+                "description": "Line-chart legend placement, bottom or measured top-right with line-style swatches; omission preserveslegacy."
+              },
+              "highlight_max_policy": {
+                "type": "string",
+                "enum": [
+                  "first_positive"
+                ],
+                "description": "최대값이 양수인 경우에만 첫 번째 최대 항목을 강조한다. 생략 시 기존 동률 강조 규칙을 유지한다."
+              },
+              "highlight_max_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "interval_positive_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "interval_negative_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "reference_above_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "value_label_series": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "value_fixed_decimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "show_reference_value": {
+                "type": "boolean"
+              },
+              "bubble_radius_policy": {
+                "type": "string",
+                "enum": [
+                  "sqrt_starts"
+                ]
+              },
+              "axis_contract": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "object",
+                    "properties": {
+                      "bounds": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "integral": {
+                        "type": "boolean"
+                      },
+                      "flat_step": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "padding_ratio": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "관측·기준값 범위의 비율로 여유를 둔 뒤 유효 눈금으로 반올림한다. 생략 시 기존 한 눈금 여유 규칙을 유지한다."
+                      },
+                      "target_intervals": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 12,
+                        "description": "Preferred data-axis interval density before nice step rounding; no forced extrema. Omitted retains legacy4 (bar5)."
+                      },
+                      "range_kind": {
+                        "type": "string",
+                        "enum": [
+                          "data",
+                          "percentage"
+                        ],
+                        "description": "Explicit axis meaning. data (default) uses the current nice-step/headroom rule. percentage represents each declared percent value against the complete 0..100 whole; it is permitted only for readonly percent facts and rejects values or references outside that physical range. This does not infer units from labels."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "y": {
+                    "type": "object",
+                    "properties": {
+                      "bounds": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "integral": {
+                        "type": "boolean"
+                      },
+                      "flat_step": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "padding_ratio": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "관측·기준값 범위의 비율로 여유를 둔 뒤 유효 눈금으로 반올림한다. 생략 시 기존 한 눈금 여유 규칙을 유지한다."
+                      },
+                      "target_intervals": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 12,
+                        "description": "Preferred data-axis interval density before nice step rounding; no forced extrema. Omitted retains legacy4 (bar5)."
+                      },
+                      "range_kind": {
+                        "type": "string",
+                        "enum": [
+                          "data",
+                          "percentage"
+                        ],
+                        "description": "Explicit axis meaning. data (default) uses the current nice-step/headroom rule. percentage represents each declared percent value against the complete 0..100 whole; it is permitted only for readonly percent facts and rejects values or references outside that physical range. This does not infer units from labels."
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "minProperties": 1,
+                "additionalProperties": false
+              },
+              "missing_value_marker": {
+                "type": "string",
+                "enum": [
+                  "cross"
+                ]
+              },
+              "point_bands": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    },
+                    "color": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max",
+                    "color"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "선형 차트의 점 등급. 하한 포함, 상한 미포함. 마지막 구간의 상한은 포함."
+              },
+              "show_value_labels": {
+                "type": "boolean"
+              },
+              "category_labels": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "maxProperties": 500
+              },
+              "suppress_title": {
+                "type": "boolean",
+                "description": "차트의 제목을 접근성 이름으로 보존하고 별도 제목 행만 생략한다."
+              },
+              "legend_detail": {
+                "description": "Composition-bar legend detail: two_line shows count/percent below each category; overflow moves narrow-segment values to the legend; category_only shows category names only and displays raw value labels solely inside segments that fit without shrinking fonts. Unfitting values are not added outside the bar. Default omission preserves existing rendering.",
+                "type": "string",
+                "enum": [
+                  "two_line",
+                  "overflow",
+                  "category_only",
+                  "aligned_columns"
+                ]
+              },
+              "legend_value_order": {
+                "enum": [
+                  "percent_first"
+                ],
+                "type": "string"
+              },
+              "subtitle_fact_id": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "plot_width_pct": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 100,
+                "description": "Chart drawing width as a percentage of available inner width. Center the drawing without scaling fonts or changing requested height. Shared SVG and PDF use the same drawing. Headings retain the container width."
+              },
+              "y_tick_style": {
+                "type": "object",
+                "properties": {
+                  "font_size_pt": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 48
+                  },
+                  "foreground": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "bold": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Original-template numeric Y-axis tick style for Cartesian charts. Supports source fractional sizes such as 7.7pt. Separate from editable body Style, whose 8pt minimum remains unchanged. Other labels and data values keep their independent styles."
+              },
+              "x_tick_style": {
+                "type": "object",
+                "properties": {
+                  "font_size_pt": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 48
+                  },
+                  "foreground": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "bold": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Explicit X-axis tick style for supported Cartesian numeric or calendar-date ticks, separate from body text. Omission preserves existing rendering."
+              },
+              "axis_title_style": {
+                "type": "object",
+                "properties": {
+                  "font_size_pt": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 48
+                  },
+                  "foreground": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "bold": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Explicit chart text style for axis titles. Default omission preserves previous rendering. The chart engine must measure the selected font for layout."
+              },
+              "cell_height_pt": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 600,
+                "description": "Optional heatmap row height in physical points. Together with explicit plot margins, preserve the template's measured cell geometry without shrinking fonts. Omission preserves existing SVG geometry. Does not change values, color domains or row order."
+              },
+              "plot_margins_pt": {
+                "type": "object",
+                "properties": {
+                  "left": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "right": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "top": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "bottom": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "additionalProperties": false,
+                "description": "Opt-in nominal minimum chart plot margins in physical points from the drawing bounds. Grow margins when measured ticks, value labels or vertical titles require space; retain a positive plot viewport and wrap category labels or grow chart height without shrinking declared fonts or clipping data. Horizontal interval rows use slot midpoints. Domain calculation is unchanged."
+              },
+              "y_label_offset_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "X distance from chart drawing left edge for left-vertical Y-axis title, in points; default 12."
+              },
+              "show_size_note": {
+                "type": "boolean",
+                "description": "Show the bubble-size explanatory note. Omitted means true. Does not change size encoding, selected labels, or size_label semantics."
+              },
+              "x_value_suffix": {
+                "type": "string",
+                "maxLength": 20,
+                "description": "Explicit display suffix. For bar charts append to categorical X tick labels before measuring their layout; raw X values and ordering remain unchanged. Existing sized-bubble coordinate labels retain their suffix behavior. The template is responsible for declaring the suffix and raw value representation."
+              },
+              "interval_line_width_pt": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 8,
+                "description": "Optional horizontal interval geometry in points. Omission preserves existing rendering."
+              },
+              "interval_cap_width_pt": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 8,
+                "description": "Optional horizontal interval geometry in points. Omission preserves existing rendering."
+              },
+              "interval_cap_half_height_pt": {
+                "type": "number",
+                "maximum": 12,
+                "description": "Horizontal interval cap half-height in points; zero explicitly hides caps. Omission preserves legacy.",
+                "minimum": 0
+              },
+              "zero_reference_style": {
+                "type": "object",
+                "properties": {
+                  "foreground": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "border_width_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 4
+                  },
+                  "border_style": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed",
+                      "dotted"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Optional horizontal-interval zero reference line style. Omission preserves previous rendering."
+              },
+              "x_date_presentation": {
+                "type": "string",
+                "enum": [
+                  "month_day_slash",
+                  "year_month_short",
+                  "day_of_month",
+                  "day_of_month_padded"
+                ],
+                "description": "Explicit line/bar-chart calendar label presentation: ISOdate→MM/DD or actualYYYY-MM/ISOdate→YY-MM. Rawvalues/order unchanged; omission preserveslegacy."
+              },
+              "x_tick_calendar_days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 31,
+                "description": "Optional calendar-day tick interval for line charts with explicit x_date_presentation. Label first/last points and dates whose day-of-month is a multiple of this interval. All observations remain plotted; the number of ticks varies with actual date range."
+              },
+              "show_x_label": {
+                "type": "boolean",
+                "default": true,
+                "description": "Optional visible numeric-axis title on line/bar/interval/stacked-bar/waterfall and horizontal-bar modes. False removes only that title and reserved spacing; semantic labels and data remain available. Omission preserves legacy rendering."
+              },
+              "line_point_inset_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Optional line-only point layout: first/last point centers are this many pt inside plot edges; interior observations are evenly spaced in input order. A single observation is centered. Corresponding date tick centers use the same positions. Omitted preserves existing category-slot midpoint positioning. Inset must fit the actual plot width."
+              },
+              "bar_height_pt": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 96,
+                "description": "Optional explicit horizontal_bar/magnitude_track bar thickness in pt, fitting inside each row. Omitted preserves legacy proportional thickness. Data and axis domains are unaffected."
+              },
+              "row_min_height_pt": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 256,
+                "description": "Optional minimum row pitch for horizontal_bar/magnitude_track. Long labels/values may increase row height; repeated data rows increase total chart height. Omitted preserves existing natural row sizing."
+              },
+              "bar_width_ratio": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 1,
+                "description": "Optional bar-chart painted width as a fraction of each series slot within a category. Explicit bars are centered on their slot, with no legacy fixed width cap. Omitted preserves existing cap and spacing. Data, category order and axis remain unchanged."
+              },
+              "caption_inset_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 48,
+                "description": "Optional chart caption horizontal inset in pt; omitted retains7.5pt. Applied consistently to wrapping width and alignment."
+              },
+              "caption_top_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 48,
+                "description": "Optional inset above inner title/subtitle caption text; omitted retains6pt. Does not change raw plot size."
+              },
+              "caption_bottom_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 48,
+                "description": "Optional space between the final caption line box and raw plot; omitted retains4pt. Source caption baseline-to-plot gap also includes line leading minus font size."
+              },
+              "count_fixed_decimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "heatmap_scale": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "rgb_palette": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "ink_threshold": {
+                    "type": "number"
+                  },
+                  "ink_absolute": {
+                    "type": "boolean"
+                  },
+                  "weak_ink_color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "strong_ink_color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "missing_color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              },
+              "segment_label_mode": {
+                "type": "string",
+                "enum": [
+                  "count",
+                  "category_count_share"
+                ]
+              },
+              "value_label_position": {
+                "type": "string",
+                "enum": [
+                  "column",
+                  "bar_end"
+                ],
+                "description": "수평 막대 값 라벨 위치. column은 기존 고정 값 열, bar_end는 각 막대 끝이며 미지정은 column이다."
+              },
+              "x_reference_lines": {
+                "type": "array",
+                "maxItems": 16,
+                "description": "Explicit numeric X-axis references in horizontal interval charts, included in the data-driven domain; omission preserves legacy.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "number"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/Style"
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "x_tick_position": {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom"
+                ],
+                "description": "Horizontal interval numeric tick placement. Omission retains bottom."
+              },
+              "point_label_heading": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "Explicit heading for right-hand per-point annotation column; uses axis_title_style and reserves measured space."
+              },
+              "x_tick_calendar_months": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12,
+                "description": "Actual calendar month cadence for year_month_short line labels, anchoredJanuary; includefirst/last, one label per monthbucket, retainallpoints."
+              },
+              "partial_observation_style": {
+                "$ref": "#/components/schemas/Style",
+                "description": "Explicitline-chart partial-observation slotfill/background and incomingsegment borderstyle. Data/state unchanged."
+              },
+              "x_tick_stride": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500,
+                "description": "순서가 있는 선·막대 차트의 범주 눈금을 이 간격으로 표시한다. 첫·마지막·부분 관측 구간은 유지하며 미지정 시 기존 자동 간격을 사용한다. 원자료·행 순서·축 범위는 바꾸지 않는다."
+              },
+              "missing_series_band": {
+                "type": "object",
+                "description": "Opt-in line-chart X-slot shading where the declared Y series is null or absent. Consecutive missing slots merge to midpoint boundaries; numeric zero is observed. All source points, ordering and axes remain unchanged. The band is behind chart marks and labels.",
+                "properties": {
+                  "series_field": {
+                    "$ref": "#/components/schemas/Key"
+                  },
+                  "fill_color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "label_style": {
+                    "type": "object",
+                    "properties": {
+                      "font_size_pt": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 48
+                      },
+                      "foreground": {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      "bold": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Optional explicit text style for the missing-series band label; independent of body text style."
+                  },
+                  "series_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7,
+                    "description": "Zero-based Y-series index. Profile validation must verify that the document specification y_fields at this index equals series_field; no label/name inference is allowed."
+                  }
+                },
+                "required": [
+                  "series_field",
+                  "series_index",
+                  "fill_color"
+                ],
+                "additionalProperties": false
+              },
+              "secondary_value_style": {
+                "$ref": "#/components/schemas/Style",
+                "description": "Optional explicit text style for a declared secondary horizontal-bar value column. Its own font metrics determine width and row height; omitted inherits primary value_style. Values, ordering and permissions are unchanged."
+              },
+              "show_x_tick_labels": {
+                "type": "boolean",
+                "description": "Optional line/bar/stacked-bar X tick-text visibility. False hides only tick text; points, ordering, axes and explicit priority metadata remain unchanged. Default true."
+              },
+              "legend_style": {
+                "$ref": "#/components/schemas/Style",
+                "description": "Optional categorical bar/stacked-bar legend text style; omission retains legacy font and placement."
+              },
+              "legend_swatch": {
+                "type": "object",
+                "properties": {
+                  "width_pt": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 24
+                  },
+                  "height_pt": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 24
+                  },
+                  "gap_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 16
+                  },
+                  "entry_gap_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 32
+                  }
+                },
+                "required": [
+                  "width_pt",
+                  "height_pt"
+                ],
+                "additionalProperties": false
+              },
+              "x_tick_priority_rule_style": {
+                "$ref": "#/components/schemas/Style",
+                "description": "Optional reference stroke at the leading midpoint boundary of explicit priority slots, excluding the first point. Uses border_color/foreground, border_width_pt and border_style; never infers a date from text."
+              },
+              "peak_marker": {
+                "type": "object",
+                "properties": {
+                  "radius_pt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  }
+                },
+                "required": [
+                  "radius_pt",
+                  "color"
+                ],
+                "additionalProperties": false,
+                "description": "Optional line marker for the first maximum of each observed series. Handles zero/negative maxima and leaves raw data and line stroke unchanged."
+              },
+              "partial_value_opacity": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "description": "Optional opacity of partial-observation line segments, points or bars. Requires explicit observation_state_field. Axis, legend, references and value labels remain opaque; omitted preserves existing drawing."
+              },
+              "point_markers": {
+                "type": "object",
+                "description": "Explicit stable point-ID marker styles for one declared line series. Changes selected circles only; line strokes, values, other series and ordering remain unchanged.",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "series_index": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 7
+                    },
+                    "radius_pt": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 8
+                    },
+                    "color": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    }
+                  },
+                  "required": [
+                    "series_index",
+                    "radius_pt",
+                    "color"
+                  ],
+                  "additionalProperties": false
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/Key"
+                }
+              },
+              "point_marker_legend": {
+                "type": "object",
+                "description": "Optional explicit dot legend item for selected-point markers, in addition to the ordinary line-series legend. Its presence describes the marker meaning and does not imply that any point is selected.",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "radius_pt": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 8
+                  }
+                },
+                "required": [
+                  "label",
+                  "color",
+                  "radius_pt"
+                ],
+                "additionalProperties": false
+              },
+              "value_thousands_separator": {
+                "type": "boolean",
+                "description": "Optional line-chart numeric value-label grouping. True adds thousands separators; omitted retains existing display. Explicit authored/text point labels and raw values remain unchanged."
+              }
+            },
+            "additionalProperties": false
+          },
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxProperties": 500
+        },
+        "title_block_id": {
+          "$ref": "#/components/schemas/Key",
+          "description": "원본에서 문서 제목에 해당하는 표시 블록. 이 블록의 값으로 기본 제목을 한 번만 표시한다."
+        },
+        "header_align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "description": "Alignment of the source masthead. Omission preserves the existing left alignment."
+        },
+        "show_section_rule": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether to show the engine section separator after the introductory area. Does not remove rules inside source tables or charts."
+        },
+        "footer_align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "description": "Legacy serialized preference retained for compatibility. The current unified footer policy places source text on the left and actual page number on the right, below the separator."
+        },
+        "header_brand_style": {
+          "$ref": "#/components/schemas/Style",
+          "description": "Optional typography of the leading brand in a split header. The first run of three spaces separates the brand and the trailing description."
+        },
+        "header_style": {
+          "$ref": "#/components/schemas/Style",
+          "description": "Source header typography and separator style. Explicit text_align overrides header_align. border_style none suppresses only this area separator, without removing source table or chart rules."
+        },
+        "footer_style": {
+          "$ref": "#/components/schemas/Style",
+          "description": "Source footer typography and separator style. Explicit text_align overrides footer_align. border_style none suppresses only this area separator, without removing source table or chart rules."
+        },
+        "footer_block_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 32,
+          "description": "Visible fixed/field blocks composed inline in the repeating footer, in this order, and removed from body flow. Text/style/edit roles remain bound. Audience projection removes hidden references; never substitute unprojected facts."
+        },
+        "header_right_text": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Mandatory source descriptor aligned to the right of the masthead, independently of its left branding."
+        },
+        "header_right_style": {
+          "$ref": "#/components/schemas/Style"
+        },
+        "page_number_format": {
+          "type": "string",
+          "enum": [
+            "page",
+            "padded_page",
+            "page_total",
+            "padded_page_total"
+          ],
+          "default": "page",
+          "description": "Current unified footer policy always prints at least two digits. Legacy page/page_total remain serialized aliases of padded_page/padded_page_total; total modes include actual total pages. This does not alter old approved PDF bytes."
+        },
+        "repeat_styles": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "background": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "padding_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "min_height_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 700,
+                "description": "첫 지면에서 확보하는 최소 높이. 긴 내용은 계속 흐르고 후속 페이지에 빈 공간을 강제하지 않는다."
+              },
+              "border_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "left_rule_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "border_width_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "corner_radius_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "left_rule_width_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 12
+              },
+              "border_style": {
+                "type": "string",
+                "enum": [
+                  "solid",
+                  "dashed",
+                  "dotted",
+                  "none"
+                ]
+              },
+              "gap_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 72
+              },
+              "separator_color": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "separator_width_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "gap_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 48
+                    },
+                    "regions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "width_pct": {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "block_ids": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/Key"
+                            },
+                            "minItems": 1,
+                            "maxItems": 128,
+                            "uniqueItems": true
+                          },
+                          "background": {
+                            "type": "string",
+                            "pattern": "^#[0-9A-Fa-f]{6}$"
+                          },
+                          "padding_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 32
+                          },
+                          "label": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "label_style": {
+                            "$ref": "#/components/schemas/Style"
+                          },
+                          "band": {
+                            "type": "boolean"
+                          },
+                          "min_height_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 700,
+                            "description": "첫 지면에서 확보하는 최소 높이. 긴 내용은 계속 흐르고 후속 페이지에 빈 공간을 강제하지 않는다."
+                          },
+                          "border_color": {
+                            "type": "string",
+                            "pattern": "^#[0-9A-Fa-f]{6}$"
+                          },
+                          "left_rule_color": {
+                            "type": "string",
+                            "pattern": "^#[0-9A-Fa-f]{6}$"
+                          },
+                          "border_width_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 4
+                          },
+                          "corner_radius_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 32
+                          },
+                          "left_rule_width_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 12
+                          },
+                          "border_style": {
+                            "type": "string",
+                            "enum": [
+                              "solid",
+                              "dashed",
+                              "dotted",
+                              "none"
+                            ]
+                          },
+                          "flow": {
+                            "type": "string",
+                            "enum": [
+                              "stack",
+                              "inline"
+                            ],
+                            "default": "stack",
+                            "description": "Inline composes declared fixed/field blocks in source order with natural wrapping. Their independent edit/fact roles remain; no tables, charts, images or repeats in an inline region."
+                          },
+                          "padding_x_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 32,
+                            "description": "Explicit horizontal region padding in points. Omitted uses padding_pt as before; padding_pt remains vertical padding. Does not modify table cell padding or fixed document ordering."
+                          },
+                          "inline_space_after_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 36,
+                            "description": "Optional terminal paragraph gap for flow=inline, in points. Overrides only the combined paragraph gap, which cannot be derived from individual inline segment margins. Default omission preserves the previous 5pt gap. Does not change fonts, leading or region padding."
+                          },
+                          "left_rule_height_pt": {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 700,
+                            "description": "선택적 좌측 강조선 높이(pt). 지정 시 본문 흐름과 독립적인 상단 기준 선을 그리며 영역 높이를 넘지 않는다. 미지정 시 기존 영역 전체 높이 선을 유지한다."
+                          },
+                          "left_rule_top_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 700,
+                            "description": "높이를 명시한 좌측 강조선의 영역 상단으로부터 거리(pt). 기본0. 본문이나 영역 크기를 변경하지 않는다. 높이 미지정 시 기존 전체 높이 선 정책을 따른다."
+                          },
+                          "stack_regions": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "items": {
+                              "$ref": "#/components/schemas/PrintStackRegion"
+                            },
+                            "description": "Optional independent child cards stacked inside this region. Parent block_ids must exactly equal child block IDs flattened in order. Empty conditional children reserve neither frame nor gap. Omitted preserves legacy region rendering."
+                          },
+                          "stack_gap_pt": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 80,
+                            "description": "Vertical gap only between visible child cards; requires stack_regions. Default0. Does not set a page count or clip growing contents."
+                          }
+                        },
+                        "required": [
+                          "width_pct",
+                          "block_ids"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 4
+                    },
+                    "space_before_pt": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 720,
+                      "description": "행 앞 원본 여백의 포인트 수. 본문 높이는 데이터에 따라 늘어난다."
+                    }
+                  },
+                  "required": [
+                    "regions"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 64,
+                "description": "Optional per-repeat-item arrangement using declared child item IDs. Reuse ordinary report regions and natural page flow. Missing children do not reserve empty regions; undeclared/duplicate references are invalid. Omitted preserves sequential rendering."
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxProperties": 100,
+          "description": "Source card container applied to each repeat item; minimum size grows with content and may split naturally. Role and values remain owned by the declared bindings."
+        },
+        "block_layouts": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "min_height_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 700
+              }
+            },
+            "required": [
+              "min_height_pt"
+            ],
+            "additionalProperties": false
+          },
+          "maxProperties": 500,
+          "description": "Mandatory reserved source area for a fixed/field block. Content may grow and split; never positioned over a PDF image. Hidden audience blocks remove their layout metadata."
+        },
+        "page_number_style": {
+          "type": "object",
+          "properties": {
+            "font_size_pt": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 48
+            },
+            "foreground": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "bold": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Optional independent page-number font size, foreground and weight. Source/footer text styling remains independent. Omitted size/color inherit footer text; omitted bold preserves the legacy regular number font. Page-number location below the footer rule and two-digit format remain unchanged."
+        },
+        "header_right_block_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "description": "Readonly fixed/fact field blocks whose formatted values compose the right running-header text. May reference an existing body metadata field; never infers month/date from text. Page numbering remains in the footer."
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "등록한 원본 양식에서 검증한 서식. 현재 수신자에게 보이는 블록과 열만 참조한다. 행의 영역 폭 합은 100% 이내이고 블록 ID는 전체 영역에서 고유하다. 출력 영역의 가로·세로 본문 공간은 각각 100pt 이상이다. 콘텐츠·수식·원자료·편집 권한은 BoundBlock과 BoundCell이 결정한다."
+    },
+    "PrintStackRegion": {
+      "type": "object",
+      "properties": {
+        "block_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "minItems": 1,
+          "maxItems": 128,
+          "uniqueItems": true
+        },
+        "background": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "padding_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "label_style": {
+          "$ref": "#/components/schemas/Style"
+        },
+        "band": {
+          "type": "boolean"
+        },
+        "min_height_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 700,
+          "description": "첫 지면에서 확보하는 최소 높이. 긴 내용은 계속 흐르고 후속 페이지에 빈 공간을 강제하지 않는다."
+        },
+        "border_color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "left_rule_color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "border_width_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "corner_radius_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "left_rule_width_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "border_style": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted",
+            "none"
+          ]
+        },
+        "padding_x_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 32,
+          "description": "Explicit horizontal region padding in points. Omitted uses padding_pt as before; padding_pt remains vertical padding. Does not modify table cell padding or fixed document ordering."
+        },
+        "left_rule_height_pt": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 700,
+          "description": "선택적 좌측 강조선 높이(pt). 지정 시 본문 흐름과 독립적인 상단 기준 선을 그리며 영역 높이를 넘지 않는다. 미지정 시 기존 영역 전체 높이 선을 유지한다."
+        },
+        "left_rule_top_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 700,
+          "description": "높이를 명시한 좌측 강조선의 영역 상단으로부터 거리(pt). 기본0. 본문이나 영역 크기를 변경하지 않는다. 높이 미지정 시 기존 전체 높이 선 정책을 따른다."
+        }
+      },
+      "required": [
+        "block_ids"
+      ],
+      "additionalProperties": false,
+      "description": "One full-width child card inside an opt-in region stack. Reuses declared region framing/padding and natural content height. One level only; block order is explicit."
+    },
+    "LegacyReportBody": {
+      "type": "object",
+      "properties": {
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ReportSection"
+          },
+          "description": "보고서 항목 목록"
+        },
+        "followups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Followup"
+          },
+          "description": "후속 업무 목록"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sections",
+        "followups"
+      ],
+      "description": "생성 및 편집용 보고서 JSON. 필수 양식/실제 후속 실행의 미확정 값은 승인 전 해소. 양식별 데이터 타입·필수 항목은 업무 시작 시 고정한 버전의 JSON Schema에서 검증한다."
+    },
+    "LegacyConfirmedReportBody": {
+      "type": "object",
+      "description": "승인 스냅샷에 고정하는 확정 JSON 구조. 공개 범위별 projection은 서버에서 수행.",
+      "properties": {
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ReportSection"
+          },
+          "description": "확정 항목"
+        },
+        "followups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ConfirmedFollowup"
+          },
+          "description": "확정 후속 업무"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "sections",
+        "followups"
+      ]
+    },
+    "LegacyEditDraft": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "실제 제목"
+        },
+        "body": {
+          "$ref": "#/components/schemas/LegacyReportBody"
+        },
+        "delivery_config": {
+          "$ref": "#/components/schemas/DeliveryConfig",
+          "description": "수신·참조·첨부·출력·저장 구성"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "body",
+        "delivery_config"
+      ],
+      "description": "미확정 편집 내용"
+    },
+    "ConfirmedTemplateDataV2": {
+      "type": "object",
+      "properties": {
+        "body_format": {
+          "const": "template_data_v2"
+        },
+        "data": {
+          "$ref": "#/components/schemas/FlowContent"
+        },
+        "layout_patch": {
+          "$ref": "#/components/schemas/LayoutPatch"
+        },
+        "followups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ConfirmedFollowup"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "body_format",
+        "data",
+        "layout_patch",
+        "followups"
+      ],
+      "additionalProperties": false
+    },
+    "EditDraftV2": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "실제 제목"
+        },
+        "body": {
+          "$ref": "#/components/schemas/EditableBodyV2"
+        },
+        "delivery_config": {
+          "$ref": "#/components/schemas/DeliveryConfig",
+          "description": "수신·참조·첨부·출력·저장 구성"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "body",
+        "delivery_config"
+      ],
+      "description": "미확정 편집 내용"
     }
   }
 };

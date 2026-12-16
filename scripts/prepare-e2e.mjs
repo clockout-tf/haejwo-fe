@@ -158,10 +158,10 @@ async function prepareAssignedReview(
   );
   const draft = edit.draft;
   draft.body.followups = followups;
-  const summarySection = draft.body.sections.find((section) => section.id === 'summary');
-  if (!summarySection) throw new Error('공개 요약 항목이 보고서에 없습니다.');
+  const visibleSection = draft.body.sections.find((section) => section.id === 'previous_period');
+  if (!visibleSection) throw new Error('주간 보고서에 수신자 공개 영역이 없습니다.');
   draft.body.sections.push({
-    ...summarySection,
+    ...visibleSection,
     id: 'private-details',
     order: draft.body.sections.length + 1,
     title: '비공개 내부 참고',
@@ -173,7 +173,7 @@ async function prepareAssignedReview(
       email: 'assignee@example.test',
       address_kind: 'to',
       recipient_role: 'recipient',
-      visible_section_ids: ['summary'],
+      visible_section_ids: [visibleSection.id],
       attachment_ref_ids: [privateAttachment.id],
       required_recipient: true,
     },
@@ -181,7 +181,7 @@ async function prepareAssignedReview(
       email: 'recipient@example.test',
       address_kind: 'cc',
       recipient_role: 'reference',
-      visible_section_ids: ['summary'],
+      visible_section_ids: [visibleSection.id],
       attachment_ref_ids: [],
       required_recipient: true,
     },
@@ -338,7 +338,9 @@ export async function prepareFixture(base, runId, directory) {
     description: '공지 확인 기록',
     conditions: { ...followups[0].conditions, description: '공지 확인 기록 제출' },
   });
-  const templateId = dashboard.templates[0].id;
+  const template = dashboard.templates.find((item) => item.template_key === 'weekly_report');
+  if (!template) throw new Error('승인된 주간 보고서 양식이 격리 카탈로그에 없습니다.');
+  const templateId = template.id;
   const manual = await preparePcStorageFixture(author, reviewer, {
     templateId,
     reviewerId: actors.reviewer.id,
@@ -356,19 +358,41 @@ export async function prepareFixture(base, runId, directory) {
     followups: [],
     makeUnknown: false,
   });
+  const failedReconciliation = await preparePcStorageFixture(author, reviewer, {
+    templateId,
+    reviewerId: actors.reviewer.id,
+    followups: [],
+  });
   if (
     manual.deviceId === automatic.deviceId ||
     manual.sourceId === automatic.sourceId ||
-    manual.approvalId === automatic.approvalId
+    manual.approvalId === automatic.approvalId ||
+    failedReconciliation.deviceId === manual.deviceId ||
+    failedReconciliation.deviceId === automatic.deviceId ||
+    failedReconciliation.sourceId === manual.sourceId ||
+    failedReconciliation.sourceId === automatic.sourceId ||
+    failedReconciliation.approvalId === manual.approvalId ||
+    failedReconciliation.approvalId === automatic.approvalId ||
+    failedReconciliation.workflowId === manual.workflowId ||
+    failedReconciliation.workflowId === automatic.workflowId ||
+    failedReconciliation.reportId === manual.reportId ||
+    failedReconciliation.reportId === automatic.reportId
   ) {
-    throw new Error('수동·자동 PC 저장 fixture가 분리되지 않았습니다.');
+    throw new Error('수동·자동·실패 PC 저장 fixture가 분리되지 않았습니다.');
   }
   const manualCommandIds = new Set(manual.commands.map((command) => command.id));
   if (automatic.commands.some((command) => manualCommandIds.has(command.id)))
     throw new Error('수동·자동 PC 저장 fixture가 같은 명령을 사용합니다.');
+  const existingCommandIds = new Set([
+    ...manual.commands.map((command) => command.id),
+    ...automatic.commands.map((command) => command.id),
+  ]);
+  if (failedReconciliation.commands.some((command) => existingCommandIds.has(command.id)))
+    throw new Error('실패 대조 fixture가 기존 명령을 재사용합니다.');
   mkdirSync(directory, { recursive: false, mode: 0o700 });
   const manualFixturePath = resolve(directory, 'pc-manual.json');
   const automaticFixturePath = resolve(directory, 'pc-automatic.json');
+  const failedReconciliationFixturePath = resolve(directory, 'pc-failed-reconciliation.json');
   const toFixture = (fixture, makeUnknown) => ({
     run_id: runId,
     workflowId: fixture.workflowId,
@@ -389,6 +413,11 @@ export async function prepareFixture(base, runId, directory) {
     mode: 0o600,
     flag: 'wx',
   });
+  writeFileSync(
+    failedReconciliationFixturePath,
+    JSON.stringify(toFixture(failedReconciliation, true)),
+    { mode: 0o600, flag: 'wx' },
+  );
   const env = {
     E2E_BASE_URL: base,
     E2E_INPUT_SOURCE_ID: source.id,
@@ -402,6 +431,7 @@ export async function prepareFixture(base, runId, directory) {
     E2E_PC_COMMANDS_FIXTURE: manualFixturePath,
     E2E_PC_MANUAL_FIXTURE: manualFixturePath,
     E2E_PC_AUTOMATIC_FIXTURE: automaticFixturePath,
+    E2E_PC_FAILED_RECONCILIATION_FIXTURE: failedReconciliationFixturePath,
     E2E_LOCAL_TEST_LOGIN: '1',
     E2E_ALLOW_MUTATIONS: '1',
   };
@@ -418,7 +448,7 @@ export async function prepareFixture(base, runId, directory) {
     env,
     heartbeat: async () => {
       await Promise.all(
-        [manual.deviceId, automatic.deviceId].map((deviceId) =>
+        [manual.deviceId, automatic.deviceId, failedReconciliation.deviceId].map((deviceId) =>
           author('POST', '/devices/heartbeat', { device_id: deviceId }),
         ),
       );
@@ -434,14 +464,26 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     process.env.HAEJWO_E2E_RUN_ID,
     resolve(process.env.E2E_FIXTURE_DIR || '.e2e', process.env.HAEJWO_E2E_RUN_ID || 'invalid'),
   );
-  if (process.argv.includes('--run')) {
+  const registrationOnly = process.argv.includes('--run-template-registration');
+  if (process.argv.includes('--run') || registrationOnly) {
     const { spawn } = await import('node:child_process');
     const interval = setInterval(() => void fixture.heartbeat().catch(() => {}), 20000);
     const child = spawn(
       'npm',
-      ['run', 'test:e2e', '--', '--grep-invert', 'ops-(admin|auth|support)[.]spec'],
+      [
+        'run',
+        'test:e2e',
+        '--',
+        ...(registrationOnly
+          ? ['tests/e2e/template-registration.spec.ts']
+          : ['--grep-invert', 'ops-(admin|auth|support)[.]spec']),
+      ],
       {
-        env: { ...process.env, ...fixture.env },
+        env: {
+          ...process.env,
+          ...fixture.env,
+          E2E_TEMPLATE_REGISTRATION: registrationOnly ? '1' : '0',
+        },
         stdio: 'inherit',
       },
     );

@@ -46,6 +46,7 @@
   z-index: 100;
   margin: auto;
   width: min(580px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
   max-height: min(84vh, 820px);
   padding: 20px;
   overflow: auto;
@@ -154,7 +155,8 @@
 }
 .theme-sample {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 23%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 18%;
   gap: 7px;
   align-items: center;
   min-height: 56px;
@@ -167,6 +169,7 @@
 }
 .sample-surface {
   display: grid;
+  min-width: 0;
   gap: 2px;
   padding: 4px 6px;
   border: 1px solid var(--edge);
@@ -174,6 +177,8 @@
   background: var(--paper);
   color: var(--ink);
   line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .sample-surface b {
   font-family: inherit;
@@ -185,6 +190,9 @@
   padding: 0;
   color: var(--sub);
   font-size: 0.66rem;
+}
+.sample-surface > * {
+  min-width: 0;
 }
 .sample-action {
   height: 13px;
@@ -744,6 +752,11 @@
   overflow: hidden;
   pointer-events: none;
 }
+
+body:has(#active-panel .report-workspace-draft .flow-document) .desk-effects {
+  visibility: hidden;
+}
+
 .desk-effects-walker {
   position: absolute;
   top: 0;
@@ -972,4 +985,9 @@
   .desk-effects-flock img {
     animation: none;
   }
+}
+.theme-choice > :where(span:not(.theme-sample)) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }

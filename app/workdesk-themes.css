@@ -29,7 +29,7 @@
   border-color: var(--edge);
   box-shadow: inset 2px 0 var(--primary);
 }
-:root:is([data-theme="sketch"], [data-theme="rofl-sketch"]) .workdesk {
+:root:is([data-theme="sketch"], [data-theme="rofl-sketch"]) .authenticated-content {
   background-image: var(--pattern);
   background-size: 24px 24px;
 }
@@ -58,14 +58,14 @@
 }
 
 /* Each preset has a distinct surface treatment while preserving its palette. */
-:root[data-theme="smooooth"] .workdesk {
+:root[data-theme="smooooth"] .authenticated-content {
   background-image: radial-gradient(
     circle at 100% 0,
     color-mix(in srgb, var(--primary) 10%, transparent),
     transparent 38%
   );
 }
-:root[data-theme="rofl-smooooth"] .workdesk {
+:root[data-theme="rofl-smooooth"] .authenticated-content {
   background-image:
     radial-gradient(
       circle at 15% 10%,
@@ -82,7 +82,7 @@
   border-radius: 28px;
   box-shadow: 0 12px 30px color-mix(in srgb, var(--primary) 12%, transparent);
 }
-:root[data-theme="pixel"] .workdesk {
+:root[data-theme="pixel"] .authenticated-content {
   background-image:
     repeating-linear-gradient(
       0deg,
@@ -95,7 +95,7 @@
       color-mix(in srgb, var(--primary) 7%, transparent) 19px 20px
     );
 }
-:root[data-theme="rofl-pixel"] .workdesk {
+:root[data-theme="rofl-pixel"] .authenticated-content {
   background-image: repeating-linear-gradient(
     45deg,
     color-mix(in srgb, var(--primary) 7%, transparent) 0 8px,
@@ -105,14 +105,14 @@
 :root[data-theme="rofl-pixel"] .desk-card > .panel {
   box-shadow: 5px 5px 0 var(--edge);
 }
-:root[data-theme="sci-fi"] .workdesk {
+:root[data-theme="sci-fi"] .authenticated-content {
   background-image: linear-gradient(
     135deg,
     color-mix(in srgb, var(--primary) 12%, transparent),
     transparent 45%
   );
 }
-:root[data-theme="rofl-sci-fi"] .workdesk {
+:root[data-theme="rofl-sci-fi"] .authenticated-content {
   background-image: repeating-linear-gradient(
     0deg,
     transparent 0 31px,
@@ -123,10 +123,10 @@
   border-radius: 0;
   border-left: 4px solid var(--primary);
 }
-:root[data-theme="minimal"] .workdesk {
+:root[data-theme="minimal"] .authenticated-content {
   background-image: none;
 }
-:root[data-theme="rofl-minimal"] .workdesk {
+:root[data-theme="rofl-minimal"] .authenticated-content {
   background-image: linear-gradient(
     90deg,
     color-mix(in srgb, var(--primary) 6%, transparent),
@@ -137,14 +137,14 @@
   border-radius: 0;
   border-width: 0 0 1px;
 }
-:root[data-theme="ukiyo-e"] .workdesk {
+:root[data-theme="ukiyo-e"] .authenticated-content {
   background-image: radial-gradient(
     ellipse at top right,
     color-mix(in srgb, var(--primary) 11%, transparent),
     transparent 50%
   );
 }
-:root[data-theme="rofl-ukiyo-e"] .workdesk {
+:root[data-theme="rofl-ukiyo-e"] .authenticated-content {
   background-image: repeating-linear-gradient(
     0deg,
     transparent 0 35px,
@@ -155,28 +155,28 @@
   border-radius: 2px;
   border: 1px solid var(--edge);
 }
-:root[data-theme="platformer"] .workdesk {
+:root[data-theme="platformer"] .authenticated-content {
   background-image: linear-gradient(
     180deg,
     color-mix(in srgb, var(--primary) 14%, transparent),
     transparent 38%
   );
 }
-:root[data-theme="rofl-platformer"] .workdesk {
+:root[data-theme="rofl-platformer"] .authenticated-content {
   background-image: repeating-linear-gradient(
     90deg,
     color-mix(in srgb, var(--primary) 5%, transparent) 0 24px,
     transparent 24px 48px
   );
 }
-:root[data-theme="terminal"] .workdesk {
+:root[data-theme="terminal"] .authenticated-content {
   background-image: repeating-linear-gradient(
     0deg,
     transparent 0 3px,
     color-mix(in srgb, var(--primary) 4%, transparent) 3px 4px
   );
 }
-:root[data-theme="rofl-terminal"] .workdesk {
+:root[data-theme="rofl-terminal"] .authenticated-content {
   background-image: repeating-linear-gradient(
     90deg,
     transparent 0 39px,
@@ -190,7 +190,7 @@
 :root[data-theme="sketch"] .desk-card > .panel {
   border-radius: 12px 3px 14px 5px;
 }
-:root[data-theme="rofl-sketch"] .workdesk {
+:root[data-theme="rofl-sketch"] .authenticated-content {
   background-image: repeating-linear-gradient(
     0deg,
     transparent 0 27px,
@@ -201,14 +201,14 @@
   border-radius: 3px 14px 5px 12px;
   box-shadow: 5px 5px 0 var(--edge);
 }
-:root[data-theme="3d"] .workdesk {
+:root[data-theme="3d"] .authenticated-content {
   background-image: radial-gradient(
     ellipse at 50% 0,
     color-mix(in srgb, var(--primary) 14%, transparent),
     transparent 55%
   );
 }
-:root[data-theme="rofl-3d"] .workdesk {
+:root[data-theme="rofl-3d"] .authenticated-content {
   background-image: linear-gradient(
     145deg,
     color-mix(in srgb, var(--primary) 16%, transparent),
@@ -221,7 +221,7 @@
   --canvas: #d8efff;
   --selection-bg: #fff3c7;
 }
-:root[data-theme="rofl-platformer"] .workdesk {
+:root[data-theme="rofl-platformer"] .authenticated-content {
   background-color: #d8efff;
   background-image: linear-gradient(180deg, #bfe4ff 0%, #eaf7ff 100%);
 }
@@ -245,7 +245,7 @@
 }
 
 /* Graph paper uses crisp blue ink; hand drawing uses warm paper and pencil. */
-:root[data-theme="sketch"] .workdesk {
+:root[data-theme="sketch"] .authenticated-content {
   background-color: #eff7fc;
   background-image:
     linear-gradient(#bbd7ea 1px, transparent 1px),
@@ -260,7 +260,7 @@
 :root[data-theme="sketch"] :is(.workdesk h1, .workdesk h2, .workdesk h3) {
   color: #244f73;
 }
-:root[data-theme="rofl-sketch"] .workdesk {
+:root[data-theme="rofl-sketch"] .authenticated-content {
   background-color: #fcf4e5;
   background-image:
     linear-gradient(#e7d2b4 1px, transparent 1px),

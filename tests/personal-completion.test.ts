@@ -1,0 +1,18 @@
+import { expect, test } from 'vitest';
+import { canFinalizeActiveRun } from '@/features/report/personal-completion-policy';
+
+const editableRun = {
+  id: 'active-run',
+  status: 'editing',
+  slot_held: true,
+  completion_policy: 'private_finalize',
+} as const;
+
+test('개인 완료는 현재 활성 슬롯을 보유한 개인 확정 업무에만 허용한다', () => {
+  expect(canFinalizeActiveRun(editableRun, 'active-run')).toBe(true);
+  expect(canFinalizeActiveRun(editableRun, 'previous-run')).toBe(false);
+  expect(canFinalizeActiveRun({ ...editableRun, slot_held: false }, 'active-run')).toBe(false);
+  expect(
+    canFinalizeActiveRun({ ...editableRun, completion_policy: 'independent_review' }, 'active-run'),
+  ).toBe(false);
+});

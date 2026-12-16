@@ -1,17 +1,39 @@
 'use client';
 import { useState } from 'react';
-import { SessionGate, useSession } from '@/features/auth';
+import { useSession } from '@/features/auth';
+import {
+  administrationAllowed,
+  CompanyAdministration,
+  independentAdminTeamIds,
+} from '@/features/company-admin';
 import { TeamAbsencePanel, useTeamMembers } from '@/features/team-admin';
 import type { Confirmation, Dictionary, DictionaryEntry } from '@/shared/api/generated/types';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import { MemberSessionGate } from '../member-session-gate';
 import './admin.css';
 
 function Admin() {
   const user = useSession();
-  const [org, setOrg] = useState(user?.admin_org_ids[0] || '');
-  if (!user?.is_org_admin)
+  const dashboard = useApi('getDashboard', {}, !!user);
+  const companies =
+    dashboard.data?.company_contexts?.filter((item) =>
+      administrationAllowed(item.company.status, item.membership),
+    ) ?? [];
+  const independent = independentAdminTeamIds(
+    user?.admin_org_ids ?? [],
+    dashboard.data?.company_contexts,
+  );
+  const [org, setOrg] = useState('');
+  const selectedOrg = independent.includes(org) ? org : independent[0];
+  if (dashboard.isPending)
+    return (
+      <main>
+        <p role="status">관리 권한을 확인하고 있습니다.</p>
+      </main>
+    );
+  if (!user || (!selectedOrg && companies.length === 0))
     return (
       <main>
         <Panel title="접근 권한이 없습니다.">
@@ -24,21 +46,26 @@ function Admin() {
       <div className="workspace-heading">
         <div>
           <p className="eyebrow">관리자 전용</p>
-          <h1>팀 관리자</h1>
-          <p className="muted">배정된 팀의 단어집과 알림 확인 기록을 관리합니다.</p>
+          <h1>{selectedOrg ? '팀 관리자' : '회사 관리자'}</h1>
+          {selectedOrg && (
+            <p className="muted">배정된 팀의 단어집과 알림 확인 기록을 관리합니다.</p>
+          )}
         </div>
-        <label className="admin-org">
-          관리 팀
-          <select value={org} onChange={(e) => setOrg(e.target.value)}>
-            {user.admin_org_ids.map((id, i) => (
-              <option key={id} value={id}>
-                관리 범위 {i + 1} · {id.slice(0, 8)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {selectedOrg && (
+          <label className="admin-org">
+            관리 팀
+            <select value={selectedOrg} onChange={(e) => setOrg(e.target.value)}>
+              {independent.map((id, i) => (
+                <option key={id} value={id}>
+                  관리 범위 {i + 1} · {id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
-      {org && <Org key={org} id={org} />}
+      <CompanyAdministration companies={companies} />
+      {selectedOrg && <Org key={selectedOrg} id={selectedOrg} />}
     </main>
   );
 }
@@ -234,8 +261,8 @@ function Org({ id }: { id: string }) {
 }
 export default function Page() {
   return (
-    <SessionGate>
+    <MemberSessionGate>
       <Admin />
-    </SessionGate>
+    </MemberSessionGate>
   );
 }

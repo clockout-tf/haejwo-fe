@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import type {
   DeliverySummary,
   PcCommand,
@@ -19,6 +20,7 @@ const approvalId = process.env.E2E_APPROVAL_ID;
 const deviceId = process.env.E2E_PC_DEVICE_ID;
 const commandFixturePath = process.env.E2E_PC_MANUAL_FIXTURE || process.env.E2E_PC_COMMANDS_FIXTURE;
 const automaticFixturePath = process.env.E2E_PC_AUTOMATIC_FIXTURE;
+const failedReconciliationFixturePath = process.env.E2E_PC_FAILED_RECONCILIATION_FIXTURE;
 
 test.use({ storageState: authorState || { cookies: [], origins: [] } });
 test.setTimeout(300000);
@@ -136,9 +138,30 @@ async function removePcFolder(page: Page, directoryName: string) {
     .catch(() => undefined);
 }
 
+async function openDeliveryHistory(page: Page, workflowId: string) {
+  await page.goto('/');
+  const skip = page.getByRole('button', { name: '건너뛰기' });
+  await page.addLocatorHandler(skip, () => skip.click());
+  await page
+    .getByRole('navigation', { name: '업무 메뉴' })
+    .getByRole('link', { name: '업무 이력' })
+    .click();
+  await page
+    .locator('.item')
+    .filter({ hasText: workflowId.slice(0, 8) })
+    .getByRole('button', { name: '보고서', exact: true })
+    .click();
+  const stages = page.getByRole('navigation', { name: '업무 단계 이동' });
+  for (const stage of ['검토 요청 준비', '독립 검토', '전달·확인']) {
+    await stages.getByRole('button', { name: `다음: ${stage} →`, exact: true }).click();
+  }
+  await expect(page.getByRole('heading', { name: '승인 및 전달 이력' })).toBeVisible();
+}
+
 test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과와 해시를 확인한다', async ({
   page,
   baseURL,
+  browser,
 }) => {
   test.skip(
     !authorState || !runId || !workflowId || !approvalId || !deviceId || !commandFixturePath,
@@ -207,6 +230,8 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
   expect(approvedBytes.byteLength).toBe(expectedSize);
 
   const directoryName = `pc-reconciliation-${randomUUID()}`;
+  let staleContext: BrowserContext | undefined;
+  let stalePage: Page | undefined;
   try {
     const seededFile = await seedPcFolder(page, {
       userId,
@@ -241,16 +266,7 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
           ['pending', 'claimed'].includes(command.status),
       );
     };
-    await page.goto('/');
-    const skip = page.getByRole('button', { name: '건너뛰기' });
-    if (await skip.isVisible()) await skip.click();
-
-    const workflow = page.locator('.item').filter({ hasText: expectedWorkflowId.slice(0, 8) });
-    await page
-      .getByRole('navigation', { name: '업무 메뉴' })
-      .getByRole('link', { name: '업무 이력' })
-      .click();
-    await workflow.getByRole('button', { name: '보고서', exact: true }).click();
+    await openDeliveryHistory(page, expectedWorkflowId);
     const storage = page.getByTestId('storage-task').filter({
       has: page.getByRole('button', { name: '읽기 대조 요청' }),
     });
@@ -259,31 +275,70 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
 
     const autoQueued = (await pendingChecks()).length;
     expect(autoQueued, '자동 대조 명령은 하나만 대기해야 합니다.').toBeLessThanOrEqual(1);
-    test.info().annotations.push({
-      type: 'pc-reconciliation-path',
-      description: autoQueued ? '자동 대조 명령이 먼저 대기 중' : '수동 요청으로 대조 명령 생성',
-    });
-    if (!autoQueued) {
-      // 수동 경로: 화면의 읽기 대조 요청이 대조 명령을 만든다.
-      const requested = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          response.url().includes(`/api/v1/jobs/${storageTask.job_id}/reconcile`),
-      );
-      await storage.getByRole('button', { name: '읽기 대조 요청' }).click();
-      const response = await requested;
-      if (response.status() === 409) {
-        const body = (await response.json()) as { error?: { code?: string } };
-        expect(body.error?.code).toBe('INVALID_STATE');
-      } else {
-        expect(response.status()).toBe(202);
-        await expect(
-          page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.'),
-        ).toBeVisible();
+    const reconcileButton = storage.getByRole('button', { name: '읽기 대조 요청' });
+    let automaticWonRace = autoQueued === 1;
+    if (!automaticWonRace && !(await reconcileButton.isEnabled())) {
+      // 버튼 확인 직후 자동 대조가 시작된 경우 이미 생성된 실제 명령으로 이어간다.
+      await expect.poll(async () => (await pendingChecks()).length).toBe(1);
+      automaticWonRace = true;
+    }
+    if (!automaticWonRace) {
+      const requested = page
+        .waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().includes(`/api/v1/jobs/${storageTask.job_id}/reconcile`),
+          { timeout: 10000 },
+        )
+        .catch(() => undefined);
+      try {
+        await reconcileButton.click({ timeout: 5000 });
+      } catch (error) {
+        const queuedChecks = await pendingChecks();
+        if (queuedChecks.length !== 1 || (await reconcileButton.isEnabled())) throw error;
+        // 자동 대조가 버튼을 비활성화했으면 추가 요청 없이 동일한 검증을 이어간다.
+        automaticWonRace = true;
+      }
+      if (!automaticWonRace) {
+        const response = await requested;
+        if (!response) throw new Error('읽기 대조 요청 응답을 받지 못했습니다.');
+        if (response.status() === 409) {
+          const body = (await response.json()) as { error?: { code?: string } };
+          expect(body.error?.code).toBe('INVALID_STATE');
+        } else {
+          expect(response.status()).toBe(202);
+          await expect(
+            page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.'),
+          ).toBeVisible();
+        }
       }
     }
+    test.info().annotations.push({
+      type: 'pc-reconciliation-path',
+      description: automaticWonRace ? '자동 대조가 먼저 대기 중' : '수동 요청으로 대조 명령 생성',
+    });
     // 자동 경로든 수동 경로든 대조 명령은 하나만 대기한다.
     await expect.poll(async () => (await pendingChecks()).length).toBe(1);
+
+    staleContext = await browser.newContext({
+      storageState: authorState || { cookies: [], origins: [] },
+      baseURL,
+    });
+    stalePage = await staleContext.newPage();
+    for (const blocked of [
+      '**/api/v1/sync',
+      '**/api/v1/events',
+      '**/api/v1/devices/**',
+      '**/api/v1/pc-commands/**',
+    ]) {
+      await stalePage.route(blocked, (route) => route.abort());
+    }
+    await openDeliveryHistory(stalePage, expectedWorkflowId);
+    const staleStorage = stalePage.getByTestId('storage-task').filter({
+      has: stalePage.getByRole('button', { name: '읽기 대조 요청' }),
+    });
+    await expect(staleStorage.locator('[data-reconciliation="unknown"]')).toBeVisible();
+    await expect(staleStorage.getByRole('button', { name: '읽기 대조 요청' })).toBeEnabled();
 
     // 수령 보류를 풀고 다시 열어 PC 에이전트가 즉시 남은 명령을 처리하게 한다.
     await page.unroute(claimRoute);
@@ -307,6 +362,23 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
         { timeout: 90000, intervals: [1000, 3000, 5000] },
       )
       .toBe(true);
+
+    const staleRequest = stalePage.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().includes(`/api/v1/jobs/${storageTask.job_id}/reconcile`),
+    );
+    await staleStorage.getByRole('button', { name: '읽기 대조 요청' }).click();
+    const staleResponse = await staleRequest;
+    expect(staleResponse.status()).toBe(409);
+    expect(((await staleResponse.json()) as { error?: { code?: string } }).error?.code).toBe(
+      'INVALID_STATE',
+    );
+    const staleResult = stalePage.locator('[data-reconciliation="confirmed"]');
+    await expect(staleResult).toContainText('자동 대조가 먼저 처리되었습니다.');
+    await expect(staleResult.getByRole('alert')).toHaveCount(0);
+    await expect(stalePage.getByRole('button', { name: '읽기 대조 요청' })).toHaveCount(0);
+    expect(await pendingChecks()).toHaveLength(0);
 
     const finalDeliveryResponse = await page.request.get(
       `${base}/api/v1/approvals/${expectedApprovalId}/delivery`,
@@ -347,6 +419,7 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
       expect(target?.size).toBe(command.target.size_bytes);
     }
   } finally {
+    await staleContext?.close().catch(() => undefined);
     await removePcFolder(page, directoryName);
   }
 });
@@ -477,18 +550,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
       await route.continue();
     });
 
-    await page.goto('/');
-    const skip = page.getByRole('button', { name: '건너뛰기' });
-    if (await skip.isVisible()) await skip.click();
-
-    const workflow = page.locator('.item').filter({
-      hasText: automaticFixture.workflowId.slice(0, 8),
-    });
-    await page
-      .getByRole('navigation', { name: '업무 메뉴' })
-      .getByRole('link', { name: '업무 이력' })
-      .click();
-    await workflow.getByRole('button', { name: '보고서', exact: true }).click();
+    await openDeliveryHistory(page, automaticFixture.workflowId);
     const storage = page.getByTestId('storage-task');
     await expect(storage).toHaveCount(1);
 
@@ -622,5 +684,236 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
     await removePcFolder(page, directoryName);
     await page.unroute(claimRoute).catch(() => undefined);
     await owner?.dispose();
+  }
+});
+
+test('실제 PC 파일 해시 불일치 대조는 unknown을 유지하고 복구 안내를 표시한다', async ({
+  page,
+  baseURL,
+}) => {
+  test.skip(
+    !authorState || !runId || !failedReconciliationFixturePath,
+    '격리 실패 대조 PC fixture가 필요합니다.',
+  );
+
+  const expectedRunId = runId || '';
+  const fixture = JSON.parse(
+    readFileSync(resolve(failedReconciliationFixturePath || ''), 'utf8'),
+  ) as PcFixture;
+  expect(fixture.run_id).toBe(expectedRunId);
+  const base = await verifyIsolatedServer(baseURL || '', expectedRunId);
+  const identityResponse = await page.request.get(`${base}/api/v1/me`);
+  expect(identityResponse.status()).toBe(200);
+  const userId = assertVirtualActor('author', (await identityResponse.json()).data);
+  const initialCommands = fixture.commands.filter((command) => command.action === 'write');
+  expect(initialCommands).toHaveLength(3);
+  const uncertainWrite = initialCommands.find((command) => command.status === 'unknown');
+  expect(uncertainWrite).toBeDefined();
+  if (!uncertainWrite) throw new Error('불명확 PC write 명령이 필요합니다.');
+
+  const sourcesResponse = await page.request.get(`${base}/api/v1/sources?limit=100`);
+  expect(sourcesResponse.status()).toBe(200);
+  const sources = (await sourcesResponse.json()).data as SourceList;
+  const source = sources.items.find((item) => item.id === fixture.sourceId);
+  expect(source?.purpose).toBe('output');
+  expect(source?.device_id).toBe(fixture.deviceId);
+  if (!source) throw new Error('실패 대조 출력 폴더를 확인할 수 없습니다.');
+
+  const fileRefId = uncertainWrite.target.file_ref_id;
+  const relativePath = uncertainWrite.target.relative_locator;
+  const expectedSha256 = uncertainWrite.target.sha256;
+  const expectedSize = uncertainWrite.target.size_bytes;
+  if (
+    typeof fileRefId !== 'string' ||
+    typeof relativePath !== 'string' ||
+    typeof expectedSha256 !== 'string' ||
+    typeof expectedSize !== 'number'
+  ) {
+    throw new Error('실패 대조 저장 대상 계약이 유효하지 않습니다.');
+  }
+  const approvedFileResponse = await page.request.get(`${base}/api/v1/files/${fileRefId}`);
+  expect(approvedFileResponse.status()).toBe(200);
+  const mismatchedBytes = Buffer.from(await approvedFileResponse.body());
+  expect(mismatchedBytes.byteLength).toBe(expectedSize);
+  mismatchedBytes[0] = (mismatchedBytes[0] ?? 0) ^ 1;
+  const observedSha256 = createHash('sha256').update(mismatchedBytes).digest('hex');
+  expect(observedSha256).not.toBe(expectedSha256);
+
+  const directoryName = `pc-reconciliation-mismatch-${randomUUID()}`;
+  const writeCommandIds = new Set(initialCommands.map((command) => command.id));
+  const reconciliationResults = new Map<
+    string,
+    {
+      outcome: string;
+      files?: Array<{ sha256?: string; size_bytes: number }>;
+      responseStatus?: number;
+    }
+  >();
+  try {
+    await seedPcFolder(page, {
+      userId,
+      deviceId: fixture.deviceId,
+      locator: source.locator,
+      directoryName,
+      relativePath,
+      approvedBytes: mismatchedBytes,
+    });
+    const claimRoute = '**/api/v1/pc-commands/*/claim';
+    await page.route(claimRoute, async (route) => {
+      const commandId = new URL(route.request().url()).pathname.split('/').at(-2);
+      if (commandId && writeCommandIds.has(commandId)) {
+        await route.abort();
+        return;
+      }
+      await route.continue();
+    });
+    await page.route('**/api/v1/pc-commands/*/result', async (route) => {
+      const commandId = new URL(route.request().url()).pathname.split('/').at(-2);
+      if (commandId && !writeCommandIds.has(commandId)) {
+        reconciliationResults.set(
+          commandId,
+          route.request().postDataJSON() as {
+            outcome: string;
+            files?: Array<{ sha256?: string; size_bytes: number }>;
+          },
+        );
+      }
+      await route.continue();
+    });
+    page.on('response', (response) => {
+      const commandId = new URL(response.url()).pathname.split('/').at(-2);
+      const result = commandId ? reconciliationResults.get(commandId) : undefined;
+      if (result) result.responseStatus = response.status();
+    });
+
+    await openDeliveryHistory(page, fixture.workflowId);
+    const storage = page.getByTestId('storage-task').filter({
+      has: page.getByRole('button', { name: '읽기 대조 요청' }),
+    });
+    await expect(storage).toHaveCount(1);
+
+    const jobId = uncertainWrite.job_id;
+    const jobResponse = await page.request.get(`${base}/api/v1/jobs/${jobId}`);
+    expect(jobResponse.status()).toBe(200);
+    const initialJob = (await jobResponse.json()).data as {
+      status: string;
+      error: { code: string; message: string } | null;
+    };
+    expect(initialJob.status).toBe('unknown');
+    expect(initialJob.error?.code).toBe('RESULT_UNKNOWN');
+    expect(initialJob.error?.message).toBeTruthy();
+
+    const reconcileButton = page.getByRole('button', { name: '읽기 대조 요청' });
+    const pendingChecks = async () => {
+      const commandsResponse = await page.request.get(
+        `${base}/api/v1/devices/${fixture.deviceId}/commands`,
+      );
+      expect(commandsResponse.status()).toBe(200);
+      return ((await commandsResponse.json()).data as PcCommandList).items.filter(
+        (command) =>
+          command.job_id === uncertainWrite.job_id &&
+          command.action === 'check' &&
+          ['pending', 'claimed'].includes(command.status),
+      );
+    };
+    const initialChecks = await pendingChecks();
+    expect(initialChecks.length, '자동 대조 명령은 하나만 대기해야 합니다.').toBeLessThanOrEqual(1);
+    let automaticWonRace = initialChecks.length === 1;
+    if (!automaticWonRace && !(await reconcileButton.isEnabled())) {
+      await expect.poll(async () => (await pendingChecks()).length).toBe(1);
+      automaticWonRace = true;
+    }
+    if (!automaticWonRace) {
+      const requestResponse = page
+        .waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().includes(`/api/v1/jobs/${uncertainWrite.job_id}/reconcile`),
+          { timeout: 10000 },
+        )
+        .catch(() => undefined);
+      try {
+        await reconcileButton.click({ timeout: 5000 });
+      } catch (error) {
+        const queuedChecks = await pendingChecks();
+        if (queuedChecks.length !== 1 || (await reconcileButton.isEnabled())) throw error;
+        automaticWonRace = true;
+      }
+      if (!automaticWonRace) {
+        const response = await requestResponse;
+        if (!response) throw new Error('읽기 대조 요청 응답을 받지 못했습니다.');
+        if (response.status() === 409) {
+          const body = (await response.json()) as { error?: { code?: string } };
+          expect(body.error?.code).toBe('INVALID_STATE');
+          automaticWonRace = true;
+        } else {
+          expect(response.status()).toBe(202);
+          await expect(
+            page.getByText('대조 요청을 접수했습니다. 성공 확정이 아닙니다.'),
+          ).toBeVisible();
+        }
+      }
+    }
+    // PC Agent polls every 30 seconds; reload starts a fresh real poll after the check is queued.
+    await page.reload();
+    await expect
+      .poll(
+        async () => {
+          return [...reconciliationResults.values()].find(
+            (result) => result.responseStatus !== undefined,
+          );
+        },
+        { timeout: 60000, intervals: [500, 1000, 2000] },
+      )
+      .toBeDefined();
+    expect(reconciliationResults.size).toBe(1);
+    const checkResult = [...reconciliationResults.values()][0];
+
+    expect(checkResult?.outcome).toBe('succeeded');
+    expect(checkResult?.responseStatus).toBe(200);
+    expect(checkResult?.files?.[0]?.sha256).toBe(observedSha256);
+    expect(checkResult?.files?.[0]?.sha256).not.toBe(expectedSha256);
+
+    const finalDeliveryResponse = await page.request.get(
+      `${base}/api/v1/approvals/${fixture.approvalId}/delivery`,
+    );
+    expect(finalDeliveryResponse.status()).toBe(200);
+    const finalDelivery = (await finalDeliveryResponse.json()).data as DeliverySummary;
+    const task = finalDelivery.storage.find((item) => item.job_id === jobId);
+    expect(task?.status).toBe('unknown');
+    expect(task?.items.some((item) => item.status === 'succeeded')).toBe(false);
+    const finalJobResponse = await page.request.get(`${base}/api/v1/jobs/${jobId}`);
+    expect(finalJobResponse.status()).toBe(200);
+    expect(((await finalJobResponse.json()).data as { status: string }).status).toBe('unknown');
+
+    await page.reload();
+    const latestStorage = page.getByTestId('storage-task').filter({
+      has: page.getByRole('button', { name: '읽기 대조 요청' }),
+    });
+    await expect(latestStorage.locator('[data-reconciliation="unknown"]')).toBeVisible();
+    await expect(
+      latestStorage.getByText(
+        `서버 오류 (${initialJob.error?.code}): ${initialJob.error?.message}`,
+      ),
+    ).toBeVisible();
+    await expect(
+      latestStorage.getByText(/연결된 PC와 출력 폴더·파일을 확인한 뒤 읽기 대조만 다시 요청/),
+    ).toBeVisible();
+    await expect(latestStorage.getByRole('button', { name: '실패 단계 복구' })).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const captureDirectory = join(tmpdir(), 'haejwo-e2e-captures');
+    mkdirSync(captureDirectory, { recursive: true, mode: 0o700 });
+    const capturePath = join(
+      captureDirectory,
+      `pc-reconciliation-failure-${new Date().toISOString().replaceAll(':', '-')}-${randomUUID()}.png`,
+    );
+    await page.screenshot({
+      path: capturePath,
+      fullPage: true,
+    });
+    console.info(`PC 대조 실패 데스크톱 캡처: ${capturePath}`);
+  } finally {
+    await removePcFolder(page, directoryName);
+    await page.unroute('**/api/v1/pc-commands/*/claim').catch(() => undefined);
   }
 });

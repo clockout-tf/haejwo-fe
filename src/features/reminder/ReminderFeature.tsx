@@ -2,9 +2,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDevice, useSession } from '@/features/auth';
 import { call } from '@/shared/api/client';
-import type { Request } from '@/shared/api/generated/types';
+import type { AbsenceList, Request, Settings, SyncState, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
-import { acquireLease, releaseLease } from '@/shared/browser/storage';
+import {
+  acquireLease,
+  claimReviewNotice,
+  commitReviewNoticeClaim,
+  isAccountWithdrawn,
+  releaseLease,
+  releaseReviewNoticeClaim,
+} from '@/shared/browser/storage';
 import { ThemeIcon, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { Empty, Panel, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
@@ -170,12 +177,49 @@ function Preference({ id }: { id: string }) {
     <p>간격 조회 중</p>
   );
 }
+
+function isOpenPendingReview(sync: SyncState | undefined, requestId: string) {
+  const request = sync?.requests.find(
+    (item) =>
+      item.id === requestId &&
+      item.kind === 'review' &&
+      item.status === 'open' &&
+      sync.review_pending.some(
+        (review) => review.id === item.subject_id && review.status === 'pending',
+      ),
+  );
+  return request;
+}
+
+function hasActiveAbsence(absences: AbsenceList | undefined, now: number) {
+  return (
+    absences?.items.some(
+      (item) => Date.parse(item.start_at) <= now && now < Date.parse(item.end_at),
+    ) ?? false
+  );
+}
+
+function waitForVisibleAlertFrame(requestId: string) {
+  return new Promise<boolean>((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const alert = [
+          ...document.querySelectorAll<HTMLElement>('[data-notification-request-id]'),
+        ].find((element) => element.dataset.notificationRequestId === requestId);
+        resolve(!document.hidden && !!alert?.getClientRects().length);
+      });
+    });
+  });
+}
+
 export function NotificationCard({
   onOpen,
   showControls = true,
+  showReviewNotices = false,
 }: {
   onOpen: (r: Request) => void;
   showControls?: boolean;
+  showReviewNotices?: boolean;
 }) {
   const user = useSession();
   const device = useDevice();
@@ -190,8 +234,8 @@ export function NotificationCard({
   const current = useRef<Request | undefined>(undefined);
   const offset = useRef(0);
   const action = useAction();
-  const latest = useRef({ sync, settings, absences, enabled });
-  latest.current = { sync, settings, absences, enabled };
+  const latest = useRef({ sync, settings, absences, enabled, user });
+  latest.current = { sync, settings, absences, enabled, user };
   const userId = user?.id;
   useEffect(() => {
     if (sync.data) offset.current = Date.parse(sync.data.server_time) - Date.now();
@@ -294,6 +338,130 @@ export function NotificationCard({
         })
         .catch(() => undefined);
     };
+    const showFirstOpenReviewNotice = async () => {
+      const currentSync = latest.current.sync.data;
+      if (!currentSync) return false;
+      const requests = currentSync.requests
+        .filter((item) => item.kind === 'review' && item.status === 'open')
+        .filter((item) => !!isOpenPendingReview(currentSync, item.id))
+        .sort((a, b) => {
+          const aReview = currentSync.review_pending.find((review) => review.id === a.subject_id);
+          const bReview = currentSync.review_pending.find((review) => review.id === b.subject_id);
+          return Date.parse(bReview?.requested_at || '') - Date.parse(aReview?.requested_at || '');
+        });
+      for (const request of requests) {
+        const isCurrentContextEligible = () => {
+          const local = latest.current;
+          const now = Date.now() + offset.current;
+          return (
+            alive &&
+            !document.hidden &&
+            !isAccountWithdrawn(userId) &&
+            local.user?.id === userId &&
+            local.user.status === 'active' &&
+            !local.sync.isFetching &&
+            !local.settings.isFetching &&
+            !local.absences.isFetching &&
+            !local.sync.error &&
+            !local.settings.error &&
+            !local.absences.error &&
+            !!local.settings.data &&
+            !local.settings.data.all_alerts_excluded &&
+            !!local.absences.data &&
+            !hasActiveAbsence(local.absences.data, now)
+          );
+        };
+        const isCurrentEligible = () =>
+          isCurrentContextEligible() && !!isOpenPendingReview(latest.current.sync.data, request.id);
+        let claimed = false;
+        try {
+          claimed = await claimReviewNotice(userId, device, tabId, request.id);
+          if (!isCurrentContextEligible()) {
+            if (claimed) await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          const requestStillEligible = isCurrentEligible();
+          if (!claimed || !requestStillEligible) {
+            if (claimed) await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            continue;
+          }
+          const [session, freshSync, freshSettings, freshAbsences]: [
+            User,
+            SyncState,
+            Settings,
+            AbsenceList,
+          ] = await Promise.all([
+            call('getMe', { expectedUserId: userId }),
+            call('getSync', { expectedUserId: userId }),
+            call('getSettings', { expectedUserId: userId }),
+            call('listAbsences', { expectedUserId: userId }),
+          ]);
+          const now = Date.parse(freshSync.server_time);
+          const freshRequest = isOpenPendingReview(freshSync, request.id);
+          const freshContextEligible =
+            session.id === userId &&
+            session.status === 'active' &&
+            !freshSettings.all_alerts_excluded &&
+            Number.isFinite(now) &&
+            !hasActiveAbsence(freshAbsences, now);
+          if (!freshContextEligible || !isCurrentContextEligible()) {
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          if (!freshRequest || !isCurrentEligible()) {
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            continue;
+          }
+          if (!(await acquireLease(userId, device, tabId)) || !isCurrentEligible()) {
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          show(freshRequest);
+          if (!(await waitForVisibleAlertFrame(request.id)) || !isCurrentEligible()) {
+            show();
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          if (
+            !(await acquireLease(userId, device, tabId)) ||
+            !isCurrentEligible() ||
+            !(await commitReviewNoticeClaim(userId, device, tabId, request.id)) ||
+            !isCurrentEligible()
+          ) {
+            show();
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id);
+            return false;
+          }
+          show(freshRequest, 1);
+          if (
+            latest.current.enabled &&
+            latest.current.settings.data?.sound_enabled &&
+            !document.hidden &&
+            ctx.current?.state === 'running' &&
+            (await acquireLease(userId, device, tabId))
+          ) {
+            if (
+              !isCurrentEligible() ||
+              !latest.current.enabled ||
+              !latest.current.settings.data?.sound_enabled ||
+              document.hidden
+            ) {
+              await releaseLease(userId, device, tabId);
+              return true;
+            }
+            if (ctx.current?.state === 'running') playTone(ctx.current);
+          }
+          return true;
+        } catch (error) {
+          if (claimed)
+            await releaseReviewNoticeClaim(userId, device, tabId, request.id).catch(
+              () => undefined,
+            );
+          throw error;
+        }
+      }
+      return false;
+    };
     const tick = async () => {
       if (!alive || checking) return;
       checking = true;
@@ -308,6 +476,9 @@ export function NotificationCard({
           !settings.data ||
           !absences.data ||
           !sync.data ||
+          settings.isFetching ||
+          absences.isFetching ||
+          sync.isFetching ||
           sync.error ||
           settings.error ||
           absences.error ||
@@ -330,6 +501,7 @@ export function NotificationCard({
           show();
           return;
         }
+        if (showReviewNotices && (await showFirstOpenReviewNotice())) return;
         const requests = sync.data.requests;
         for (const id of seen.current.keys()) {
           if (!requests.some((r) => r.id === id && r.status === 'open')) seen.current.delete(id);
@@ -387,7 +559,7 @@ export function NotificationCard({
       channel?.removeEventListener('message', onRelease);
       channel?.close();
     };
-  }, [userId, device, playTone, stop, show]);
+  }, [userId, device, playTone, stop, show, showReviewNotices]);
   useEffect(
     () => () => {
       void ctx.current?.close();
@@ -438,7 +610,12 @@ export function NotificationCard({
         </>
       )}
       {shown && (
-        <div className="overlay" role="alertdialog" aria-label="업무 리마인드">
+        <div
+          className="overlay"
+          role="alertdialog"
+          aria-label="업무 리마인드"
+          data-notification-request-id={shown.id}
+        >
           <section className="panel">
             <ThemeMascot />
             <h2>

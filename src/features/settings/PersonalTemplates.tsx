@@ -6,6 +6,8 @@ import { call } from '@/shared/api/client';
 import type { PersonalTemplate, Template } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, ErrorState, Panel } from '@/shared/ui';
+import { registrationMode } from './registration-actions';
+import { TemplateRegistrationPanel } from './TemplateRegistrationPanel';
 import { publicTemplatesForDisplay } from './templateSelection';
 import './personal-templates.css';
 
@@ -70,6 +72,7 @@ export function PersonalTemplates() {
   const dashboard = useApi('getDashboard');
   const settings = useApi('getSettings');
   const action = useAction();
+  const [flowPrevious, setFlowPrevious] = useState<PersonalTemplate>();
   const [upload, setUpload] = useState<UploadDraft | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [positions, setPositions] = useState<SectionMapping[]>([]);
@@ -169,6 +172,15 @@ export function PersonalTemplates() {
 
   return (
     <div id="personal-templates" className="personal-templates-anchor">
+      {dashboard.data?.company_contexts !== undefined && (
+        <div id="flow-template-registration" tabIndex={-1}>
+          <TemplateRegistrationPanel
+            key={flowPrevious?.id ?? 'new'}
+            previous={flowPrevious}
+            onRegisterNew={() => setFlowPrevious(undefined)}
+          />
+        </div>
+      )}
       <Panel title="내 개인 양식" sub="내 양식을 등록하고 버전별 사용 상태를 관리합니다.">
         <div className="personal-templates-toolbar">
           <p className="muted">
@@ -250,9 +262,30 @@ export function PersonalTemplates() {
                   >
                     기본 양식으로 선택
                   </button>
-                  <button type="button" className="text-button" onClick={() => startUpload(latest)}>
-                    새 버전 등록
-                  </button>
+                  {registrationMode(latest.definition_format) === 'flow' ? (
+                    dashboard.data?.company_contexts !== undefined && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => {
+                          setFlowPrevious(latest);
+                          const form = document.getElementById('flow-template-registration');
+                          form?.focus({ preventScroll: true });
+                          form?.scrollIntoView({ block: 'start' });
+                        }}
+                      >
+                        새 버전 등록
+                      </button>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => startUpload(latest)}
+                    >
+                      새 버전 등록
+                    </button>
+                  )}
                 </div>
               </section>
             );

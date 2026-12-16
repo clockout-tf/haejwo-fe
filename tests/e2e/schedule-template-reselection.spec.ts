@@ -7,11 +7,11 @@ import { actor, until } from './support/actor';
 import { assertIsolatedApiContainer, type DockerApiContainer } from './support/docker-isolation';
 import { verifyIsolatedServer } from './support/isolation';
 
-const project = process.env.E2E_PR139_PROJECT;
-const composeFile = process.env.E2E_PR139_COMPOSE_FILE;
+const project = process.env.E2E_BACKEND_PROJECT;
+const composeFile = process.env.E2E_BACKEND_COMPOSE_FILE;
 const authorState = process.env.E2E_AUTHOR_STATE;
 const runId = process.env.HAEJWO_E2E_RUN_ID;
-test.skip(!project || !composeFile || !authorState, '격리 PR #139 DB와 작성자 세션 필요');
+test.skip(!project || !composeFile || !authorState, '격리된 backend와 작성자 세션 필요');
 test.use({ storageState: authorState });
 
 function isolatedApiContainer(projectName: string, composePath: string, expectedRunId: string) {

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { SessionGate, useSession } from '@/features/auth';
+import { GoogleOAuthCancellationNotice, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
 import { Preferences } from '@/features/personalization';
@@ -11,6 +11,7 @@ import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
 import { Schedules } from '@/features/workflow';
 import { useApi } from '@/shared/api/hooks';
 import { Panel, QueryState } from '@/shared/ui';
+import { MemberSessionGate } from '../member-session-gate';
 
 const sections = [
   { id: 'account', label: '계정 및 연동', description: '프로필과 Google 연결' },
@@ -63,6 +64,7 @@ function MyPage() {
           <p className="muted">다음 업무에 적용할 기본값과 연결을 관리합니다.</p>
         </div>
       </div>
+      <GoogleOAuthCancellationNotice screen="mypage" />
       <PcAgent />
       <div className="settings-layout">
         <aside className="settings-nav" aria-label="마이페이지 메뉴">
@@ -158,8 +160,8 @@ function MyPage() {
 }
 export default function Page() {
   return (
-    <SessionGate>
+    <MemberSessionGate>
       <MyPage />
-    </SessionGate>
+    </MemberSessionGate>
   );
 }

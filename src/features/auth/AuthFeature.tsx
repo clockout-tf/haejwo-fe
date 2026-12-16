@@ -18,7 +18,10 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { deviceId } from '@/shared/browser/storage';
 import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
+import { GoogleOAuthCancellationNotice } from './GoogleOAuthCancellationNotice';
+import { requestGoogleLogin } from './google-login';
 import { Sync } from './Sync';
+import { expireSession } from './session-expiration';
 
 function NavigationIcon({ name }: { name: string }) {
   return (
@@ -74,12 +77,14 @@ export function SessionGate({
   signedOut?: ReactNode;
 }) {
   const pathname = usePathname().replace(/\/+$/, '') || '/';
-  const query = useApi('getMe');
-  const qc = useQueryClient();
   const [expired, setExpired] = useState(false);
+  // 세션이 끝나면 계정 확인을 멈춘다. 캐시를 비운 뒤 다시 조회하면 401→종료 처리→재조회가 반복된다(#83).
+  // 다시 로그인하는 경로(Google·가상 계정)는 모두 페이지를 새로 열어 이 상태를 초기화한다.
+  const query = useApi('getMe', {}, !expired);
+  const qc = useQueryClient();
   const action = useAction();
   const [scopes, setScopes] = useState<LoginStart['requested_scopes']>(['identity']);
-  const [testRole, setTestRole] = useState('author');
+  const [testRole, setTestRole] = useState('flow');
   const prev = useRef<string | undefined>(undefined);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [activeView, setActiveView] = useState('');
@@ -96,15 +101,7 @@ export function SessionGate({
     window.addEventListener('popstate', syncView);
     return () => window.removeEventListener('popstate', syncView);
   }, [pathname]);
-  useEffect(
-    () =>
-      onSessionExpired(() => {
-        setExpired(true);
-        void qc.cancelQueries();
-        qc.clear();
-      }),
-    [qc],
-  );
+  useEffect(() => onSessionExpired(() => expireSession(qc, () => setExpired(true))), [qc]);
   useEffect(() => {
     if (user && prev.current && user.id !== prev.current) {
       void qc.cancelQueries();
@@ -164,15 +161,14 @@ export function SessionGate({
                 세션이 종료되었습니다. 다시 로그인해주세요.
               </p>
             )}
+            <GoogleOAuthCancellationNotice screen="login" />
             <button
               type="submit"
               className="google-button"
               disabled={action.busy}
               onClick={() =>
                 void action.run(async () => {
-                  const result = await call('startGoogleLogin', {
-                    body: { requested_scopes: scopes, return_to: loginReturnPath() },
-                  });
+                  const result = await requestGoogleLogin(scopes, loginReturnPath());
                   window.location.assign(result.authorization_url);
                 })
               }
@@ -251,16 +247,13 @@ export function SessionGate({
                   테스트 역할
                   <select value={testRole} onChange={(e) => setTestRole(e.target.value)}>
                     {[
-                      'author',
-                      'reviewer',
-                      'recipient',
-                      'assignee',
-                      'judge',
-                      'admin',
-                      'outsider',
-                    ].map((role) => (
+                      { role: 'flow', label: 'Flow 실습 작성자' },
+                      { role: 'author', label: '작성자' },
+                      { role: 'reviewer', label: '독립 검토자' },
+                      { role: 'recipient', label: '수신자' },
+                    ].map(({ role, label }) => (
                       <option key={role} value={role}>
-                        {role}
+                        {label}
                       </option>
                     ))}
                   </select>

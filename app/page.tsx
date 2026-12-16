@@ -20,7 +20,7 @@ import {
   useDeskLayout,
 } from '@/features/personalization';
 import { NotificationCard, RequestList } from '@/features/reminder';
-import { ReportPanel } from '@/features/report';
+import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
 import { Guide } from '@/features/settings';
 import { History, NewWorkflow, RunPanel, Schedules, WorkflowOverview } from '@/features/workflow';
@@ -39,17 +39,65 @@ type Selection =
       modes: StartInput['input_modes'];
     }
   | {
-      kind: 'report' | 'review' | 'receipt' | 'evidence' | 'backup' | 'request';
+      kind: 'report';
+      id: string;
+      modes?: StartInput['input_modes'];
+    }
+  | {
+      kind: 'review' | 'receipt' | 'evidence' | 'backup' | 'request';
       id: string;
     };
 type WorkdeskView = 'desk' | 'checklist' | 'history' | 'library' | 'calendar';
+type WorkflowStage = 'inputs' | ReportPanelStage;
 type RunSelection = Extract<Selection, { kind: 'run' }>;
+
+const workflowStageTitles: Record<WorkflowStage, string> = {
+  inputs: '자료 준비',
+  draft: '보고서 작성',
+  'review-request': '검토 요청 준비',
+  review: '독립 검토',
+  delivery: '전달·확인',
+};
+
+const workflowStageDescriptions: Record<WorkflowStage, string> = {
+  inputs: '선택한 입력의 수집과 생성 작업 상태를 확인합니다.',
+  draft: '보고서 본문과 AI 검수 후보, 버전 이력을 함께 확인합니다.',
+  'review-request': '독립 검토자와 전달용 PDF를 준비합니다.',
+  review: '승인과 반려는 작성자가 아닌 배정된 검토자가 진행합니다.',
+  delivery: '발송 접수, 수신 확인, 외부 저장 결과를 확인합니다.',
+};
+
+function defaultWorkflowStage(kind: Exclude<Selection['kind'], 'none'>): WorkflowStage {
+  if (kind === 'run' || kind === 'request') return 'inputs';
+  if (kind === 'review') return 'review';
+  if (kind === 'receipt' || kind === 'evidence' || kind === 'backup') return 'delivery';
+  return 'draft';
+}
+
+function isWorkflowStage(value: string | null): value is WorkflowStage {
+  return (
+    value === 'inputs' ||
+    value === 'draft' ||
+    value === 'review-request' ||
+    value === 'review' ||
+    value === 'delivery'
+  );
+}
 
 function workdeskView(): WorkdeskView {
   const view = new URLSearchParams(window.location.search).get('view');
   return view === 'checklist' || view === 'history' || view === 'library' || view === 'calendar'
     ? view
     : 'desk';
+}
+
+function parseInputModes(value: string | null): StartInput['input_modes'] {
+  const supportedModes: StartInput['input_modes'][number][] = ['recording', 'automatic', 'direct'];
+  return (value || '')
+    .split(',')
+    .filter((mode): mode is StartInput['input_modes'][number] =>
+      supportedModes.includes(mode as StartInput['input_modes'][number]),
+    );
 }
 
 const cardNames = {
@@ -64,8 +112,12 @@ function Main() {
   const settings = useApi('getSettings');
   const action = useAction();
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
+  const [workflowStage, setWorkflowStage] = useState<WorkflowStage | null>(null);
   const [retainedRun, setRetainedRun] = useState<RunSelection | null>(null);
+  const [retainedReportId, setRetainedReportId] = useState<string | null>(null);
   const recordingRunId = useRef<string | null>(null);
+  const inputModesByRun = useRef(new Map<string, StartInput['input_modes']>());
+  const preferReportOnOpen = useRef(false);
   const [view, setView] = useState<WorkdeskView | null>(null);
   const [schedule, setSchedule] = useState(false);
   const [library, setLibrary] = useState(false);
@@ -75,6 +127,31 @@ function Main() {
   const [cardDropTarget, setCardDropTarget] = useState<DeskCardId | null>(null);
   const userId = user?.id || '';
   const deskLayout = useDeskLayout(userId);
+  const selectedRunId = selection.kind === 'run' ? selection.id : '';
+  const selectedRun = useApi('getRun', { path: { run_id: selectedRunId } }, !!selectedRunId);
+  const selectedRunWorkflow = useApi(
+    'getWorkflow',
+    { path: { workflow_id: selectedRun.data?.workflow_id || '' } },
+    !!selectedRun.data?.workflow_id,
+  );
+  const selectedReportId = selection.kind === 'report' ? selection.id : '';
+  const selectedReport = useApi(
+    'getReport',
+    { path: { report_id: selectedReportId } },
+    !!selectedReportId,
+  );
+  const selectedReportWorkflow = useApi(
+    'getWorkflow',
+    { path: { workflow_id: selectedReport.data?.workflow_id || '' } },
+    !!selectedReport.data?.workflow_id,
+  );
+  const selectedReportRunId =
+    selection.kind === 'report' ? selectedReportWorkflow.data?.active_run_id || '' : '';
+  const selectedReportRun = useApi(
+    'getRun',
+    { path: { run_id: selectedReportRunId } },
+    !!selectedReportRunId,
+  );
   const startWorkflow = useRef<() => void>(() => {});
   const registerStartWorkflow = useCallback((open: () => void) => {
     startWorkflow.current = open;
@@ -83,26 +160,88 @@ function Main() {
     if (active) recordingRunId.current = runId;
     else if (recordingRunId.current === runId) recordingRunId.current = null;
   }
-  function choose(next: Selection) {
+  const rememberInputModes = useCallback((runId: string, modes: StartInput['input_modes']) => {
+    inputModesByRun.current.set(runId, modes);
+    setSelection((current) =>
+      current.kind === 'run' && current.id === runId && current.modes.join(',') !== modes.join(',')
+        ? { ...current, modes }
+        : current,
+    );
+    setRetainedRun((current) =>
+      current?.id === runId && current.modes.join(',') !== modes.join(',')
+        ? { ...current, modes }
+        : current,
+    );
+    const url = new URL(window.location.href);
+    if (
+      url.searchParams.get('panel') === 'run' &&
+      url.searchParams.get('id') === runId &&
+      url.searchParams.get('modes') !== modes.join(',')
+    ) {
+      url.searchParams.set('modes', modes.join(','));
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, []);
+  const replaceWorkflowRoute = useCallback(
+    (next: RunSelection | Extract<Selection, { kind: 'report' }>, stage: WorkflowStage) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('panel', next.kind);
+      url.searchParams.set('id', next.id);
+      url.searchParams.set('stage', stage);
+      url.searchParams.delete('view');
+      if (next.kind === 'run') {
+        url.searchParams.set('modes', next.modes.join(','));
+        inputModesByRun.current.set(next.id, next.modes);
+        setRetainedRun((current) =>
+          current && recordingRunId.current === current.id && current.id !== next.id
+            ? current
+            : next,
+        );
+      } else {
+        if (next.modes?.length) url.searchParams.set('modes', next.modes.join(','));
+        else url.searchParams.delete('modes');
+        if (!recordingRunId.current) setRetainedRun(null);
+      }
+      window.history.replaceState({ workdeskPanel: true, workdeskStage: true }, '', url);
+      setView('desk');
+      setSelection(next);
+      setWorkflowStage(stage);
+    },
+    [],
+  );
+  function choose(next: Selection, runTarget: 'latest' | 'inputs' = 'latest') {
+    if (next.kind === 'none') {
+      setSelection(next);
+      setWorkflowStage(null);
+      setRetainedReportId(null);
+      return;
+    }
+    setRetainedReportId(null);
+    const stage = defaultWorkflowStage(next.kind);
+    preferReportOnOpen.current = next.kind === 'run' && runTarget === 'latest';
     setSelection(next);
+    setWorkflowStage(stage);
     if (next.kind === 'run') {
+      inputModesByRun.current.set(next.id, next.modes);
       setRetainedRun((current) =>
         current && recordingRunId.current === current.id && current.id !== next.id ? current : next,
       );
-      setView('desk');
     } else if (!recordingRunId.current) {
       setRetainedRun(null);
     }
-    if (next.kind === 'none') return;
+    setView('desk');
     const url = new URL(window.location.href);
     url.searchParams.set('panel', next.kind);
     url.searchParams.set('id', next.id);
+    url.searchParams.set('stage', stage);
+    url.searchParams.delete('view');
     if (next.kind === 'run') {
       url.searchParams.set('modes', next.modes.join(','));
-      url.searchParams.delete('view');
+    } else if (next.kind === 'report' && next.modes?.length) {
+      url.searchParams.set('modes', next.modes.join(','));
     } else url.searchParams.delete('modes');
     window.history.pushState({ workdeskPanel: true }, '', url);
-    if (next.kind === 'run') window.dispatchEvent(new PopStateEvent('popstate'));
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }
   function openCalendar() {
     const url = new URL(window.location.href);
@@ -111,6 +250,7 @@ function Main() {
       url.searchParams.delete('panel');
       url.searchParams.delete('id');
       url.searchParams.delete('modes');
+      url.searchParams.delete('stage');
     }
     window.history.pushState({}, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -147,6 +287,17 @@ function Main() {
         });
       });
   });
+  // AT-21: remember how this page was entered before any effect rewrites the URL below.
+  const initialGuideIntent = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (initialGuideIntent.current !== undefined) return;
+    const params = new URLSearchParams(window.location.search);
+    initialGuideIntent.current =
+      params.get('guide') !== '1' &&
+      !params.has('panel') &&
+      !params.has('request_id') &&
+      !params.has('view');
+  }, []);
   // A notification link resolves only after SessionGate has authenticated this account.
   useEffect(() => {
     if (!user?.id) return;
@@ -155,10 +306,35 @@ function Main() {
     window.history.replaceState(null, '', window.location.pathname);
     openNotification(requestId);
   }, [user?.id]);
+  // AT-21: a first visit with no saved completed/skipped progress opens the tour once per load.
+  const guideAutoOpened = useRef(false);
+  useEffect(() => {
+    if (
+      initialGuideIntent.current !== true ||
+      !user?.id ||
+      !settings.data ||
+      !dashboard.data ||
+      view !== 'desk' ||
+      guideAutoOpened.current
+    )
+      return;
+    const progress = settings.data.guide_progress;
+    guideAutoOpened.current = true;
+    if (
+      progress.completed ||
+      progress.skipped ||
+      dashboard.data.active_run ||
+      selection.kind !== 'none'
+    )
+      return;
+    setGuideStep(progress.step);
+    setGuideActive(true);
+  }, [user?.id, settings.data, dashboard.data, view, selection.kind]);
   useEffect(() => {
     if (!user?.id) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get('guide') !== '1' || !settings.data) return;
+    guideAutoOpened.current = true;
     const requestedStep = Number(url.searchParams.get('step'));
     setGuideStep(
       Number.isInteger(requestedStep) && requestedStep > 0 && requestedStep <= 5
@@ -178,21 +354,32 @@ function Main() {
       const id = params.get('id');
       if (!id || !kind || kind === 'none') {
         setSelection({ kind: 'none' });
+        setWorkflowStage(null);
+        setRetainedReportId(null);
+        preferReportOnOpen.current = false;
         if (!recordingRunId.current) setRetainedRun(null);
       } else if (
         ['run', 'report', 'review', 'receipt', 'evidence', 'backup', 'request'].includes(kind)
       ) {
         const restoredKind = kind as Exclude<Selection['kind'], 'none'>;
-        const supportedModes: StartInput['input_modes'][number][] = [
-          'recording',
-          'automatic',
-          'direct',
-        ];
-        const restoredModes = (params.get('modes') || '')
-          .split(',')
-          .filter((mode): mode is StartInput['input_modes'][number] =>
-            supportedModes.includes(mode as StartInput['input_modes'][number]),
-          );
+        if (restoredKind !== 'run') setRetainedReportId(null);
+        const stageFromUrl = params.get('stage');
+        const requestedStage: WorkflowStage = isWorkflowStage(stageFromUrl)
+          ? stageFromUrl
+          : defaultWorkflowStage(restoredKind);
+        let restoredStage = requestedStage;
+        if (restoredKind === 'run' || restoredKind === 'request') restoredStage = 'inputs';
+        else if (restoredKind === 'review') restoredStage = 'review';
+        else if (
+          restoredKind === 'receipt' ||
+          restoredKind === 'evidence' ||
+          restoredKind === 'backup'
+        ) {
+          restoredStage = 'delivery';
+        } else if (restoredKind === 'report' && restoredStage === 'inputs') {
+          restoredStage = 'draft';
+        }
+        const restoredModes = parseInputModes(params.get('modes'));
         if (restoredKind === 'run') {
           const restoredRun = {
             kind: 'run' as const,
@@ -201,14 +388,21 @@ function Main() {
               ? restoredModes
               : dashboard.data?.defaults.input_modes || ['direct'],
           };
+          inputModesByRun.current.set(id, restoredRun.modes);
           setSelection(restoredRun);
+          setWorkflowStage(restoredStage);
           setRetainedRun((current) =>
             current && recordingRunId.current === current.id && current.id !== id
               ? current
               : restoredRun,
           );
         } else {
-          setSelection({ kind: restoredKind, id });
+          setSelection(
+            restoredKind === 'report' && restoredModes.length
+              ? { kind: 'report', id, modes: restoredModes }
+              : { kind: restoredKind, id },
+          );
+          setWorkflowStage(restoredStage);
           if (!recordingRunId.current) setRetainedRun(null);
         }
       }
@@ -217,17 +411,100 @@ function Main() {
     window.addEventListener('popstate', restorePanel);
     return () => window.removeEventListener('popstate', restorePanel);
   }, [dashboard.data]);
+  useEffect(() => {
+    if (!preferReportOnOpen.current || selection.kind !== 'run' || !selectedRunWorkflow.data) {
+      return;
+    }
+    preferReportOnOpen.current = false;
+    const reportId = selectedRunWorkflow.data.latest_report_id;
+    if (reportId) {
+      replaceWorkflowRoute({ kind: 'report', id: reportId, modes: selection.modes }, 'draft');
+    }
+  }, [selection, selectedRunWorkflow.data, replaceWorkflowRoute]);
+  useEffect(() => {
+    if (selection.kind !== 'report' || !selectedReportWorkflow.data?.active_run_id) return;
+    const runId = selectedReportWorkflow.data.active_run_id;
+    const routeModes = parseInputModes(new URLSearchParams(window.location.search).get('modes'));
+    const modes =
+      selectedReportRun.data?.id === runId
+        ? selectedReportRun.data.input_modes
+        : selection.modes?.length
+          ? selection.modes
+          : routeModes.length > 0
+            ? routeModes
+            : inputModesByRun.current.get(runId);
+    if (!modes?.length) return;
+
+    inputModesByRun.current.set(runId, modes);
+    if (selection.modes?.join(',') !== modes.join(',')) {
+      setSelection({ ...selection, modes });
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('modes') !== modes.join(',')) {
+      url.searchParams.set('modes', modes.join(','));
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, [selection, selectedReportWorkflow.data, selectedReportRun.data]);
+  function moveWorkflowStage(stage: WorkflowStage) {
+    if (selection.kind === 'run' && stage === 'draft') {
+      const reportId = selectedRunWorkflow.data?.latest_report_id;
+      if (reportId) {
+        setRetainedReportId(null);
+        replaceWorkflowRoute({ kind: 'report', id: reportId, modes: selection.modes }, stage);
+      }
+      return;
+    }
+    if (selection.kind === 'report' && stage === 'inputs') {
+      const runId = selectedReportWorkflow.data?.active_run_id;
+      if (runId) {
+        const routeModes = parseInputModes(
+          new URLSearchParams(window.location.search).get('modes'),
+        );
+        const modes =
+          selectedReportRun.data?.id === runId
+            ? selectedReportRun.data.input_modes
+            : selection.modes?.length
+              ? selection.modes
+              : routeModes.length
+                ? routeModes
+                : inputModesByRun.current.get(runId);
+        if (!modes?.length) return;
+        setRetainedReportId(selection.id);
+        replaceWorkflowRoute(
+          {
+            kind: 'run',
+            id: runId,
+            modes,
+          },
+          stage,
+        );
+      }
+      return;
+    }
+    if (selection.kind === 'report' && stage !== 'inputs') {
+      replaceWorkflowRoute(
+        {
+          kind: 'report',
+          id: selection.id,
+          ...(selection.modes ? { modes: selection.modes } : {}),
+        },
+        stage,
+      );
+    }
+  }
   const close = () => {
     if (window.history.state?.workdeskPanel === true) {
       window.history.back();
       return;
     }
     setSelection({ kind: 'none' });
+    setRetainedReportId(null);
     if (!recordingRunId.current) setRetainedRun(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('panel');
     url.searchParams.delete('id');
     url.searchParams.delete('modes');
+    url.searchParams.delete('stage');
     window.history.replaceState({}, '', url);
   };
   const d = dashboard.data;
@@ -244,10 +521,23 @@ function Main() {
   const cardOrder = d?.review_pending.length
     ? (['reviews', ...deskLayout.order.filter((id) => id !== 'reviews')] as typeof deskLayout.order)
     : deskLayout.order;
+  const activeStageLocation =
+    selection.kind === 'none' || !workflowStage
+      ? null
+      : `${selection.kind}:${selection.id}:${workflowStage}`;
+  const reportPanelId = selection.kind === 'report' ? selection.id : retainedReportId;
+  const reportPanelVisible = selection.kind === 'report';
+  const reportPanelStage: ReportPanelStage =
+    reportPanelVisible &&
+    (workflowStage === 'review-request' ||
+      workflowStage === 'review' ||
+      workflowStage === 'delivery')
+      ? workflowStage
+      : 'draft';
   useEffect(() => {
-    if (selection.kind !== 'none')
+    if (activeStageLocation)
       document.getElementById('active-panel')?.scrollIntoView({ block: 'start', behavior: 'auto' });
-  }, [selection]);
+  }, [activeStageLocation]);
   useEffect(() => {
     if (view === 'desk' && library) {
       document.getElementById('workdesk-library')?.scrollIntoView({ block: 'start' });
@@ -263,22 +553,84 @@ function Main() {
     calendar: '내 일정 달력',
   }[view];
   const calendarWorkspace = view === 'calendar';
-  const runSelectionIsRetained = selection.kind === 'run' && retainedRun?.id === selection.id;
+  const privateReport =
+    selectedReport.data?.current_revision?.completion_policy === 'private_finalize';
+  const reportScope =
+    selectedReport.data?.current_revision?.actor_scope ?? selectedReportWorkflow.data?.actor_scope;
+  const reportOwner = reportScope?.owner;
+  const reportReadOnly =
+    reportOwner?.kind === 'company' &&
+    (reportScope?.assignee_user_id !== userId ||
+      !d?.company_contexts?.some(
+        ({ company, membership }) =>
+          company.id === reportOwner.company_id && company.status === 'active' && membership.active,
+      ));
+  const stageTitle = (stage: WorkflowStage) =>
+    privateReport && stage !== 'inputs' && stage !== 'draft'
+      ? '개인 보고서 완료'
+      : workflowStageTitles[stage];
   const runSelectedInDesk = selection.kind === 'run' && view === 'desk';
-  const activeRunVisible = runSelectionIsRetained && view === 'desk';
   const showBackgroundView =
     selection.kind === 'none' || (selection.kind === 'run' && !runSelectedInDesk);
-  const showDesk =
-    view === 'desk' && !runSelectedInDesk && (selection.kind !== 'review' || guideActive);
+  const pageTitle = !showBackgroundView && workflowStage ? stageTitle(workflowStage) : viewTitle;
+  const showWorkflowDescription =
+    selection.kind !== 'none' && selection.kind !== 'run' && workflowStage !== null;
+  const previousStages: Record<WorkflowStage, WorkflowStage | null> = {
+    inputs: null,
+    draft: 'inputs',
+    'review-request': 'draft',
+    review: 'review-request',
+    delivery: 'review',
+  };
+  const nextStages: Record<WorkflowStage, WorkflowStage | null> = {
+    inputs: 'draft',
+    draft: 'review-request',
+    'review-request': 'review',
+    review: 'delivery',
+    delivery: null,
+  };
+  const previousStage = workflowStage ? previousStages[workflowStage] : null;
+  const nextStage =
+    workflowStage && (!privateReport || workflowStage === 'inputs' || workflowStage === 'draft')
+      ? nextStages[workflowStage]
+      : null;
+  const showWorkflowNavigation =
+    (runSelectedInDesk && workflowStage === 'inputs') ||
+    (selection.kind === 'report' && workflowStage !== null);
+  const canMovePrevious =
+    previousStage !== 'inputs' ||
+    (selection.kind === 'report' &&
+      !!selectedReportRunId &&
+      Boolean(
+        selection.modes?.length ||
+          (selectedReportRun.data?.id === selectedReportRunId &&
+            selectedReportRun.data.input_modes.length > 0),
+      ));
+  const canMoveNext =
+    nextStage !== 'draft' ||
+    (selection.kind === 'run' && !!selectedRunWorkflow.data?.latest_report_id);
+  const runSelectionIsRetained = selection.kind === 'run' && retainedRun?.id === selection.id;
+  const activeRunVisible = runSelectionIsRetained && view === 'desk';
+  const showDesk = view === 'desk' && selection.kind === 'none';
+  const showActivePanel =
+    selection.kind !== 'none' && selection.kind !== 'run' && selection.kind !== 'report';
   return (
     <main className="workspace workdesk">
+      <NotificationCard onOpen={openRequest} showControls={false} showReviewNotices />
       <div
         className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}
         hidden={activeRunVisible}
       >
         {!calendarWorkspace && (
           <div>
-            <h1>{viewTitle}</h1>
+            <h1>{pageTitle}</h1>
+            {showWorkflowDescription && workflowStage && (
+              <p className="workflow-stage-description">
+                {privateReport && workflowStage !== 'draft' && workflowStage !== 'inputs'
+                  ? '정식 버전을 확인하고 개인 보고서를 완료합니다. PDF는 필요할 때 만들 수 있습니다.'
+                  : workflowStageDescriptions[workflowStage]}
+              </p>
+            )}
           </div>
         )}
         <div
@@ -296,6 +648,15 @@ function Main() {
               }).format(new Date())}
             </button>
           )}
+          {view === 'desk' &&
+            d?.company_contexts?.some(
+              ({ company, membership }) =>
+                company.status === 'active' && membership.active && membership.is_admin,
+            ) && (
+              <a className="secondary" href="/admin">
+                회사 관리자
+              </a>
+            )}
           {view === 'desk' && (
             <button
               type="button"
@@ -311,7 +672,6 @@ function Main() {
               <span aria-hidden="true">{editingLayout ? '✓' : '✎'}</span>
             </button>
           )}
-          <NotificationCard onOpen={openRequest} showControls={false} />
         </div>
       </div>
       <div data-testid="pc-agent-runtime" hidden={activeRunVisible}>
@@ -518,27 +878,36 @@ function Main() {
                   key={retainedRun.id}
                   runId={retainedRun.id}
                   initialModes={retainedRun.modes}
-                  onReport={(id) => choose({ kind: 'report', id })}
+                  onInputModesChange={rememberInputModes}
+                  onReport={(id, modes) => choose({ kind: 'report', id, modes })}
                   onClose={close}
                   onRecordingChange={(active) => handleRecordingChange(retainedRun.id, active)}
                 />
               </div>
             )}
-            {selection.kind !== 'none' && selection.kind !== 'run' && (
+            {reportPanelId && (
+              <div
+                id={reportPanelVisible ? 'active-panel' : 'retained-report-panel'}
+                hidden={!reportPanelVisible}
+              >
+                <ReportPanel
+                  key={reportPanelId}
+                  reportId={reportPanelId}
+                  readOnly={reportReadOnly}
+                  companyOwned={reportOwner?.kind === 'company'}
+                  stage={reportPanelStage}
+                  onClose={close}
+                  extras={(r) => (
+                    <>
+                      <DeliveryHistory reportId={r.id} />
+                      {r.latest_revision_id && <Backups revisionId={r.latest_revision_id} />}
+                    </>
+                  )}
+                />
+              </div>
+            )}
+            {showActivePanel && (
               <div id="active-panel">
-                {selection.kind === 'report' && (
-                  <ReportPanel
-                    key={selection.id}
-                    reportId={selection.id}
-                    onClose={close}
-                    extras={(r) => (
-                      <>
-                        <DeliveryHistory reportId={r.id} />
-                        {r.latest_revision_id && <Backups revisionId={r.latest_revision_id} />}
-                      </>
-                    )}
-                  />
-                )}
                 {selection.kind === 'review' && (
                   <ReviewDetail key={selection.id} id={selection.id} onDone={close} />
                 )}
@@ -584,16 +953,44 @@ function Main() {
                   key={selection.id}
                   runId={selection.id}
                   initialModes={selection.modes}
-                  onReport={(id) => choose({ kind: 'report', id })}
+                  onInputModesChange={rememberInputModes}
+                  onReport={(id, modes) => choose({ kind: 'report', id, modes })}
                   onClose={close}
                   onRecordingChange={(active) => handleRecordingChange(selection.id, active)}
                 />
               </div>
             )}
+            {showWorkflowNavigation && workflowStage && !reportReadOnly && (
+              <nav className="workflow-stage-navigation" aria-label="업무 단계 이동">
+                {previousStage ? (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={!canMovePrevious}
+                    onClick={() => moveWorkflowStage(previousStage)}
+                  >
+                    ← 이전: {stageTitle(previousStage)}
+                  </button>
+                ) : (
+                  <span aria-hidden="true" />
+                )}
+                {nextStage && (
+                  <button
+                    type="button"
+                    disabled={!canMoveNext}
+                    onClick={() => moveWorkflowStage(nextStage)}
+                  >
+                    다음: {stageTitle(nextStage)} →
+                  </button>
+                )}
+              </nav>
+            )}
             {view === 'history' && showBackgroundView && (
               <div id="workdesk-history">
                 <History
-                  onRun={(id) => choose({ kind: 'run', id, modes: d.defaults.input_modes })}
+                  onRun={(id) =>
+                    choose({ kind: 'run', id, modes: d.defaults.input_modes }, 'inputs')
+                  }
                   onReport={(id) => choose({ kind: 'report', id })}
                 />
               </div>
@@ -614,7 +1011,7 @@ function Main() {
       {guideActive && (
         <Guide mode="tour" initial={guideStep} onClose={() => setGuideActive(false)} />
       )}
-      <Result error={action.error} notice={action.notice} />
+      <Result error={action.error || selectedReportRun.error} notice={action.notice} />
     </main>
   );
 }

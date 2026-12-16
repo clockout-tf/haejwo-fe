@@ -62,6 +62,13 @@ test('test_인증_없이_업무_접근_차단', async ({ page }) => {
 test.describe('실제 통합 환경 · 작성자', () => {
   test.use({ storageState: author || { cookies: [], origins: [] } });
   test.beforeEach(() => test.skip(!author, '백엔드에서 발급한 격리 테스트 계정 세션 필요'));
+  let createdRunId: string | undefined;
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture argument.
+  test.afterEach(async ({}, testInfo) => {
+    testInfo.setTimeout(testInfo.timeout + 30_000);
+    if (author && createdRunId) await releaseActiveRun(author, 'author', createdRunId);
+    createdRunId = undefined;
+  });
   test('작성자가 자료로 보고서를 만들고 독립 검토 후 수신자가 확인한다', async ({
     page,
     browser,
@@ -76,8 +83,13 @@ test.describe('실제 통합 환경 · 작성자', () => {
     const reviewerContext = await browser.newContext({ storageState: reviewer });
     const recipientContext = await browser.newContext({ storageState: recipient });
     // 중간에 실패해도 공유 작성자 슬롯을 다음 시나리오에 넘기지 않도록 만든 업무를 기록해 정리한다.
-    let createdRunId: string | undefined;
     try {
+      await page.addLocatorHandler(
+        page.getByRole('dialog', { name: '작업 공간' }),
+        async (dialog) => {
+          await dialog.getByRole('button', { name: '건너뛰기' }).click();
+        },
+      );
       const recipientIdentity = await recipientContext.request.get(`${baseURL}/api/v1/me`);
       expect(recipientIdentity.status()).toBe(200);
       const recipientEmail = ((await recipientIdentity.json()).data as { email: string }).email;
@@ -121,7 +133,7 @@ test.describe('실제 통합 환경 · 작성자', () => {
       const openReport = page.getByRole('button', { name: '보고서 열기' });
       await expect(openReport).toBeVisible({ timeout: 120_000 });
       await openReport.click();
-      await page.getByRole('button', { name: '직접 수정 시작' }).click();
+      await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
       const title = `통합 보고서 ${Date.now()}`;
       await page.getByLabel('실제 제목').fill(title);
       await page.getByRole('button', { name: '전달 대상 추가' }).click();
@@ -134,6 +146,8 @@ test.describe('실제 통합 환경 · 작성자', () => {
         .check();
       await page.getByRole('button', { name: '정식 버전 확정' }).click();
       await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+      await page.getByRole('button', { name: '다음: 검토 요청 준비 →', exact: true }).click();
 
       const picker = page.getByRole('group', { name: '독립 검토자', exact: true });
       await picker.getByLabel('검토자 닉네임').fill(reviewerNickname);
@@ -176,7 +190,6 @@ test.describe('실제 통합 환경 · 작성자', () => {
     } finally {
       await reviewerContext.close().catch(() => undefined);
       await recipientContext.close().catch(() => undefined);
-      await releaseActiveRun(author || '', 'author', createdRunId);
     }
   });
 });
