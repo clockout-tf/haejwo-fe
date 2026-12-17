@@ -46,11 +46,25 @@ export function Guide({ initial = 1, mode = 'overview', onClose, onStart }: Guid
 
   useEffect(() => {
     if (mode !== 'tour') return;
-    const target = document.querySelector<HTMLElement>(current.target);
-    if (!target) return;
-    target.classList.add('guide-tour-target');
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    return () => target.classList.remove('guide-tour-target');
+    let target: HTMLElement | null = null;
+    let observer: MutationObserver | null = null;
+    const highlightTarget = () => {
+      if (target) return;
+      target = document.querySelector<HTMLElement>(current.target);
+      if (!target) return;
+      target.classList.add('guide-tour-target');
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      observer?.disconnect();
+    };
+
+    observer = new MutationObserver(highlightTarget);
+    highlightTarget();
+    if (!target) observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      observer?.disconnect();
+      target?.classList.remove('guide-tour-target');
+    };
   }, [current, mode]);
 
   async function save(next: number, completed = false, skipped = false) {
