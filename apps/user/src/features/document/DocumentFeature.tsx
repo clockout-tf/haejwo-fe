@@ -5,6 +5,7 @@ import {
   ClassificationBadge,
   ClassificationChangePanel,
   ClassificationNotice,
+  canDownloadClassifiedFile,
 } from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
 import type {
@@ -327,6 +328,7 @@ export function TranscriptView({ id }: { id: string }) {
         {q.data && (
           <>
             <Status value={q.data.status} />
+            <ClassificationBadge classification={q.data.classification} />
             <h3>전사 원문</h3>
             <p className="section-text">{q.data.raw_text}</p>
             <h3>자동 보정</h3>
@@ -345,28 +347,31 @@ export function TranscriptView({ id }: { id: string }) {
 export function Documents({ onReport }: { onReport?: (id: string) => void } = {}) {
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<Document>();
+  const [selectedId, setSelectedId] = useState<string>();
   const q = usePagedApi('listDocuments', { query: { q: text, limit: 100 } });
   const queryClient = useQueryClient();
   const documentItems = q.data?.items;
-  const selectedDocument = selected
-    ? documentItems?.find((document) => document.id === selected.id)
-    : undefined;
+  const selectedDocument =
+    selectedId && !q.isError
+      ? documentItems?.find((document) => document.id === selectedId)
+      : undefined;
 
   useEffect(() => {
-    if (!selected || q.isPending || q.isRefetching) return;
+    if (!selectedId || q.isPending || q.isRefetching) return;
 
-    const latestDocument = documentItems?.find((document) => document.id === selected.id);
+    const latestDocument = documentItems?.find((document) => document.id === selectedId);
     if (!q.isError && latestDocument) return;
 
-    setSelected(undefined);
-    const versionsKey = ['listDocumentVersions', { document_id: selected.id }];
+    const versionsKey = ['listDocumentVersions', { document_id: selectedId }];
     void queryClient.cancelQueries({ queryKey: versionsKey }).then(() => {
       queryClient.removeQueries({ queryKey: versionsKey });
     });
-  }, [documentItems, q.isError, q.isPending, q.isRefetching, queryClient, selected]);
+    setSelected(undefined);
+    setSelectedId(undefined);
+  }, [documentItems, q.isError, q.isPending, q.isRefetching, queryClient, selectedId]);
 
   const isVerifyingSelection =
-    !!selected && (q.isPending || q.isRefetching || q.isError || !selectedDocument);
+    !!selectedId && (q.isPending || q.isRefetching || q.isError || !selectedDocument);
   return (
     <Panel title="원본 자료 및 변경 추적">
       <label>
@@ -376,7 +381,14 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
       <QueryState query={q}>
         {q.data?.items.map((d) => (
           <div className="item" key={d.id}>
-            <button type="submit" className="secondary" onClick={() => setSelected(d)}>
+            <button
+              type="submit"
+              className="secondary"
+              onClick={() => {
+                setSelected(d);
+                setSelectedId(d.id);
+              }}
+            >
               {d.title}
             </button>{' '}
             <ClassificationBadge classification={d.classification} />
@@ -390,13 +402,9 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
         {!q.data?.items.length && <Empty />}
         <PageMore query={q} />
       </QueryState>
-      {selected && (
+      {selectedId && selected && (
         <div data-testid="selected-document-detail" hidden={isVerifyingSelection}>
-          <DocumentDetail
-            key={selected.id}
-            doc={selectedDocument ?? selected}
-            onReport={onReport}
-          />
+          <DocumentDetail key={selectedId} doc={selectedDocument ?? selected} onReport={onReport} />
         </div>
       )}
     </Panel>
@@ -567,9 +575,13 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
           <div className="item" key={v.id}>
             v{v.version_no} · 보존 {v.expires_at}
             <div className="row">
-              {doc.classification.effective_classification === 'L3' ? (
+              {!canDownloadClassifiedFile(doc.classification) ? (
                 <span className="muted" role="status">
-                  L3 기밀 문서의 버전 파일 다운로드는 제한됩니다.
+                  {doc.classification.confirmation_state === 'unconfirmed'
+                    ? '등급 확인이 끝날 때까지 원본 파일 다운로드가 제한됩니다.'
+                    : doc.classification.effective_classification === 'L3'
+                      ? 'L3 기밀 문서의 버전 파일 다운로드는 제한됩니다.'
+                      : 'L2 내부용 문서의 파일 다운로드는 제한됩니다.'}
                 </span>
               ) : (
                 <FileButton file={v.file} />

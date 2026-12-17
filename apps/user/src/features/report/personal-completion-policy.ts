@@ -1,4 +1,5 @@
-import type { Run } from '@/shared/api/generated/types';
+import { canPrepareInternalOutput } from '@/features/classification';
+import type { ClassificationSummary, Run } from '@/shared/api/generated/types';
 
 type FinalizationRun = Pick<Run, 'id' | 'status' | 'slot_held' | 'completion_policy'>;
 
@@ -15,6 +16,8 @@ export function canFinalizeActiveRun(
   );
 }
 
-export function canPreparePersonalPdf(effectiveClassification: 'L1' | 'L2' | 'L3'): boolean {
-  return effectiveClassification !== 'L3';
+export function canPreparePersonalPdf(
+  classification: Pick<ClassificationSummary, 'effective_classification' | 'confirmation_state'>,
+): boolean {
+  return canPrepareInternalOutput(classification);
 }

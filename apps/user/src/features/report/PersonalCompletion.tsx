@@ -1,5 +1,6 @@
 'use client';
 
+import { canDownloadClassifiedFile } from '@/features/classification';
 import { call } from '@/shared/api/client';
 import type { Report, Revision } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
@@ -31,7 +32,18 @@ export function PersonalCompletion({
   const outputs = useApi('listOutputs', { path: { revision_id: revision.id } }, finalized);
   const action = useAction();
   const canFinalize = canFinalizeActiveRun(activeRun.data, activeRunId);
-  const canPreparePdf = canPreparePersonalPdf(report.classification.effective_classification);
+  const canPreparePdf = canPreparePersonalPdf(report.classification);
+  const canDownloadPdf = canDownloadClassifiedFile(report.classification);
+  const pdfRestrictionMessage =
+    report.classification.confirmation_state === 'unconfirmed'
+      ? '등급 확인이 끝날 때까지 개인 PDF 출력이 제한됩니다.'
+      : 'L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.';
+  const pdfDownloadRestrictionMessage =
+    report.classification.confirmation_state === 'unconfirmed'
+      ? '등급 확인이 끝날 때까지 개인 PDF 다운로드가 제한됩니다.'
+      : report.classification.effective_classification === 'L3'
+        ? 'L3 기밀 보고서의 개인 PDF 다운로드는 제한됩니다.'
+        : 'L2 내부용 보고서의 개인 PDF 다운로드는 제한됩니다.';
   return (
     <section className="panel" aria-label="개인 보고서 완료">
       <h3>개인 보고서 완료</h3>
@@ -55,12 +67,16 @@ export function PersonalCompletion({
             >
               개인 PDF 만들기
             </button>
-            {!canPreparePdf && <p role="status">L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.</p>}
+            {!canPreparePdf && <p role="status">{pdfRestrictionMessage}</p>}
             <QueryState query={outputs}>
-              {canPreparePdf &&
+              {canDownloadPdf &&
                 outputs.data?.items
                   .filter((output) => output.purpose === 'personal_export')
                   .map((output) => <FileButton file={output.file} key={output.id} />)}
+              {!canDownloadPdf &&
+                outputs.data?.items.some((output) => output.purpose === 'personal_export') && (
+                  <p role="status">{pdfDownloadRestrictionMessage}</p>
+                )}
             </QueryState>
             <button type="button" className="secondary" onClick={() => void outputs.refetch()}>
               PDF 목록 새로고침

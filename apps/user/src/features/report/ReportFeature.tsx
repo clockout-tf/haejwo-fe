@@ -6,6 +6,8 @@ import {
   ClassificationBadge,
   ClassificationChangePanel,
   ClassificationNotice,
+  canDownloadClassifiedFile,
+  canPrepareInternalOutput,
 } from '@/features/classification';
 import { TranscriptView } from '@/features/document';
 import { ApiError, call } from '@/shared/api/client';
@@ -93,15 +95,20 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
               <p>
                 {query.data.title} · v{query.data.version.version_no} · {source.locator}
               </p>
+              <ClassificationBadge classification={query.data.classification} />
               {query.data.latestVersionId &&
                 query.data.latestVersionId !== query.data.version.id && (
                   <p className="notice">
                     원본의 새 버전이 있습니다. 이 보고서의 근거는 기존 버전으로 유지됩니다.
                   </p>
                 )}
-              {query.data.classification.effective_classification === 'L3' ? (
+              {!canDownloadClassifiedFile(query.data.classification) ? (
                 <p className="muted" role="status">
-                  L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.
+                  {query.data.classification.confirmation_state === 'unconfirmed'
+                    ? '등급 확인이 끝날 때까지 원문 근거 파일 다운로드가 제한됩니다.'
+                    : query.data.classification.effective_classification === 'L3'
+                      ? 'L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.'
+                      : 'L2 내부용 원본의 파일 다운로드는 제한됩니다.'}
                 </p>
               ) : (
                 <>
@@ -1059,7 +1066,18 @@ function ReviewPreparation({
   const assignment = currentReport.reviewer_assignment;
   const assignedReviewerId = assignment?.reviewer_id || '';
   const reviewRequestPending = Boolean(assignment?.pending_review_id);
-  const outputPolicyAllows = currentReport.classification.effective_classification !== 'L3';
+  const outputPolicyAllows = canPrepareInternalOutput(currentReport.classification);
+  const outputDownloadsAllowed = canDownloadClassifiedFile(currentReport.classification);
+  const outputRestrictionMessage =
+    currentReport.classification.confirmation_state === 'unconfirmed'
+      ? '등급 확인이 끝날 때까지 PDF 준비, 검토 요청과 기존 PDF 다운로드가 제한됩니다.'
+      : 'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.';
+  const outputDownloadRestrictionMessage =
+    currentReport.classification.confirmation_state === 'unconfirmed'
+      ? '등급 확인이 끝날 때까지 기존 PDF 다운로드가 제한됩니다.'
+      : currentReport.classification.effective_classification === 'L3'
+        ? 'L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.'
+        : 'L2 내부용 보고서의 기존 PDF 다운로드는 제한됩니다.';
 
   useEffect(() => {
     setReviewer(assignedReviewerId);
@@ -1126,19 +1144,17 @@ function ReviewPreparation({
           {companyOwned ? '내부 검토용 PDF 준비' : '전달용 PDF 준비'}
         </button>
       </div>
-      {!outputPolicyAllows && (
-        <p role="status">L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.</p>
-      )}
+      {!outputPolicyAllows && <p role="status">{outputRestrictionMessage}</p>}
       <QueryState query={outputs}>
         {outputs.data?.items.map((o) => (
           <div className="item" key={o.id}>
             공개 범위 {o.audience_key} · 작성자 {o.author_name}
             <p className="muted">구성 해시 {o.config_digest}</p>
-            {o.file && outputPolicyAllows ? (
+            {o.file && outputDownloadsAllowed ? (
               <FileButton file={o.file} />
             ) : o.file ? (
               <span className="muted" role="status">
-                L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.
+                {outputDownloadRestrictionMessage}
               </span>
             ) : (
               <span className="muted">PDF 준비 필요</span>
