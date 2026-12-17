@@ -9,6 +9,9 @@ import { Empty, FileButton, Panel, QueryState, Result, Status, VersionChanges } 
 import { keyed } from '@/shared/ui/keys';
 import { ReviewFindings } from './ReviewFindings';
 
+const CLASSIFICATION_DENIED_REASON =
+  '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다. 최신 승인 권한을 확인한 뒤 다시 진행하세요.';
+
 export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void }) {
   const practice = useFlowPracticeNavigation();
   const q = useApi('getReview', { path: { review_id: id } });
@@ -350,8 +353,9 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                           if (
                             error instanceof ApiError &&
                             error.info?.code === 'CLASSIFICATION_DENIED'
-                          )
-                            setClassificationDeniedReason(error.message);
+                          ) {
+                            setClassificationDeniedReason(CLASSIFICATION_DENIED_REASON);
+                          }
                           throw error;
                         }
                       });

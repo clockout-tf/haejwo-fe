@@ -360,7 +360,7 @@ class ReviewFlowApi {
           body: JSON.stringify({
             error: {
               code: 'CLASSIFICATION_DENIED',
-              message: '승인 권한이 없습니다.',
+              message: '요청 조건을 확인하세요.',
               request_id: '00000000-0000-4000-8000-000000000021',
               retryable: false,
               origin: 'backend',
@@ -656,12 +656,13 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await expect(approve).toBeEnabled();
     page.once('dialog', (dialog) => dialog.accept());
     await approve.click();
-    await expect(
-      page
-        .locator('.review-detail [role="alert"]')
-        .filter({ hasText: '승인 권한이 없습니다.' })
-        .first(),
-    ).toContainText('승인 권한이 없습니다.');
+    const classificationNotice = page
+      .locator('.review-detail [role="alert"]')
+      .filter({ hasText: '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다.' })
+      .first();
+    await expect(classificationNotice).toContainText(
+      '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다. 최신 승인 권한을 확인한 뒤 다시 진행하세요.',
+    );
     await expect(approve).toBeDisabled();
     await expect(page.getByRole('button', { name: '반려', exact: true })).toBeEnabled();
     expect(api.approveAttempts).toBe(1);
