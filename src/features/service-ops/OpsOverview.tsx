@@ -74,14 +74,28 @@ export function OpsOverview({
               <Sparkle />
               {refreshing ? '새로고침 중…' : '새로고침'}
             </button>
-            <span className={styles.mono}>
-              As of {serviceUsage ? formatOpsDateTime(serviceUsage.as_of) : '—'}
+            {/* 기준 시각: 시계 아이콘만 두고, 마우스를 올리면 시각이 뜬다(화면 읽기 프로그램에는 글로 읽힘) */}
+            <span className={styles.asOf}>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M12 7.5V12l3 2" />
+              </svg>
+              <span className={styles.asOfTip}>
+                기준 시각 {serviceUsage ? formatOpsDateTime(serviceUsage.as_of) : '—'}
+              </span>
             </span>
           </div>
         </div>
         <figure className={styles.heroFigure}>
           <OpsHeroCat size={360} label="노트북 앞에서 체크리스트를 든 해줘 고양이" />
-          <figcaption className={styles.mono}>Haejwo · Ops Console</figcaption>
         </figure>
       </header>
 

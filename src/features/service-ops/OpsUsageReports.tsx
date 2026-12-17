@@ -16,7 +16,9 @@ export function OpsAiReports() {
   return (
     <section className={styles.content} aria-label="개인 AI 사용량 조회">
       <AiUsagePanel />
-      <UsageDisclaimer />
+      <p className={styles.disclaimer}>
+        팀별 AI 비용은 제공하지 않습니다. 확인 비용과 예약 비용은 합산 청구액이 아닙니다.
+      </p>
     </section>
   );
 }

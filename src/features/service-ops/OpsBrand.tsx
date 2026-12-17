@@ -33,13 +33,13 @@ export function OpsCat({
  * 개요의 큰 고양이. 그림을 바탕·반짝이 2개·눈 2개로 나눠 겹쳐 두고,
  * 반짝이는 각자 다른 간격으로 가끔 돌고, 눈은 가끔 깜박이거나 반짝인다(움직임 줄이기 설정이면 멈춤).
  */
+/** 장식으로 쓸 때는 label을 비운다(화면 읽기에서 건너뜀). */
 export function OpsHeroCat({ size, label }: { size: number; label: string }) {
   return (
     <span
       className={styles.heroCat}
       style={{ width: size, height: size }}
-      role="img"
-      aria-label={label}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     >
       <span className={styles.heroCatSparkBig} aria-hidden="true" />
       <span className={styles.heroCatSparkSmall} aria-hidden="true" />

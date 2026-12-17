@@ -325,8 +325,11 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     ).toBeVisible();
     await page.getByRole('tab', { name: '팀 관리' }).click();
 
-    page.once('dialog', (dialog) => void dialog.accept());
-    await page.getByRole('button', { name: '팀 제거' }).click();
+    // 2단계 확인: 팀 이름을 똑같이 입력하기 전에는 제거 단추가 꺼져 있다
+    const retireButton = page.getByRole('button', { name: '팀 제거' });
+    await expect(retireButton).toBeDisabled();
+    await page.getByLabel(/확인을 위해 팀 이름/).fill(teamName);
+    await retireButton.click();
     await expect(page.getByText('삭제 대기', { exact: true }).first()).toBeVisible();
 
     await page.getByRole('tab', { name: '저장량' }).click();

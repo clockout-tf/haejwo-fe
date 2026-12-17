@@ -25,12 +25,21 @@ html:has(body.ops-mono) {
   scrollbar-gutter: stable;
 }
 
-/* 보드 테마(시안 5)는 본문 판 안에서만 스크롤하므로 바깥 화면 스크롤바를 없앤다. 좁은 화면은 바깥 스크롤 그대로. */
-@media (min-width: 961px) {
-  html:has([data-ops-theme="board"]) {
-    overflow-y: hidden;
-    scrollbar-gutter: auto;
-  }
+/* 보드 테마(시안 5)도 레이아웃 A처럼 페이지 전체가 스크롤된다.
+   스크롤바 자리까지 본문 판 색으로 칠해 오른쪽 끝에 흰 띠가 생기지 않게 한다(값은 시안별 --b-paper와 같다). */
+html:has([data-ops-color="5-2"]) {
+  background: #82aaad;
+}
+html:has([data-ops-color="5-3"]) {
+  background: #b6b9ec;
+}
+html:has([data-ops-color="5-7"]) {
+  background: #b2d5fb;
+}
+/* 시안 10(Win98): 바탕화면 청록. 로그인 창(.w98 바탕)도 같은 색 */
+html:has([data-ops-color="10"]),
+html:has([data-w98-desktop]) {
+  background: #008080;
 }
 
 body.ops-mono {
@@ -54,7 +63,7 @@ body.ops-mono {
 
 .ops-label {
   color: #5d5d5d;
-  font-family: "Roboto Mono", ui-monospace, monospace;
+  font-family: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.08em;
@@ -80,7 +89,7 @@ body.ops-mono {
   align-items: center;
   gap: 10px;
   color: #191919;
-  font-family: Syne, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  font-family: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
   font-size: 22px;
   font-weight: 700;
   text-decoration: none;
@@ -114,7 +123,7 @@ body.ops-mono {
 
 .operator-login-card h1 {
   margin: 8px 0;
-  font-family: Syne, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  font-family: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -237,14 +246,14 @@ body.ops-mono {
 
 .ops-mono #operator-main .panel-no {
   color: #5d5d5d;
-  font-family: "Roboto Mono", ui-monospace, monospace;
+  font-family: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
   font-size: 11px;
   letter-spacing: 0.08em;
 }
 
 .ops-mono #operator-main .panel-head h2 {
   margin: 0;
-  font-family: Syne, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  font-family: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
   font-size: 26px;
   font-weight: 600;
   line-height: 1.6;
@@ -264,9 +273,280 @@ body.ops-mono {
   letter-spacing: -0.01em;
 }
 
+/* 시안 2 모노톤(12-16): 구역 제목 줄을 낮게 */
+.ops-mono #operator-main [data-ops-theme="editorial"][data-ops-color="2"] .panel-head {
+  padding: 10px 0 12px;
+}
+
+.ops-mono #operator-main [data-ops-theme="editorial"][data-ops-color="2"] .panel-head h2 {
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+/* 시안 11 Pulse 메시(12-16): 구역 카드 안쪽 여백을 줄여 높이를 낮춘다 */
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="11"] .panel {
+  padding: 4px 22px 20px;
+}
+
+/* 시안 5 보드(12-16 다시 그리기 · 5-2 · 5-3): 구역(패널)은 굵은 선 흰 카드 + 색 띠 머리.
+   크기는 캔버스 시안 Concept5SOTeams 값(띠 9px 16px · 16px/700 · 테두리 2px · 그림자 4px) */
+.ops-mono #operator-main [data-ops-theme="nb"] .panel {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--n-ink);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 4px 4px 0 var(--n-ink);
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] .panel-head {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  border-bottom: 2px solid var(--n-ink);
+  background: var(--n-sky);
+  color: var(--n-sky-text);
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] .panel-head h2 {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] .panel-head small {
+  margin-left: auto;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] [aria-label="팀과 소속 관리"] > div > .panel:first-child .panel-head {
+  background: var(--n-acc);
+  color: var(--n-acc-text);
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] [aria-label="팀과 소속 관리"] > .panel:nth-child(2) .panel-head {
+  background: var(--n-pale);
+  color: var(--n-ink);
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] .muted.empty {
+  margin: 0;
+  padding: 14px 16px;
+}
+
 .ops-mono #operator-main .panel-head small {
   color: #5d5d5d;
   font-size: 12px;
+}
+
+/* 시안 12: 화면 오른쪽 끝(스크롤 막대 자리)까지 같은 연회색 바탕 */
+html:has([data-ops-theme="pulse"]),
+body:has([data-ops-theme="pulse"]) {
+  background: #f1f1f2;
+}
+
+/* 시안 12(Pulse 글래스): 구역을 검정 윗선 대신 반투명 흰 유리 카드로 감싼다. 자리는 시안 2와 같다 */
+.ops-mono #operator-main [data-ops-theme="pulse"] .panel {
+  padding: 4px 28px 26px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 26px;
+  background: rgb(255 255 255 / 0.62);
+  box-shadow: 0 10px 10px -10px rgb(60 60 120 / 0.3);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"] .panel-head h2 {
+  font-family: "Ops Inter", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+/* 시안 12 팀 등록 카드(남보라 그라데이션, 팀 관리 첫 칸)의 제목 옆 안내는 흰 글씨 */
+.ops-mono #operator-main [data-ops-theme="pulse"] [aria-label="팀과 소속 관리"] > div > .panel:first-child .panel-head :is(h2, small) {
+  color: rgb(255 255 255 / 0.88);
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"] .panel-no {
+  color: #74747c;
+  font-family: "Ops Inter", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+}
+
+/* 시안 11(Pulse 메시): 구역(패널)은 흰 카드(둥근 28px), 제목은 굵게 */
+html:has([data-ops-theme="pulse"][data-ops-color="11"]),
+body:has([data-ops-theme="pulse"][data-ops-color="11"]) {
+  background: #f2f2f2;
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="11"] .panel {
+  border: 0;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow:
+    0 1px 0 rgb(17 17 20 / 0.03),
+    0 14px 34px -20px rgb(17 17 20 / 0.22);
+  backdrop-filter: none;
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="11"] .panel-head h2 {
+  font-family: Pretendard, Inter, "Noto Sans KR", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* 시안 6(Editorial Cream): 화면 끝까지 크림 바탕 */
+html:has([data-ops-theme="cream"]),
+body:has([data-ops-theme="cream"]) {
+  background: #fdfbf5;
+}
+
+/* 시안 6: 팀 관리 공용 패널을 보드의 구역으로 — 왼쪽 칸(선 그림 · 영어 제목 · 한글 이름) + 오른쪽 칸(한 줄 안내 · 내용).
+   제목 줄(.panel-head)은 display: contents로 풀어 h2는 왼쪽 칸, 안내(small)는 오른쪽 칸 첫 줄로 보낸다 */
+.ops-mono #operator-main [data-ops-theme="cream"] .panel {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  column-gap: 36px;
+  row-gap: 0;
+  align-items: start;
+  padding: 24px 0 28px;
+  border: 0;
+  border-top: 1px solid #cfcbc1;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ops-mono #operator-main [data-ops-theme="cream"] .panel-head {
+  display: contents;
+}
+
+.ops-mono #operator-main [data-ops-theme="cream"] .panel > :not(.panel-head) {
+  grid-column: 2;
+  min-width: 0;
+  margin-top: 14px;
+}
+
+.ops-mono #operator-main [data-ops-theme="cream"] .panel-head h2 {
+  grid-column: 1;
+  grid-row: 1 / span 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 120px;
+  margin: 0;
+  color: #4b4842;
+  font-family: "Noto Sans KR", Pretendard, system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.ops-mono #operator-main [data-ops-theme="cream"] .panel-head h2::before {
+  content: "";
+  order: -2;
+  width: 40px;
+  height: 33px;
+  background: center / contain no-repeat;
+}
+
+.ops-mono #operator-main [data-ops-theme="cream"] .panel-head h2::after {
+  order: -1;
+  margin-bottom: -4px;
+  color: #191919;
+  font-family: "Ops Syne", "Noto Sans KR", sans-serif;
+  font-size: 18px;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.ops-mono #operator-main [data-ops-theme="cream"] .panel-head small {
+  grid-column: 2;
+  grid-row: 1;
+  color: #191919;
+  font-family: "Ops Syne", "Noto Sans KR", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > div > .panel:nth-child(1) .panel-head h2::before { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><rect x="10" y="8" width="44" height="46"/><path d="M54 20h12M60 14v12"/><path d="M18 22h28M18 32h28M18 42h16"/></svg>'); }
+.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > div > .panel:nth-child(1) .panel-head h2::after { content: "Register"; }
+.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > div > .panel:nth-child(2) .panel-head h2::before { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><path d="M8 12h60M8 26h60M8 40h60M8 54h60"/><circle cx="16" cy="19" r="3"/></svg>'); }
+.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > div > .panel:nth-child(2) .panel-head h2::after { content: "Teams"; }
+.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > .panel:nth-child(2) .panel-head h2::before { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><circle cx="38" cy="31" r="24"/><path d="M38 13v18l12 8"/></svg>'); }
+.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > .panel:nth-child(2) .panel-head h2::after { content: "Status"; }
+.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > .panel:nth-child(3) .panel-head h2::before { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><circle cx="26" cy="22" r="10"/><circle cx="50" cy="22" r="10"/><path d="M8 56c2-12 9-18 18-18s16 6 18 18M32 56c2-12 9-18 18-18s16 6 18 18"/></svg>'); }
+.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > .panel:nth-child(3) .panel-head h2::after { content: "Members"; }
+
+/* 시안 3(웜 대시보드): 구역(패널)은 연회색(#f7f8fa) 둥근 16px, 그림자 없음, 제목 15px 굵게 */
+html:has([data-ops-theme="pulse"][data-ops-color="3"]),
+body:has([data-ops-theme="pulse"][data-ops-color="3"]) {
+  background: #fff;
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="3"] .panel {
+  border: 0;
+  border-radius: 16px;
+  background: #f7f8fa;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="3"] .panel-head h2 {
+  font-family: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* 시안 3: 팀 등록 칸은 흰 글씨 그라데이션 카드가 아니라 연회색 패널이라 제목·안내도 진한 글씨 */
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="3"] [aria-label="팀과 소속 관리"] > div > .panel:first-child .panel-head h2 {
+  color: #2b2622;
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="3"] [aria-label="팀과 소속 관리"] > div > .panel:first-child .panel-head small,
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="3"] .panel-head small {
+  color: #6b6762;
+}
+
+/* 시안 13(Pulse 블랙): 바탕은 검정, 구역(패널)은 검정 유리 카드, 글자는 흰색 계열 */
+html:has([data-ops-theme="pulse"][data-ops-color="13"]),
+body:has([data-ops-theme="pulse"][data-ops-color="13"]) {
+  background: #05060f;
+  color-scheme: dark;
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="13"] .panel {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-top-color: rgb(255 255 255 / 0.3);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.075) 0%, rgb(255 255 255 / 0.02) 26%, transparent 60%),
+    rgb(16 17 21 / 0.72);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 -26px 34px -28px rgb(99 37 189 / 0.55),
+    0 20px 40px -24px rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(26px) saturate(140%);
+  color: #f2f2f5;
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="13"] :is(.panel-no, .panel-head small) {
+  color: #8f8f9a;
+}
+
+.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="13"] :is(input, textarea, select):is(:focus, :hover) {
+  background:
+    linear-gradient(rgb(10 11 16 / 0.9), rgb(10 11 16 / 0.9)) padding-box,
+    linear-gradient(120deg, #6a4cf5, #9b5cf0 50%, #b06bff) border-box;
+  color: #f2f2f5;
 }
 
 /* 클래스 없는 입력칸(답변 내용 등)도 클릭하면, 글 상자는 마우스를 올려도 1px 그라데이션 선 하나만.
@@ -294,4 +574,121 @@ body.ops-mono {
     animation: none;
     transition: none;
   }
+}
+
+/* 시안 10(Win98) 운영 콘솔: 공용 패널·버튼·입력칸(전역 클래스)을 회색 창 부품 모양으로 바꾼다.
+   볼록 = 밝은 위·왼쪽 + 어두운 아래·오른쪽 테두리, 오목 = 그 반대 */
+.ops-mono #operator-main [data-ops-theme="win98"] [role="tabpanel"] {
+  counter-reset: w98box;
+}
+
+/* 시안 7 묶음 상자: 오목 선 테두리, 제목은 위 선에 걸친 남색 글씨 + 차례 번호(1. 2. 3.) */
+.ops-mono #operator-main [data-ops-theme="win98"] .panel {
+  position: relative;
+  margin-top: 10px;
+  padding: 24px 16px 16px;
+  border: 1px solid #808080;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 1px 1px #fff, inset 1px 1px #fff;
+  counter-increment: w98box;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] .panel-head {
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 0 0 12px;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] .panel-head h2 {
+  position: absolute;
+  top: -11px;
+  left: 12px;
+  margin: 0;
+  padding: 0 6px;
+  background: #d4d0c8;
+  color: #000080;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] .panel-head h2::before {
+  content: counter(w98box) ". ";
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] .panel-head small,
+.ops-mono #operator-main [data-ops-theme="win98"] .muted {
+  color: #303030;
+  font-size: 12px;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] button:not([class]),
+.ops-mono #operator-main [data-ops-theme="win98"] button.secondary {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid;
+  border-color: #fff #404040 #404040 #fff;
+  border-radius: 0;
+  background: #d4d0c8;
+  box-shadow: inset -1px -1px #808080, inset 1px 1px #ece9e2;
+  color: #000;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  animation: none;
+  transform: none;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] button:not([class]):active:not(:disabled),
+.ops-mono #operator-main [data-ops-theme="win98"] button.secondary:active:not(:disabled) {
+  border-color: #404040 #fff #fff #404040;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] button.secondary[aria-pressed="true"] {
+  border-color: #000080;
+  background: #000080;
+  box-shadow: none;
+  color: #fff;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] button:disabled {
+  color: #808080;
+  text-shadow: 1px 1px #fff;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] input,
+.ops-mono #operator-main [data-ops-theme="win98"] select,
+.ops-mono #operator-main [data-ops-theme="win98"] textarea {
+  border: 1px solid;
+  border-color: #808080 #fff #fff #808080;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #404040;
+  color: #000;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+  font-size: 13px;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] input:focus,
+.ops-mono #operator-main [data-ops-theme="win98"] select:focus,
+.ops-mono #operator-main [data-ops-theme="win98"] textarea:focus,
+.ops-mono #operator-main [data-ops-theme="win98"] textarea:hover {
+  border-color: #808080 #fff #fff #808080;
+  outline: 1px dotted #000;
+  outline-offset: 1px;
+  background: #fff;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] .error {
+  color: #a80000;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] .notice,
+.ops-mono #operator-main [data-ops-theme="win98"] .success {
+  color: #005a00;
 }

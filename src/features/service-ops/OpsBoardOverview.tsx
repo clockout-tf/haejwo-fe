@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { teamListData, useOpsServiceUsage, useOpsTeams } from './api';
 import { formatOpsBytes, formatOpsDateTime, summarizeTeams } from './format';
 import { OpsQueryState } from './OpsAccess';
+import { OpsAsOf } from './OpsAsOf';
 import { OpsCat } from './OpsBrand';
 import type { OpsTab } from './ServiceOps';
 import styles from './service-ops.module.css';
@@ -115,10 +116,10 @@ export function OpsBoardOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => 
         <div className={styles.headerText}>
           <h1 className={styles.boardH1}>서비스 관리자</h1>
           <div className={styles.boardSubRow}>
-            <p className={styles.boardSub}>
-              기준 시각 {serviceUsage ? formatOpsDateTime(serviceUsage.as_of) : '—'} · 자동 갱신
-              없음
-            </p>
+            <OpsAsOf
+              time={serviceUsage ? formatOpsDateTime(serviceUsage.as_of) : null}
+              look="board"
+            />
             {/* 새로고침은 기준 시각 옆: 무엇을 다시 불러오는지 바로 보이게 */}
             <button
               className={styles.boardRefresh}
@@ -354,7 +355,10 @@ export function OpsBoardOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => 
               <>
                 <article className={styles.boardCard}>
                   <h3 className={styles.boardH3}>물리 저장량</h3>
-                  <strong className={styles.boardBig}>
+                  <strong
+                    className={styles.boardBig}
+                    data-unknown={serviceUsage.physical.status === 'available' ? undefined : ''}
+                  >
                     {serviceUsage.physical.status === 'available'
                       ? formatOpsBytes(serviceUsage.physical.bytes)
                       : '미확인'}

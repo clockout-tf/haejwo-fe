@@ -3,6 +3,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { OpsCat } from '@/features/service-ops/OpsBrand';
+import { STORAGE_KEY as OPS_THEME_KEY } from '@/features/service-ops/OpsTheme';
+import { OpsWin98Login } from '@/features/service-ops/OpsWin98';
 import { ServiceOps } from '@/features/service-ops/ServiceOps';
 import { ApiError, call, resetApi } from '@/shared/api/client';
 import { useAction, useApi } from '@/shared/api/hooks';
@@ -20,6 +22,15 @@ export default function OperatorSessionGate() {
   const login = useAction();
   const logout = useAction();
   const user = session.data ?? null;
+  // 이 브라우저에서 시안 10(Win98)을 골라 뒀으면 로그인 화면도 Win98 창으로 보여 준다.
+  const [win98, setWin98] = useState(false);
+  useEffect(() => {
+    try {
+      setWin98(window.localStorage.getItem(OPS_THEME_KEY) === '10');
+    } catch {
+      // 저장소를 쓸 수 없으면 기본 로그인 화면을 쓴다.
+    }
+  }, []);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -47,6 +58,8 @@ export default function OperatorSessionGate() {
     });
   }
 
+  if (session.isPending && win98) return <OpsWin98Login checking />;
+
   if (session.isPending)
     return (
       <main className="operator-login" aria-live="polite">
@@ -55,6 +68,22 @@ export default function OperatorSessionGate() {
         </div>
         <p role="status">안전하게 운영 계정을 확인하고 있어요.</p>
       </main>
+    );
+
+  if (session.error instanceof ApiError && session.error.status === 401 && win98)
+    return (
+      <OpsWin98Login
+        busy={login.busy}
+        notice={loginNotice}
+        error={
+          login.error
+            ? login.error instanceof Error
+              ? login.error.message
+              : '로그인을 시작하지 못했습니다. 잠시 후 다시 시도하세요.'
+            : undefined
+        }
+        onSignIn={() => void signIn()}
+      />
     );
 
   if (session.error instanceof ApiError && session.error.status === 401)
