@@ -622,6 +622,9 @@ export function ReportEditor({
   const saved = useRef(JSON.stringify(draft));
   const busy = useRef<Promise<boolean> | null>(null);
   const blocked = useRef(false);
+  const policyHold = useRef(false);
+  const failedSnapshot = useRef('');
+  const [saveHold, setSaveHold] = useState<'sensitive' | 'unavailable' | null>(null);
   const [note, setNote] = useState('정식 버전과 임시 저장을 분리합니다.');
   const [error, setError] = useState<unknown>();
   const [conflict, setConflict] = useState(false);
@@ -658,13 +661,27 @@ export function ReportEditor({
         });
         update(s);
         saved.current = serialized;
+        policyHold.current = false;
+        setSaveHold(null);
+        setError(null);
         setNote(`임시 저장 확인 · ${new Date().toLocaleTimeString('ko-KR')}`);
         return true;
       } catch (e) {
         setError(e);
         blocked.current = true;
-        setConflict(true);
-        void q.refetch();
+        if (
+          e instanceof ApiError &&
+          (e.info?.code === 'SENSITIVE_DATA_BLOCKED' ||
+            e.info?.code === 'SENSITIVE_CHECK_UNAVAILABLE')
+        ) {
+          policyHold.current = true;
+          failedSnapshot.current = serialized;
+          setSaveHold(e.info.code === 'SENSITIVE_DATA_BLOCKED' ? 'sensitive' : 'unavailable');
+        } else {
+          policyHold.current = false;
+          setConflict(true);
+          void q.refetch();
+        }
         return false;
       }
     })();
@@ -694,7 +711,12 @@ export function ReportEditor({
   }, [q.data]);
   const autoSave = useEffectEvent(() => void flush());
   const heartbeat = useEffectEvent(() => {
-    if (busy.current || blocked.current || state.current.status !== 'editing') return;
+    if (
+      busy.current ||
+      (blocked.current && !policyHold.current) ||
+      state.current.status !== 'editing'
+    )
+      return;
     const beating = call('heartbeatEdit', {
       path: { edit_id: session.id },
       body: {
@@ -739,10 +761,46 @@ export function ReportEditor({
   const legacySections = 'sections' in draft.body ? draft.body.sections : [];
   const disclosureItems = bound?.groups ?? legacySections;
   const editedItems = bound?.blocks ?? legacySections;
+  useEffect(() => {
+    if (saveHold !== 'sensitive' || !policyHold.current || JSON.stringify(draft) !== saved.current)
+      return;
+    policyHold.current = false;
+    blocked.current = false;
+    failedSnapshot.current = '';
+    setSaveHold(null);
+    setError(undefined);
+    setNote('마지막으로 저장된 내용으로 복원했습니다. 자동 저장을 다시 시작합니다.');
+  }, [draft, saveHold]);
   return (
     <div className="subtle">
       <h3>보고서 직접 편집</h3>
       <Status value={status} />
+      {saveHold === 'sensitive' && (
+        <p role="status">
+          민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.
+        </p>
+      )}
+      {saveHold === 'unavailable' && (
+        <p role="status">
+          민감정보 검사 서비스가 응답하지 않아 자동 저장을 중지했습니다. 검사 복구 후 다시
+          저장하세요.
+        </p>
+      )}
+      {saveHold && !conflict && (
+        <button
+          type="button"
+          disabled={
+            action.busy ||
+            (saveHold === 'sensitive' && JSON.stringify(draft) === failedSnapshot.current)
+          }
+          onClick={() => {
+            blocked.current = false;
+            void flush();
+          }}
+        >
+          {saveHold === 'sensitive' ? '수정한 내용 다시 저장' : '검사 복구 후 다시 저장'}
+        </button>
+      )}
       <p>{note}</p>
       <ErrorState error={error} />
       {status === 'awaiting_choice' && (
