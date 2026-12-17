@@ -807,3 +807,106 @@ body:has([data-ops-theme="pulse"][data-ops-color="13"]) {
 .ops-mono #operator-main [data-ops-theme="win98"] .success {
   color: #005a00;
 }
+
+/*
+ * 선택 상자(select)를 눌렀을 때 열리는 목록(12-17)
+ * 운영체제가 그리던 목록 대신 각 테마의 선택 상자와 같은 테두리·모서리·글꼴로 그린다.
+ * appearance: base-select를 지원하는 브라우저(Chrome 계열)에만 적용되고,
+ * 지원하지 않는 브라우저는 기존 목록을 그대로 쓴다. Win98(테마 10)은 제외한다.
+ */
+@supports (appearance: base-select) {
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select,
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select::picker(select) {
+    appearance: base-select;
+  }
+
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  /* 닫힌 상자 오른쪽 화살표: 열리면 위로 뒤집는다 */
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select::picker-icon {
+    color: currentColor;
+    opacity: 0.6;
+    transition: rotate 0.15s ease;
+  }
+
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  /* 열린 목록 상자: 선택 상자의 테두리·모서리·글자색·글꼴을 물려받는다 */
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select::picker(select) {
+    margin-block: 6px;
+    padding: 6px;
+    max-height: min(320px, 60vh);
+    overflow-y: auto;
+    border: inherit;
+    border-radius: inherit;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.14);
+  }
+
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .ops-mono
+    #operator-main
+    [data-ops-theme]:not([data-ops-theme="win98"])
+    select
+    option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    outline: none;
+  }
+
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select option:checked {
+    font-weight: 600;
+  }
+
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    font-size: 12px;
+  }
+
+  /* '회사를 선택하세요'처럼 값이 빈 안내 줄은 흐리게 */
+  .ops-mono #operator-main [data-ops-theme]:not([data-ops-theme="win98"]) select option[value=""] {
+    opacity: 0.55;
+  }
+
+  /* 보드(5-2·5-3·5-7): 패널과 같은 굵은 테두리 그림자 */
+  .ops-mono #operator-main [data-ops-theme="nb"][data-ops-color] select::picker(select) {
+    box-shadow: 4px 4px 0 var(--n-ink, #141414);
+  }
+
+  .ops-mono #operator-main [data-ops-theme="nb"][data-ops-color] select option:checked {
+    background: var(--n-pale, #e9eaf8);
+  }
+
+  /* Pulse 글래스(12): 반투명 상자라 목록은 불투명하게 */
+  .ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="12"] select::picker(select) {
+    border-color: rgb(225 225 231);
+    background: #fff;
+  }
+
+  /* Pulse 블랙(13): 어두운 목록 */
+  .ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="13"] select::picker(select) {
+    border-color: rgb(255 255 255 / 0.14);
+    background: #15161d;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+}

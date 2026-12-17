@@ -1,7 +1,8 @@
 'use client';
 
+import type { DriveStep } from 'driver.js';
 import { useState } from 'react';
-import { useSession } from '@/features/auth';
+import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { ApiError, call } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
@@ -13,16 +14,22 @@ export function DeliveryHistory({ reportId }: { reportId: string }) {
   const timezone = useSession()?.timezone;
   const query = usePagedApi('listApprovals', { path: { report_id: reportId } });
   return (
-    <section>
-      <h3>승인 및 전달 이력</h3>
+    <section className="delivery-history" aria-labelledby={`delivery-history-title-${reportId}`}>
+      <div className="delivery-section-heading">
+        <div>
+          <p className="eyebrow">보고서 상태</p>
+          <h3 id={`delivery-history-title-${reportId}`}>전달 결과</h3>
+        </div>
+        <p className="muted">승인, 이메일 접수, 수신 확인을 각각 확인합니다.</p>
+      </div>
       <QueryState query={query}>
         {query.data?.items.map((approval) => (
-          <div className="item" key={approval.id}>
-            <p>
-              승인 <DateTime value={approval.approved_at} timezone={timezone} />
+          <article className="delivery-history-entry" key={approval.id}>
+            <p className="delivery-approved-at">
+              승인 완료 · <DateTime value={approval.approved_at} timezone={timezone} />
             </p>
             <Delivery id={approval.id} />
-          </div>
+          </article>
         ))}
         {!query.data?.items.length && <Empty text="승인 기록이 없습니다." />}
         <PageMore query={query} />
@@ -120,61 +127,96 @@ function Delivery({ id }: { id: string }) {
   return (
     <QueryState query={query}>
       {query.data && (
-        <>
-          <p>
-            전달 종합 상태 <Status value={query.data.aggregate_status} />
-          </p>
+        <section className="delivery-detail" aria-label="전달 진행 상태">
+          <div className="delivery-aggregate">
+            <div>
+              <h4>이메일 및 파일 전달</h4>
+              <p className="muted">
+                {query.data.aggregate_status === 'accepted'
+                  ? '이메일 전달이 접수되었습니다. 수신 확인은 아래 수신 상태에서 확인하세요.'
+                  : query.data.aggregate_status === 'partial'
+                    ? '일부 전달 결과가 다릅니다. 각 항목의 상태를 확인하세요.'
+                    : query.data.aggregate_status === 'unknown'
+                      ? '전달 결과를 확인할 수 없습니다. 자동으로 다시 보내지 않습니다.'
+                      : query.data.aggregate_status === 'failed' ||
+                          query.data.aggregate_status === 'blocked'
+                        ? '전달이 완료되지 않았습니다. 실패한 항목의 안내를 확인하세요.'
+                        : '전달 결과를 확인하고 있습니다.'}
+              </p>
+            </div>
+            <Status value={query.data.aggregate_status} />
+          </div>
           {query.data.messages.map((message) => (
-            <div className="item" key={message.id}>
-              Gmail <Status value={message.status} />
-              {message.status === 'unknown' && <p>접수 여부 불명확. 자동 재발송하지 않습니다.</p>}
+            <section className="delivery-channel" key={message.id}>
+              <div className="delivery-channel-heading">
+                <h5>이메일 전달</h5>
+                <Status value={message.status} />
+              </div>
+              {message.status === 'unknown' && (
+                <p className="delivery-status-note">
+                  접수 여부가 불명확합니다. 자동 재발송하지 않습니다.
+                </p>
+              )}
               <EffectRecovery jobId={message.job_id} status={message.status} />
-              {message.recipients.map((recipient) => (
-                <div key={recipient.id}>
-                  <p>
-                    {recipient.email} ·{' '}
-                    {recipient.accepted_at ? 'Gmail 발송 접수' : 'Gmail 접수 확인 전'}
-                  </p>
-                  {recipient.registered_at_delivery ? (
+              <ul className="delivery-recipient-list">
+                {message.recipients.map((recipient) => (
+                  <li key={recipient.id} className="delivery-recipient-entry">
+                    <div className="delivery-recipient-main">
+                      <strong>{recipient.email}</strong>
+                      <span>{recipient.accepted_at ? '이메일 전달 접수' : '이메일 접수 대기'}</span>
+                    </div>
                     <p>
-                      {recipient.confirmed_at ? (
+                      {recipient.registered_at_delivery
+                        ? recipient.confirmed_at
+                          ? '수신 확인 완료'
+                          : recipient.viewed_at
+                            ? '열람 완료 · 수신 확인 필요'
+                            : '열람 및 수신 확인 필요'
+                        : '서비스 안에서 열람·수신 확인을 기록할 수 없는 주소'}
+                      {recipient.confirmed_at && (
                         <>
-                          수신 확인 완료 ·{' '}
-                          <DateTime value={recipient.confirmed_at} timezone={timezone} />
+                          {' '}
+                          · <DateTime value={recipient.confirmed_at} timezone={timezone} />
                         </>
-                      ) : recipient.viewed_at ? (
+                      )}
+                      {!recipient.confirmed_at && recipient.viewed_at && (
                         <>
-                          열람 완료 · 확인 대기 ·{' '}
-                          <DateTime value={recipient.viewed_at} timezone={timezone} />
+                          {' '}
+                          · <DateTime value={recipient.viewed_at} timezone={timezone} />
                         </>
-                      ) : (
-                        '가입 수신자 · 열람 및 확인 대기'
                       )}
                     </p>
-                  ) : (
-                    <p>이메일 수신자 · 서비스 내 열람·확인 기록 없음</p>
-                  )}
-                </div>
-              ))}
-            </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
           {query.data.storage.map((task) => (
-            <div className="item" data-testid="storage-task" key={task.id}>
-              외부 저장 <Status value={task.status} />
+            <section className="delivery-channel" data-testid="storage-task" key={task.id}>
+              <div className="delivery-channel-heading">
+                <h5>연결된 파일 저장</h5>
+                <Status value={task.status} />
+              </div>
               <EffectRecovery jobId={task.job_id} status={task.status} />
-              {task.items.map((item) => (
-                <details key={item.role} className="diagnostic-details">
-                  <summary>
-                    {item.role} · <Status value={item.status} />
-                  </summary>
-                  <p>
-                    파일 검증값 <code>{item.sha256}</code>
-                  </p>
-                </details>
-              ))}
-            </div>
+              <ul className="delivery-storage-list">
+                {task.items.map((item) => (
+                  <li key={item.role}>
+                    <span>
+                      {{ pdf: 'PDF', json: '보고서 데이터', manifest: '전달 기록' }[item.role]}
+                    </span>
+                    <Status value={item.status} />
+                    {item.sha256 && (
+                      <details className="diagnostic-details">
+                        <summary>파일 검증 정보</summary>
+                        <code>{item.sha256}</code>
+                      </details>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </>
+        </section>
       )}
     </QueryState>
   );
@@ -183,21 +225,152 @@ function Delivery({ id }: { id: string }) {
 export function ReceivedReports({ initialId }: { initialId?: string }) {
   const query = usePagedApi('listReceivedReports');
   const [id, setId] = useState(initialId || '');
+  const practice = useFlowPracticeNavigation();
+  const timezone = useSession()?.timezone;
+  const hasReports = Boolean(query.data?.items.length);
+  const practiceReport =
+    query.data?.items.find((report) => report.recipient_id === id) || query.data?.items[0];
+  const selectedIsListed = query.data?.items.some((report) => report.recipient_id === id) ?? false;
+  const receivedPracticeSteps: DriveStep[] = hasReports
+    ? [
+        {
+          element: '#flow-practice-received-first',
+          advanceOn: 'click',
+          popover: {
+            title: '받은 보고서를 여세요',
+            description:
+              '목록에서 보고서 제목을 선택하면 파일과 수신 확인 상태가 바로 아래에 열립니다.',
+            side: 'bottom',
+          },
+        },
+        {
+          element: '#flow-practice-received-detail',
+          popover: {
+            title: 'PDF와 함께 받은 자료를 확인하세요',
+            description:
+              '보고서 파일과 공개된 자료를 확인한 뒤 열람 기록을 남기고 수신 확인을 완료합니다.',
+            side: 'top',
+          },
+        },
+        ...(practiceReport?.viewed_at
+          ? []
+          : [
+              {
+                element: '#flow-practice-receipt-view',
+                advanceOn: 'click',
+                popover: {
+                  title: '열람 기록을 남기세요',
+                  description: '파일을 확인한 뒤 열람 기록을 눌러 실제 열람 시각을 저장하세요.',
+                  side: 'top' as const,
+                },
+              },
+            ]),
+        ...(practiceReport?.confirmed_at
+          ? []
+          : [
+              {
+                element: '#flow-practice-confirm-button',
+                advanceOn: 'click',
+                popover: {
+                  title: '수신 확인을 기록하세요',
+                  description:
+                    '수신 확인을 누르면 이 보고서의 확인 상태가 저장됩니다. 후속 증빙이 배정되었다면 아래 증빙 목록에서 이어서 제출하세요.',
+                  side: 'top' as const,
+                },
+              },
+            ]),
+      ]
+    : [
+        {
+          element: '#flow-practice-received-empty',
+          popover: {
+            title: '아직 전달된 보고서가 없습니다',
+            description:
+              '작성자가 이 수신 계정을 추가하고 검토자가 승인해야 실제 보고서가 도착합니다. 작성으로 돌아가 전달 대상을 확인합니다.',
+            side: 'bottom',
+          },
+        },
+        {
+          element: '#flow-practice-received-empty-continue',
+          advanceOn: 'click',
+          popover: {
+            title: '작성 흐름으로 돌아가세요',
+            description:
+              '실제 보고서 요청을 완성한 뒤 수신 역할로 돌아오면 이 화면에서 확인과 증빙을 이어갑니다.',
+            side: 'top',
+          },
+        },
+      ];
   return (
-    <Panel title="수신 보고서">
+    <Panel title="받은 보고서" sub="보고서 파일과 수신 확인 상태를 확인합니다.">
       <QueryState query={query}>
-        {query.data?.items.map((report) => (
-          <div className="item" key={report.recipient_id}>
-            <button type="button" className="secondary" onClick={() => setId(report.recipient_id)}>
-              {report.title}
-            </button>{' '}
-            {report.confirmed_at ? '수신 확인 완료' : '확인 필요'}
-          </div>
-        ))}
-        {!query.data?.items.length && <Empty />}
+        {practice?.role === 'recipient' && query.data && (
+          <FlowPracticeGuide
+            enabled
+            tourId={hasReports ? 'recipient-received-reports' : 'recipient-received-reports-empty'}
+            label="받은 보고서 실습 안내 다시 보기"
+            steps={receivedPracticeSteps}
+          />
+        )}
+        <ul className="resource-list" aria-label="받은 보고서 목록">
+          {query.data?.items.map((report, index) => (
+            <li key={report.recipient_id}>
+              <button
+                id={index === 0 ? 'flow-practice-received-first' : undefined}
+                type="button"
+                className="resource-list-entry"
+                aria-pressed={id === report.recipient_id}
+                aria-expanded={id === report.recipient_id}
+                aria-controls={
+                  id === report.recipient_id ? 'flow-practice-received-detail' : undefined
+                }
+                onClick={() =>
+                  setId((current) => (current === report.recipient_id ? '' : report.recipient_id))
+                }
+              >
+                <span className="resource-list-copy">
+                  <strong>{report.title}</strong>
+                  <small>
+                    {report.confirmed_at
+                      ? '수신 확인 완료'
+                      : report.viewed_at
+                        ? '열람 기록됨 · 수신 확인 필요'
+                        : '열람 및 수신 확인 필요'}
+                  </small>
+                  <small>
+                    보존 기한 · <DateTime value={report.expires_at} timezone={timezone} />
+                  </small>
+                </span>
+                <span className="resource-list-action" aria-hidden="true">
+                  {id === report.recipient_id ? '선택됨' : '열기'}
+                </span>
+              </button>
+              {id === report.recipient_id && <ReceivedDetail key={id} id={id} />}
+            </li>
+          ))}
+        </ul>
+        {!query.data?.items.length &&
+          (practice?.role === 'recipient' ? (
+            <section className="flow-practice-review-empty" id="flow-practice-received-empty">
+              <h3>전달된 보고서가 아직 없습니다</h3>
+              <p>
+                수신 대상에 Flow 수신자를 추가하고, 검토자가 승인한 뒤 전달이 접수되면 여기에
+                보고서가 나타납니다.
+              </p>
+              <button
+                id="flow-practice-received-empty-continue"
+                type="button"
+                onClick={() => void practice.switchRole('flow')}
+              >
+                작성 단계에서 전달 대상 확인하기 →
+              </button>
+            </section>
+          ) : (
+            <Empty text="받은 보고서가 없습니다." />
+          ))}
         <PageMore query={query} />
       </QueryState>
-      {id && <ReceivedDetail key={id} id={id} />}
+      {id && query.data && !selectedIsListed && <ReceivedDetail key={id} id={id} />}
     </Panel>
   );
 }
@@ -210,53 +383,60 @@ function ReceivedDetail({ id }: { id: string }) {
   return (
     <QueryState query={query}>
       {report && (
-        <div className="subtle">
-          <h3>{report.title}</h3>
-          <p>
-            보존 기한 <DateTime value={report.expires_at} timezone={timezone} />
+        <section
+          className="received-report-detail"
+          id="flow-practice-received-detail"
+          aria-labelledby="received-report-title"
+        >
+          <div className="received-report-heading">
+            <div>
+              <p className="eyebrow">선택한 보고서</p>
+              <h3 id="received-report-title">{report.title}</h3>
+            </div>
+            <span className="status" data-state={report.confirmed_at ? 'confirmed' : 'open'}>
+              {report.confirmed_at
+                ? '수신 확인 완료'
+                : report.viewed_at
+                  ? '열람 기록됨 · 확인 필요'
+                  : '확인 필요'}
+            </span>
+          </div>
+          <p className="receipt-guidance" role="status">
+            {report.confirmed_at
+              ? '수신 확인이 기록되었습니다.'
+              : report.viewed_at
+                ? '열람 기록이 있습니다. 내용을 확인했다면 수신 확인을 남겨 주세요.'
+                : '보고서 파일을 확인한 뒤 열람 및 수신 확인을 기록할 수 있습니다.'}
           </p>
-          <FileButton file={report.pdf} />
-          {report.permitted_attachments.map((file) => (
-            <FileButton key={file.id} file={file} />
-          ))}
-          <div className="row">
-            <button
-              type="button"
-              className="secondary"
-              disabled={action.busy || Boolean(report.viewed_at)}
-              onClick={() =>
-                void action.run(() =>
-                  call('recordReceiptView', {
-                    path: { recipient_id: id },
-                    body: {},
-                  }),
-                )
-              }
-            >
-              서비스 내 열람 기록
-            </button>
-            <button
-              type="button"
-              disabled={action.busy || Boolean(report.confirmed_at)}
-              onClick={() =>
-                void action.run(() =>
-                  call('confirmReceipt', {
-                    path: { recipient_id: id },
-                    body: {},
-                  }),
-                )
-              }
-            >
-              확인했습니다
-            </button>
+          <div className="received-report-files">
+            <section>
+              <h4>보고서 PDF</h4>
+              <FileButton file={report.pdf} />
+            </section>
+            {report.permitted_attachments.length > 0 && (
+              <section>
+                <h4>함께 받은 자료</h4>
+                <ul>
+                  {report.permitted_attachments.map((file) => (
+                    <li key={file.id}>
+                      <FileButton file={file} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
           <dl className="receipt-record">
-            <dt>열람</dt>
+            <dt>보존 기한</dt>
+            <dd>
+              <DateTime value={report.expires_at} timezone={timezone} />
+            </dd>
+            <dt>열람 기록</dt>
             <dd>
               {report.viewed_at ? (
                 <DateTime value={report.viewed_at} timezone={timezone} />
               ) : (
-                '미기록'
+                '기록 없음'
               )}
             </dd>
             <dt>수신 확인</dt>
@@ -264,16 +444,49 @@ function ReceivedDetail({ id }: { id: string }) {
               {report.confirmed_at ? (
                 <DateTime value={report.confirmed_at} timezone={timezone} />
               ) : (
-                '미확인'
+                '확인 전'
               )}
             </dd>
           </dl>
-          <details className="diagnostic-details">
-            <summary>승인 버전 식별자</summary>
-            <code>{report.revision_id}</code>
-          </details>
+          <div className="row receipt-actions">
+            <button
+              id="flow-practice-receipt-view"
+              type="button"
+              className="secondary"
+              disabled={action.busy || Boolean(report.viewed_at)}
+              onClick={() =>
+                void action.run(
+                  () =>
+                    call('recordReceiptView', {
+                      path: { recipient_id: id },
+                      body: {},
+                    }),
+                  '열람 기록을 저장했습니다.',
+                )
+              }
+            >
+              {report.viewed_at ? '열람 기록됨' : '열람 기록 남기기'}
+            </button>
+            <button
+              id="flow-practice-confirm-button"
+              type="button"
+              disabled={action.busy || Boolean(report.confirmed_at)}
+              onClick={() =>
+                void action.run(
+                  () =>
+                    call('confirmReceipt', {
+                      path: { recipient_id: id },
+                      body: {},
+                    }),
+                  '수신 확인을 저장했습니다.',
+                )
+              }
+            >
+              {report.confirmed_at ? '수신 확인 완료' : '수신 확인'}
+            </button>
+          </div>
           <Result error={action.error} notice={action.notice} />
-        </div>
+        </section>
       )}
     </QueryState>
   );

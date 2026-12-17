@@ -121,10 +121,12 @@ function Main() {
   const [view, setView] = useState<WorkdeskView | null>(null);
   const [schedule, setSchedule] = useState(false);
   const [library, setLibrary] = useState(false);
+  const [openingRequestId, setOpeningRequestId] = useState<string | null>(null);
   const [guideActive, setGuideActive] = useState(false);
   const [guideStep, setGuideStep] = useState(1);
   const [editingLayout, setEditingLayout] = useState(false);
   const [cardDropTarget, setCardDropTarget] = useState<DeskCardId | null>(null);
+  const openingRequestIdRef = useRef<string | null>(null);
   const userId = user?.id || '';
   const deskLayout = useDeskLayout(userId);
   const selectedRunId = selection.kind === 'run' ? selection.id : '';
@@ -255,28 +257,51 @@ function Main() {
     window.history.pushState({}, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
-  function showRequest(r: Request) {
-    if (r.kind === 'review') choose({ kind: 'review', id: r.subject_id });
-    else if (r.kind === 'receipt') choose({ kind: 'receipt', id: r.subject_id });
-    else if (r.kind === 'evidence') choose({ kind: 'evidence', id: r.subject_id });
-    else if (r.kind === 'revision') {
-      const workflowId = r.workflow_id;
-      if (workflowId)
-        void action.run(async () => {
-          const w = await call('getWorkflow', { path: { workflow_id: workflowId } });
-          if (w.latest_report_id) choose({ kind: 'report', id: w.latest_report_id });
-          else choose({ kind: 'request', id: r.id });
-        });
-      else choose({ kind: 'request', id: r.id });
-    } else if (r.kind === 'backup' || r.kind === 'deletion_warning')
-      choose({ kind: 'backup', id: r.subject_id });
-    else choose({ kind: 'request', id: r.id });
+  async function showRequest(r: Request) {
+    switch (r.kind) {
+      case 'review':
+        choose({ kind: 'review', id: r.subject_id });
+        return;
+      case 'receipt':
+        choose({ kind: 'receipt', id: r.subject_id });
+        return;
+      case 'evidence':
+        choose({ kind: 'evidence', id: r.subject_id });
+        return;
+      case 'input_recovery': {
+        const run = await call('getRun', { path: { run_id: r.subject_id } });
+        choose({ kind: 'run', id: run.id, modes: run.input_modes }, 'inputs');
+        return;
+      }
+      case 'revision': {
+        if (!r.workflow_id) {
+          choose({ kind: 'request', id: r.id });
+          return;
+        }
+        const workflow = await call('getWorkflow', { path: { workflow_id: r.workflow_id } });
+        if (workflow.latest_report_id) choose({ kind: 'report', id: workflow.latest_report_id });
+        else choose({ kind: 'request', id: r.id });
+        return;
+      }
+      case 'backup':
+      case 'deletion_warning':
+        choose({ kind: 'backup', id: r.subject_id });
+        return;
+    }
   }
   function openRequest(r: Request) {
-    void action.run(async () => {
-      const verified = await call('getRequest', { path: { request_id: r.id } });
-      showRequest(verified);
-    });
+    if (openingRequestIdRef.current) return;
+    openingRequestIdRef.current = r.id;
+    setOpeningRequestId(r.id);
+    void action
+      .run(async () => {
+        const verified = await call('getRequest', { path: { request_id: r.id } });
+        await showRequest(verified);
+      })
+      .finally(() => {
+        openingRequestIdRef.current = null;
+        setOpeningRequestId(null);
+      });
   }
   const openNotification = useEffectEvent((requestId: string) => {
     void call('getRequest', { path: { request_id: requestId } })
@@ -615,7 +640,7 @@ function Main() {
   const showActivePanel =
     selection.kind !== 'none' && selection.kind !== 'run' && selection.kind !== 'report';
   return (
-    <main className="workspace workdesk">
+    <main className="workspace workdesk" data-view={view || 'desk'}>
       <NotificationCard onOpen={openRequest} showControls={false} showReviewNotices />
       <div
         className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}
@@ -681,7 +706,12 @@ function Main() {
         {d && (
           <>
             {view === 'checklist' && showBackgroundView && (
-              <RequestList items={d.checklist} onOpen={openRequest} showAll />
+              <RequestList
+                items={d.checklist}
+                onOpen={openRequest}
+                openingRequestId={openingRequestId}
+                showAll
+              />
             )}
             {view === 'calendar' && showBackgroundView && (
               <DeskCalendar
@@ -691,6 +721,7 @@ function Main() {
                   <RequestList
                     items={d.checklist}
                     onOpen={openRequest}
+                    openingRequestId={openingRequestId}
                     showAll
                     title="내 체크리스트"
                   />
@@ -699,7 +730,7 @@ function Main() {
             )}
             {showDesk && (
               <>
-                <div className="dashboard-grid">
+                <div className={`dashboard-grid${editingLayout ? ' is-layout-editing' : ''}`}>
                   {cardOrder
                     .filter(
                       (id) =>
@@ -710,7 +741,7 @@ function Main() {
                     )
                     .map((id, index) => (
                       <section
-                        className={`desk-card desk-card-${deskLayout.sizes[id]}${editingLayout ? ' is-editing' : ''}${cardDropTarget === id ? ' is-drop-target' : ''}${deskLayout.dimensions[id].width !== null ? ' desk-card-custom-width' : ''}${deskLayout.dimensions[id].height !== null ? ' desk-card-custom-height' : ''}${deskLayout.dimensions[id].anchor ? ` desk-card-custom-width-${deskLayout.dimensions[id].anchor}` : ''}`}
+                        className={`desk-card desk-card-${deskLayout.sizes[id]}${editingLayout ? ' is-editing' : ''}${cardDropTarget === id ? ' is-drop-target' : ''}${deskLayout.dimensions[id].width !== null ? ' desk-card-custom-width' : ''}${deskLayout.dimensions[id].width !== null && deskLayout.dimensions[id].width < 50 ? ' desk-card-custom-width-narrow' : ''}${deskLayout.dimensions[id].width !== null && deskLayout.dimensions[id].width > 50 ? ' desk-card-custom-width-wide' : ''}${deskLayout.dimensions[id].height !== null ? ' desk-card-custom-height' : ''}${deskLayout.dimensions[id].anchor ? ` desk-card-custom-width-${deskLayout.dimensions[id].anchor}` : ''}`}
                         data-card={id}
                         aria-label={cardNames[id]}
                         key={id}
@@ -734,7 +765,11 @@ function Main() {
                           />
                         )}
                         {id === 'checklist' && (
-                          <RequestList items={d.checklist} onOpen={openRequest} />
+                          <RequestList
+                            items={d.checklist}
+                            onOpen={openRequest}
+                            openingRequestId={openingRequestId}
+                          />
                         )}
                         {id === 'reviews' && (
                           <section className="panel">
@@ -896,6 +931,7 @@ function Main() {
                   readOnly={reportReadOnly}
                   companyOwned={reportOwner?.kind === 'company'}
                   stage={reportPanelStage}
+                  onStageChange={moveWorkflowStage}
                   onClose={close}
                   extras={(r) => (
                     <>
@@ -977,6 +1013,7 @@ function Main() {
                 {nextStage && (
                   <button
                     type="button"
+                    id={nextStage === 'review-request' ? 'flow-practice-next-stage' : undefined}
                     disabled={!canMoveNext}
                     onClick={() => moveWorkflowStage(nextStage)}
                   >
@@ -995,16 +1032,15 @@ function Main() {
                 />
               </div>
             )}
-            {selection.kind !== 'review' &&
-              (view === 'library' || (view === 'desk' && library)) && (
-                <div className="grid library-grid" id="workdesk-library">
-                  <ReceivedReports />
-                  <EvidenceTasks />
-                  <div className="full">
-                    <Documents onReport={(id) => choose({ kind: 'report', id })} />
-                  </div>
+            {selection.kind !== 'review' && view === 'library' && (
+              <div className="grid library-grid" id="workdesk-library">
+                <ReceivedReports />
+                <EvidenceTasks />
+                <div className="full">
+                  <Documents onReport={(id) => choose({ kind: 'report', id })} />
                 </div>
-              )}
+              </div>
+            )}
           </>
         )}
       </QueryState>

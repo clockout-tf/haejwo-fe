@@ -129,7 +129,12 @@ async function prepareAssignedReview(
     201,
   );
   await author('PUT', `/uploads/${upload.id}/content`, bytes);
-  await author('POST', `/inputs/${item.id}/upload`, { upload_id: upload.id }, 202);
+  await author(
+    'POST',
+    `/inputs/${item.id}/upload`,
+    { upload_id: upload.id, initial_classification: 'L1' },
+    202,
+  );
   await author('POST', `/runs/${run}/input-selection/complete`, { input_modes: ['direct'] });
   const reportId = await until(async () => {
     const runState = await author('GET', `/runs/${run}`);

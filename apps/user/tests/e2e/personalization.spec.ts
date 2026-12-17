@@ -23,21 +23,13 @@ const themeIds = [
   'smooooth',
   'rofl-smooooth',
   'pixel',
-  'rofl-pixel',
-  'sci-fi',
   'rofl-sci-fi',
   'minimal',
-  'rofl-minimal',
-  'ukiyo-e',
   'rofl-ukiyo-e',
-  'platformer',
   'rofl-platformer',
   'terminal',
-  'rofl-terminal',
-  'sketch',
   'rofl-sketch',
   '3d',
-  'rofl-3d',
 ];
 const deskMascots = [
   { id: 'coffee', image: 'coffee.webp' },
@@ -49,7 +41,7 @@ const deskMascots = [
   { id: 'working', image: 'working.webp' },
   { id: 'overdue', image: 'overdue.webp' },
 ];
-const appearancePath = '/mypage?section=appearance';
+const appearancePath = '/mypage?section=environment';
 const mobileViewport = { width: 390, height: 844 };
 const desktopViewport = { width: 1280, height: 900 };
 
@@ -85,7 +77,7 @@ async function currentActorId(page: Page, role: TestActorRole) {
 
 async function openAppearance(page: Page) {
   await page.goto(appearancePath);
-  await expect(page.getByRole('heading', { name: '마스코트와 카드 배치' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '개인 환경' })).toBeVisible();
 }
 
 function themeDialog(page: Page) {
@@ -110,7 +102,7 @@ function settingsDialog(page: Page) {
   return page.getByRole('dialog', { name: '화면 설정' });
 }
 
-// 마스코트와 카드 배치 설정은 화면 꾸미기의 `설정` 버튼으로 여는 창 안에 있다.
+// 마스코트와 카드 배치는 개인 환경의 `설정` 버튼으로 여는 창 안에 있다.
 async function openScreenSettings(page: Page) {
   await page.getByRole('button', { name: '설정', exact: true }).click();
   const dialog = settingsDialog(page);
@@ -146,7 +138,7 @@ async function layoutOrder(page: Page) {
     .evaluateAll((items) => items.map((item) => item.getAttribute('data-layout-card')));
 }
 
-test('테마 18종은 각각 선택되고 새로고침 후에도 유지된다', async ({ browser }) => {
+test('테마 10종은 각각 선택되고 새로고침 후에도 유지된다', async ({ browser }) => {
   test.setTimeout(180_000);
   const base = await verifyIsolatedServer(baseURL || '', runId);
   const context = await openContext(browser, base, authorState || '');
@@ -160,7 +152,7 @@ test('테마 18종은 각각 선택되고 새로고침 후에도 유지된다', 
       await themeDialog(page)
         .locator('input[type="radio"]')
         .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)),
-      '테마 18종 목록',
+      '테마 10종 목록',
     ).toEqual(themeIds);
     await themeDialog(page).getByRole('button', { name: '화면 테마 닫기' }).click();
     for (const id of defaultLast(themeIds)) {
@@ -172,7 +164,7 @@ test('테마 18종은 각각 선택되고 새로고침 후에도 유지된다', 
       expect((await savedPreferences(page, authorId))?.theme).toBe(id);
 
       await page.reload();
-      await expect(page.getByRole('heading', { name: '마스코트와 카드 배치' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '개인 환경' })).toBeVisible();
       await expectTheme(page, id);
       await page.getByRole('button', { name: '테마', exact: true }).click();
       await expect(themeDialog(page).locator(`input[type="radio"][value="${id}"]`)).toBeChecked();
@@ -386,7 +378,7 @@ test('모바일 화면에서 테마 창이 화면 안에 들어오고 카드 배
     ).toBeNull();
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: '마스코트와 카드 배치' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '개인 환경' })).toBeVisible();
     settings = await openScreenSettings(page);
     expect(await layoutOrder(page)).toEqual(mobileOrder);
     await expectTheme(page, 'rofl-sketch');

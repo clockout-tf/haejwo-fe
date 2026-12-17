@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import type {
   CheckInput,
@@ -12,7 +13,7 @@ import { type Actor, actor, createPendingReview, releaseActiveRun } from './supp
 // #17 보고서 임시 저장·재검수·승인 경합. 작성자는 기존 fixture와 슬롯이 겹치지 않는 팀 관리자 계정이다.
 const authorState = process.env.E2E_ADMIN_STATE;
 const reviewerState = process.env.E2E_REVIEWER_STATE;
-const title = `경합 시나리오 ${Date.now()}`;
+const title = `경합 시나리오 ${randomUUID()}`;
 let reportId: string;
 let revisionId: string;
 let createdRunId: string;
@@ -46,7 +47,7 @@ async function dismissReminders(page: Page) {
 }
 
 function editor(page: Page) {
-  return page.getByRole('heading', { name: '보고서 직접 편집' }).locator('..');
+  return page.getByRole('region', { name: '보고서 수정' });
 }
 
 async function startEditing(page: Page) {
@@ -92,9 +93,15 @@ test.describe
       if (!authorState || !reviewerState) return;
       author = await actor(authorState, 'admin');
       reviewer = await actor(reviewerState, 'reviewer');
-      const fixture = await createPendingReview(author, reviewer.id, title, (runId) => {
-        createdRunId = runId;
-      });
+      const fixture = await createPendingReview(
+        author,
+        reviewer.id,
+        title,
+        (runId) => {
+          createdRunId = runId;
+        },
+        'weekly_report',
+      );
       reportId = fixture.reportId;
       revisionId = fixture.revisionId;
       authorContext = await browser.newContext({ storageState: authorState });
@@ -165,9 +172,38 @@ test.describe
       await dismissReminders(other);
       try {
         await openOwnReport(other);
+        const initialEditRead = other.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'GET' && /^\/api\/v1\/edits\/[^/]+$/.test(url.pathname)
+          );
+        });
         await other.getByRole('button', { name: '보고서 수정', exact: true }).click();
+        const initialEditResponse = await initialEditRead;
+        expect(initialEditResponse.status()).toBe(200);
         const late = editor(other).getByRole('textbox').nth(1);
         await expect(late).toHaveValue('첫 번째 수정 내용');
+        const editId = new URL(initialEditResponse.url()).pathname.split('/').at(-1);
+        expect(editId).toBeTruthy();
+        if (!editId) throw new Error('두 번째 탭에서 편집 세션을 읽지 못했습니다.');
+
+        let allowEditRefresh = false;
+        let releaseEditRefresh!: () => void;
+        const editRefreshGate = new Promise<void>((resolve) => {
+          releaseEditRefresh = resolve;
+        });
+        await other.route('**/api/v1/edits/**', async (route) => {
+          const request = route.request();
+          const url = new URL(request.url());
+          if (
+            !allowEditRefresh &&
+            request.method() === 'GET' &&
+            url.pathname === `/api/v1/edits/${editId}`
+          ) {
+            await editRefreshGate;
+          }
+          await route.continue();
+        });
 
         const firstSaveResponsePromise = page.waitForResponse((response) => {
           const url = new URL(response.url());
@@ -201,6 +237,8 @@ test.describe
         await late.fill('늦게 저장한 탭의 내용');
         await other.clock.runFor(5_000);
         const lateSaveResponse = await lateSaveResponsePromise;
+        allowEditRefresh = true;
+        releaseEditRefresh();
         expect(lateSaveResponse.status()).toBe(409);
         const conflictRefreshResponse = await conflictRefreshResponsePromise;
         expect(conflictRefreshResponse.status()).toBe(200);
@@ -461,7 +499,7 @@ test.describe
       const outputResponse = await outputResponsePromise;
       expect(outputResponse.status()).toBe(202);
       await expect(page.getByText('PDF 준비 작업을 접수했습니다.', { exact: false })).toBeVisible();
-      const request = page.getByRole('button', { name: '독립 검토 요청' });
+      const request = page.getByRole('button', { name: '검토 요청 보내기', exact: true });
       const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:3000';
       await expect
         .poll(

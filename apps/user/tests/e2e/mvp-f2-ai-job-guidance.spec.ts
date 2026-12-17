@@ -459,7 +459,7 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
 
     await page.goto(`/?panel=report&id=${reportId}&stage=draft&modes=direct`);
     await page.getByRole('button', { name: '보고서 수정' }).click();
-    const title = page.getByLabel('실제 제목');
+    const title = page.getByLabel('보고서 제목');
     await title.fill('보호값이 포함된 기존 입력');
     await expect.poll(() => saves, { timeout: 12_000 }).toBe(1);
     expect(saveStatuses).toEqual([holdCode === 'SENSITIVE_DATA_BLOCKED' ? 422 : 503]);

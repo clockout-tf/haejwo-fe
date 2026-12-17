@@ -7,7 +7,7 @@ import { useAction } from '@/shared/api/hooks';
 import { Result } from '@/shared/ui';
 import { companyScheduleConfig } from './company-schedule';
 import { companyWorkIsWritable, templatesForWorkContext } from './template-context';
-import { usePersonalTemplateIds } from './usePersonalTemplateIds';
+import { usePersonalTemplates } from './usePersonalTemplates';
 
 const companyFrequency = [
   { period: 'daily', label: '매일' },
@@ -38,10 +38,10 @@ export function CompanyScheduleForm({
   const scope = companies.find(({ company }) => company.id === companyId);
   const teams = scope?.teams.filter((team) => team.status === 'active') ?? [];
   const context = { kind: 'company', company_id: companyId, org_id: teamId || null } as const;
-  const { ids: personalTemplateIds, error: personalTemplatesError } = usePersonalTemplateIds(
-    !!scope,
-  );
-  const templates = templatesForWorkContext(dashboard.templates, context, personalTemplateIds);
+  const personalCatalog = usePersonalTemplates(!!scope);
+  const templates = personalCatalog.templates
+    ? templatesForWorkContext(dashboard.templates, context, personalCatalog.ids)
+    : [];
   const template = templates.find(({ id }) => id === templateId);
   if (!companies.length) return null;
   return (
@@ -185,7 +185,8 @@ export function CompanyScheduleForm({
         <button type="submit" disabled={!scope || !template || action.busy}>
           회사 정기 일정 저장
         </button>
-        <Result error={action.error || personalTemplatesError} notice={action.notice} />
+        {personalCatalog.isLoading && <p role="status">회사 양식을 확인하고 있습니다.</p>}
+        <Result error={action.error || personalCatalog.error} notice={action.notice} />
       </form>
     </details>
   );
