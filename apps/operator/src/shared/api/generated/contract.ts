@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.14.0 (commit 4d114182bc0a9efdaa72714c4b8ff7f97c95372c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.17.0 (commit cdde8b499a487362e1c967f0c1406bd283f1f470). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -951,6 +951,49 @@ export const contract: Contract<OperationId> = {
       ],
       "description": "부재 기간"
     },
+    "FileRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "논리적 파일 참조의 고유 ID."
+        },
+        "filename": {
+          "type": "string",
+          "description": "파일명"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "format": "int64",
+          "description": "파일 크기(바이트)"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "파일 바이트의 SHA-256 해시"
+        },
+        "media_type": {
+          "type": "string",
+          "description": "매체 유형"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "해당 기록의 만료 시각"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "filename",
+        "size_bytes",
+        "sha256",
+        "media_type",
+        "expires_at"
+      ],
+      "description": "논리적 파일 참조"
+    },
     "VersionDiff": {
       "type": "object",
       "properties": {
@@ -1028,6 +1071,106 @@ export const contract: Contract<OperationId> = {
         "item_id"
       ],
       "description": "개별 변경 항목"
+    },
+    "Range": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer",
+          "format": "int32",
+          "description": "시작"
+        },
+        "end": {
+          "type": "integer",
+          "format": "int32",
+          "description": "종료"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "description": "시간 또는 조각 범위"
+    },
+    "Output": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "대상별 출력 파일의 고유 ID."
+        },
+        "revision_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "정식 보고서 버전 식별자"
+        },
+        "audience_key": {
+          "type": "string",
+          "description": "동일 공개 범위·수신자 가시성 그룹 식별 키"
+        },
+        "config_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "대상별 출력 구성의 해시"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/FileRef",
+              "description": "파일"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "유효 출력 이력의 파일 참조. 삭제·만료·권한 회수된 출력 파일은 null. 검토·승인·발송에는 실제 유효 고정 바이트가 필요하다."
+        },
+        "author_name": {
+          "type": "string",
+          "description": "PDF에 표시할 인증된 작성자 이름"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "review",
+            "personal_export"
+          ]
+        },
+        "render_spec_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "document_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision_id",
+        "audience_key",
+        "config_digest",
+        "file",
+        "author_name"
+      ],
+      "description": "대상별 출력 파일"
     },
     "OpsTeam": {
       "type": "object",
@@ -1588,6 +1731,1422 @@ export const contract: Contract<OperationId> = {
     "Key": {
       "type": "string",
       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$"
+    },
+    "Style": {
+      "type": "object",
+      "properties": {
+        "text_align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "vertical_align": {
+          "type": "string",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "font_size_pt": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 48
+        },
+        "line_height": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "padding_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "padding_x_pt": {
+          "description": "표 머리글과 본문 셀의 좌우 여백(pt). 생략하면 padding_pt를 사용한다. 사용자가 전체 여백을 지정하면 동일 범위에 별도 좌우 여백 지정이 없는 한 좌우에도 적용한다.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "paragraph_gap_pt": {
+          "description": "본문 작성 필드의 명시적 개행에만 추가하는 문단 간격(pt). 생략하면 0이며 자동 줄바꿈에는 적용하지 않는다.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 36
+        },
+        "space_after_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 36
+        },
+        "foreground": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "background": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "column_width_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "min_row_height_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "border_color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "border_width_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "border_style": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted",
+            "none"
+          ]
+        },
+        "first_paragraph_style": {
+          "description": "Explicit presentation override for the first nonempty newline-delimited paragraph of a field. Automatic wrapping stays within that paragraph. Text, numbers and editing permissions remain unchanged. Omission preserves legacy rendering.",
+          "type": "object",
+          "properties": {
+            "foreground": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "bold": {
+              "type": "boolean"
+            },
+            "font_size_pt": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 48
+            },
+            "line_height": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 3
+            }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        },
+        "border_bottom_color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "문단 또는 셀의 아래쪽 구분선 색상. 텍스트 영역의 실제 폭을 따르며 사방 테두리와 구별한다."
+        },
+        "border_bottom_width_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "아래쪽 구분선 굵기(pt). 0이면 선을 표시하지 않는다. 생략 시 기존 출력 유지."
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "border_bottom_color"
+            ]
+          },
+          "then": {
+            "required": [
+              "border_bottom_width_pt"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "border_bottom_width_pt"
+            ]
+          },
+          "then": {
+            "required": [
+              "border_bottom_color"
+            ]
+          }
+        }
+      ]
+    },
+    "DataRef": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "enum": [
+            "facts",
+            "authored"
+          ]
+        },
+        "field_id": {
+          "$ref": "#/components/schemas/Key"
+        }
+      },
+      "required": [
+        "origin",
+        "field_id"
+      ],
+      "additionalProperties": false
+    },
+    "CellBinding": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "row"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "field_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "authored_overlay"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "column_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "kind",
+            "field_id",
+            "column_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "fixed"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 20000
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "field"
+            },
+            "ref": {
+              "$ref": "#/components/schemas/DataRef"
+            }
+          },
+          "required": [
+            "kind",
+            "ref"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Column": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "binding": {
+          "$ref": "#/components/schemas/CellBinding"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "authored",
+            "fact",
+            "fixed"
+          ]
+        },
+        "style": {
+          "$ref": "#/components/schemas/Style"
+        },
+        "fixed_decimals_by_unit": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "maxProperties": 32
+        },
+        "fixed_decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Exact decimals explicitly required by the source field. Apply HALF_UP once at display and retain trailing zeros. The legacy one-decimal cap applies only without this option."
+        },
+        "display_decimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+        },
+        "row_bindings": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "additionalProperties": {
+            "$ref": "#/components/schemas/CellBinding"
+          },
+          "maxProperties": 1000,
+          "description": "Explicit source-cell bindings by stable base row ID. Overrides binding only on that row; references must name declared fields. Never used to authorize custom cells on protected source columns."
+        },
+        "thousands_separator": {
+          "type": "boolean",
+          "description": "Display numeric values with grouping separators. Does not change the canonical fact value, unit, provenance or edit permission."
+        },
+        "show_positive_sign": {
+          "type": "boolean"
+        },
+        "negative_foreground": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Optional negative-value text color for a declared numeric cell. Compare the canonical available value before display rounding. Zero, positive and unavailable values retain the base style. Authored prose is never parsed to infer a sign. Explicit user style overrides remain."
+        },
+        "prefix_fact_column": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "prefix_separator": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Explicit separator between a readonly factual prefix and the editable cell body. Required by binding validation when prefix_fact_column is set. Does not move the two parts into separate rows or columns."
+        },
+        "title_fact_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "not_applicable_marker": {
+          "type": "string",
+          "enum": [
+            "—"
+          ]
+        },
+        "suffix_fact_column": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "short_date_separator": {
+          "type": "string",
+          "enum": [
+            ".",
+            "/",
+            "-"
+          ]
+        },
+        "display_unit_label": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "셀의 명시적 단위 접미사. 빈 문자열은 헤더에 단위가 있어 반복 표시하지 않음, 생략 시 기존 자동 표기를 유지한다.",
+          "anyOf": [
+            {
+              "const": ""
+            },
+            {
+              "pattern": "\\S"
+            }
+          ]
+        },
+        "not_observed_marker": {
+          "type": "string",
+          "enum": [
+            "—"
+          ],
+          "description": "Explicit display for not_observed cells only. Omission retains the legacy marker; underlying status/value and zero semantics remain unchanged."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "binding",
+        "role",
+        "style"
+      ],
+      "additionalProperties": false
+    },
+    "SourceAnchor": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "element_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "maxItems": 1000,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "page"
+      ],
+      "additionalProperties": false
+    },
+    "Block": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "fixed"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "heading",
+                "paragraph",
+                "caption"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "text",
+            "level"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "field"
+            },
+            "binding": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "heading",
+                "paragraph",
+                "metric",
+                "caption"
+              ]
+            },
+            "fixed_decimals": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8,
+              "description": "Exact decimals explicitly required by the source field. Apply HALF_UP once at display and retain trailing zeros. The legacy one-decimal cap applies only without this option."
+            },
+            "display_decimals": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8,
+              "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+            },
+            "display_time": {
+              "type": "boolean",
+              "description": "날짜와 함께 관측 시각과 시간대도 표시합니다. 원자료의 날짜와 시각은 변경하지 않습니다."
+            },
+            "display_unit_label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "description": "Explicit source metric unit presentation such as \" 명\", \" 건\" or \" %\". Replaces the default unit suffix in displayed field text for available nonempty values. Does not alter facts, canonical units, evidence or table values. Missing/unobserved status labels receive no suffix.",
+              "pattern": "\\S"
+            },
+            "label_placement": {
+              "type": "string",
+              "enum": [
+                "block",
+                "inline"
+              ],
+              "description": "Inline keeps the fixed label and editable value in one wrapping paragraph."
+            },
+            "date_presentation": {
+              "type": "string",
+              "enum": [
+                "kst_timestamp",
+                "inclusive_end_day",
+                "dotted_day",
+                "inclusive_end_dotted",
+                "month_day_dotted",
+                "inclusive_end_month_day_dotted"
+              ]
+            },
+            "minimum_integer_digits": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "thousands_separator": {
+              "type": "boolean"
+            },
+            "show_positive_sign": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "binding",
+            "label",
+            "level"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "table"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Column"
+              },
+              "maxItems": 32,
+              "minItems": 1
+            },
+            "repeat_header": {
+              "type": "boolean"
+            },
+            "empty_policy": {
+              "type": "string",
+              "enum": [
+                "empty_message",
+                "hide"
+              ]
+            },
+            "group_by_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dynamic_columns": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "origin": {
+                      "const": "facts"
+                    },
+                    "field_id": {
+                      "$ref": "#/components/schemas/Key"
+                    }
+                  },
+                  "required": [
+                    "origin",
+                    "field_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "title_field": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "style": {
+                  "$ref": "#/components/schemas/Style"
+                },
+                "highlight": {
+                  "type": "object",
+                  "properties": {
+                    "field_id": {
+                      "$ref": "#/components/schemas/Key"
+                    },
+                    "equals": {
+                      "type": "integer"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/Style"
+                    }
+                  },
+                  "required": [
+                    "field_id",
+                    "equals",
+                    "style"
+                  ],
+                  "additionalProperties": false
+                },
+                "display_decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+                },
+                "fixed_decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Exact decimals explicitly required by the source field. Apply HALF_UP once at display and retain trailing zeros. The legacy one-decimal cap applies only without this option."
+                },
+                "display_unit_label": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "description": "셀의 명시적 단위 접미사. 빈 문자열은 헤더에 단위가 있어 반복 표시하지 않음, 생략 시 기존 자동 표기를 유지한다.",
+                  "anyOf": [
+                    {
+                      "const": ""
+                    },
+                    {
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "show_positive_sign": {
+                  "type": "boolean"
+                },
+                "thousands_separator": {
+                  "type": "boolean",
+                  "description": "Display numeric values with grouping separators. Does not change the canonical fact value, unit, provenance or edit permission."
+                }
+              },
+              "required": [
+                "source",
+                "title_field",
+                "style"
+              ],
+              "additionalProperties": false,
+              "description": "Declared facts-backed columns. Each source row ID is the column ID and the main fact-row cell key. Columns retain fact protection and use the existing table edit and transpose engines; no values or roles are inferred from labels."
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "title",
+            "row_source",
+            "columns",
+            "repeat_header",
+            "empty_policy"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "chart"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "chart_kind": {
+              "type": "string",
+              "enum": [
+                "bar",
+                "line",
+                "bubble",
+                "stacked_bar",
+                "interval",
+                "heatmap",
+                "composition",
+                "inline_bars",
+                "waterfall"
+              ]
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "x_field": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "y_fields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "maxItems": 8,
+              "minItems": 1
+            },
+            "size_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "series_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "x_label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "y_label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "empty_policy": {
+              "type": "string",
+              "enum": [
+                "empty_message",
+                "hide"
+              ]
+            },
+            "series_labels": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "$ref": "#/components/schemas/DataRef"
+                  }
+                ]
+              },
+              "maxItems": 32,
+              "description": "y_fields와 같은 순서의 원본 계열 이름. 고정 문자열 또는 선언된 데이터 참조로 바인딩한다."
+            },
+            "y_label_fact_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "secondary_point_label_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Readonly text fact rendered in a separate right-hand value column for a one-series horizontal bar or magnitude track. Primary point_label_field stays at the declared bar-end position. Missing values remain unavailable, never zero. Omission preserves old output."
+            },
+            "point_label_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "선언한 행 텍스트 필드의 값 라벨. 숫자 좌표·단위·분모와 별도로 바인딩하며 미지정 시 기존 표현을 유지한다."
+            },
+            "observation_state_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Explicitoptional rowtextfield for pointobservation state complete/partial; nullunknown, no stringpatterninference."
+            },
+            "observation_note_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Optionaldeclared readonlytextcell usedasobservationbandnote, notvalue label."
+            },
+            "x_tick_priority_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Optional readonly boolean fact-row field explicitly marking important categorical X ticks (for example a calendar boundary). True keeps its tick even when the selected stride would omit it. No label/string inference and no value/axis/order changes."
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "title",
+            "chart_kind",
+            "row_source",
+            "x_field",
+            "y_fields",
+            "size_field",
+            "series_field",
+            "x_label",
+            "y_label",
+            "empty_policy"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "repeat"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "item_blocks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RepeatItem"
+              },
+              "maxItems": 40,
+              "minItems": 1
+            },
+            "section_headings": {
+              "type": "object",
+              "properties": {
+                "primary_rows": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "primary_heading": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                },
+                "following_heading": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                },
+                "items_per_section": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "heading_style": {
+                  "$ref": "#/components/schemas/Style"
+                },
+                "caption": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 180
+                },
+                "caption_style": {
+                  "$ref": "#/components/schemas/Style"
+                },
+                "footer": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/Style"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "style"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A fixed source note after the final item of each section, including the last partial section. Primary and following section boundaries are evaluated independently. Rendered after item content with a stable bound block ID."
+                }
+              },
+              "required": [
+                "primary_rows",
+                "primary_heading",
+                "following_heading",
+                "items_per_section",
+                "heading_style",
+                "caption",
+                "caption_style"
+              ],
+              "additionalProperties": false,
+              "description": "Consecutive primary items follow the authored primary row count. Preserve item order. Group numbers count sections, never physical pages."
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "title",
+            "row_source",
+            "item_blocks"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "visibility_group": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "required_display": {
+              "type": "boolean"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "source_anchor": {
+              "$ref": "#/components/schemas/SourceAnchor"
+            },
+            "kind": {
+              "const": "image"
+            },
+            "asset_key": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "alt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "width_pct": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "id",
+            "visibility_group",
+            "required_display",
+            "style",
+            "kind",
+            "asset_key",
+            "alt",
+            "width_pct"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RepeatItem": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "field"
+            },
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "field_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "heading",
+                "paragraph",
+                "caption"
+              ]
+            },
+            "binding": {
+              "$ref": "#/components/schemas/CellBinding"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "authored",
+                "fact",
+                "fixed"
+              ]
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "display_decimals": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8,
+              "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+            },
+            "thousands_separator": {
+              "type": "boolean"
+            },
+            "label_placement": {
+              "type": "string",
+              "enum": [
+                "block",
+                "inline"
+              ],
+              "description": "Inline keeps the fixed label and editable value in one wrapping paragraph."
+            },
+            "inline_separator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12
+            },
+            "style_when": {
+              "type": "object",
+              "properties": {
+                "fact_field_id": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "equals": {
+                  "type": "string",
+                  "maxLength": 20000
+                },
+                "style": {
+                  "$ref": "#/components/schemas/Style"
+                }
+              },
+              "required": [
+                "fact_field_id",
+                "equals",
+                "style"
+              ],
+              "additionalProperties": false,
+              "description": "Optional style override matched to a declared immutable fact in the same fact-backed repeat row. Authored text stays fully editable; user style overrides remain last."
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "label",
+            "level"
+          ],
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "field_id"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "binding"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "role"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "binding",
+                "role"
+              ],
+              "not": {
+                "required": [
+                  "field_id"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "child_table"
+            },
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "parent_field_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Column"
+              },
+              "maxItems": 32,
+              "minItems": 1
+            },
+            "repeat_header": {
+              "type": "boolean"
+            },
+            "dynamic_columns": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "origin": {
+                      "const": "facts"
+                    },
+                    "field_id": {
+                      "$ref": "#/components/schemas/Key"
+                    }
+                  },
+                  "required": [
+                    "origin",
+                    "field_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "title_field": {
+                  "$ref": "#/components/schemas/Key"
+                },
+                "style": {
+                  "$ref": "#/components/schemas/Style"
+                },
+                "highlight": {
+                  "type": "object",
+                  "properties": {
+                    "field_id": {
+                      "$ref": "#/components/schemas/Key"
+                    },
+                    "equals": {
+                      "type": "integer"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/Style"
+                    }
+                  },
+                  "required": [
+                    "field_id",
+                    "equals",
+                    "style"
+                  ],
+                  "additionalProperties": false
+                },
+                "display_decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Requested display precision for declared numeric values. Unless fixed_decimals is specified, newly rendered reports cap precision at one decimal, round decimal half away from zero, and omit trailing zeros. Explicit zero remains zero. Historical values 2..8 remain schema-valid for immutable versions; facts, units, provenance and edit values are unchanged."
+                },
+                "fixed_decimals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Exact decimals explicitly required by the source field. Apply HALF_UP once at display and retain trailing zeros. The legacy one-decimal cap applies only without this option."
+                },
+                "display_unit_label": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "description": "셀의 명시적 단위 접미사. 빈 문자열은 헤더에 단위가 있어 반복 표시하지 않음, 생략 시 기존 자동 표기를 유지한다.",
+                  "anyOf": [
+                    {
+                      "const": ""
+                    },
+                    {
+                      "pattern": "\\S"
+                    }
+                  ]
+                },
+                "show_positive_sign": {
+                  "type": "boolean"
+                },
+                "thousands_separator": {
+                  "type": "boolean",
+                  "description": "Display numeric values with grouping separators. Does not change the canonical fact value, unit, provenance or edit permission."
+                }
+              },
+              "required": [
+                "source",
+                "title_field",
+                "style"
+              ],
+              "additionalProperties": false,
+              "description": "Declared facts-backed columns. Each source row ID is the column ID and the main fact-row cell key. Columns retain fact protection and use the existing table edit and transpose engines; no values or roles are inferred from labels."
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "title",
+            "row_source",
+            "parent_field_id",
+            "columns",
+            "repeat_header"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "style": {
+              "$ref": "#/components/schemas/Style"
+            },
+            "kind": {
+              "const": "child_chart"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "chart_kind": {
+              "type": "string",
+              "enum": [
+                "bar",
+                "line",
+                "bubble",
+                "stacked_bar",
+                "interval",
+                "heatmap",
+                "composition",
+                "inline_bars",
+                "waterfall"
+              ]
+            },
+            "row_source": {
+              "$ref": "#/components/schemas/DataRef"
+            },
+            "x_field": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "y_fields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "maxItems": 8,
+              "minItems": 1
+            },
+            "size_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "series_field": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Key"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "x_label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "y_label": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "empty_policy": {
+              "type": "string",
+              "enum": [
+                "empty_message",
+                "hide"
+              ]
+            },
+            "series_labels": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "$ref": "#/components/schemas/DataRef"
+                  }
+                ]
+              },
+              "maxItems": 32,
+              "description": "y_fields와 같은 순서의 원본 계열 이름. 고정 문자열 또는 선언된 데이터 참조로 바인딩한다."
+            },
+            "y_label_fact_id": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "secondary_point_label_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Readonly text fact rendered in a separate right-hand value column for a one-series horizontal bar or magnitude track. Primary point_label_field stays at the declared bar-end position. Missing values remain unavailable, never zero. Omission preserves old output."
+            },
+            "point_label_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "선언한 행 텍스트 필드의 값 라벨. 숫자 좌표·단위·분모와 별도로 바인딩하며 미지정 시 기존 표현을 유지한다."
+            },
+            "observation_state_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Explicitoptional rowtextfield for pointobservation state complete/partial; nullunknown, no stringpatterninference."
+            },
+            "observation_note_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Optionaldeclared readonlytextcell usedasobservationbandnote, notvalue label."
+            },
+            "x_tick_priority_field": {
+              "$ref": "#/components/schemas/Key",
+              "description": "Optional readonly boolean fact-row field explicitly marking important categorical X ticks (for example a calendar boundary). True keeps its tick even when the selected stride would omit it. No label/string inference and no value/axis/order changes."
+            },
+            "parent_field_id": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          "required": [
+            "id",
+            "style",
+            "kind",
+            "title",
+            "chart_kind",
+            "row_source",
+            "x_field",
+            "y_fields",
+            "size_field",
+            "series_field",
+            "x_label",
+            "y_label",
+            "empty_policy",
+            "parent_field_id"
+          ],
+          "additionalProperties": false,
+          "description": "A readonly chart for one fact-backed repeat parent. Filter declared child facts by parent_field_id before binding points; preserve the parent item order and all data."
+        }
+      ]
     },
     "ExpectedRevision": {
       "type": "object",

@@ -2,11 +2,13 @@ import type { ReactNode } from 'react';
 import { ApiError, download, StaleResponseError } from '@/shared/api/client';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { ThemeMascot } from '@/shared/theme/ThemeProvider';
+import { getAiErrorGuidance } from './ai-error-guidance';
 import { formatErrorOwner } from './errorOwner';
 import { keyed } from './keys';
 export function ErrorState({ error }: { error: unknown }) {
   if (!error) return null;
   const info = error instanceof ApiError ? error.info : undefined;
+  const guidance = info && getAiErrorGuidance(info.code);
   return (
     <div className="error" role="alert">
       <ThemeMascot />
@@ -17,6 +19,7 @@ export function ErrorState({ error }: { error: unknown }) {
             ? error
             : '오류가 발생했습니다.'}
       </strong>
+      {guidance && <p className="muted">{guidance}</p>}
       {info && (
         <small>
           {info.code} · {info.stage} · 해결 담당: {formatErrorOwner(info.resolution_owner)}

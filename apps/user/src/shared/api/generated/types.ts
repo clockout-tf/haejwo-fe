@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.16.0 (commit 79d282b6bf60370fa5ea641c8af8f208339471a8). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.17.0 (commit cdde8b499a487362e1c967f0c1406bd283f1f470). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
