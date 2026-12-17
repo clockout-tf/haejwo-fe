@@ -80,15 +80,15 @@ test('추가 권한 취소는 기존 계정과 연동 상태를 유지하고 다
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
   });
 
-  await page.goto('/mypage?section=account&oauth=cancelled&keep=1#google');
+  await page.goto('/mypage?section=connections&oauth=cancelled&keep=1#google');
 
   await expect(
     page.getByRole('status').filter({ hasText: 'Google 추가 권한 동의가 취소되었습니다.' }),
   ).toBeVisible();
-  await expect(page.getByText('테스트 사용자 님')).toBeVisible();
+  await expect(page.getByText('테스트 사용자', { exact: true })).toBeVisible();
   await expect(page.getByText('Google 계정')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Drive 읽기 재연결' })).toBeVisible();
-  await expect(page).toHaveURL('/mypage?section=account&keep=1#google');
+  await expect(page).toHaveURL('/mypage?section=connections&keep=1#google');
 
   await page.reload();
 

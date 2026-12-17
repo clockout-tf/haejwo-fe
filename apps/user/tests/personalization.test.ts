@@ -94,8 +94,8 @@ describe('개인화 화면 설정', () => {
     expect(readDeskLayout('user-b', 'desktop').dimensions.work.width).toBeNull();
   });
 
-  it('한 곳에서 18개 테마를 제공한다', () => {
-    expect(Object.keys(presets)).toHaveLength(18);
+  it('한 곳에서 10개 테마를 제공한다', () => {
+    expect(Object.keys(presets)).toHaveLength(10);
   });
 
   it('날아다니는 마스코트는 전신 8종만 사용하고 다음 포즈로 바뀐다', () => {

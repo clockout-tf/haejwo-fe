@@ -108,7 +108,7 @@ export function ThemePicker({ userId }: { userId: string }) {
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="화면 테마" wide>
         <fieldset className="theme-grid">
-          <legend className="visually-hidden">테마 18종 중 선택</legend>
+          <legend className="visually-hidden">테마 {Object.keys(presets).length}종 중 선택</legend>
           {Object.entries(presets).map(([id, preset]) => (
             <label className="theme-choice" key={id}>
               <span className="theme-sample" data-theme-preview={id} aria-hidden="true">
@@ -194,7 +194,6 @@ export function useDeskLayout(userId: string): {
     writeDeskLayout(userId, scope, next);
   }
   function moveCard(id: DeskCardId, direction: -1 | 1) {
-    if (pinReviews && id === 'reviews') return;
     const index = order.indexOf(id);
     const target = index + direction;
     if (index < 0 || target < (pinReviews ? 1 : 0) || target >= order.length) return;

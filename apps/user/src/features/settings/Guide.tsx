@@ -11,9 +11,9 @@ const steps = [
     target: '.workspace-heading',
   },
   {
-    title: '업무 흐름',
-    text: '자료 준비, 초안 작성, 독립 검토, 전달과 확인까지 이어지는 실제 기능을 안내합니다.',
-    target: '.flow-overview',
+    title: '받은 업무',
+    text: '목록에서 업무를 선택해 상태와 기한을 확인하고, 필요한 업무를 바로 엽니다.',
+    target: '.request-list-inbox',
   },
   {
     title: '새 업무',
@@ -26,9 +26,9 @@ const steps = [
     target: '[data-card="checklist"]',
   },
   {
-    title: '검토와 기본값',
-    text: '배정된 검토와 현재 기본값을 살펴봅니다. 검토는 승인된 계정에서만 처리할 수 있습니다.',
-    target: '[data-card="reviews"]',
+    title: '검토와 내 설정',
+    text: '검토 대기함은 업무 메뉴에서, 기본 양식과 자료 설정은 마이페이지에서 관리합니다.',
+    target: '.workspace-navigation',
   },
 ];
 

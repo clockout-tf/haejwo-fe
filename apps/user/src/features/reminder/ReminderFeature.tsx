@@ -86,79 +86,159 @@ export function ReminderSoundSettings() {
 export function RequestList({
   items,
   onOpen,
+  openingRequestId = null,
   showAll = false,
   title,
+  presentation = 'default',
 }: {
   items: Request[];
   onOpen: (r: Request) => void;
+  openingRequestId?: string | null;
   showAll?: boolean;
   title?: string;
+  presentation?: 'default' | 'inbox';
 }) {
   const action = useAction();
   const openCount = items.filter((r) => r.status === 'open').length;
   const [expanded, setExpanded] = useState(false);
+  const [selectedRequestId, setSelectedRequestId] = useState('');
+  const previewRef = useRef<HTMLElement>(null);
   const displayed = expanded || showAll ? items : items.slice(0, 3);
-  return (
-    <Panel
-      title={title ?? (showAll ? '확인할 요청' : '내 체크리스트')}
-      sub={`미처리 ${openCount}건`}
-      action={showAll ? undefined : <a href="/?view=checklist">전체 보기</a>}
-    >
-      {displayed.map((r) => (
-        <div key={r.id} className="checklist-entry" data-request-id={r.id}>
-          <span className="check-symbol" aria-hidden="true">
-            {r.status === 'completed' ? '✓' : r.status === 'closed' ? '−' : ''}
-          </span>
-          <div className="checklist-content">
-            <strong>{names[r.kind]}</strong>
-            <small>
-              {r.status === 'open'
-                ? r.deadline_at
-                  ? `마감 ${new Date(r.deadline_at).toLocaleString('ko-KR')}`
-                  : '확인 대기'
-                : '처리 종료'}{' '}
-              · <Status value={r.status} />
-            </small>
-            {(r.status === 'open' || r.workflow_id) && (
-              <details className="checklist-settings">
-                <summary>확인 및 알림 설정</summary>
-                {r.status === 'open' && (
-                  <button
-                    type="submit"
-                    className="secondary"
-                    disabled={action.busy || !!r.acknowledged_at}
-                    onClick={() =>
-                      void action.run(
-                        () => call('acknowledgeRequest', { path: { request_id: r.id }, body: {} }),
-                        '확인 기록을 저장했습니다. 실제 요청 완료와는 별개입니다.',
-                      )
-                    }
-                  >
-                    일반 확인
-                  </button>
-                )}
-                {r.workflow_id && <Preference id={r.workflow_id} />}
-              </details>
-            )}
-          </div>
-          <button type="submit" className="text-button" onClick={() => onOpen(r)}>
-            업무 열기 →
+  const selected =
+    displayed.find((request) => request.id === selectedRequestId) ??
+    displayed.find((request) => request.status === 'open') ??
+    displayed[0];
+  const selectedIndex = selected
+    ? displayed.findIndex((request) => request.id === selected.id)
+    : -1;
+  useEffect(() => {
+    if (!selectedRequestId || !previewRef.current) return;
+    previewRef.current.focus({ preventScroll: true });
+    previewRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [selectedRequestId]);
+  const renderSettings = (request: Request) =>
+    (request.status === 'open' || request.workflow_id) && (
+      <details className="checklist-settings">
+        <summary>확인 및 알림 설정</summary>
+        {request.status === 'open' && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={action.busy || !!request.acknowledged_at}
+            onClick={() =>
+              void action.run(
+                () => call('acknowledgeRequest', { path: { request_id: request.id }, body: {} }),
+                '확인 기록을 저장했습니다. 실제 요청 완료와는 별개입니다.',
+              )
+            }
+          >
+            일반 확인
           </button>
-        </div>
-      ))}
-      {!showAll && items.length > 3 && (
+        )}
+        {request.workflow_id && <Preference id={request.workflow_id} />}
+      </details>
+    );
+  const renderEntry = (request: Request) => (
+    <div
+      key={request.id}
+      className={`checklist-entry${presentation === 'inbox' && request.id === selected?.id ? ' is-selected' : ''}`}
+      data-request-id={request.id}
+    >
+      <span className="check-symbol" aria-hidden="true">
+        {request.status === 'completed' ? '✓' : request.status === 'closed' ? '−' : ''}
+      </span>
+      <div className="checklist-content">
+        <strong>{names[request.kind]}</strong>
+        <small>
+          {request.status === 'open'
+            ? request.deadline_at
+              ? `마감 ${new Date(request.deadline_at).toLocaleString('ko-KR')}`
+              : '확인 대기'
+            : '처리 종료'}{' '}
+          · <Status value={request.status} />
+        </small>
+        {renderSettings(request)}
+      </div>
+      {presentation === 'inbox' && (
         <button
-          type="submit"
-          className="text-button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((v) => !v)}
+          type="button"
+          className="text-button request-preview-button"
+          aria-label={`${names[request.kind]} 미리 보기`}
+          aria-pressed={request.id === selected?.id}
+          aria-controls="selected-request-preview"
+          onClick={() => setSelectedRequestId(request.id)}
         >
-          {expanded ? '접기' : `나머지 ${items.length - 3}건 보기`}
+          미리 보기
         </button>
       )}
-      {!items.length && <Empty text="현재 확인할 요청이 없습니다." />}
-      <Result error={action.error} notice={action.notice} />
-    </Panel>
+      <button
+        type="button"
+        className="text-button"
+        disabled={openingRequestId !== null}
+        aria-busy={openingRequestId === request.id}
+        onClick={() => onOpen(request)}
+      >
+        {openingRequestId === request.id ? '업무 여는 중…' : '업무 열기 →'}
+      </button>
+    </div>
+  );
+  return (
+    <div className={`request-list request-list-${presentation}`}>
+      <Panel
+        title={title ?? (showAll ? '확인할 요청' : '내 체크리스트')}
+        sub={`미처리 ${openCount}건`}
+        action={showAll ? undefined : <a href="/?view=checklist">전체 보기</a>}
+      >
+        {displayed.length > 0 && (
+          <div className="request-list-rows">{displayed.map(renderEntry)}</div>
+        )}
+        {presentation === 'inbox' && selected && (
+          <aside
+            ref={previewRef}
+            id="selected-request-preview"
+            className="request-inbox-preview"
+            aria-label="선택한 업무 미리보기"
+            aria-live="polite"
+            tabIndex={-1}
+          >
+            <p className="eyebrow">
+              선택한 업무 · {selectedIndex + 1}/{displayed.length}
+            </p>
+            <h3>{names[selected.kind]}</h3>
+            <p>
+              <Status value={selected.status} />
+            </p>
+            <p className="muted">
+              {selected.deadline_at
+                ? `기한 ${new Date(selected.deadline_at).toLocaleString('ko-KR')}`
+                : selected.status === 'open'
+                  ? '기한 미지정 · 확인 대기'
+                  : '처리 종료'}
+            </p>
+            <button
+              type="button"
+              disabled={openingRequestId !== null}
+              aria-busy={openingRequestId === selected.id}
+              onClick={() => onOpen(selected)}
+            >
+              {openingRequestId === selected.id ? '업무 여는 중…' : '업무 열기 →'}
+            </button>
+          </aside>
+        )}
+        {!showAll && items.length > 3 && (
+          <button
+            type="button"
+            className="text-button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? '접기' : `나머지 ${items.length - 3}건 보기`}
+          </button>
+        )}
+        {!items.length && <Empty text="현재 확인할 요청이 없습니다." />}
+        <Result error={action.error} notice={action.notice} />
+      </Panel>
+    </div>
   );
 }
 function Preference({ id }: { id: string }) {

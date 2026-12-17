@@ -23,39 +23,41 @@ export function ReviewerPicker({
   );
   const match = search === nickname ? lookup.data : undefined;
   return (
-    <fieldset className="form-group">
-      <legend>독립 검토자</legend>
-      {selectedId && <p>선택한 검토자가 있습니다.</p>}
+    <fieldset className="form-group reviewer-picker-group">
+      <legend>검토자 찾기</legend>
+      {selectedId && <p>현재 검토자가 지정되어 있습니다.</p>}
       {ownNickname.data?.nickname === null && (
         <p className="muted">
           검토자를 찾기 전에 <a href="/mypage?section=account">내 닉네임을 설정해 주세요.</a>
         </p>
       )}
       {ownNickname.error && <ErrorState error={ownNickname.error} />}
-      <label>
-        검토자 닉네임
-        <input
-          value={input}
-          maxLength={60}
-          onChange={(event) => {
-            setInput(event.target.value);
-            setSearch('');
-          }}
-        />
-      </label>
-      <button
-        type="button"
-        className="secondary"
-        disabled={
-          !ownNickname.data?.nickname ||
-          nickname.length < 2 ||
-          nickname.length > 30 ||
-          lookup.isFetching
-        }
-        onClick={() => (search === nickname ? void lookup.refetch() : setSearch(nickname))}
-      >
-        정확한 닉네임으로 찾기
-      </button>
+      <div className="reviewer-picker-controls">
+        <label>
+          검토자 닉네임
+          <input
+            value={input}
+            maxLength={60}
+            onChange={(event) => {
+              setInput(event.target.value);
+              setSearch('');
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="secondary"
+          disabled={
+            !ownNickname.data?.nickname ||
+            nickname.length < 2 ||
+            nickname.length > 30 ||
+            lookup.isFetching
+          }
+          onClick={() => (search === nickname ? void lookup.refetch() : setSearch(nickname))}
+        >
+          정확한 닉네임으로 찾기
+        </button>
+      </div>
       {search && lookup.isFetching && <p role="status">검토자를 찾는 중입니다.</p>}
       {search &&
         lookup.error &&

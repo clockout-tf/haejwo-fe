@@ -13,6 +13,12 @@ function countMeRequests(page: Page) {
   return counter;
 }
 
+async function expectReviewerIdentity(page: Page) {
+  const response = await page.request.get('/api/v1/me', { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect((await response.json()).data.email).toBe('reviewer@example.test');
+}
+
 async function expectNoRepeatedMe(page: Page, counter: { count: number }) {
   const before = counter.count;
   await page.waitForTimeout(QUIET_MS);
@@ -36,14 +42,16 @@ test('계정이 교체된 이전 탭은 로그인 화면에서 /me를 반복 요
   });
   expect(login.ok()).toBeTruthy();
   await other.goto('/');
-  await expect(other.getByText('검토자 님', { exact: true })).toBeVisible();
+  await expect(other.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
+  await expectReviewerIdentity(other);
   await page.bringToFront();
   await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
   await expectNoRepeatedMe(page, me);
-  // 탭 계정 고정은 유지한다. 새로고침하면 현재 세션(검토자)으로 다시 로그인된다.
-  await expect(page.getByText('검토자 님', { exact: true })).toHaveCount(0);
+  // 이전 탭은 로그인 화면으로 종료되고, 새로고침하면 현재 서버 세션의 실제 검토자 계정이 열린다.
+  await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText('검토자 님', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
+  await expectReviewerIdentity(page);
 });
 
 test.describe('세션 만료', () => {

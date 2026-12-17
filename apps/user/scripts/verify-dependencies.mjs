@@ -9,7 +9,7 @@ import { verifyLockOrigins } from './verify-lock-origin.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const direct = { ...manifest.dependencies, ...manifest.devDependencies };
-assert.equal(Object.keys(direct).length, 27);
+assert.equal(Object.keys(direct).length, 28);
 assert.equal(manifest.engines.node, '26.13.1');
 assert.equal(manifest.engines.npm, '12.2.3');
 assert.equal(manifest.packageManager, 'npm@12.2.3');
@@ -32,9 +32,9 @@ if (stackNames.length === 1) {
     [...stack.matchAll(/\| `([^`]+)` \| \*\*([^*]+)\*\* \| F\d+\b/g)].map((m) => [m[1], m[2]]),
   );
   assert.deepEqual(direct, selected, 'Selected stack version mismatch');
-  console.log('PASS: 27/27 selected npm packages match technical stack');
+  console.log('PASS: 28/28 selected npm packages match technical stack');
 } else {
-  console.log('PASS: 27 exact direct pins (design file not in Docker context)');
+  console.log('PASS: 28 exact direct pins (design file not in Docker context)');
 }
 const lockPath = join(root, 'package-lock.json');
 if (process.argv.includes('--locked')) {

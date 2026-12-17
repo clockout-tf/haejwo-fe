@@ -95,7 +95,6 @@ export function PersonalTemplates() {
       ),
     [dashboard.data?.templates, list.data?.items, personalListComplete],
   );
-
   function startUpload(template?: Template) {
     setFormError('');
     setStep(1);
@@ -181,169 +180,180 @@ export function PersonalTemplates() {
           />
         </div>
       )}
-      <Panel title="내 개인 양식" sub="내 양식을 등록하고 버전별 사용 상태를 관리합니다.">
-        <div className="personal-templates-toolbar">
-          <p className="muted">
-            개인 원본은 본인 계정에 저장되며 등록일 기준 90일 동안 보관됩니다.
-          </p>
-          <button type="button" className="primary" onClick={() => startUpload()}>
-            새 개인 양식 등록
-          </button>
-        </div>
-        {list.isLoading && <p role="status">개인 양식을 불러오는 중입니다.</p>}
-        {list.isError && <ErrorState error={list.error} />}
-        {dashboard.isError && (
-          <div role="alert" className="error">
-            양식 상태를 확인할 수 없습니다. 새로고침해 주세요.
+      <nav className="template-catalog-navigation" aria-label="양식 목록 바로가기">
+        <a href="#personal-template-list">내 개인 양식</a>
+        <a href="#official-template-list">공용 양식 · {publicTemplates.length}종</a>
+      </nav>
+      <div id="personal-template-list" className="personal-templates-anchor">
+        <Panel title="내 개인 양식" sub="내 양식을 등록하고 버전별 사용 상태를 관리합니다.">
+          <div className="personal-templates-toolbar">
+            <p className="muted">
+              개인 원본은 본인 계정에 저장되며 등록일 기준 90일 동안 보관됩니다.
+            </p>
+            <button type="button" className="primary" onClick={() => startUpload()}>
+              새 개인 양식 등록
+            </button>
           </div>
-        )}
-        {!upload && action.error ? <ErrorState error={action.error} /> : null}
-        {action.notice && (
-          <p role="status" className="success">
-            {action.notice}
-          </p>
-        )}
-        {list.data && groups.length === 0 && <Empty text="등록한 개인 양식이 없습니다." />}
-        <div className="personal-template-gallery">
-          {groups.map((group) => {
-            const latest = group.versions[0];
-            const activeTemplate = group.versions.find(
-              (template) => template.enabled && activeIds.has(template.id),
-            );
-            const enabled = group.versions.some((template) => template.enabled);
-            return (
-              <section
-                className="personal-template-card"
-                key={group.key}
-                aria-label={`${group.title} 버전 목록`}
-              >
-                <div className="template-card-heading">
-                  <div>
-                    <p className="template-card-kicker">내 개인 양식</p>
-                    <h3>{group.title}</h3>
+          {list.isLoading && <p role="status">개인 양식을 불러오는 중입니다.</p>}
+          {list.isError && <ErrorState error={list.error} />}
+          {dashboard.isError && (
+            <div role="alert" className="error">
+              양식 상태를 확인할 수 없습니다. 새로고침해 주세요.
+            </div>
+          )}
+          {!upload && action.error ? <ErrorState error={action.error} /> : null}
+          {action.notice && (
+            <p role="status" className="success">
+              {action.notice}
+            </p>
+          )}
+          {list.data && groups.length === 0 && <Empty text="등록한 개인 양식이 없습니다." />}
+          <div className="personal-template-gallery">
+            {groups.map((group) => {
+              const latest = group.versions[0];
+              const activeTemplate = group.versions.find(
+                (template) => template.enabled && activeIds.has(template.id),
+              );
+              const enabled = group.versions.some((template) => template.enabled);
+              return (
+                <section
+                  className="personal-template-card"
+                  key={group.key}
+                  aria-label={`${group.title} 버전 목록`}
+                >
+                  <div className="template-card-heading">
+                    <div>
+                      <p className="template-card-kicker">내 개인 양식</p>
+                      <h3>{group.title}</h3>
+                    </div>
+                    <span className={enabled ? 'template-state is-active' : 'template-state'}>
+                      {enabled ? '사용 가능' : '사용 중지'}
+                    </span>
                   </div>
-                  <span className={enabled ? 'template-state is-active' : 'template-state'}>
-                    {enabled ? '사용 가능' : '사용 중지'}
-                  </span>
-                </div>
-                <p className="template-card-version">
-                  최신 v{latest.version} · 전체 {group.versions.length}개 버전
-                </p>
-                <ul className="template-card-fields">
-                  {group.sections.map((section) => (
-                    <li key={section}>{section}</li>
-                  ))}
-                </ul>
-                <div className="template-version-list">
-                  {group.versions.map((template) => {
-                    const isEnabled = template.enabled;
-                    return (
-                      <div className="template-version-row" key={template.id}>
-                        <span>v{template.version}</span>
-                        <span>{isEnabled ? '사용 가능' : '사용 중지'}</span>
+                  <p className="template-card-version">
+                    최신 v{latest.version} · 전체 {group.versions.length}개 버전
+                  </p>
+                  <ul className="template-card-fields">
+                    {group.sections.map((section) => (
+                      <li key={section}>{section}</li>
+                    ))}
+                  </ul>
+                  <div className="template-version-list">
+                    {group.versions.map((template) => {
+                      const isEnabled = template.enabled;
+                      return (
+                        <div className="template-version-row" key={template.id}>
+                          <span>v{template.version}</span>
+                          <span>{isEnabled ? '사용 가능' : '사용 중지'}</span>
+                          <button
+                            type="button"
+                            className="text-button"
+                            disabled={action.busy}
+                            onClick={() => void toggle(template, !isEnabled)}
+                          >
+                            {isEnabled ? '중지' : '다시 사용'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="template-card-actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => activeTemplate && void selectTemplate(activeTemplate)}
+                      disabled={action.busy || !settings.data || !activeTemplate}
+                    >
+                      기본 양식으로 선택
+                    </button>
+                    {registrationMode(latest.definition_format) === 'flow' ? (
+                      dashboard.data?.company_contexts !== undefined && (
                         <button
                           type="button"
                           className="text-button"
-                          disabled={action.busy}
-                          onClick={() => void toggle(template, !isEnabled)}
+                          onClick={() => {
+                            setFlowPrevious(latest);
+                            const form = document.getElementById('flow-template-registration');
+                            form?.focus({ preventScroll: true });
+                            form?.scrollIntoView({ block: 'start' });
+                          }}
                         >
-                          {isEnabled ? '중지' : '다시 사용'}
+                          새 버전 등록
                         </button>
-                      </div>
-                    );
-                  })}
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => startUpload(latest)}
+                      >
+                        새 버전 등록
+                      </button>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+          {list.hasNextPage && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={list.isFetchingNextPage}
+              onClick={() => void list.fetchNextPage()}
+            >
+              {list.isFetchingNextPage ? '불러오는 중…' : '이전 양식 더 보기'}
+            </button>
+          )}
+        </Panel>
+      </div>
+
+      <div id="official-template-list" className="personal-templates-anchor">
+        <Panel
+          title={`공용 양식 · ${publicTemplates.length}종`}
+          sub="기본 양식과 추가 등록된 공용 양식을 함께 표시합니다."
+        >
+          {dashboard.isLoading && <p role="status">공용 양식을 불러오는 중입니다.</p>}
+          {dashboard.isError && <ErrorState error={dashboard.error} />}
+          {!personalListComplete && (
+            <p role="status">개인 양식 목록을 모두 확인한 후 공용 양식을 표시합니다.</p>
+          )}
+          {personalListComplete &&
+            !dashboard.isLoading &&
+            !dashboard.isError &&
+            publicTemplates.length === 0 && <Empty text="선택할 수 있는 공용 양식이 없습니다." />}
+          <div className="personal-template-gallery">
+            {publicTemplates.map((template) => (
+              <article className="personal-template-card public-template-card" key={template.id}>
+                <div className="template-card-heading">
+                  <div>
+                    <p className="template-card-kicker">공용 양식 · v{template.version}</p>
+                    <h3>{template.title}</h3>
+                  </div>
+                  {settings.data?.defaults.template_id === template.id && (
+                    <span className="template-state is-active">기본 선택</span>
+                  )}
                 </div>
+                <ul className="template-card-fields">
+                  {sectionsFor(template).map((section) => (
+                    <li key={section}>{section}</li>
+                  ))}
+                </ul>
                 <div className="template-card-actions">
                   <button
                     type="button"
                     className="secondary"
-                    onClick={() => activeTemplate && void selectTemplate(activeTemplate)}
-                    disabled={action.busy || !settings.data || !activeTemplate}
+                    disabled={action.busy || !settings.data}
+                    onClick={() => void selectTemplate(template)}
                   >
                     기본 양식으로 선택
                   </button>
-                  {registrationMode(latest.definition_format) === 'flow' ? (
-                    dashboard.data?.company_contexts !== undefined && (
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => {
-                          setFlowPrevious(latest);
-                          const form = document.getElementById('flow-template-registration');
-                          form?.focus({ preventScroll: true });
-                          form?.scrollIntoView({ block: 'start' });
-                        }}
-                      >
-                        새 버전 등록
-                      </button>
-                    )
-                  ) : (
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() => startUpload(latest)}
-                    >
-                      새 버전 등록
-                    </button>
-                  )}
                 </div>
-              </section>
-            );
-          })}
-        </div>
-        {list.hasNextPage && (
-          <button
-            type="button"
-            className="secondary"
-            disabled={list.isFetchingNextPage}
-            onClick={() => void list.fetchNextPage()}
-          >
-            {list.isFetchingNextPage ? '불러오는 중…' : '이전 양식 더 보기'}
-          </button>
-        )}
-      </Panel>
-
-      <Panel title="공용 양식" sub="새 업무에서 사용할 수 있는 공용 양식입니다.">
-        {dashboard.isLoading && <p role="status">공용 양식을 불러오는 중입니다.</p>}
-        {dashboard.isError && <ErrorState error={dashboard.error} />}
-        {!personalListComplete && (
-          <p role="status">개인 양식 목록을 모두 확인한 후 공용 양식을 표시합니다.</p>
-        )}
-        {personalListComplete &&
-          !dashboard.isLoading &&
-          !dashboard.isError &&
-          publicTemplates.length === 0 && <Empty text="선택할 수 있는 공용 양식이 없습니다." />}
-        <div className="personal-template-gallery">
-          {publicTemplates.map((template) => (
-            <article className="personal-template-card public-template-card" key={template.id}>
-              <div className="template-card-heading">
-                <div>
-                  <p className="template-card-kicker">공용 양식 · v{template.version}</p>
-                  <h3>{template.title}</h3>
-                </div>
-                {settings.data?.defaults.template_id === template.id && (
-                  <span className="template-state is-active">기본 선택</span>
-                )}
-              </div>
-              <ul className="template-card-fields">
-                {sectionsFor(template).map((section) => (
-                  <li key={section}>{section}</li>
-                ))}
-              </ul>
-              <div className="template-card-actions">
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={action.busy || !settings.data}
-                  onClick={() => void selectTemplate(template)}
-                >
-                  기본 양식으로 선택
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      </Panel>
+              </article>
+            ))}
+          </div>
+        </Panel>
+      </div>
 
       {upload && (
         <Modal

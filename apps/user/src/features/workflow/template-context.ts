@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type {
   Company,
+  PersonalTemplate,
   ScopeValues,
   StartInput,
   Template,
@@ -26,6 +27,23 @@ export function templatesForWorkContext(
         !personalTemplateIds.has(template.id))
     );
   });
+}
+
+export function mergeEnabledPersonalTemplates(
+  availableTemplates: Template[],
+  personalTemplates: PersonalTemplate[] | undefined,
+): Template[] {
+  const templates = new Map(availableTemplates.map((template) => [template.id, template]));
+  for (const template of personalTemplates ?? []) {
+    if (
+      template.enabled &&
+      template.catalog_visibility !== 'excluded' &&
+      !templates.has(template.id)
+    ) {
+      templates.set(template.id, template);
+    }
+  }
+  return [...templates.values()];
 }
 
 export function workflowInputModes(
