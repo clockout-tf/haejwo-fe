@@ -1,0 +1,189 @@
+import axios from 'axios';
+import { contract } from '@/shared/api/generated/contract';
+import type { Error as ErrorInfo, OperationId, Operations } from '@/shared/api/generated/types';
+import type { OperationMeta } from './contract-types';
+import { isRecord, validate } from './schema';
+
+type Meta = OperationMeta;
+export const operations: Record<OperationId, Meta> = contract.operations;
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public info?: ErrorInfo,
+    public status?: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+export class StaleResponseError extends ApiError {
+  constructor() {
+    super('이전 상태 응답입니다. 최신 상태를 다시 조회하세요.');
+    this.name = 'StaleResponseError';
+  }
+}
+export interface CallOptions {
+  path?: Record<string, string | number>;
+  query?: Record<string, unknown>;
+  body?: unknown;
+  key?: string;
+  signal?: AbortSignal;
+  expectedUserId?: string;
+}
+export type TypedOptions<K extends OperationId> = {
+  path?: Operations[K]['path'];
+  query?: Operations[K]['query'];
+  body?: Operations[K]['body'];
+  key?: string;
+  signal?: AbortSignal;
+  expectedUserId?: string;
+};
+const http = axios.create({
+  baseURL: '/api/v1',
+  withCredentials: true,
+  timeout: 60_000,
+  headers: { Accept: 'application/json' },
+});
+let csrf = '';
+// Pin a tab to its first authenticated account until navigation, even after a 401.
+let sessionUserId = '';
+let epoch = 0;
+let latestVersion = -1;
+let sessionListener: (() => void) | undefined;
+let opsAccessDeniedListener: (() => void) | undefined;
+export function onOpsAccessDenied(fn: () => void): () => void {
+  opsAccessDeniedListener = fn;
+  return () => {
+    if (opsAccessDeniedListener === fn) opsAccessDeniedListener = undefined;
+  };
+}
+export function resetApi(): void {
+  csrf = '';
+  epoch += 1;
+  latestVersion = -1;
+}
+export function onSessionExpired(fn: () => void): () => void {
+  sessionListener = fn;
+  return () => {
+    if (sessionListener === fn) sessionListener = undefined;
+  };
+}
+// 계약이 응답 본문을 바이너리로 정의하면 media type(octet-stream, zip 등)과 무관하게 파일로 받는다.
+function isBinaryResponse(m: Meta): boolean {
+  return m.responseSchema.type === 'string' && m.responseSchema.format === 'binary';
+}
+// 파일 응답을 요청하면 브라우저는 JSON 오류 본문도 Blob으로 넘기므로 JSON으로 다시 읽는다.
+async function readErrorBody(body: unknown): Promise<unknown> {
+  if (!(body instanceof Blob)) return body;
+  try {
+    return JSON.parse(await body.text());
+  } catch {
+    return undefined;
+  }
+}
+export function pathFor(op: OperationId, path: Record<string, string | number> = {}): string {
+  return operations[op].path.replace(/\{([^}]+)\}/g, (_, k: string) => {
+    if (path[k] === undefined || path[k] === '')
+      throw new ApiError('필요한 대상 식별자가 없습니다.');
+    return encodeURIComponent(String(path[k]));
+  });
+}
+export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<unknown> {
+  const m = operations[op];
+  const generation = epoch;
+  const expectedUser = opts.expectedUserId || sessionUserId;
+  const headers: Record<string, string> = {};
+  if (m.csrf) {
+    if (!csrf) await callRaw('getMe', { expectedUserId: expectedUser || undefined });
+    if (!csrf) throw new ApiError('세션 확인이 필요합니다.');
+    headers['X-CSRF-Token'] = csrf;
+  }
+  if (generation !== epoch || (expectedUser && sessionUserId && expectedUser !== sessionUserId))
+    throw new ApiError('계정이 변경되어 요청을 중단했습니다.');
+  const requestUser = expectedUser || sessionUserId;
+  if (requestUser) headers['X-Haejwo-User'] = requestUser;
+  if (m.idempotency) headers['Idempotency-Key'] = opts.key || crypto.randomUUID();
+  if (m.contentType && m.contentType !== 'multipart/form-data')
+    headers['Content-Type'] = m.contentType;
+  if (m.contentType === 'application/json') {
+    const errors = validate(m.body, opts.body ?? {});
+    if (errors.length) throw new ApiError(errors.slice(0, 5).join('\n'));
+  }
+  const binary = isBinaryResponse(m);
+  try {
+    const res = await http.request<unknown>({
+      method: m.method,
+      url: pathFor(op, opts.path),
+      params: opts.query,
+      data: opts.body ?? (m.contentType === 'application/json' ? {} : undefined),
+      headers,
+      signal: opts.signal,
+      responseType: binary ? 'blob' : 'json',
+      timeout: 60_000,
+    });
+    if (generation !== epoch) throw new ApiError('계정이 변경되어 이전 응답을 폐기했습니다.');
+    if (binary) {
+      if (!(res.data instanceof Blob)) throw new ApiError('파일 응답 형식 오류');
+      return res.data;
+    }
+    const envelope = res.data;
+    if (
+      !isRecord(envelope) ||
+      !('data' in envelope) ||
+      typeof envelope.request_id !== 'string' ||
+      typeof envelope.server_time !== 'string'
+    )
+      throw new ApiError('서버 응답 계약이 일치하지 않습니다.');
+    if (typeof envelope.state_version === 'number') {
+      if (envelope.state_version < latestVersion && m.method === 'GET')
+        throw new StaleResponseError();
+      latestVersion = Math.max(latestVersion, envelope.state_version);
+    }
+    const errors = validate(m.responseSchema, envelope.data);
+    if (errors.length)
+      throw new ApiError(`서버 데이터 형식이 계약과 다릅니다. 요청 ID: ${envelope.request_id}`);
+    if (op === 'getMe' && isRecord(envelope.data) && typeof envelope.data.id === 'string') {
+      if (sessionUserId && sessionUserId !== envelope.data.id) {
+        resetApi();
+        sessionListener?.();
+        throw new ApiError('계정이 변경되었습니다. 다시 로그인하세요.');
+      }
+      sessionUserId = envelope.data.id;
+      if (typeof res.headers['x-csrf-token'] === 'string') csrf = res.headers['x-csrf-token'];
+    }
+    return envelope.data;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    if (axios.isAxiosError(e)) {
+      const status = e.response?.status;
+      if (generation === epoch && status === 403 && m.path.startsWith('/ops/'))
+        opsAccessDeniedListener?.();
+      // Only a request sent under an established identity can invalidate that session.
+      if (generation === epoch && status === 401 && requestUser) {
+        resetApi();
+        sessionListener?.();
+      }
+      const body = await readErrorBody(e.response?.data);
+      if (
+        isRecord(body) &&
+        isRecord(body.error) &&
+        validate({ $ref: '#/components/schemas/Error' }, body.error).length === 0
+      ) {
+        const info = body.error as ErrorInfo;
+        throw new ApiError(info.message, info, status);
+      }
+      const message = status
+        ? `서비스 응답 오류 (${status}). 최신 상태를 확인하세요.`
+        : '네트워크 연결을 확인하세요. 처리 결과를 확인하기 전에는 변경 요청을 반복하지 마세요.';
+      throw new ApiError(message, undefined, status);
+    }
+    throw new ApiError('요청 처리 중 오류가 발생했습니다.');
+  }
+}
+export async function call<K extends OperationId>(
+  op: K,
+  opts: TypedOptions<K> = {},
+): Promise<Operations[K]['data']> {
+  // OpenAPI 검증을 통과한 데이터만 생성 타입으로 좁힌다.
+  return (await callRaw(op, opts)) as Operations[K]['data'];
+}

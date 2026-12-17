@@ -1,0 +1,45 @@
+{
+  "name": "haejwo-operator",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "26.13.1",
+    "npm": "12.2.3"
+  },
+  "packageManager": "npm@12.2.3",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "node .next/standalone/server.js",
+    "check": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit",
+    "verify:deps": "node scripts/verify-dependencies.mjs --locked",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "api:generate": "python3 scripts/generate_api_contract.py ../../../haejwo-docs/openapi.yaml",
+    "api:check": "python3 scripts/generate_api_contract.py ../../../haejwo-docs/openapi.yaml --check"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.108.4",
+    "axios": "1.21.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@hookform/resolvers": "7.0.9",
+    "next": "16.4.6",
+    "postcss": "8.5.33",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.92.0",
+    "tailwindcss": "4.3.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/node": "26.6.11",
+    "@biomejs/biome": "2.6.9",
+    "vitest": "5.1.2",
+    "@playwright/test": "1.65.1"
+  }
+}
