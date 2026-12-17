@@ -105,7 +105,7 @@ const ICONS: Record<string, ReactNode> = {
     </>
   ),
   chevron: <path d="m7 10 5 5 5-5" />,
-  logout: (
+  signOut: (
     <>
       <path d="M14 4h4.5a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5H14" />
       <path d="M10 8 6 12l4 4M6 12h10" />
@@ -374,7 +374,7 @@ export function OpsPulseShell({
                 disabled={signingOut}
                 onClick={onSignOut}
               >
-                <Icon name="logout" size={16} />
+                <Icon name="signOut" size={16} />
                 {signingOut ? '로그아웃 중…' : '로그아웃'}
               </button>
             </div>
@@ -456,7 +456,7 @@ export function OpsPulseShell({
           </span>
           <button className={p.darkPill} type="button" disabled={signingOut} onClick={onSignOut}>
             {signingOut ? '로그아웃 중…' : '로그아웃'}
-            <Icon name="logout" size={16} />
+            <Icon name="signOut" size={16} />
           </button>
         </header>
       )}
@@ -500,7 +500,7 @@ export function OpsPulseShell({
                 disabled={signingOut}
                 onClick={onSignOut}
               >
-                <Icon name="logout" size={16} />
+                <Icon name="signOut" size={16} />
                 {signingOut ? '로그아웃 중…' : '로그아웃'}
               </button>
             </div>

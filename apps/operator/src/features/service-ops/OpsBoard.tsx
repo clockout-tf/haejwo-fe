@@ -79,7 +79,7 @@ const PATHS = {
       <circle cx="15" cy="7.5" r="1" />
     </>
   ),
-  logout: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
+  signOut: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="8.5" />
@@ -320,7 +320,7 @@ export function BoardShell({
                 disabled={signingOut}
                 onClick={onSignOut}
               >
-                <Icon name="logout" size={18} stroke={1.9} />
+                <Icon name="signOut" size={18} stroke={1.9} />
               </button>
             </div>
           </div>
