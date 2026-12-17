@@ -24,6 +24,7 @@ import {
   Status,
   VersionChanges,
 } from '@/shared/ui';
+import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
 import { keyed } from '@/shared/ui/keys';
 import { comparableDocumentVersions, summarizeDocumentImpact } from './documentImpactSummary';
 import {
@@ -118,7 +119,7 @@ export function DirectUpload({
         </select>
       </label>
       <p className="muted">
-        선택한 등급은 파일과 추출 결과에 적용됩니다. L3 자료는 외부 반출·출력이 제한됩니다.
+        선택한 등급은 파일과 추출 결과에 적용됩니다. {classificationPolicyGuidance}
       </p>
       <label>
         직접 자료 입력 (
@@ -242,6 +243,7 @@ export function InputList({
                         <option value="L3">L3 · 기밀</option>
                       </select>
                     </label>
+                    <p className="muted">{classificationPolicyGuidance}</p>
                     <label>
                       재확보 자료
                       <input

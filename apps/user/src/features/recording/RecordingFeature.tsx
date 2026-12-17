@@ -6,6 +6,7 @@ import type { RecordingInput } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { records, remove, save, sha256 } from '@/shared/browser/storage';
 import { Result } from '@/shared/ui';
+import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
 
 const CHUNK_MS = 5000;
 const MAX_DURATION = 120 * 60 * 1000;
@@ -455,9 +456,7 @@ export function RecordingPanel({
           <option value="L3">L3 · 기밀</option>
         </select>
       </label>
-      <p className="muted">
-        전사 결과도 같은 등급을 상속합니다. L3 자료는 외부 반출·출력이 제한됩니다.
-      </p>
+      <p className="muted">전사 결과도 같은 등급을 상속합니다. {classificationPolicyGuidance}</p>
       <label>
         <input
           type="checkbox"

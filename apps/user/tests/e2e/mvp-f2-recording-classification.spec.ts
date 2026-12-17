@@ -122,6 +122,10 @@ test('녹음은 최초 등급과 동의를 요구하고 마이크 거절 시 서
   await page.getByRole('button', { name: '진행 중인 업무 열기' }).click();
   const recordingMode = page.getByRole('checkbox', { name: '녹음' });
   await recordingMode.check();
+  const policy = page.getByText('전사 결과도 같은 등급을 상속합니다.', { exact: false });
+  await expect(policy).toContainText('데이터 미보존 증빙과 보호 값 검사');
+  await expect(policy).toContainText('내부 STT와 직접 작성은 허용');
+  await expect(policy).toContainText('미확정 L2는 등급 확인 전 외부 AI 처리와 전달을 보류');
   await expect(page.getByRole('button', { name: '녹음 시작' })).toBeDisabled();
   await page.getByLabel('녹음 자료 기밀 등급').selectOption('L2');
   await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();

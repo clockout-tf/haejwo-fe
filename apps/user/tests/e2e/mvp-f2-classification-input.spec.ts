@@ -170,6 +170,10 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
   await page.goto('/');
   await page.getByRole('button', { name: '진행 중인 업무 열기' }).click();
   await expect(page.getByLabel('자료 기밀 등급')).toBeVisible();
+  const policy = page.getByText('선택한 등급은 파일과 추출 결과에 적용됩니다.', { exact: false });
+  await expect(policy).toContainText('데이터 미보존 증빙과 보호 값 검사');
+  await expect(policy).toContainText('L3는 외부 AI 생성·검수와 외부 반출·출력이 금지');
+  await expect(policy).toContainText('미확정 L2는 등급 확인 전 외부 AI 처리와 전달을 보류');
   await page.locator('input[type=file]').setInputFiles({
     name: 'sample.txt',
     mimeType: 'text/plain',
