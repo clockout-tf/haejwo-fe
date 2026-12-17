@@ -178,6 +178,8 @@ function Org({ id }: { id: string }) {
                       <div className="team-admin-row-copy">
                         <strong>{confirmationTitle(confirmation)}</strong>
                         <small>
+                          요청 ID {confirmation.request_id}
+                          {' · '}
                           {confirmation.confirmed_at
                             ? `확인 ${new Date(confirmation.confirmed_at).toLocaleString('ko-KR')}`
                             : confirmation.opportunity_at
