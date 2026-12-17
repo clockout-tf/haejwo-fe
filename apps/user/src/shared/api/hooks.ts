@@ -3,6 +3,26 @@ import { useRef, useState } from 'react';
 import type { OperationId } from '@/shared/api/generated/types';
 import { call, type TypedOptions } from './client';
 import { fetchPage, type ListOperation } from './pagination';
+
+export type ActionRefreshResult<T> =
+  | { value: T; refresh: { status: 'success' | 'skipped' } }
+  | { value: T; refresh: { status: 'failed'; error: unknown } };
+
+export async function runActionAndRefresh<T>(
+  action: () => Promise<T>,
+  refresh?: () => Promise<void>,
+): Promise<ActionRefreshResult<T>> {
+  const value = await action();
+  if (!refresh) return { value, refresh: { status: 'skipped' } };
+
+  try {
+    await refresh();
+    return { value, refresh: { status: 'success' } };
+  } catch (error) {
+    return { value, refresh: { status: 'failed', error } };
+  }
+}
+
 export function useApi<K extends OperationId>(op: K, opts: TypedOptions<K> = {}, enabled = true) {
   return useQuery({
     queryKey: [op, opts.path || {}, opts.query || {}],
@@ -43,9 +63,11 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState('');
+  type RunOptions = { invalidateQueries?: boolean };
   async function run<T>(
     fn: () => Promise<T>,
     message = '서버 응답을 받았습니다. 최신 상태를 확인하세요.',
+    options: RunOptions = {},
   ): Promise<T | undefined> {
     if (running.current) return;
     running.current = true;
@@ -53,16 +75,26 @@ export function useAction() {
     setError(null);
     setNotice('');
     try {
-      const result = await fn();
-      setNotice(message);
-      return result;
+      const refresh =
+        options.invalidateQueries === false
+          ? undefined
+          : () => client.invalidateQueries({}, { throwOnError: true });
+      const outcome = await runActionAndRefresh(fn, refresh);
+      if (outcome.refresh.status === 'failed') {
+        setError(
+          new Error('변경은 저장됐지만 최신 상태를 다시 불러오지 못했습니다. 다시 조회하세요.', {
+            cause: outcome.refresh.error,
+          }),
+        );
+      }
+      setNotice(outcome.refresh.status === 'failed' ? '저장 완료 · 최신 상태 확인 필요' : message);
+      return outcome.value;
     } catch (e) {
       setError(e);
       return undefined;
     } finally {
       running.current = false;
       setBusy(false);
-      void client.invalidateQueries();
     }
   }
   return { run, busy, error, notice };
