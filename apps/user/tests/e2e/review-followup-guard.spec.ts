@@ -123,6 +123,8 @@ class ReviewFlowApi {
   rejectAttempts = 0;
   rejectBodies: ReviewReject[] = [];
   refreshToNewRevision = false;
+  reviewPermissions?: { can_approve: boolean; can_reject: boolean };
+  denyApprovalByClassification = false;
   outputPrepareAttempts = 0;
   personalFinalized = false;
   reviewDetail: ReviewDetail;
@@ -342,10 +344,32 @@ class ReviewFlowApi {
           })),
         };
       }
-      return reply({ ...this.reviewDetail, can_approve: this.reviewReads === 1 });
+      return reply({
+        ...this.reviewDetail,
+        can_approve: this.reviewPermissions?.can_approve ?? this.reviewReads === 1,
+        can_reject: this.reviewPermissions?.can_reject ?? this.reviewDetail.can_reject,
+      });
     }
     if (path === `/api/v1/review-requests/${reviewId}/approve` && method === 'POST') {
       this.approveAttempts += 1;
+      if (this.denyApprovalByClassification) {
+        return route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: {
+              code: 'CLASSIFICATION_DENIED',
+              message: '승인 권한이 없습니다.',
+              request_id: '00000000-0000-4000-8000-000000000021',
+              retryable: false,
+              origin: 'backend',
+              resolution_owner: 'user',
+              stage: 'review',
+              external_result: 'not_applicable',
+            },
+          }),
+        });
+      }
       return route.fulfill({
         status: 409,
         contentType: 'application/json',
@@ -588,6 +612,58 @@ class ReviewFlowApi {
 }
 
 test.describe('후속 업무 확정 화면 흐름', () => {
+  test('승인과 반려 버튼은 서버 권한을 서로 독립적으로 따른다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.reviewPermissions = { can_approve: false, can_reject: true };
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/review?id=${reviewId}`);
+    await expect(page.getByRole('heading', { name: '주간 운영 보고서' })).toBeVisible();
+
+    await expect(page.getByRole('button', { name: '내부 승인', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: '반려', exact: true }).click();
+    await expect(page.getByRole('button', { name: '반려 확정' })).toBeDisabled();
+    await page.getByRole('checkbox').check();
+    await page.getByLabel('반려 사유').fill('검토 의견');
+    await expect(page.getByRole('button', { name: '반려 확정' })).toBeEnabled();
+    expect(api.approveAttempts).toBe(0);
+    expect(api.rejectAttempts).toBe(0);
+  });
+
+  test('반려 불가 응답이어도 서버가 허용한 승인은 가능하다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.reviewPermissions = { can_approve: true, can_reject: false };
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/review?id=${reviewId}`);
+    await expect(page.getByRole('heading', { name: '주간 운영 보고서' })).toBeVisible();
+
+    await expect(page.getByRole('button', { name: '내부 승인', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '반려', exact: true })).toBeDisabled();
+    expect(api.approveAttempts).toBe(0);
+    expect(api.rejectAttempts).toBe(0);
+  });
+
+  test('서버의 CLASSIFICATION_DENIED 뒤 승인을 잠그고 반려 권한은 유지한다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.reviewPermissions = { can_approve: true, can_reject: true };
+    api.denyApprovalByClassification = true;
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/review?id=${reviewId}`);
+    await expect(page.getByRole('heading', { name: '주간 운영 보고서' })).toBeVisible();
+
+    const approve = page.getByRole('button', { name: '내부 승인', exact: true });
+    await expect(approve).toBeEnabled();
+    page.once('dialog', (dialog) => dialog.accept());
+    await approve.click();
+    await expect(page.locator('.review-detail p[role="alert"]')).toContainText(
+      '서버가 보고서 기밀 분류에 따라 승인을 차단했습니다.',
+    );
+    await expect(approve).toBeDisabled();
+    await expect(page.getByRole('button', { name: '반려', exact: true })).toBeEnabled();
+    expect(api.approveAttempts).toBe(1);
+    expect(api.rejectAttempts).toBe(0);
+    await expect(page.getByText('승인 및 전달이 완료되었습니다.')).toHaveCount(0);
+  });
+
   test('검토 결정 409는 승인·반려를 막고 명시적 최신 조회 뒤 서버 상태를 반영한다', async ({
     page,
   }) => {
@@ -672,6 +748,17 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     if (!revision) throw new Error('개인 완료 회귀 시험에 보고서 버전이 없습니다.');
     api.report.current_revision = { ...revision, completion_policy: 'private_finalize' };
     api.run = { ...api.run, completion_policy: 'private_finalize' };
+    api.outputs = [
+      {
+        id: outputId,
+        revision_id: revision.id,
+        audience_key: 'personal',
+        config_digest: 'd'.repeat(64),
+        file: pdf,
+        author_name: personas[0].label,
+        purpose: 'personal_export',
+      },
+    ];
     await page.route('**/api/v1/**', (route) => api.handle(route));
     await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
 
@@ -682,7 +769,10 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
     const personalPdf = page.getByRole('button', { name: '개인 PDF 만들기', exact: true });
     await expect(personalPdf).toBeDisabled();
-    await expect(page.getByText('L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
+    await expect(
+      page.getByText('L3 기밀 보고서는 개인 PDF를 만들거나 다운로드할 수 없습니다.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
     expect(api.outputPrepareAttempts).toBe(0);
   });
 

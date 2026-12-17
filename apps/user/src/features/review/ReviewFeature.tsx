@@ -20,6 +20,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
   const [rejecting, setRejecting] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
+  const [classificationDenied, setClassificationDenied] = useState(false);
   const d = q.data;
   const items = d ? revisionItems(d.revision) : [];
   const disclosure = d?.revision.document?.groups ?? items;
@@ -213,6 +214,12 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 {d.blocking_codes.length > 0 && (
                   <p className="error">승인 제한: {d.blocking_codes.join(', ')}</p>
                 )}
+                {classificationDenied && (
+                  <p className="error" role="alert">
+                    서버가 보고서 기밀 분류에 따라 승인을 차단했습니다. 승인 권한이 있는 담당자에게
+                    문의하세요.
+                  </p>
+                )}
               </Panel>
             </div>
             {rejecting && (
@@ -287,7 +294,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   id="flow-practice-review-approve"
                   type="submit"
                   className="dark-button"
-                  disabled={conflict || !d.can_approve || action.busy}
+                  disabled={conflict || classificationDenied || !d.can_approve || action.busy}
                   onClick={() => {
                     if (
                       confirm(
@@ -314,6 +321,11 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                           }
                         } catch (error) {
                           if (error instanceof ApiError && error.status === 409) setConflict(true);
+                          if (
+                            error instanceof ApiError &&
+                            error.info?.code === 'CLASSIFICATION_DENIED'
+                          )
+                            setClassificationDenied(true);
                           throw error;
                         }
                       });
