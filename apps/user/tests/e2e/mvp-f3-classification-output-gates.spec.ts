@@ -375,6 +375,7 @@ test('L3 개인 완료는 완료 상태를 유지하고 기존 개인 PDF 다운
   await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '개인 PDF 만들기' })).toBeDisabled();
   await expect(page.getByText('L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
+  await expect(page.getByText('L3 기밀 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });
 
