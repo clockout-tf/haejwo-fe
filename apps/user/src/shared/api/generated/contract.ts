@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.16.0 (commit 79d282b6bf60370fa5ea641c8af8f208339471a8). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.18.0 (commit 4c2aff52922fade20a927d4c558263351a32feb8). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -9304,9 +9304,10 @@ export const contract: Contract<OperationId> = {
             "contradiction",
             "uncertain",
             "link_warning",
-            "instruction_warning"
+            "instruction_warning",
+            "sensitive_warning"
           ],
-          "description": "AI 검수 후보와 서버 안전 경고 종류. 값: duplicate=중복 후보; missing=AI 누락 후보; contradiction=모순 후보; uncertain=AI 불확실 정보 후보; link_warning=원문 근거 또는 허용 정책 확인이 필요한 외부 링크; instruction_warning=원문 AI 지시 인용"
+          "description": "AI 검수 후보와 서버 안전 경고 종류. 값: duplicate=중복 후보; missing=AI 누락 후보; contradiction=모순 후보; uncertain=AI 불확실 정보 후보; link_warning=원문 근거 또는 허용 정책 확인이 필요한 외부 링크; instruction_warning=원문 AI 지시 인용; sensitive_warning=보호가 필요할 수 있는 정보(확신도 낮은 후보, 마스킹된 자리, 검사 전 버전에 남은 값)"
         },
         "message": {
           "type": "string",
@@ -13696,6 +13697,12 @@ export const contract: Contract<OperationId> = {
           "minimum": 0,
           "maximum": 3,
           "description": "아래쪽 구분선 굵기(pt). 0이면 선을 표시하지 않는다. 생략 시 기존 출력 유지."
+        },
+        "border_bottom_space_before_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 36,
+          "description": "문단 아래쪽 구분선 위에 두는 내부 간격(pt). space_after_pt는 구분선 아래 외부 간격으로 유지한다."
         }
       },
       "required": [],
@@ -17816,6 +17823,7 @@ export const contract: Contract<OperationId> = {
         },
         "ai": {
           "type": "object",
+          "description": "회사 owner 전체의 AI 사용량 합계다. 팀·직원별 비용 상세는 제공하지 않으며 확정 실비·예약·unknown 시도 수와 coverage를 구분한다.",
           "properties": {
             "start_at": {
               "type": "string",
@@ -21536,6 +21544,11 @@ export const contract: Contract<OperationId> = {
             "owner_confirmed"
           ]
         },
+        "can_decide": {
+          "type": "boolean",
+          "readOnly": true,
+          "description": "현재 인증된 호출자가 이 요청을 결정할 수 있는지 서버가 계산한다. true는 pending 독립 승인 요청에 대해 활성 독립 승인자, 현재 관리 범위·열람 권한·독립성을 모두 확인했고 요청자 본인이 아님을 뜻한다. 나머지 상태·요청자 본인·권한 회수·범위 불일치·정책 충돌이면 false다. UI 표시용이며 결정 API가 실제 권한을 다시 검사한다."
+        },
         "policy_version": {
           "type": "integer",
           "format": "int64"
@@ -21572,6 +21585,7 @@ export const contract: Contract<OperationId> = {
         "current_classification",
         "effective_classification",
         "status",
+        "can_decide",
         "policy_version",
         "decision_due_at",
         "effective_at"
