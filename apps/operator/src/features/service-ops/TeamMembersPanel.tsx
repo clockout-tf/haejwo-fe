@@ -140,7 +140,7 @@ export function TeamMembersPanel({
                 {items.map((member) => (
                   <tr key={member.user_id}>
                     <td>
-                      <code>{member.user_id}</code>
+                      <code title={member.user_id}>{member.user_id}</code>
                     </td>
                     <td>{membershipLabel(member.state)}</td>
                     <td>

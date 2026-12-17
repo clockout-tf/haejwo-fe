@@ -1,0 +1,86 @@
+/* 기준 시각 시계 아이콘(OpsAsOf.tsx). 테마별 모양은 옆 새로고침 단추에 맞춘다 */
+
+.asOf {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  cursor: default;
+}
+
+.tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #141414;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.asOf:hover .tip {
+  opacity: 1;
+}
+
+/* 보드(5-1~5-6): 굵은 선 네모 */
+.board {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--b-ink, #141414);
+  border-radius: 6px;
+  background: var(--b-card, #fff);
+  color: var(--b-ink, #141414);
+}
+
+.board svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 웜 대시보드(3): 위 막대 흰 네모(새로고침 단추와 같은 테두리) */
+.three {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e2e0dd;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink, #191919);
+}
+
+.three:hover {
+  background: #f7f5f3;
+}
+
+/* Pulse 메시(11): 제목 옆 작은 원 */
+.soft {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgb(0 0 0 / 0.06);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.75);
+  color: var(--ink, #191919);
+}
+
+/* Pulse 글래스·블랙(12·13): 날짜 띠 옆 큰 유리 원(새로고침 원과 같은 모양) */
+.glass {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--glass, rgb(255 255 255 / 0.6));
+  color: var(--ink, #191919);
+  backdrop-filter: blur(22px);
+}
+
+.glass svg {
+  width: 20px;
+  height: 20px;
+}
