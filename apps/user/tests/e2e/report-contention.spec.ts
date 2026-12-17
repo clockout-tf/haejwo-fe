@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import type {
   CheckInput,
@@ -12,7 +13,7 @@ import { type Actor, actor, createPendingReview, releaseActiveRun } from './supp
 // #17 보고서 임시 저장·재검수·승인 경합. 작성자는 기존 fixture와 슬롯이 겹치지 않는 팀 관리자 계정이다.
 const authorState = process.env.E2E_ADMIN_STATE;
 const reviewerState = process.env.E2E_REVIEWER_STATE;
-const title = `경합 시나리오 ${Date.now()}`;
+const title = `경합 시나리오 ${randomUUID()}`;
 let reportId: string;
 let revisionId: string;
 let createdRunId: string;

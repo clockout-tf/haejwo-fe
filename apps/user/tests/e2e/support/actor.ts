@@ -11,6 +11,7 @@ import type {
   Run,
   StartInput,
   StartResult,
+  Template,
   User,
   Workflow,
 } from '@/shared/api/generated/types';
@@ -203,6 +204,7 @@ async function submitRevisionForReview(
   base: Revision,
   title: string,
 ) {
+  const visibleSectionIds = await recipientVisibleSectionIds(author, base);
   let revision = base;
   let edit = await author.call<EditSession>(
     'POST',
@@ -218,7 +220,7 @@ async function submitRevisionForReview(
       email: 'recipient@example.test',
       address_kind: 'to',
       recipient_role: 'recipient',
-      visible_section_ids: ['summary'],
+      visible_section_ids: visibleSectionIds,
       attachment_ref_ids: [],
       required_recipient: true,
     },
@@ -253,6 +255,20 @@ async function submitRevisionForReview(
     201,
   );
   return { reportId, revisionId: revision.id, reviewId: review.id };
+}
+
+async function recipientVisibleSectionIds(author: Actor, revision: Revision): Promise<string[]> {
+  if (revision.body && 'sections' in revision.body) {
+    const section = revision.body.sections.find((item) => item.id === 'summary');
+    const firstSection = section || revision.body.sections[0];
+    if (!firstSection) throw new Error('수신 PDF에 표시할 보고서 항목이 없습니다.');
+    return [firstSection.id];
+  }
+  if (!revision.template_id) throw new Error('수신 PDF 양식 정보가 없습니다.');
+  const template = await author.call<Template>('GET', `/templates/${revision.template_id}`);
+  const firstGroup = template.editor_definition?.document_spec.groups[0];
+  if (!firstGroup) throw new Error('수신 PDF에 표시할 공식 양식 그룹이 없습니다.');
+  return [firstGroup.id];
 }
 
 /** 시작 전 작성자 활성 슬롯이 비어 있는지 확인한다. 앞선 시나리오가 남긴 업무를 원인과 함께 알린다. */
