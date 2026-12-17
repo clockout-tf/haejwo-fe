@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ApiError, call } from '@/shared/api/client';
 import type {
+  ClassificationSummary,
   Document,
   DocumentVersion,
   InputRole,
@@ -46,6 +47,9 @@ export function DirectUpload({
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [roleId, setRoleId] = useState('');
+  const [initialClassification, setInitialClassification] = useState<
+    ClassificationSummary['current_classification'] | ''
+  >('');
   const [consent, setConsent] = useState(false);
   const action = useAction();
   const availableRoles = roles?.filter((role) => calculationFileExtensions(role).length > 0);
@@ -91,6 +95,27 @@ export function DirectUpload({
         </label>
       )}
       <label>
+        자료 기밀 등급
+        <select
+          value={initialClassification}
+          disabled={action.busy}
+          onChange={(event) =>
+            setInitialClassification(
+              event.target.value as ClassificationSummary['current_classification'] | '',
+            )
+          }
+          required
+        >
+          <option value="">등급 선택</option>
+          <option value="L1">L1 · 일반</option>
+          <option value="L2">L2 · 내부용</option>
+          <option value="L3">L3 · 기밀</option>
+        </select>
+      </label>
+      <p className="muted">
+        선택한 등급은 파일과 추출 결과에 적용됩니다. L3 자료는 외부 반출·출력이 제한됩니다.
+      </p>
+      <label>
         직접 자료 입력 (
         {acceptedExtensions.map((extension) => extension.slice(1).toUpperCase()).join(', ')})
         <input
@@ -112,12 +137,15 @@ export function DirectUpload({
         disabled={
           !files.length ||
           !consent ||
+          !initialClassification ||
           action.busy ||
           invalidRoleFile ||
           (!!roles && !selectedRole) ||
           inputCount + files.length > 20
         }
-        onClick={() =>
+        onClick={() => {
+          const classification = initialClassification;
+          if (!classification) return;
           void action.run(async () => {
             const failures: string[] = [];
             for (const file of files) {
@@ -126,6 +154,7 @@ export function DirectUpload({
                   allowStructured,
                   role: selectedRole,
                   companyOwner,
+                  initialClassification: classification,
                 });
               } catch (e) {
                 failures.push(`${file.name}: ${e instanceof Error ? e.message : '실패'}`);
@@ -133,8 +162,8 @@ export function DirectUpload({
             }
             setFiles([]);
             if (failures.length) throw new ApiError(failures.join('\n'));
-          }, '업로드 연결 요청을 접수했습니다. 본문 추출 상태를 확인하세요.')
-        }
+          }, '업로드 연결 요청을 접수했습니다. 본문 추출 상태를 확인하세요.');
+        }}
       >
         선택 파일 전송 ({files.length})
       </button>
@@ -159,6 +188,9 @@ export function InputList({
 }) {
   const query = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
+  const [retryClassifications, setRetryClassifications] = useState<
+    Record<string, ClassificationSummary['current_classification'] | ''>
+  >({});
   return (
     <QueryState query={query}>
       {query.data?.items.map((item) => {
@@ -184,29 +216,58 @@ export function InputList({
             {editable && item.status === 'failed' && (
               <div className="row">
                 {item.source_kind === 'direct' ? (
-                  <label>
-                    재확보
-                    <input
-                      type="file"
-                      accept={fileExtensions}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f && window.confirm('이 파일을 재확보해 서버에 전송하시겠습니까?'))
-                          void action.run(async () => {
-                            await call('resolveInput', {
-                              path: { input_id: item.id },
-                              body: { action: 'retry' },
+                  <div className="stack">
+                    <label>
+                      재확보 자료 기밀 등급
+                      <select
+                        value={retryClassifications[item.id] ?? ''}
+                        disabled={action.busy}
+                        onChange={(event) =>
+                          setRetryClassifications((current) => ({
+                            ...current,
+                            [item.id]: event.target.value as
+                              | ClassificationSummary['current_classification']
+                              | '',
+                          }))
+                        }
+                      >
+                        <option value="">등급 선택</option>
+                        <option value="L1">L1 · 일반</option>
+                        <option value="L2">L2 · 내부용</option>
+                        <option value="L3">L3 · 기밀</option>
+                      </select>
+                    </label>
+                    <label>
+                      재확보 자료
+                      <input
+                        type="file"
+                        accept={fileExtensions}
+                        disabled={!retryClassifications[item.id] || action.busy}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          const initialClassification = retryClassifications[item.id];
+                          if (
+                            f &&
+                            initialClassification &&
+                            window.confirm('이 파일을 재확보해 서버에 전송하시겠습니까?')
+                          )
+                            void action.run(async () => {
+                              await call('resolveInput', {
+                                path: { input_id: item.id },
+                                body: { action: 'retry' },
+                              });
+                              await addDirectInput(runId, f, {
+                                existing: item,
+                                allowStructured,
+                                role,
+                                companyOwner,
+                                initialClassification,
+                              });
                             });
-                            await addDirectInput(runId, f, {
-                              existing: item,
-                              allowStructured,
-                              role,
-                              companyOwner,
-                            });
-                          });
-                      }}
-                    />
-                  </label>
+                        }}
+                      />
+                    </label>
+                  </div>
                 ) : (
                   <button
                     type="submit"

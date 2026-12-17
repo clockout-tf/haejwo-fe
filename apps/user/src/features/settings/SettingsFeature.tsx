@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { PcFolders } from '@/features/document';
 import { call } from '@/shared/api/client';
-import type { Absence } from '@/shared/api/generated/types';
+import type { Absence, SourceClassificationDefaultInput } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
@@ -20,6 +20,11 @@ const scopeLabels: Record<string, string> = {
   openid: '계정 식별',
   email: '이메일',
   profile: '프로필',
+};
+const classificationLabels: Record<'L1' | 'L2' | 'L3', string> = {
+  L1: '일반',
+  L2: '내부용',
+  L3: '기밀',
 };
 export function AccountSettings({
   section = 'account',
@@ -92,6 +97,7 @@ export function Integrations({
   const q = usePagedApi('listIntegrations');
   const sources = useApi('listSources');
   const channels = useApi('listChannels');
+  const user = useSession();
   const action = useAction();
   const [provider, setProvider] = useState<'slack' | 'discord'>('slack');
   const [credential, setCredential] = useState('');
@@ -213,6 +219,89 @@ export function Integrations({
                   />
                 </div>
               ))}
+            <section className="stack" aria-labelledby="source-classification-heading">
+              <h3 id="source-classification-heading">자동 수집 자료의 기본 등급</h3>
+              <p className="muted">
+                변경은 앞으로 새로 수집하는 자료에만 적용됩니다. 미설정은 미확정 L2로 처리됩니다.
+              </p>
+              {sources.data?.items
+                .filter((source) => source.purpose === 'input')
+                .map((source) => {
+                  const personalDefault = source.classification_defaults.find(
+                    (entry) => entry.scope_type === 'personal' && entry.scope_id === user?.id,
+                  );
+                  const sourceName =
+                    source.kind === 'drive' ? `Google Drive · ${source.locator}` : 'PC 폴더';
+                  return (
+                    <div className="item" key={`classification-${source.id}`}>
+                      <strong>{sourceName}</strong>
+                      <p className="muted">
+                        현재 기본값:{' '}
+                        {personalDefault?.classification_default
+                          ? `${personalDefault.classification_default} · ${classificationLabels[personalDefault.classification_default]}`
+                          : '미설정 · 미확정 L2'}
+                      </p>
+                      <label>
+                        새 수집 자료의 기본 등급
+                        <select
+                          aria-label={`${source.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} 기본 등급`}
+                          value={
+                            personalDefault
+                              ? (personalDefault.classification_default ?? 'unconfirmed')
+                              : 'unavailable'
+                          }
+                          disabled={
+                            !user || !personalDefault || source.status !== 'active' || action.busy
+                          }
+                          onChange={(event) => {
+                            if (!user || !personalDefault) return;
+                            const value = event.target.value;
+                            const classification_default =
+                              value === 'unconfirmed'
+                                ? null
+                                : (value as SourceClassificationDefaultInput['classification_default']);
+                            void action.run(
+                              () =>
+                                call('updateSourceClassificationDefault', {
+                                  path: {
+                                    source_id: source.id,
+                                    scope_type: 'personal',
+                                    scope_id: user.id,
+                                  },
+                                  body: {
+                                    classification_default,
+                                    expected_policy_version: personalDefault.policy_version,
+                                  },
+                                  expectedUserId: user.id,
+                                  key: crypto.randomUUID(),
+                                }),
+                              '새 자료에 적용할 기본 등급을 저장했습니다.',
+                            );
+                          }}
+                        >
+                          {!personalDefault && (
+                            <option value="unavailable">서버 정책 확인 필요</option>
+                          )}
+                          <option value="unconfirmed">미설정 · 미확정 L2</option>
+                          <option value="L1">L1 · 일반</option>
+                          <option value="L2">L2 · 내부용</option>
+                          <option value="L3">L3 · 기밀</option>
+                        </select>
+                      </label>
+                      {!personalDefault && (
+                        <p className="muted">
+                          서버에서 개인 범위의 정책 버전을 받지 못해 변경할 수 없습니다.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              {!sources.isLoading &&
+                !sources.error &&
+                !sources.data?.items.some((source) => source.purpose === 'input') && (
+                  <p className="muted">등록된 자동 수집 자료가 없습니다.</p>
+                )}
+            </section>
           </QueryState>
           <h3>PC 폴더</h3>
           <PcFolders />

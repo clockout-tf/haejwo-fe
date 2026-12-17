@@ -9,6 +9,7 @@ import type {
   Dashboard,
   Run,
   ScopeValues,
+  Source,
   StartInput,
   WorkContext,
   Workflow,
@@ -42,6 +43,7 @@ export function NewWorkflow({
   onRegisterStart?: (open: () => void) => void;
 }) {
   const action = useAction();
+  const user = useSession();
   const sources = useApi('listSources', { query: { limit: 100 } });
   const [template, setTemplate] = useState(
     dashboard.defaults.template_id || dashboard.templates[0]?.id || '',
@@ -107,6 +109,30 @@ export function NewWorkflow({
   const available =
     sources.data?.items.filter((s) => s.purpose === 'input' && s.status === 'active') || [];
   const sourceIds = ids.filter((id) => available.some((s) => s.id === id));
+  function sourceClassificationLabel(source: Source) {
+    const scope =
+      workContext.kind === 'personal'
+        ? { scope_type: 'personal' as const, scope_id: user?.id }
+        : workContext.kind === 'company'
+          ? workContext.org_id
+            ? { scope_type: 'organization' as const, scope_id: workContext.org_id }
+            : { scope_type: 'company' as const, scope_id: workContext.company_id }
+          : { scope_type: 'organization' as const, scope_id: workContext.org_id };
+    const selectedDefault = source.classification_defaults.find(
+      (entry) =>
+        entry.scope_type === scope.scope_type &&
+        !!scope.scope_id &&
+        entry.scope_id === scope.scope_id,
+    );
+    if (!selectedDefault?.classification_default) return '미설정 · 미확정 L2';
+    return `${selectedDefault.classification_default} · ${
+      selectedDefault.classification_default === 'L1'
+        ? '일반'
+        : selectedDefault.classification_default === 'L2'
+          ? '내부용'
+          : '기밀'
+    }`;
+  }
   useEffect(() => {
     if (selecting && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [selecting]);
@@ -397,6 +423,10 @@ export function NewWorkflow({
                       />
                       {s.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} ·{' '}
                       {s.kind === 'drive' ? s.locator : '등록된 폴더'}
+                      <small className="muted">
+                        {' '}
+                        · 서버 기본 등급 {sourceClassificationLabel(s)}
+                      </small>
                     </label>
                   ))}
                   {!available.length && <Empty text="연결된 입력 폴더가 없습니다." />}
