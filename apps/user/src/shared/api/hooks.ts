@@ -26,11 +26,16 @@ export async function runActionAndRefresh<T>(
 export async function runActionWithBackgroundRefresh<T>(
   action: () => Promise<T>,
   refresh?: () => Promise<void>,
+  options: { invalidateOnFailure?: boolean } = {},
 ): Promise<T> {
+  let succeeded = false;
   try {
-    return await action();
+    const value = await action();
+    succeeded = true;
+    return value;
   } finally {
-    if (refresh) void refresh().catch(() => undefined);
+    if (refresh && (succeeded || options.invalidateOnFailure !== false))
+      void refresh().catch(() => undefined);
   }
 }
 
@@ -74,7 +79,11 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState('');
-  type RunOptions = { awaitInvalidation?: boolean; invalidateQueries?: boolean };
+  type RunOptions = {
+    awaitInvalidation?: boolean;
+    invalidateQueries?: boolean;
+    invalidateOnFailure?: boolean;
+  };
   async function run<T>(
     fn: () => Promise<T>,
     message = '서버 응답을 받았습니다. 최신 상태를 확인하세요.',
@@ -91,6 +100,7 @@ export function useAction() {
         const value = await runActionWithBackgroundRefresh(
           fn,
           shouldInvalidate ? () => client.invalidateQueries() : undefined,
+          { invalidateOnFailure: options.invalidateOnFailure },
         );
         setNotice(message);
         return value;

@@ -27,6 +27,29 @@ test('기본 요청 실패도 원래 오류를 보존하고 재조회를 시작�
   expect(refresh).toHaveBeenCalledExactlyOnceWith();
 });
 
+test('실패 무효화를 끈 결정 요청은 실패 뒤 재조회를 생략한다', async () => {
+  const actionError = new Error('결정 충돌');
+  const refresh = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+  await expect(
+    runActionWithBackgroundRefresh(() => Promise.reject(actionError), refresh, {
+      invalidateOnFailure: false,
+    }),
+  ).rejects.toBe(actionError);
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+test('실패 무효화를 꺼도 성공 뒤 재조회는 유지한다', async () => {
+  const refresh = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+  await expect(
+    runActionWithBackgroundRefresh(() => Promise.resolve('승인됨'), refresh, {
+      invalidateOnFailure: false,
+    }),
+  ).resolves.toBe('승인됨');
+  expect(refresh).toHaveBeenCalledExactlyOnceWith();
+});
+
 test('대기 요청은 저장 성공과 재조회 실패를 분리해 반환한다', async () => {
   const saved = { revisionId: 'revision-1' };
   const refreshError = new Error('재조회 실패');
