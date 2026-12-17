@@ -39,9 +39,7 @@ async function mockL3ClassificationApi(page: Page, personal = false, evidence = 
               order: 0,
               title: '기밀 원문 근거',
               text: '합성 문서의 근거 설명',
-              source_refs: [
-                { kind: 'document', version_id: fileId, locator: '페이지 1' },
-              ],
+              source_refs: [{ kind: 'document', version_id: fileId, locator: '페이지 1' }],
             },
           ]
         : [],
@@ -263,6 +261,8 @@ test('L3 검토 준비는 이미 만들어진 보고서 PDF 다운로드도 막�
   await expect(
     page.getByText('L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'),
   ).toBeVisible();
+  await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '독립 검토 요청' })).toBeDisabled();
   await expect(page.getByText('L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });

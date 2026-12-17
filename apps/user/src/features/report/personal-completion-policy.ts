@@ -14,3 +14,7 @@ export function canFinalizeActiveRun(
       run.completion_policy === 'private_finalize',
   );
 }
+
+export function canPreparePersonalPdf(effectiveClassification: 'L1' | 'L2' | 'L3'): boolean {
+  return effectiveClassification !== 'L3';
+}

@@ -4,7 +4,7 @@ import { call } from '@/shared/api/client';
 import type { Report, Revision } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { FileButton, QueryState, Result } from '@/shared/ui';
-import { canFinalizeActiveRun } from './personal-completion-policy';
+import { canFinalizeActiveRun, canPreparePersonalPdf } from './personal-completion-policy';
 
 export function PersonalCompletion({
   report,
@@ -31,6 +31,7 @@ export function PersonalCompletion({
   const outputs = useApi('listOutputs', { path: { revision_id: revision.id } }, finalized);
   const action = useAction();
   const canFinalize = canFinalizeActiveRun(activeRun.data, activeRunId);
+  const canPreparePdf = canPreparePersonalPdf(report.classification.effective_classification);
   return (
     <section className="panel" aria-label="개인 보고서 완료">
       <h3>개인 보고서 완료</h3>
@@ -40,7 +41,7 @@ export function PersonalCompletion({
             <p role="status">개인 보고서가 완료되었습니다.</p>
             <button
               type="button"
-              disabled={action.busy}
+              disabled={action.busy || !canPreparePdf}
               onClick={() =>
                 void action.run(
                   () =>
@@ -54,6 +55,7 @@ export function PersonalCompletion({
             >
               개인 PDF 만들기
             </button>
+            {!canPreparePdf && <p role="status">L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.</p>}
             <QueryState query={outputs}>
               {canPreparePdf &&
                 outputs.data?.items
