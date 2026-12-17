@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useSession } from '@/features/auth';
+import { ClassificationRequestsPanel } from '@/features/classification';
 import { ReviewDetail } from '@/features/review';
 import { useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Status } from '@/shared/ui';
@@ -41,6 +42,7 @@ function AssignedReviews() {
           {!dashboard.data?.review_pending.length && <Empty text="현재 배정된 검토가 없습니다." />}
         </QueryState>
       </Panel>
+      <ClassificationRequestsPanel />
     </>
   );
 }

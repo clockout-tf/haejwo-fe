@@ -2,6 +2,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useSession } from '@/features/auth';
+import {
+  ClassificationBadge,
+  ClassificationChangePanel,
+  ClassificationNotice,
+} from '@/features/classification';
 import { TranscriptView } from '@/features/document';
 import { ApiError, call } from '@/shared/api/client';
 import type {
@@ -249,6 +254,17 @@ export function ReportPanel({
       <QueryState query={q}>
         {r && (
           <>
+            {!readOnly && (
+              <section aria-label="보고서 기밀 등급">
+                <ClassificationBadge classification={r.classification} />
+                <ClassificationNotice classification={r.classification} />
+                <ClassificationChangePanel
+                  resourceType="report"
+                  resourceId={r.id}
+                  classification={r.classification}
+                />
+              </section>
+            )}
             {rev && (
               <div hidden={stage !== 'draft'}>
                 <Panel

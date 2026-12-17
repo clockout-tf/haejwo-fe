@@ -1,5 +1,10 @@
 'use client';
 import { useState } from 'react';
+import {
+  ClassificationBadge,
+  ClassificationChangePanel,
+  ClassificationNotice,
+} from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
 import type {
   ClassificationSummary,
@@ -481,6 +486,15 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   return (
     <div className="subtle">
       <h3>{doc.title}</h3>
+      <section aria-label="문서 기밀 등급">
+        <ClassificationBadge classification={doc.classification} />
+        <ClassificationNotice classification={doc.classification} />
+        <ClassificationChangePanel
+          resourceType="document"
+          resourceId={doc.id}
+          classification={doc.classification}
+        />
+      </section>
       <ChangeImpacts
         doc={doc}
         versions={versions.data?.items || []}
