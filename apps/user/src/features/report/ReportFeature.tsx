@@ -623,6 +623,7 @@ export function ReportEditor({
   const busy = useRef<Promise<boolean> | null>(null);
   const blocked = useRef(false);
   const policyHold = useRef(false);
+  const conflictRef = useRef(false);
   const failedSnapshot = useRef('');
   const [saveHold, setSaveHold] = useState<'sensitive' | 'unavailable' | null>(null);
   const [note, setNote] = useState('정식 버전과 임시 저장을 분리합니다.');
@@ -640,7 +641,7 @@ export function ReportEditor({
       if (!(await busy.current)) return false;
       return flush();
     }
-    if (blocked.current || state.current.status !== 'editing') return false;
+    if (blocked.current || conflictRef.current || state.current.status !== 'editing') return false;
     const snapshot = current.current;
     const serialized = JSON.stringify(snapshot);
     if (serialized === saved.current) return true;
@@ -678,7 +679,7 @@ export function ReportEditor({
           failedSnapshot.current = serialized;
           setSaveHold(e.info.code === 'SENSITIVE_DATA_BLOCKED' ? 'sensitive' : 'unavailable');
         } else {
-          policyHold.current = false;
+          conflictRef.current = true;
           setConflict(true);
           void q.refetch();
         }
@@ -703,9 +704,11 @@ export function ReportEditor({
     } else if (s && state.current.status === 'waiting_slot' && s.status === 'editing') {
       state.current = s;
       blocked.current = false;
+      conflictRef.current = false;
       setConflict(false);
     } else if (s && s.draft_version > state.current.draft_version && !busy.current) {
       blocked.current = true;
+      conflictRef.current = true;
       setConflict(true);
     }
   }, [q.data]);
@@ -713,6 +716,7 @@ export function ReportEditor({
   const heartbeat = useEffectEvent(() => {
     if (
       busy.current ||
+      conflictRef.current ||
       (blocked.current && !policyHold.current) ||
       state.current.status !== 'editing'
     )
@@ -731,6 +735,7 @@ export function ReportEditor({
       .catch((e) => {
         setError(e);
         blocked.current = true;
+        conflictRef.current = true;
         setConflict(true);
         void q.refetch();
         return false;
@@ -762,7 +767,12 @@ export function ReportEditor({
   const disclosureItems = bound?.groups ?? legacySections;
   const editedItems = bound?.blocks ?? legacySections;
   useEffect(() => {
-    if (saveHold !== 'sensitive' || !policyHold.current || JSON.stringify(draft) !== saved.current)
+    if (
+      saveHold !== 'sensitive' ||
+      !policyHold.current ||
+      conflictRef.current ||
+      JSON.stringify(draft) !== saved.current
+    )
       return;
     policyHold.current = false;
     blocked.current = false;
@@ -823,6 +833,7 @@ export function ReportEditor({
                     });
                     update(s);
                     blocked.current = s.status !== 'editing';
+                    conflictRef.current = false;
                     setConflict(false);
                     if (choice === 'stop') onFinish();
                   })
@@ -851,6 +862,7 @@ export function ReportEditor({
                 }
                 update(s);
                 blocked.current = false;
+                conflictRef.current = false;
                 setConflict(false);
                 setError(null);
               })

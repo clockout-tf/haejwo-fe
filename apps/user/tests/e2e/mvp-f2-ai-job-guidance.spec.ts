@@ -201,10 +201,12 @@ test('비동기 예산·정책 차단 작업은 실제 오류와 안내를 표�
 
 for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE'] as const) {
   test(`${holdCode} 임시 저장 보류 후 입력을 유지하고 명시적으로 복구한다`, async ({ page }) => {
-    test.setTimeout(30_000);
+    test.setTimeout(60_000);
     let saves = 0;
     const saveStatuses: number[] = [];
-    let scannerRecovered = false;
+    let conflictOnNextHeartbeat = false;
+    let heartbeatAttempts = 0;
+    const heartbeatStatuses: number[] = [];
     const policyError = {
       code: 'AI_POLICY_BLOCKED',
       message: '현재 자료의 기밀·외부 전송 정책으로 AI 호출을 진행할 수 없습니다.',
@@ -266,6 +268,8 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
       approval_conflict_id: null,
       draft: { title: revision.title, body: legacyBody, delivery_config: deliveryConfig },
     };
+    let savedDraft = editSession.draft;
+    let savedDraftVersion = editSession.draft_version;
 
     await page.route('**/api/v1/**', async (route) => {
       const request = route.request();
@@ -365,8 +369,9 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
         saves += 1;
         if (
           saves === 1 ||
-          (holdCode === 'SENSITIVE_DATA_BLOCKED' && saves === 3 && !scannerRecovered)
+          (holdCode === 'SENSITIVE_DATA_BLOCKED' && (saves === 2 || saves === 4))
         ) {
+          if (saves === 4) conflictOnNextHeartbeat = true;
           const status = holdCode === 'SENSITIVE_DATA_BLOCKED' ? 422 : 503;
           saveStatuses.push(status);
           return route.fulfill({
@@ -383,11 +388,49 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
           });
         }
         saveStatuses.push(200);
-        return envelope({ ...editSession, draft_version: 2, draft: request.postDataJSON().draft });
+        savedDraft = request.postDataJSON().draft;
+        savedDraftVersion += 1;
+        return envelope({
+          ...editSession,
+          draft_version: savedDraftVersion,
+          draft: savedDraft,
+        });
       }
-      if (path === `/edits/${editId}/heartbeat` && request.method() === 'POST')
-        return envelope(editSession);
-      if (path === `/edits/${editId}`) return envelope(editSession);
+      if (path === `/edits/${editId}/heartbeat` && request.method() === 'POST') {
+        heartbeatAttempts += 1;
+        if (conflictOnNextHeartbeat) {
+          conflictOnNextHeartbeat = false;
+          heartbeatStatuses.push(409);
+          return route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              error: {
+                code: 'EDIT_VERSION_CONFLICT',
+                message: '최신 저장 버전과 충돌했습니다.',
+                request_id: requestId,
+                retryable: false,
+                origin: 'backend',
+                resolution_owner: 'user',
+                stage: 'editing',
+                external_result: 'not_applicable',
+              },
+            }),
+          });
+        }
+        heartbeatStatuses.push(200);
+        return envelope({
+          ...editSession,
+          draft_version: savedDraftVersion,
+          draft: savedDraft,
+        });
+      }
+      if (path === `/edits/${editId}`)
+        return envelope({
+          ...editSession,
+          draft_version: savedDraftVersion,
+          draft: savedDraft,
+        });
       if (path === `/reports/${reportId}/rechecks` && request.method() === 'POST')
         return envelope({ job_id: recheckJobId, status: 'blocked' }, 202);
       if (path === `/jobs/${recheckJobId}`)
@@ -440,18 +483,36 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
     expect(saves).toBe(1);
 
     if (holdCode === 'SENSITIVE_DATA_BLOCKED') {
-      await title.fill('수정한 안전한 입력');
+      await title.fill('첫 번째 수정한 안전한 입력');
+      await page.getByRole('button', { name: '수정한 내용 다시 저장' }).click();
+      await expect.poll(() => saves).toBe(2);
+      expect(saveStatuses).toEqual([422, 422]);
+      await expect(title).toBeEnabled();
+      await expect(title).toHaveValue('첫 번째 수정한 안전한 입력');
+      await expect(
+        page.getByText(
+          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.',
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: '수정한 내용 다시 저장' })).toBeDisabled();
+      await page.waitForTimeout(5_500);
+      expect(saves).toBe(2);
+
+      await title.fill('두 번째 수정한 안전한 입력');
       await page.getByRole('button', { name: '수정한 내용 다시 저장' }).click();
     } else {
       await expect(page.getByRole('button', { name: '검사 복구 후 다시 저장' })).toBeEnabled();
-      scannerRecovered = true;
       await page.getByRole('button', { name: '검사 복구 후 다시 저장' }).click();
     }
-    await expect.poll(() => saves).toBe(2);
-    expect(saveStatuses).toEqual([holdCode === 'SENSITIVE_DATA_BLOCKED' ? 422 : 503, 200]);
+    await expect.poll(() => saves).toBe(holdCode === 'SENSITIVE_DATA_BLOCKED' ? 3 : 2);
+    expect(saveStatuses).toEqual(
+      holdCode === 'SENSITIVE_DATA_BLOCKED' ? [422, 422, 200] : [503, 200],
+    );
     await expect(page.getByText(/임시 저장 확인/)).toBeVisible();
     await expect(title).toHaveValue(
-      holdCode === 'SENSITIVE_DATA_BLOCKED' ? '수정한 안전한 입력' : '보호값이 포함된 기존 입력',
+      holdCode === 'SENSITIVE_DATA_BLOCKED'
+        ? '두 번째 수정한 안전한 입력'
+        : '보호값이 포함된 기존 입력',
     );
     await page.getByRole('button', { name: '임시본 재검수' }).click();
 
@@ -464,15 +525,37 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
 
     if (holdCode === 'SENSITIVE_DATA_BLOCKED') {
       await title.fill('다시 차단되는 입력');
-      await expect.poll(() => saves, { timeout: 6_000 }).toBe(3);
+      await expect.poll(() => saves, { timeout: 6_000 }).toBe(4);
       expect(saveStatuses.at(-1)).toBe(422);
       await expect(title).toBeEnabled();
-      await title.fill('수정한 안전한 입력');
-      await expect(page.getByRole('button', { name: '수정한 내용 다시 저장' })).toHaveCount(0);
-      await expect(page.getByText('민감정보가 감지되어 작업이 중단되었습니다.')).toHaveCount(0);
+      await expect(
+        page.getByText('서버 임시본과 충돌했습니다. 현재 입력은 유지됩니다.'),
+      ).toBeVisible({ timeout: 15_000 });
+      expect(heartbeatStatuses.at(-1)).toBe(409);
+      await expect(
+        page.getByText(
+          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.',
+        ),
+      ).toBeVisible();
+      const conflictHeartbeatAttempts = heartbeatAttempts;
+      await page.waitForTimeout(10_500);
+      expect(heartbeatAttempts).toBe(conflictHeartbeatAttempts);
+      expect(saves).toBe(4);
+      expect(saveStatuses).toEqual([422, 422, 200, 422]);
+
+      page.once('dialog', (dialog) => void dialog.accept());
+      await page.getByRole('button', { name: '서버 임시본 불러오기' }).click();
+      await expect(title).toHaveValue('두 번째 수정한 안전한 입력');
+      await expect(
+        page.getByText('서버 임시본과 충돌했습니다. 현재 입력은 유지됩니다.'),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText(
+          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.',
+        ),
+      ).toHaveCount(0);
       await page.waitForTimeout(5_500);
-      expect(saves).toBe(3);
-      expect(saveStatuses).toEqual([422, 200, 422]);
+      expect(saves).toBe(4);
     }
   });
 }
