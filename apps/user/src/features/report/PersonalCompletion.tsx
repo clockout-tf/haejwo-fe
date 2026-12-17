@@ -55,11 +55,10 @@ export function PersonalCompletion({
               개인 PDF 만들기
             </button>
             <QueryState query={outputs}>
-              {outputs.data?.items
-                .filter((output) => output.purpose === 'personal_export')
-                .map((output) => (
-                  <FileButton file={output.file} key={output.id} />
-                ))}
+              {canPreparePdf &&
+                outputs.data?.items
+                  .filter((output) => output.purpose === 'personal_export')
+                  .map((output) => <FileButton file={output.file} key={output.id} />)}
             </QueryState>
             <button type="button" className="secondary" onClick={() => void outputs.refetch()}>
               PDF 목록 새로고침

@@ -357,6 +357,8 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
             <button type="submit" className="secondary" onClick={() => setSelected(d)}>
               {d.title}
             </button>{' '}
+            <ClassificationBadge classification={d.classification} />
+            <ClassificationNotice classification={d.classification} />
             {d.tracked && '추적 중'}
             {(d.change_impacts?.length || 0) > 0 && (
               <p className="notice">영향받은 보고서 버전 {d.change_impacts?.length}개</p>
@@ -541,7 +543,13 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
           <div className="item" key={v.id}>
             v{v.version_no} · 보존 {v.expires_at}
             <div className="row">
-              <FileButton file={v.file} />
+              {doc.classification.effective_classification === 'L3' ? (
+                <span className="muted" role="status">
+                  L3 기밀 문서의 버전 파일 다운로드는 제한됩니다.
+                </span>
+              ) : (
+                <FileButton file={v.file} />
+              )}
               <button
                 type="submit"
                 className="secondary"

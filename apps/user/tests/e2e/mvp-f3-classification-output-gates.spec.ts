@@ -1,0 +1,290 @@
+import { expect, type Page, test } from '@playwright/test';
+
+const requestId = '11111111-1111-4111-8111-111111111111';
+const documentId = '22222222-2222-4222-8222-222222222222';
+const reportId = '33333333-3333-4333-8333-333333333333';
+const workflowId = '44444444-4444-4444-8444-444444444444';
+const revisionId = '55555555-5555-4555-8555-555555555555';
+const runId = '66666666-6666-4666-8666-666666666666';
+const fileId = '77777777-7777-4777-8777-777777777777';
+
+function envelope(data: unknown, status = 200) {
+  return {
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify({ data, request_id: requestId, server_time: '2026-12-17T00:00:00Z' }),
+  };
+}
+
+async function mockL3ClassificationApi(page: Page, personal = false, evidence = false) {
+  const classification = {
+    current_classification: 'L3',
+    effective_classification: 'L3',
+    confirmation_state: 'confirmed',
+    owner_only_read: false,
+    sole_viewer_user_id: null,
+    policy_version: 2,
+  } as const;
+  const revision = {
+    id: revisionId,
+    report_id: reportId,
+    version_no: 1,
+    display_label: 'v1',
+    title: '기밀 보고서',
+    body: {
+      sections: evidence
+        ? [
+            {
+              id: '88888888-8888-4888-8888-888888888888',
+              order: 0,
+              title: '기밀 원문 근거',
+              text: '합성 문서의 근거 설명',
+              source_refs: [
+                { kind: 'document', version_id: fileId, locator: '페이지 1' },
+              ],
+            },
+          ]
+        : [],
+      followups: [],
+    },
+    delivery_config: {
+      recipients: [],
+      attachment_ref_ids: [],
+      output_format: 'pdf',
+      output_source_ids: [],
+    },
+    parent_revision_id: null,
+    expires_at: '2027-01-01T00:00:00Z',
+    completion_policy: personal ? 'private_finalize' : 'independent_review',
+  };
+
+  await page.route('**/api/v1/**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/api/v1/me')
+      return route.fulfill({
+        ...envelope({
+          id: requestId,
+          display_name: '테스트 사용자',
+          email: 'classification@example.test',
+          timezone: 'Asia/Seoul',
+          status: 'active',
+          is_org_admin: false,
+          state_version: 1,
+          admin_org_ids: [],
+          is_service_admin: false,
+        }),
+        headers: { 'x-csrf-token': 'test-csrf' },
+      });
+    if (pathname === '/api/v1/dashboard')
+      return route.fulfill(
+        envelope({
+          active_run: null,
+          checklist: [],
+          review_pending: [],
+          defaults: {
+            recipients: [],
+            input_source_ids: [],
+            output_source_ids: [],
+            input_modes: ['direct'],
+          },
+          templates: [],
+        }),
+      );
+    if (pathname === '/api/v1/settings')
+      return route.fulfill(
+        envelope({
+          settings_version: 1,
+          timezone: 'Asia/Seoul',
+          defaults: {
+            recipients: [],
+            input_source_ids: [],
+            output_source_ids: [],
+            input_modes: ['direct'],
+          },
+          alarm_interval_min: 30,
+          sound_enabled: false,
+          all_alerts_excluded: false,
+          deletion_default: 'ask',
+          version_display: 'numeric',
+          guide_progress: { step: 1, completed: true, skipped: false },
+        }),
+      );
+    if (pathname === '/api/v1/me/nickname')
+      return route.fulfill(envelope({ nickname: '테스트 사용자' }));
+    if (pathname === '/api/v1/sync')
+      return route.fulfill(
+        envelope({
+          state_version: 1,
+          server_time: '2026-12-17T00:00:00Z',
+          active_run: null,
+          requests: [],
+          review_pending: [],
+          pending_pc_commands: [],
+        }),
+      );
+    if (pathname === '/api/v1/events')
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: 'retry: 60000\n\n',
+      });
+    if (pathname === '/api/v1/documents')
+      return route.fulfill(
+        envelope({
+          items: [
+            {
+              id: documentId,
+              title: '기밀 원본 자료',
+              latest_version_id: fileId,
+              tracked: false,
+              tracking_reason: null,
+              last_successful_check_at: null,
+              source_id: null,
+              change_impacts: [],
+              classification,
+            },
+          ],
+          next_cursor: null,
+        }),
+      );
+    if (pathname === `/api/v1/documents/${documentId}/versions`)
+      return route.fulfill(
+        envelope({
+          items: [
+            {
+              id: fileId,
+              document_id: documentId,
+              version_no: 1,
+              file: {
+                id: fileId,
+                filename: '기밀 원본.pdf',
+                size_bytes: 1024,
+                sha256: 'a'.repeat(64),
+                media_type: 'application/pdf',
+                expires_at: '2027-01-01T00:00:00Z',
+              },
+              parent_version_id: null,
+              expires_at: '2027-01-01T00:00:00Z',
+            },
+          ],
+          next_cursor: null,
+        }),
+      );
+    if (pathname === `/api/v1/reports/${reportId}`)
+      return route.fulfill(
+        envelope({
+          id: reportId,
+          workflow_id: workflowId,
+          latest_revision_id: revisionId,
+          current_revision: revision,
+          state_version: 1,
+          reviewer_assignment: null,
+          classification,
+        }),
+      );
+    if (pathname === `/api/v1/workflows/${workflowId}`)
+      return route.fulfill(
+        envelope({
+          id: workflowId,
+          owner_id: requestId,
+          active_run_id: null,
+          latest_report_id: reportId,
+          created_at: '2026-12-01T00:00:00Z',
+        }),
+      );
+    if (pathname === `/api/v1/workflows/${workflowId}/runs`)
+      return route.fulfill(
+        envelope({
+          items: personal
+            ? [
+                {
+                  id: runId,
+                  workflow_id: workflowId,
+                  kind: 'initial',
+                  status: 'finalized',
+                  input_modes: ['direct'],
+                  period_start: '2026-12-01T00:00:00Z',
+                  period_end: '2026-12-07T23:59:59Z',
+                  deadline_at: null,
+                  slot_held: false,
+                  state_version: 2,
+                  input_selection_closed_at: null,
+                  selection_finalized_at: null,
+                  input_ready: true,
+                  completion_policy: 'private_finalize',
+                },
+              ]
+            : [],
+          next_cursor: null,
+        }),
+      );
+    if (pathname === `/api/v1/report-revisions/${revisionId}/outputs`)
+      return route.fulfill(
+        envelope({
+          items: [
+            {
+              id: fileId,
+              revision_id: revisionId,
+              audience_key: 'owner',
+              config_digest: 'c'.repeat(64),
+              file: {
+                id: fileId,
+                filename: '기밀 보고서.pdf',
+                size_bytes: 1024,
+                sha256: 'b'.repeat(64),
+                media_type: 'application/pdf',
+                expires_at: '2027-01-01T00:00:00Z',
+              },
+              author_name: '테스트 사용자',
+              purpose: personal ? 'personal_export' : 'review',
+            },
+          ],
+          next_cursor: null,
+        }),
+      );
+    return route.fulfill(envelope({ items: [], next_cursor: null }));
+  });
+}
+
+test('L3 문서 목록은 등급을 표시하고 기존 버전 다운로드를 숨긴다', async ({ page }) => {
+  await mockL3ClassificationApi(page);
+  await page.goto('/?view=library');
+
+  await expect(page.getByRole('status', { name: /자료 기밀 등급 L3/ })).toBeVisible();
+  await page.getByRole('button', { name: '기밀 원본 자료' }).click();
+  await expect(page.getByText('L3 기밀 문서의 버전 파일 다운로드는 제한됩니다.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
+});
+
+test('L3 검토 준비는 이미 만들어진 보고서 PDF 다운로드도 막는다', async ({ page }) => {
+  await mockL3ClassificationApi(page);
+  await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+  await expect(
+    page.getByText('L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'),
+  ).toBeVisible();
+  await expect(page.getByText('L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
+});
+
+test('L3 개인 완료는 완료 상태를 유지하고 기존 개인 PDF 다운로드만 막는다', async ({ page }) => {
+  await mockL3ClassificationApi(page, true);
+  await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+  await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '개인 PDF 만들기' })).toBeDisabled();
+  await expect(page.getByText('L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
+});
+
+test('L3 원문 근거는 기존 파일 다운로드를 숨긴다', async ({ page }) => {
+  await mockL3ClassificationApi(page, false, true);
+  await page.goto(`/?panel=report&id=${reportId}&stage=draft`);
+
+  await page.getByText('원문 근거 1개').click();
+  await page.getByRole('button', { name: '허용 원본 열기' }).click();
+  await expect(
+    page.getByText('L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
+});

@@ -70,7 +70,12 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
           signal,
         )) {
           if (version.id === source.version_id)
-            return { title: doc.title, version, latestVersionId: doc.latest_version_id };
+            return {
+              title: doc.title,
+              version,
+              latestVersionId: doc.latest_version_id,
+              classification: doc.classification,
+            };
         }
       }
       throw new ApiError('근거 버전이 만료되었거나 조회 권한이 없습니다.');
@@ -94,10 +99,18 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
                     원본의 새 버전이 있습니다. 이 보고서의 근거는 기존 버전으로 유지됩니다.
                   </p>
                 )}
-              <FileButton file={query.data.version.file} />
-              <p className="muted">
-                원본 다운로드로 읽기 전용 근거를 확인하세요. 자동 위치 이동은 지원하지 않습니다.
-              </p>
+              {query.data.classification.effective_classification === 'L3' ? (
+                <p className="muted" role="status">
+                  L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.
+                </p>
+              ) : (
+                <>
+                  <FileButton file={query.data.version.file} />
+                  <p className="muted">
+                    원본 다운로드로 읽기 전용 근거를 확인하세요. 자동 위치 이동은 지원하지 않습니다.
+                  </p>
+                </>
+              )}
             </div>
           )}
         </QueryState>
@@ -1046,6 +1059,7 @@ function ReviewPreparation({
   const assignment = currentReport.reviewer_assignment;
   const assignedReviewerId = assignment?.reviewer_id || '';
   const reviewRequestPending = Boolean(assignment?.pending_review_id);
+  const outputPolicyAllows = currentReport.classification.effective_classification !== 'L3';
 
   useEffect(() => {
     setReviewer(assignedReviewerId);
@@ -1094,7 +1108,7 @@ function ReviewPreparation({
         </button>
         <button
           type="submit"
-          disabled={action.busy}
+          disabled={action.busy || !outputPolicyAllows}
           onClick={() =>
             void action.run(
               () =>
@@ -1112,12 +1126,23 @@ function ReviewPreparation({
           {companyOwned ? '내부 검토용 PDF 준비' : '전달용 PDF 준비'}
         </button>
       </div>
+      {!outputPolicyAllows && (
+        <p role="status">L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.</p>
+      )}
       <QueryState query={outputs}>
         {outputs.data?.items.map((o) => (
           <div className="item" key={o.id}>
             공개 범위 {o.audience_key} · 작성자 {o.author_name}
             <p className="muted">구성 해시 {o.config_digest}</p>
-            <FileButton file={o.file} />
+            {o.file && outputPolicyAllows ? (
+              <FileButton file={o.file} />
+            ) : o.file ? (
+              <span className="muted" role="status">
+                L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.
+              </span>
+            ) : (
+              <span className="muted">PDF 준비 필요</span>
+            )}
           </div>
         ))}
       </QueryState>
@@ -1128,6 +1153,7 @@ function ReviewPreparation({
         type="submit"
         disabled={
           action.busy ||
+          !outputPolicyAllows ||
           reviewRequestPending ||
           !outputs.data?.items.length ||
           !outputs.data.items.every((o) => o.file) ||
