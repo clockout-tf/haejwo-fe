@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useSession } from '@/features/auth';
+import { ClassificationBadge, ClassificationNotice } from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, FileButton, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
@@ -10,10 +11,20 @@ import { reconciliationState } from './reconciliation';
 
 export function DeliveryHistory({ reportId }: { reportId: string }) {
   const timezone = useSession()?.timezone;
+  const report = useApi('getReport', { path: { report_id: reportId } });
   const query = usePagedApi('listApprovals', { path: { report_id: reportId } });
   return (
     <section>
       <h3>승인 및 전달 이력</h3>
+      <QueryState query={report}>
+        {report.data && (
+          <div className="item">
+            <p>현재 보고서 기밀 등급</p>
+            <ClassificationBadge classification={report.data.classification} />
+            <ClassificationNotice classification={report.data.classification} />
+          </div>
+        )}
+      </QueryState>
       <QueryState query={query}>
         {query.data?.items.map((approval) => (
           <div className="item" key={approval.id}>
