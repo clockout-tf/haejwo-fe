@@ -118,7 +118,7 @@ test('녹음은 최초 등급과 동의를 요구하고 마이크 거절 시 서
     return envelope({ items: [], next_cursor: null });
   });
 
-  await page.goto('http://localhost:3100/');
+  await page.goto('/');
   await page.getByRole('button', { name: '진행 중인 업무 열기' }).click();
   const recordingMode = page.getByRole('checkbox', { name: '녹음' });
   await recordingMode.check();

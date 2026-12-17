@@ -167,7 +167,7 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
     return envelope({ items: [], next_cursor: null });
   });
 
-  await page.goto('http://localhost:3100/');
+  await page.goto('/');
   await page.getByRole('button', { name: '진행 중인 업무 열기' }).click();
   await expect(page.getByLabel('자료 기밀 등급')).toBeVisible();
   await page.locator('input[type=file]').setInputFiles({
