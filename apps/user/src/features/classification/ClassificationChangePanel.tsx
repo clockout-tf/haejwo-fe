@@ -1,15 +1,30 @@
 'use client';
 
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, call } from '@/shared/api/client';
 import type { ClassificationPreview, ClassificationSummary } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { Result } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
+import { ClassificationChangeModeDecision } from './ClassificationChangeModeDecision';
 import { ClassificationLevelSelect } from './ClassificationLevelSelect';
 import { classificationLabel } from './presentation';
 
 type ResourceType = 'document' | 'report';
+type ModeAwarePreview = ClassificationPreview;
+
+async function refreshClassificationSource(
+  queryClient: QueryClient,
+  resourceType: ResourceType,
+  resourceId: string,
+  clearPreview: () => void,
+) {
+  clearPreview();
+  const queryKey =
+    resourceType === 'report' ? ['getReport', { report_id: resourceId }] : ['listDocuments'];
+  await queryClient.invalidateQueries({ queryKey });
+}
 
 function previewClassification(
   resourceType: ResourceType,
@@ -40,6 +55,7 @@ function requestClassificationChange(
   target: ClassificationSummary['current_classification'],
   classification: ClassificationSummary,
   reason: string,
+  ownerConfirmation = false,
 ) {
   const body = {
     target_classification: target,
@@ -47,6 +63,7 @@ function requestClassificationChange(
     sole_viewer_user_id: classification.sole_viewer_user_id,
     expected_policy_version: classification.policy_version,
     reason,
+    ...(ownerConfirmation ? { owner_confirmation: true } : {}),
   };
   return resourceType === 'document'
     ? call('requestDocumentClassification', {
@@ -71,40 +88,53 @@ export function ClassificationChangePanel({
   classification: ClassificationSummary;
 }) {
   const action = useAction();
+  const queryClient = useQueryClient();
   const [target, setTarget] = useState<ClassificationSummary['current_classification'] | ''>('');
   const [reason, setReason] = useState('');
-  const [preview, setPreview] = useState<ClassificationPreview>();
+  const [preview, setPreview] = useState<ModeAwarePreview>();
   const [previewTarget, setPreviewTarget] =
     useState<ClassificationSummary['current_classification']>();
+  const changeMode = preview?.change_mode;
 
   async function previewChange() {
     if (!target) throw new ApiError('변경할 기밀 등급을 선택하세요.');
     setPreview(undefined);
     await action.run(
       async () => {
-        const result = await previewClassification(
-          resourceType,
-          resourceId,
-          target,
-          classification,
-        );
-        setPreview(result);
-        setPreviewTarget(target);
+        try {
+          const result = await previewClassification(
+            resourceType,
+            resourceId,
+            target,
+            classification,
+          );
+          setPreview(result);
+          setPreviewTarget(target);
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409) {
+            await refreshClassificationSource(queryClient, resourceType, resourceId, () => {
+              setPreview(undefined);
+              setPreviewTarget(undefined);
+            });
+          }
+          throw error;
+        }
       },
       '서버 영향 미리보기를 확인했습니다.',
       { invalidateQueries: false },
     );
   }
 
-  async function requestChange() {
+  async function requestChange(ownerConfirmation = false) {
     if (!target || !reason.trim()) throw new ApiError('등급과 변경 사유를 확인하세요.');
     if (!preview || previewTarget !== target)
       throw new ApiError('현재 선택한 등급으로 영향 미리보기를 먼저 확인하세요.');
     if (classification.policy_version !== preview.policy_version)
       throw new ApiError('등급 정책이 변경되었습니다. 최신 영향 미리보기를 다시 확인하세요.');
-    const accepted = await action.run(
-      () =>
-        requestClassificationChange(
+    let requestError: unknown;
+    const accepted = await action.run(async () => {
+      try {
+        return await requestClassificationChange(
           resourceType,
           resourceId,
           target,
@@ -115,10 +145,20 @@ export function ClassificationChangePanel({
             policy_version: preview.policy_version,
           },
           reason.trim(),
-        ),
-      '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.',
-    );
-    if (!accepted) return;
+          ownerConfirmation,
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          await refreshClassificationSource(queryClient, resourceType, resourceId, () => {
+            setPreview(undefined);
+            setPreviewTarget(undefined);
+          });
+        }
+        requestError = error;
+        throw error;
+      }
+    }, '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.');
+    if (!accepted) throw requestError ?? new ApiError('요청에 실패했습니다.');
     setPreview(undefined);
     setPreviewTarget(undefined);
     setReason('');
@@ -175,21 +215,24 @@ export function ClassificationChangePanel({
           onChange={(event) => setReason(event.target.value)}
         />
       </label>
-      <button
-        type="button"
-        disabled={
-          !target ||
-          !reason.trim() ||
-          !preview ||
-          previewTarget !== target ||
-          preview.policy_version !== classification.policy_version ||
-          action.busy
-        }
-        onClick={() => void requestChange()}
-      >
-        독립 등급 변경 요청
-      </button>
-      <Result error={action.error} notice={action.notice} />
+      <Result error={changeMode ? undefined : action.error} notice={action.notice} />
+      {preview && previewTarget === target && changeMode && (
+        <ClassificationChangeModeDecision
+          key={`${resourceType}:${resourceId}:${target}:${preview.policy_version}:${changeMode}`}
+          mode={changeMode}
+          disabled={
+            !target ||
+            !reason.trim() ||
+            preview.policy_version !== classification.policy_version ||
+            action.busy
+          }
+          onOwnerConfirm={() => requestChange(true)}
+          onIndependentReview={() => requestChange()}
+        />
+      )}
+      {preview && previewTarget === target && !changeMode && (
+        <p role="alert">서버가 변경 방식을 반환하지 않았습니다. 요청을 제출할 수 없습니다.</p>
+      )}
     </details>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, call } from '@/shared/api/client';
 import type { ClassificationRequest } from '@/shared/api/generated/types';
@@ -10,11 +11,20 @@ import { classificationLabel } from './presentation';
 
 export function ClassificationRequestsPanel() {
   const query = usePagedApi('listClassificationRequests', { query: { status: 'pending' } });
+  const [notice, setNotice] = useState('');
+  const [conflictMessage, setConflictMessage] = useState('');
   return (
     <Panel title="기밀 등급 승인 대기" sub="요청 내용과 서버 정책 버전을 확인하세요.">
+      {notice && <p role="status">{notice}</p>}
+      {conflictMessage && <p role="alert">{conflictMessage}</p>}
       <QueryState query={query}>
         {query.data?.items.map((request) => (
-          <ClassificationRequestDecision key={request.id} request={request} />
+          <ClassificationRequestDecision
+            key={request.id}
+            request={request}
+            onDecided={(message) => setNotice(message)}
+            onConflict={(message) => setConflictMessage(message)}
+          />
         ))}
         {!query.data?.items.length && <Empty text="승인 대기 요청이 없습니다." />}
         <PageMore query={query} />
@@ -23,26 +33,39 @@ export function ClassificationRequestsPanel() {
   );
 }
 
-function ClassificationRequestDecision({ request }: { request: ClassificationRequest }) {
+function ClassificationRequestDecision({
+  request,
+  onDecided,
+  onConflict,
+}: {
+  request: ClassificationRequest;
+  onDecided: (message: string) => void;
+  onConflict: (message: string) => void;
+}) {
   const action = useAction();
+  const queryClient = useQueryClient();
   const [decision, setDecision] = useState<'approve' | 'reject'>('approve');
   const [reason, setReason] = useState('');
 
   async function decide() {
     if (!reason.trim()) throw new ApiError('승인 또는 반려 사유를 입력하세요.');
-    await action.run(
-      () =>
-        call('decideClassificationRequest', {
-          path: { request_id: request.id },
-          body: {
-            decision,
-            reason: reason.trim(),
-            expected_policy_version: request.policy_version,
-          },
-          key: crypto.randomUUID(),
-        }),
-      decision === 'approve' ? '등급 변경 요청을 승인했습니다.' : '등급 변경 요청을 반려했습니다.',
-    );
+    try {
+      return await call('decideClassificationRequest', {
+        path: { request_id: request.id },
+        body: {
+          decision,
+          reason: reason.trim(),
+          expected_policy_version: request.policy_version,
+        },
+        key: crypto.randomUUID(),
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        onConflict(error.message);
+        await queryClient.invalidateQueries({ queryKey: ['listClassificationRequests'] });
+      }
+      throw error;
+    }
   }
 
   return (
@@ -65,7 +88,13 @@ function ClassificationRequestDecision({ request }: { request: ClassificationReq
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void action.run(decide);
+          const message =
+            decision === 'approve'
+              ? '등급 변경 요청을 승인했습니다.'
+              : '등급 변경 요청을 반려했습니다.';
+          void action.run(decide, message).then((result) => {
+            if (result) onDecided(message);
+          });
         }}
       >
         <label>
