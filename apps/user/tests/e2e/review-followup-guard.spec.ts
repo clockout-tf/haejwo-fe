@@ -778,6 +778,84 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     expect(api.outputPrepareAttempts).toBe(0);
   });
 
+  test('미확정 L2 개인 보고서는 완료 상태를 유지하고 개인 PDF와 기존 파일을 차단한다', async ({
+    page,
+  }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.report.classification = {
+      ...api.report.classification,
+      current_classification: 'L2',
+      effective_classification: 'L2',
+      confirmation_state: 'unconfirmed',
+    };
+    const revision = api.report.current_revision;
+    if (!revision) throw new Error('개인 완료 회귀 시험에 보고서 버전이 없습니다.');
+    api.report.current_revision = { ...revision, completion_policy: 'private_finalize' };
+    api.run = { ...api.run, completion_policy: 'private_finalize' };
+    api.outputs = [
+      {
+        id: outputId,
+        revision_id: revisionId,
+        audience_key: 'personal',
+        config_digest: 'd'.repeat(64),
+        file: pdf,
+        author_name: personas[0].label,
+        purpose: 'personal_export',
+      },
+    ];
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+    await page.getByRole('button', { name: '개인 보고서 확정', exact: true }).click();
+    await expect.poll(() => api.personalFinalized).toBe(true);
+    await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
+    await expect(page.getByRole('button', { name: '개인 PDF 만들기', exact: true })).toBeDisabled();
+    await expect(
+      page.getByText('등급 확인이 완료되기 전에는 개인 PDF를 만들거나 다운로드할 수 없습니다.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
+    expect(api.outputReads).toBe(0);
+    expect(api.outputPrepareAttempts).toBe(0);
+  });
+
+  test('확정 L2 개인 보고서는 PDF 준비를 허용하지만 기존 파일 다운로드를 막는다', async ({
+    page,
+  }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.report.classification = {
+      ...api.report.classification,
+      current_classification: 'L2',
+      effective_classification: 'L2',
+      confirmation_state: 'confirmed',
+    };
+    const revision = api.report.current_revision;
+    if (!revision) throw new Error('개인 완료 회귀 시험에 보고서 버전이 없습니다.');
+    api.report.current_revision = { ...revision, completion_policy: 'private_finalize' };
+    api.run = { ...api.run, completion_policy: 'private_finalize' };
+    api.outputs = [
+      {
+        id: outputId,
+        revision_id: revision.id,
+        audience_key: 'personal',
+        config_digest: 'd'.repeat(64),
+        file: pdf,
+        author_name: personas[0].label,
+        purpose: 'personal_export',
+      },
+    ];
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+    await page.getByRole('button', { name: '개인 보고서 확정', exact: true }).click();
+    await expect.poll(() => api.personalFinalized).toBe(true);
+    await expect(page.getByRole('button', { name: '개인 PDF 만들기', exact: true })).toBeEnabled();
+    await expect(
+      page.getByText('L2 내부용은 개인 PDF를 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
+    expect(api.outputReads).toBe(0);
+  });
+
   for (const persona of personas) {
     test(`${persona.label}에서 미확정 차단부터 검토 요청까지 동일하게 동작한다`, async ({
       page,
@@ -903,6 +981,78 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     );
     await expect(policyGuidance).toHaveCount(2);
     await expect(policyGuidance.first()).toBeVisible();
+    expect(api.requestReviewBodies).toHaveLength(0);
+  });
+
+  test('미확정 L2는 검토용 PDF 준비·기존 파일·검토 요청을 차단한다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.report.classification = {
+      ...api.report.classification,
+      current_classification: 'L2',
+      effective_classification: 'L2',
+      confirmation_state: 'unconfirmed',
+    };
+    api.outputs = [
+      {
+        id: outputId,
+        revision_id: revisionId,
+        audience_key: 'recipient@example.test',
+        config_digest: 'd'.repeat(64),
+        file: pdf,
+        author_name: personas[0].label,
+        purpose: 'review',
+      },
+    ];
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: '검토 요청 보내기', exact: true }),
+    ).toBeDisabled();
+    await expect(
+      page.getByText(
+        '등급 확인이 완료되기 전에는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.',
+        { exact: true },
+      ),
+    ).toHaveCount(2);
+    await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
+    expect(api.outputReads).toBe(0);
+    expect(api.outputPrepareAttempts).toBe(0);
+    expect(api.requestReviewBodies).toHaveLength(0);
+  });
+
+  test('확정 L2 검토용 PDF는 준비할 수 있지만 파일 다운로드 링크는 숨긴다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.report.classification = {
+      ...api.report.classification,
+      current_classification: 'L2',
+      effective_classification: 'L2',
+      confirmation_state: 'confirmed',
+    };
+    api.outputs = [
+      {
+        id: outputId,
+        revision_id: revisionId,
+        audience_key: 'recipient@example.test',
+        config_digest: 'd'.repeat(64),
+        file: pdf,
+        author_name: personas[0].label,
+        purpose: 'review',
+      },
+    ];
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toBeEnabled();
+    await expect(
+      page.getByText(
+        'L2 내부용 PDF는 검토용으로 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
+    await expect.poll(() => api.outputReads).toBeGreaterThan(0);
+    expect(api.outputPrepareAttempts).toBe(0);
     expect(api.requestReviewBodies).toHaveLength(0);
   });
 

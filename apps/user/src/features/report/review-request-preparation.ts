@@ -1,5 +1,6 @@
-import type { Followup } from '@/shared/api/generated/types';
+import type { ClassificationSummary, Followup } from '@/shared/api/generated/types';
 import { validate } from '@/shared/api/schema';
+import { canPrepareInternalOutput } from './classification-output-policy';
 
 export type ReportPanelStage = 'draft' | 'review-request' | 'review' | 'delivery';
 export type ReportEditorSection = 'body' | 'followups' | 'delivery';
@@ -15,6 +16,12 @@ type ReviewPreparationInput = {
   workflowQueryFailed: boolean;
   activeRunReady: boolean;
 };
+
+export function canPrepareReviewOutput(
+  classification: Pick<ClassificationSummary, 'effective_classification' | 'confirmation_state'>,
+) {
+  return canPrepareInternalOutput(classification);
+}
 
 function followupValidation(followups: readonly Followup[]) {
   const errorsByFollowup = followups.map((followup, index) =>

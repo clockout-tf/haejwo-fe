@@ -48,6 +48,7 @@ import { keyed } from '@/shared/ui/keys';
 import { ReviewerPicker } from '@/shared/ui/ReviewerPicker';
 import { BoundDocumentView } from './BoundDocumentView';
 import { CompanyPcOutputPicker } from './CompanyPcOutputPicker';
+import { canDownloadClassifiedFile } from './classification-output-policy';
 import { canSelectCompanyPcOutput, selectCompanyPcOutput } from './company-report-pc-output';
 import { DeliveryEditor } from './DeliveryEditor';
 import { FollowupsEditor } from './FollowupsEditor';
@@ -55,6 +56,7 @@ import { makeEditableFlow } from './flow-document-edit';
 import { PersonalCompletion } from './PersonalCompletion';
 import type { ReportEditorSection, ReportPanelStage } from './review-request-preparation';
 import {
+  canPrepareReviewOutput,
   openFollowupEditor,
   prepareConfirmedFollowups,
   reviewRequestPreparation,
@@ -1971,7 +1973,6 @@ function ReviewPreparation({
   onFixFollowups: () => void;
 }) {
   const practice = useFlowPracticeNavigation();
-  const outputs = useApi('listOutputs', { path: { revision_id: revision.id } });
   const reportQuery = useApi('getReport', { path: { report_id: report.id } });
   const workflowQuery = useApi('getWorkflow', { path: { workflow_id: report.workflow_id } });
   const activeRunId = workflowQuery.data?.active_run_id || '';
@@ -1979,11 +1980,23 @@ function ReviewPreparation({
   const action = useAction();
   const [reviewer, setReviewer] = useState(report.reviewer_assignment?.reviewer_id || '');
   const currentReport = reportQuery.data || report;
+  const outputPolicyAllows = canPrepareReviewOutput(currentReport.classification);
+  const canDownloadOutput = canDownloadClassifiedFile(currentReport.classification);
+  const outputs = useApi('listOutputs', { path: { revision_id: revision.id } }, outputPolicyAllows);
   const assignment = currentReport.reviewer_assignment;
   const assignedReviewerId = assignment?.reviewer_id || '';
   const reviewRequestPending = Boolean(assignment?.pending_review_id);
   const reviewOutputs = outputs.data?.items || [];
-  const outputPolicyAllows = currentReport.classification.effective_classification !== 'L3';
+  const outputPolicyMessage =
+    currentReport.classification.effective_classification === 'L3'
+      ? 'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'
+      : currentReport.classification.confirmation_state !== 'confirmed'
+        ? '등급 확인이 완료되기 전에는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'
+        : '서버 출력 정책을 확인하지 못해 검토용 PDF를 준비할 수 없습니다.';
+  const outputDownloadMessage =
+    currentReport.classification.effective_classification === 'L2'
+      ? 'L2 내부용 PDF는 검토용으로 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.'
+      : null;
   const outputsReady =
     outputPolicyAllows && reviewOutputs.length > 0 && reviewOutputs.every((output) => output.file);
   const reviewFollowups =
@@ -2119,7 +2132,7 @@ function ReviewPreparation({
     requestStatus =
       '이 업무는 이미 승인되었거나 종료되었습니다. 진행 중인 업무의 보고서를 열어 주세요.';
   } else if (!outputPolicyAllows) {
-    requestStatus = 'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.';
+    requestStatus = outputPolicyMessage;
   } else if (!reviewBodyReady) {
     requestStatus =
       unresolvedFollowupCount > 0
@@ -2228,33 +2241,29 @@ function ReviewPreparation({
             >
               {companyOwned ? '내부 검토용 PDF 준비' : '전달용 PDF 준비'}
             </button>
-            {!outputPolicyAllows && (
-              <p role="status">
-                L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.
-              </p>
-            )}
+            {!outputPolicyAllows && <p role="status">{outputPolicyMessage}</p>}
             <section
               className="review-preparation-outputs"
               id="flow-practice-pdf-output"
               aria-label="준비된 PDF 목록"
             >
               <QueryState query={outputs}>
-                {reviewOutputs.length ? (
-                  reviewOutputs.map((output) => (
-                    <div className="review-preparation-output" key={output.id}>
-                      <span className="review-preparation-audience">
-                        대상 {output.audience_key}
-                      </span>
-                      {output.file ? (
-                        <FileButton file={output.file} />
-                      ) : (
-                        <span className="muted">PDF 준비 필요</span>
-                      )}
-                    </div>
-                  ))
-                ) : (
-                  <p className="muted">아직 준비된 PDF가 없습니다.</p>
-                )}
+                {reviewOutputs.length
+                  ? canDownloadOutput
+                    ? reviewOutputs.map((output) => (
+                        <div className="review-preparation-output" key={output.id}>
+                          <span className="review-preparation-audience">
+                            대상 {output.audience_key}
+                          </span>
+                          {output.file ? (
+                            <FileButton file={output.file} />
+                          ) : (
+                            <span className="muted">PDF 준비 필요</span>
+                          )}
+                        </div>
+                      ))
+                    : outputDownloadMessage && <p role="status">{outputDownloadMessage}</p>
+                  : outputPolicyAllows && <p className="muted">아직 준비된 PDF가 없습니다.</p>}
               </QueryState>
             </section>
           </div>

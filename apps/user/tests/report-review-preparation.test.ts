@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canPrepareReviewOutput,
   openFollowupEditor,
   prepareConfirmedFollowups,
   reviewRequestPreparation,
@@ -37,6 +38,20 @@ const readyForReview = {
 };
 
 describe('독립 검토 요청의 후속 업무 조건', () => {
+  it.each([
+    ['확정된 L1', 'L1', 'confirmed', true],
+    ['확정된 L2', 'L2', 'confirmed', true],
+    ['미확정 L2', 'L2', 'unconfirmed', false],
+    ['L3', 'L3', 'confirmed', false],
+  ] as const)('%s 서버 분류에 따라 검토용 출력을 결정한다', (_label, level, state, allowed) => {
+    expect(
+      canPrepareReviewOutput({
+        effective_classification: level,
+        confirmation_state: state,
+      }),
+    ).toBe(allowed);
+  });
+
   it.each(['실제 사용자', 'Flow 실습 계정'])('%s에서도 미확정 후속 업무를 차단한다', (context) => {
     const result = reviewRequestPreparation({
       ...readyForReview,
