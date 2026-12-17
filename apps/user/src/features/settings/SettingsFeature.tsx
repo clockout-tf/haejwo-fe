@@ -11,6 +11,7 @@ import type {
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
+import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { localDateTimeCandidates, localDateTimeValue } from './absence-time';
@@ -232,6 +233,7 @@ export function Integrations({
               <p className="muted">
                 변경은 앞으로 새로 수집하는 자료에만 적용됩니다. 미설정은 미확정 L2로 처리됩니다.
               </p>
+              <p className="muted">{classificationPolicyGuidance}</p>
               {sources.data?.items
                 .filter((source) => source.purpose === 'input')
                 .map((source) => {
