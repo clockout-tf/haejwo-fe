@@ -38,6 +38,18 @@ const jobErrorCases: Array<{
     resolution_owner: 'user',
     expectedGuidance: 'USD 0.30을 넘을 것으로 예상됩니다.',
   },
+  {
+    code: 'SENSITIVE_DATA_BLOCKED',
+    message: '보호가 필요한 정보가 감지되었습니다.',
+    resolution_owner: 'user',
+    expectedGuidance: '원본 값은 표시하지 않습니다. 자동 재시도하지 말고',
+  },
+  {
+    code: 'SENSITIVE_CHECK_UNAVAILABLE',
+    message: '민감정보 검사를 완료할 수 없습니다.',
+    resolution_owner: 'operator',
+    expectedGuidance: '통과 처리하거나 자동 재시도하지 않습니다.',
+  },
 ];
 
 describe('AI 오류별 사용자 안내', () => {

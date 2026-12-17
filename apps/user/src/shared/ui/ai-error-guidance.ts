@@ -9,6 +9,10 @@ const guidanceByCode: Record<string, string> = {
     '회사별 일간·월간 예산 설정을 확인할 수 없습니다. 검증된 운영 설정이 복구될 때까지 AI 제공자 호출을 보류하세요.',
   COMPANY_AI_BUDGET_EXCEEDED:
     '회사 UTC 일간·월간 공용 예산의 잔액이 부족합니다. 호출을 반복하지 말고 기간 갱신 또는 승인된 운영 설정 변경 후 다시 확인하세요.',
+  SENSITIVE_DATA_BLOCKED:
+    '보호가 필요한 정보가 감지되어 작업을 멈췄습니다. 원본 값은 표시하지 않습니다. 자동 재시도하지 말고 원문·본문을 수정한 뒤 새 버전으로 다시 진행하세요.',
+  SENSITIVE_CHECK_UNAVAILABLE:
+    '민감정보 검사를 완료하지 못해 작업을 보류했습니다. 통과 처리하거나 자동 재시도하지 않습니다. 검사 모듈 복구 후 다시 진행하세요.',
 };
 
 export function getAiErrorGuidance(code: string): string | undefined {

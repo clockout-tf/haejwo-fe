@@ -50,6 +50,7 @@ const findingKindLabels: Record<Finding['kind'], string> = {
   uncertain: '원문 확인',
   link_warning: '외부 링크 확인',
   instruction_warning: 'AI 지시 인용',
+  sensitive_warning: '민감 정보 보호 확인',
 };
 
 function DocumentEvidence({ source }: { source: SourceRef }) {

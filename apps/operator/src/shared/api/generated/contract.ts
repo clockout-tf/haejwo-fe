@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.17.0 (commit cdde8b499a487362e1c967f0c1406bd283f1f470). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.17.0 (commit 693adfc0b0423df88f529f26041d735f19737e9d). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -1861,6 +1861,12 @@ export const contract: Contract<OperationId> = {
           "minimum": 0,
           "maximum": 3,
           "description": "아래쪽 구분선 굵기(pt). 0이면 선을 표시하지 않는다. 생략 시 기존 출력 유지."
+        },
+        "border_bottom_space_before_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 36,
+          "description": "문단 아래쪽 구분선 위에 두는 내부 간격(pt). space_after_pt는 구분선 아래 외부 간격으로 유지한다."
         }
       },
       "required": [],

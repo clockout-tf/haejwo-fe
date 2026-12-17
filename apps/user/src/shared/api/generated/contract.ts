@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.17.0 (commit cdde8b499a487362e1c967f0c1406bd283f1f470). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.17.0 (commit 693adfc0b0423df88f529f26041d735f19737e9d). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -9304,9 +9304,10 @@ export const contract: Contract<OperationId> = {
             "contradiction",
             "uncertain",
             "link_warning",
-            "instruction_warning"
+            "instruction_warning",
+            "sensitive_warning"
           ],
-          "description": "AI 검수 후보와 서버 안전 경고 종류. 값: duplicate=중복 후보; missing=AI 누락 후보; contradiction=모순 후보; uncertain=AI 불확실 정보 후보; link_warning=원문 근거 또는 허용 정책 확인이 필요한 외부 링크; instruction_warning=원문 AI 지시 인용"
+          "description": "AI 검수 후보와 서버 안전 경고 종류. 값: duplicate=중복 후보; missing=AI 누락 후보; contradiction=모순 후보; uncertain=AI 불확실 정보 후보; link_warning=원문 근거 또는 허용 정책 확인이 필요한 외부 링크; instruction_warning=원문 AI 지시 인용; sensitive_warning=보호가 필요할 수 있는 정보(확신도 낮은 후보, 마스킹된 자리, 검사 전 버전에 남은 값)"
         },
         "message": {
           "type": "string",
@@ -13696,6 +13697,12 @@ export const contract: Contract<OperationId> = {
           "minimum": 0,
           "maximum": 3,
           "description": "아래쪽 구분선 굵기(pt). 0이면 선을 표시하지 않는다. 생략 시 기존 출력 유지."
+        },
+        "border_bottom_space_before_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 36,
+          "description": "문단 아래쪽 구분선 위에 두는 내부 간격(pt). space_after_pt는 구분선 아래 외부 간격으로 유지한다."
         }
       },
       "required": [],
