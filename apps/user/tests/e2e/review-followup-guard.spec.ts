@@ -7,6 +7,7 @@ import type {
   Report,
   ReportDefaults,
   ReviewDetail,
+  ReviewReject,
   ReviewSummary,
   Revision,
   Run,
@@ -119,6 +120,9 @@ class ReviewFlowApi {
   recheckRequests = 0;
   reviewReads = 0;
   approveAttempts = 0;
+  rejectAttempts = 0;
+  rejectBodies: ReviewReject[] = [];
+  refreshToNewRevision = false;
   outputPrepareAttempts = 0;
   personalFinalized = false;
   reviewDetail: ReviewDetail;
@@ -311,6 +315,33 @@ class ReviewFlowApi {
     }
     if (path === `/api/v1/review-requests/${reviewId}` && method === 'GET') {
       this.reviewReads += 1;
+      if (this.refreshToNewRevision && this.reviewReads > 1) {
+        const revision = makeRevision(nextRevisionId, 2, '주간 운영 보고서 v2', {
+          sections: [
+            {
+              id: 'section-2',
+              order: 1,
+              title: '새 버전의 변경 내용',
+              text: '갱신된 검토 대상입니다.',
+              source_refs: [],
+            },
+          ],
+          followups: [],
+        });
+        this.reviewDetail = {
+          ...this.reviewDetail,
+          review: {
+            ...this.reviewDetail.review,
+            revision_id: nextRevisionId,
+            title: revision.title,
+          },
+          revision,
+          outputs: this.reviewDetail.outputs.map((output) => ({
+            ...output,
+            revision_id: nextRevisionId,
+          })),
+        };
+      }
       return reply({ ...this.reviewDetail, can_approve: this.reviewReads === 1 });
     }
     if (path === `/api/v1/review-requests/${reviewId}/approve` && method === 'POST') {
@@ -319,6 +350,26 @@ class ReviewFlowApi {
         status: 409,
         contentType: 'application/json',
         body: JSON.stringify({ detail: '검토 상태가 변경되었습니다.' }),
+      });
+    }
+    if (path === `/api/v1/review-requests/${reviewId}/reject` && method === 'POST') {
+      this.rejectAttempts += 1;
+      this.rejectBodies.push(request.postDataJSON() as ReviewReject);
+      if (this.rejectAttempts === 1) {
+        return route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: '검토 상태가 변경되었습니다.' }),
+        });
+      }
+      return reply({
+        ...this.reviewDetail.review,
+        status: 'rejected',
+        revision_id: nextRevisionId,
+        rejected_section_ids: ['section-2'],
+        decision_reason: '새 버전 기준으로 다시 확인한 사유',
+        decided_by: this.persona.userId,
+        decided_at: now,
       });
     }
     if (path === `/api/v1/workflows/${workflowId}` && method === 'GET') {
@@ -564,6 +615,50 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await expect(page.locator('.review-detail > [role="status"]')).toHaveCount(0);
     await expect(approve).toBeDisabled();
     expect(api.approveAttempts).toBe(1);
+  });
+
+  test('반려 409 뒤 최신 버전을 조회하면 이전 반려 대상과 사유를 지우고 새 판단을 요구한다', async ({
+    page,
+  }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.refreshToNewRevision = true;
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/review?id=${reviewId}`);
+    await expect(page.getByRole('heading', { name: '주간 운영 보고서' })).toBeVisible();
+
+    await page.getByRole('button', { name: '반려', exact: true }).click();
+    await page.getByRole('checkbox').check();
+    await page.getByLabel('반려 사유').fill('이전 버전의 반려 사유');
+    await page.getByRole('button', { name: '반려 확정' }).click();
+
+    await expect(page.locator('.error[role="alert"]')).toContainText('서비스 응답 오류 (409)');
+    expect(api.rejectAttempts).toBe(1);
+    expect(api.rejectBodies[0]).toEqual({
+      expected_revision_id: revisionId,
+      section_ids: ['section-1'],
+      reason: '이전 버전의 반려 사유',
+    });
+    await expect(page.getByRole('button', { name: '반려', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: '최신 검토 상태 다시 조회' }).click();
+    await expect(page.getByRole('heading', { name: '주간 운영 보고서 v2' })).toBeVisible();
+
+    await page.getByRole('button', { name: '반려', exact: true }).click();
+    const newTarget = page.getByRole('checkbox');
+    await expect(newTarget).toHaveCount(1);
+    await expect(newTarget).not.toBeChecked();
+    const reason = page.getByLabel('반려 사유');
+    await expect(reason).toHaveValue('');
+    await expect(page.getByRole('button', { name: '반려 확정' })).toBeDisabled();
+
+    await newTarget.check();
+    await reason.fill('새 버전 기준으로 다시 확인한 사유');
+    await page.getByRole('button', { name: '반려 확정' }).click();
+    await expect.poll(() => api.rejectAttempts).toBe(2);
+    expect(api.rejectBodies[1]).toEqual({
+      expected_revision_id: nextRevisionId,
+      section_ids: ['section-2'],
+      reason: '새 버전 기준으로 다시 확인한 사유',
+    });
   });
 
   test('L3 개인 보고서는 완료할 수 있지만 개인 PDF 출력은 차단한다', async ({ page }) => {

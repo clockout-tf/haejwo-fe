@@ -48,7 +48,12 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
             onClick={() => {
               setRefreshError(false);
               void q.refetch({ throwOnError: true }).then(
-                () => setConflict(false),
+                () => {
+                  setRejecting(false);
+                  setSections([]);
+                  setReason('');
+                  setConflict(false);
+                },
                 () => setRefreshError(true),
               );
             }}
