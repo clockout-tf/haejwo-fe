@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import {
   ClassificationBadge,
   ClassificationChangePanel,
@@ -345,6 +346,27 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<Document>();
   const q = usePagedApi('listDocuments', { query: { q: text, limit: 100 } });
+  const queryClient = useQueryClient();
+  const documentItems = q.data?.items;
+  const selectedDocument = selected
+    ? documentItems?.find((document) => document.id === selected.id)
+    : undefined;
+
+  useEffect(() => {
+    if (!selected || q.isPending || q.isRefetching) return;
+
+    const latestDocument = documentItems?.find((document) => document.id === selected.id);
+    if (!q.isError && latestDocument) return;
+
+    setSelected(undefined);
+    const versionsKey = ['listDocumentVersions', { document_id: selected.id }];
+    void queryClient.cancelQueries({ queryKey: versionsKey }).then(() => {
+      queryClient.removeQueries({ queryKey: versionsKey });
+    });
+  }, [documentItems, q.isError, q.isPending, q.isRefetching, queryClient, selected]);
+
+  const isVerifyingSelection =
+    !!selected && (q.isPending || q.isRefetching || q.isError || !selectedDocument);
   return (
     <Panel title="원본 자료 및 변경 추적">
       <label>
@@ -369,11 +391,13 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
         <PageMore query={q} />
       </QueryState>
       {selected && (
-        <DocumentDetail
-          key={selected.id}
-          doc={q.data?.items.find((d) => d.id === selected.id) || selected}
-          onReport={onReport}
-        />
+        <div data-testid="selected-document-detail" hidden={isVerifyingSelection}>
+          <DocumentDetail
+            key={selected.id}
+            doc={selectedDocument ?? selected}
+            onReport={onReport}
+          />
+        </div>
       )}
     </Panel>
   );
