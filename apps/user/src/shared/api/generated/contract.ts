@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.19.0 (commit a7421ed952ca613ecff4e295ca2d1bb1b1f94e1b). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.20.0 (commit 718122120a092fd88a3d487178c3fd2a4fb79199). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -19728,6 +19728,12 @@ export const contract: Contract<OperationId> = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 4
+              },
+              "legend_inset_pt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 32,
+                "description": "Composition-bar-only legend inset from both horizontal edges in points. Omission uses 0. The remaining legend width must be at least 32 points. This does not change bar values, font sizes, or page margins."
               },
               "scatter_lines": {
                 "type": "array",
