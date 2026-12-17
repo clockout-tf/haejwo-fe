@@ -262,7 +262,9 @@ test('L3 검토 준비는 이미 만들어진 보고서 PDF 다운로드도 막�
     page.getByText('L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: '독립 검토 요청' })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: /독립 검토 요청|검토 요청 보내기/ }),
+  ).toBeDisabled();
   await expect(page.getByText('L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });
@@ -281,7 +283,7 @@ test('L3 원문 근거는 기존 파일 다운로드를 숨긴다', async ({ pag
   await mockL3ClassificationApi(page, false, true);
   await page.goto(`/?panel=report&id=${reportId}&stage=draft`);
 
-  await page.getByText('원문 근거 1개').click();
+  await page.getByText(/원문 근거 1개|1개 원본 자료 보기/).click();
   await page.getByRole('button', { name: '허용 원본 열기' }).click();
   await expect(
     page.getByText('L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.'),
