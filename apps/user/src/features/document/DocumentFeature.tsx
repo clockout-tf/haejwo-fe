@@ -6,6 +6,7 @@ import {
   ClassificationNotice,
 } from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   ClassificationSummary,
   Document,
@@ -215,7 +216,7 @@ export function InputList({
             </div>
             {item.error && (
               <p className="error">
-                {item.error.message} · {item.error.code}
+                {getSafeErrorMessage(item.error.code, item.error.message)} · {item.error.code}
               </p>
             )}
             {item.transcript_id && <TranscriptView id={item.transcript_id} />}
