@@ -25,6 +25,16 @@ describe('현재 사용자 응답 계약', () => {
     ).not.toEqual([]);
   });
 
+  it('조합 차트 범례 여백은 공식 범위만 허용하고 미정의 속성은 거부한다', () => {
+    const layout = (chart: object) => ({ version: 1, charts: { service_composition: chart } });
+    const schema = contract.schemas.PrintLayout;
+    expect(
+      validate(schema, layout({ render_mode: 'composition_bar', legend_inset_pt: 12 })),
+    ).toEqual([]);
+    expect(validate(schema, layout({ legend_inset_pt: 33 }))).not.toEqual([]);
+    expect(validate(schema, layout({ unexpected: true }))).not.toEqual([]);
+  });
+
   it('회원 계약에는 운영 경로와 운영 전용 스키마가 없다', () => {
     expect(Object.values(contract.operations).some(({ path }) => path.startsWith('/ops/'))).toBe(
       false,
