@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.14.0 (commit 4d114182bc0a9efdaa72714c4b8ff7f97c95372c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.16.0 (commit 79d282b6bf60370fa5ea641c8af8f208339471a8). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -18,7 +18,7 @@ export type User = { "id": string; "display_name": string; "email": string; "tim
 export type LoginStart = { "return_to"?: string; "requested_scopes": Array<"identity" | "drive_read" | "drive_write" | "gmail_send"> };
 export type Redirect = { "authorization_url": string };
 export type Integration = { "id": string; "provider": string; "granted_scopes": Array<string>; "status": "active" | "reauth_required" | "revoked" | "disconnected" };
-export type Source = { "id": string; "kind": "drive" | "pc"; "purpose": "input" | "output"; "integration_id"?: string; "device_id"?: string; "locator": string; "status": string };
+export type Source = { "id": string; "kind": "drive" | "pc"; "purpose": "input" | "output"; "integration_id"?: string; "device_id"?: string; "locator": string; "status": string; "classification_defaults": Array<SourceClassificationDefault> };
 export type SourceInput = { "kind": "drive" | "pc"; "purpose": "input" | "output"; "integration_id"?: string; "device_id"?: string; "locator": string };
 export type RecipientInput = { "email": string; "address_kind": "to" | "cc"; "visible_section_ids": Array<string>; "attachment_ref_ids": Array<string>; "recipient_role": "recipient" | "reference"; "required_recipient"?: boolean; "visible_followup_keys"?: Array<string>; "visible_assignee_keys"?: Array<string>; "visible_deadline_keys"?: Array<string>; "visible_source_ref_keys"?: Array<string>; "visible_recipient_emails"?: Array<string> };
 export type ReportDefaults = { "title_query"?: string; "template_id"?: string; "reviewer_id"?: string; "recipients": Array<RecipientInput>; "input_source_ids": Array<string>; "output_source_ids": Array<string>; "input_modes": Array<"recording" | "automatic" | "direct">; "work_context"?: WorkContext; "completion_policy"?: CompletionPolicy; "scope_values"?: ScopeValues };
@@ -46,8 +46,8 @@ export type Occurrence = { "template_action_required"?: boolean; "id": string; "
 export type Request = { "id": string; "kind": "review" | "revision" | "receipt" | "evidence" | "input_recovery" | "backup" | "deletion_warning"; "subject_id": string; "status": "open" | "completed" | "closed"; "deadline_at": (string) | (null); "next_notify_at": (string) | (null); "allowed_action": string; "workflow_id": (string) | (null); "warning_kind": ("pdf" | "recovery") | (null); "acknowledged_at": (string) | (null); "completed_at": (string) | (null) };
 export type ReviewSummary = { "id": string; "workflow_id": string; "report_id": string; "revision_id": string; "title": string; "reviewer_id": (string) | (null); "editing": boolean; "requested_at": string; "status": "pending" | "approved" | "rejected" | "superseded" | "cancelled"; "config_digest": string; "output_ids": Array<string>; "decision_reason": (string) | (null); "rejected_section_ids": Array<string>; "decided_by": (string) | (null); "decided_at": (string) | (null) };
 export type Dashboard = { "active_run": (Run) | (null); "checklist": Array<Request>; "review_pending": Array<ReviewSummary>; "defaults": ReportDefaults; "templates": Array<Template>; "company_contexts"?: Array<MyCompany> };
-export type InputSelection = { "source_kind": "drive" | "pc" | "direct" | "recording" | "company_library"; "source_id"?: string; "external_id"?: string; "upload_id"?: string; "recording_id"?: string; "client_filename"?: string; "company_document_version_id"?: string; "role_id"?: Key };
-export type InputItem = { "id": string; "run_id": string; "source_kind": "drive" | "pc" | "direct" | "recording" | "company_library"; "status": "selected" | "acquiring" | "valid" | "failed" | "excluded"; "document_version_id": (string) | (null); "transcript_id": (string) | (null); "error_code": (string) | (null); "source_id": (string) | (null); "external_id": (string) | (null); "upload_id": (string) | (null); "recording_id": (string) | (null); "client_filename": (string) | (null); "excluded_at": (string) | (null); "excluded_by": (string) | (null); "error": (Error) | (null); "role_id"?: Key };
+export type InputSelection = { "source_kind": "drive" | "pc" | "direct" | "recording" | "company_library"; "source_id"?: string; "external_id"?: string; "upload_id"?: string; "recording_id"?: string; "client_filename"?: string; "company_document_version_id"?: string; "role_id"?: Key; "classification"?: ClassificationSummary };
+export type InputItem = { "id": string; "run_id": string; "source_kind": "drive" | "pc" | "direct" | "recording" | "company_library"; "status": "selected" | "acquiring" | "valid" | "failed" | "excluded"; "classification": ClassificationSummary; "document_version_id": (string) | (null); "transcript_id": (string) | (null); "error_code": (string) | (null); "source_id": (string) | (null); "external_id": (string) | (null); "upload_id": (string) | (null); "recording_id": (string) | (null); "client_filename": (string) | (null); "excluded_at": (string) | (null); "excluded_by": (string) | (null); "error": (Error) | (null); "role_id"?: Key };
 export type InputAction = { "action": "retry" | "exclude" };
 export type SelectionClosed = { "input_modes": Array<"recording" | "automatic" | "direct"> };
 export type Job = { "id": string; "kind": string; "target_id": string; "status": "pending" | "running" | "retry_wait" | "blocked" | "paused" | "succeeded" | "failed" | "unknown" | "cancelled"; "attempt_count": number; "next_attempt_at": (string) | (null); "error_code": (string) | (null); "result_ref": (string) | (null); "error": (Error) | (null) };
@@ -55,18 +55,18 @@ export type JobRef = { "job_id": string; "status": "pending" | "running" | "retr
 export type UploadInput = { "purpose": "input" | "backup" | "pc_result" | "template_registration" | "company_library"; "size_bytes": number; "sha256"?: string; "filename": string; "media_type": string; "target_id"?: string; "run_id"?: string; "input_id"?: string; "owner"?: OwnerRef };
 export type Upload = { "id": string; "status": "reserved" | "staged" | "committed" | "released" | "expired"; "reserved_bytes": number; "actual_bytes": (number) | (null); "sha256": (string) | (null); "expires_at": string; "purpose": "input" | "backup" | "pc_result" | "template_registration" | "company_library"; "run_id": (string) | (null); "input_id": (string) | (null); "target_id": (string) | (null); "filename": string; "media_type": string; "declared_bytes": number; "owner"?: OwnerRef };
 export type FileRef = { "id": string; "filename": string; "size_bytes": number; "sha256": string; "media_type": string; "expires_at": string };
-export type Document = { "change_impacts"?: Array<{ "report_id": string; "revision_id": string; "section_ids": Array<string>; "followup_keys": Array<string>; "used_version_ids": Array<string>; "latest_version_id": string }>; "id": string; "title": string; "latest_version_id": (string) | (null); "tracked": boolean; "tracking_reason": ("pc_offline" | "permission_required" | "integration_disconnected" | "cannot_verify") | (null); "last_successful_check_at": (string) | (null); "source_id": (string) | (null); "copy_to_company_allowed"?: boolean };
+export type Document = { "classification": ClassificationSummary; "change_impacts"?: Array<{ "report_id": string; "revision_id": string; "section_ids": Array<string>; "followup_keys": Array<string>; "used_version_ids": Array<string>; "latest_version_id": string }>; "id": string; "title": string; "latest_version_id": (string) | (null); "tracked": boolean; "tracking_reason": ("pc_offline" | "permission_required" | "integration_disconnected" | "cannot_verify") | (null); "last_successful_check_at": (string) | (null); "source_id": (string) | (null); "copy_to_company_allowed"?: boolean };
 export type DocumentVersion = { "id": string; "document_id": string; "version_no": number; "file": (FileRef) | (null); "parent_version_id": (string) | (null); "expires_at": string };
 export type TrackInput = { "tracked": boolean };
 export type VersionDiff = { "left_id": string; "right_id": string; "mode": "section" | "sentence" | "paragraph" | "line" | "metadata"; "changes": Array<DiffItem>; "limitation"?: string };
 export type DiffItem = { "kind": "added" | "removed" | "modified" | "moved"; "item_id": string; "before"?: string; "after"?: string };
 export type RestoreInput = { "source_version_id": string; "expected_latest_id": (string) | (null) };
-export type RecordingInput = { "device_id": string; "mode": "personal" | "meeting"; "codec": string; "container": string };
-export type Recording = { "id": string; "status": "recording" | "uploading" | "ready" | "interrupted" | "failed" | "cancelled"; "received_sequences": Array<number>; "missing_ranges": Array<Range>; "codec": string; "container": string; "duration_ms": number };
+export type RecordingInput = { "initial_classification": "L1" | "L2" | "L3"; "device_id": string; "mode": "personal" | "meeting"; "codec": string; "container": string };
+export type Recording = { "classification": ClassificationSummary; "id": string; "status": "recording" | "uploading" | "ready" | "interrupted" | "failed" | "cancelled"; "received_sequences": Array<number>; "missing_ranges": Array<Range>; "codec": string; "container": string; "duration_ms": number };
 export type Range = { "start": number; "end": number };
 export type ChunkInput = { "chunk_key": string; "seq": number; "offset_ms": number; "duration_ms": number; "sha256": string; "file": Blob };
 export type FinishRecording = { "expected_chunk_count": number; "duration_ms": number };
-export type Transcript = { "id": string; "status": "pending" | "processing" | "ready" | "failed"; "raw_text": (string) | (null); "corrected_text": (string) | (null); "segments": Array<TranscriptSegment>; "dictionary_version_id": (string) | (null) };
+export type Transcript = { "classification": ClassificationSummary; "id": string; "status": "pending" | "processing" | "ready" | "failed"; "raw_text": (string) | (null); "corrected_text": (string) | (null); "segments": Array<TranscriptSegment>; "dictionary_version_id": (string) | (null) };
 export type TranscriptSegment = { "start_ms": number; "end_ms": number; "raw_text": string; "corrected_text": string };
 export type PcCommand = { "id": string; "job_id": string; "source_id": string; "action": "list" | "read" | "check" | "write"; "status": "pending" | "claimed" | "succeeded" | "failed" | "unknown" | "expired" | "cancelled"; "target": Record<string, unknown>; "claim_until": (string) | (null) };
 export type PcClaim = { "device_id": string };
@@ -78,7 +78,7 @@ export type ReportSection = { "tables"?: Array<{ "headers": Array<string>; "rows
 export type Followup = { "action_key": string; "description": string; "assignee_id": (string) | (null); "deadline_at": (string) | (null); "conditions": (EvidenceCondition) | (null); "judge_id": (string) | (null); "assignee_candidates"?: Array<string>; "deadline_candidate"?: (string) | (null); "condition_candidate"?: (string) | (null); "source_refs"?: Array<SourceRef> };
 export type DeliveryConfig = { "recipients": Array<RecipientInput>; "attachment_ref_ids": Array<string>; "output_format": "pdf"; "output_source_ids": Array<string> };
 export type Revision = { "id": string; "report_id": string; "version_no": number; "display_label": (string) | (null); "title": string; "body": (LegacyReportBody) | (TemplateDataV2) | (null); "delivery_config": DeliveryConfig; "parent_revision_id": (string) | (null); "expires_at": string; "actor_scope"?: ActorScope; "template_id"?: (string) | (null); "completion_policy"?: CompletionPolicy; "access_mode"?: "editor" | "projected"; "document"?: (BoundDocument) | (null); "recalculation_blocked_reason"?: "source_unavailable" };
-export type Report = { "id": string; "workflow_id": string; "latest_revision_id": (string) | (null); "current_revision": (Revision) | (null); "state_version": number; "reviewer_assignment": (ReviewerAssignment) | (null) };
+export type Report = { "id": string; "workflow_id": string; "latest_revision_id": (string) | (null); "current_revision": (Revision) | (null); "state_version": number; "reviewer_assignment": (ReviewerAssignment) | (null); "classification": ClassificationSummary };
 export type EditStart = { "expected_revision_id": string; "observed_review_id": (string) | (null); "observed_approval_id": (string) | (null) };
 export type EditSession = { "id": string; "report_id": string; "base_revision_id": string; "status": "editing" | "awaiting_choice" | "waiting_slot" | "committed" | "cancelled" | "expired"; "draft_version": number; "dirty": boolean; "heartbeat_expires_at": (string) | (null); "approval_conflict_id": (string) | (null); "draft": (EditDraft) | (null); "document"?: (BoundDocument) | (null) };
 export type EditDraft = (LegacyEditDraft) | (EditDraftV2);
@@ -157,7 +157,7 @@ export type DictionaryList = { "items": Array<Dictionary>; "next_cursor": (strin
 export type BackupCheckList = { "items": Array<BackupCheck>; "next_cursor": (string) | (null) };
 export type PcCommandList = { "items": Array<PcCommand>; "next_cursor": (string) | (null) };
 export type JobList = { "items": Array<Job>; "next_cursor": (string) | (null) };
-export type UploadLink = { "upload_id": string };
+export type UploadLink = { "upload_id": string; "initial_classification"?: "L1" | "L2" | "L3" };
 export type ReviewerAssignment = { "report_id": string; "reviewer_id": string; "revision_id": string; "pending_review_id": (string) | (null) };
 export type CorrectionRequest = { "id": string; "confirmation_id": string; "status": "pending" | "resolved"; "reason": string; "created_at": string };
 export type InputFailure = { "error_code": "UPLOAD_FAILED" | "SOURCE_ACCESS_FAILED" | "SOURCE_COLLECTION_FAILED" | "EXTRACTION_FAILED" | "PC_OFFLINE" | "PC_REAUTH_REQUIRED" | "PC_PERMISSION_REVOKED"; "upload_id"?: string };
@@ -282,6 +282,15 @@ export type LegacyConfirmedReportBody = { "sections": Array<ReportSection>; "fol
 export type LegacyEditDraft = { "title": string; "body": LegacyReportBody; "delivery_config": DeliveryConfig };
 export type ConfirmedTemplateDataV2 = { "body_format": "template_data_v2"; "data": FlowContent; "layout_patch": LayoutPatch; "followups": Array<ConfirmedFollowup> };
 export type EditDraftV2 = { "title": string; "body": EditableBodyV2; "delivery_config": DeliveryConfig };
+export type ClassificationPreviewInput = { "target_classification": "L1" | "L2" | "L3"; "owner_only_read"?: boolean; "sole_viewer_user_id"?: (string) | (null); "expected_policy_version": number };
+export type ClassificationSummary = { "current_classification": "L1" | "L2" | "L3"; "effective_classification": "L1" | "L2" | "L3"; "confirmation_state": "confirmed" | "unconfirmed"; "owner_only_read": boolean; "sole_viewer_user_id": (string) | (null); "policy_version": number };
+export type SourceClassificationDefaultInput = { "classification_default": ("L1" | "L2" | "L3") | (null); "expected_policy_version": number };
+export type SourceClassificationDefault = { "source_id": string; "scope_type": "personal" | "company" | "organization"; "scope_id": string; "classification_default": ("L1" | "L2" | "L3") | (null); "policy_version": number };
+export type ClassificationRequestInput = { "target_classification": "L1" | "L2" | "L3"; "owner_only_read"?: boolean; "sole_viewer_user_id"?: (string) | (null); "expected_policy_version": number; "owner_confirmation"?: boolean; "reason": string };
+export type ClassificationDecisionInput = { "decision": "approve" | "reject"; "reason": string; "expected_policy_version": number };
+export type ClassificationPreview = { "change_mode": "owner_confirmation" | "independent_review" | "unavailable"; "current_classification": "L1" | "L2" | "L3"; "effective_classification": "L1" | "L2" | "L3"; "owner_only_read": boolean; "sole_viewer_user_id": (string) | (null); "policy_version": number; "affected_report_count": number; "access_loss_user_count": number; "decision_due_at": (string) | (null) };
+export type ClassificationRequest = { "id": string; "resource_type": "document" | "report"; "resource_id": string; "requested_classification": "L1" | "L2" | "L3"; "current_classification": "L1" | "L2" | "L3"; "effective_classification": "L1" | "L2" | "L3"; "status": "pending" | "approved" | "rejected" | "expired" | "owner_confirmed"; "policy_version": number; "decision_due_at": (string) | (null); "effective_at": (string) | (null) };
+export type ClassificationRequestList = { "items": Array<ClassificationRequest>; "next_cursor": (string) | (null) };
 export interface Operations {
   getMyNickname: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Nickname };
   updateMyNickname: { path: Record<string, never>; query: Record<string, never>; body: NicknameInput; data: Nickname };
@@ -457,5 +466,12 @@ export interface Operations {
   deleteCompanyAsset: { path: { "company_id": string }; query: Record<string, never>; body: CompanyAssetDeleteConfirm; data: CompanyAssetDeletion };
   setCompanyTemplateEnabled: { path: { "company_id": string; "template_id": string }; query: Record<string, never>; body: TemplateVersionEnable; data: TemplateVersionSummary };
   importOwnerBackup: { path: Record<string, never>; query: Record<string, never>; body: OwnerBackupImport; data: OwnerBackupResult };
+  previewDocumentClassification: { path: { "document_id": string }; query: Record<string, never>; body: ClassificationPreviewInput; data: ClassificationPreview };
+  updateSourceClassificationDefault: { path: { "source_id": string; "scope_type": "personal" | "company" | "organization"; "scope_id": string }; query: Record<string, never>; body: SourceClassificationDefaultInput; data: SourceClassificationDefault };
+  requestDocumentClassification: { path: { "document_id": string }; query: Record<string, never>; body: ClassificationRequestInput; data: ClassificationRequest };
+  previewReportClassification: { path: { "report_id": string }; query: Record<string, never>; body: ClassificationPreviewInput; data: ClassificationPreview };
+  requestReportClassification: { path: { "report_id": string }; query: Record<string, never>; body: ClassificationRequestInput; data: ClassificationRequest };
+  listClassificationRequests: { path: Record<string, never>; query: { "status"?: "pending" | "approved" | "rejected" | "expired" | "owner_confirmed"; "cursor"?: string; "limit"?: number }; body: undefined; data: ClassificationRequestList };
+  decideClassificationRequest: { path: { "request_id": string }; query: Record<string, never>; body: ClassificationDecisionInput; data: ClassificationRequest };
 }
 export type OperationId = keyof Operations;

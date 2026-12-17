@@ -2,9 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDevice, useSession } from '@/features/auth';
 import { ApiError, call } from '@/shared/api/client';
+import type { RecordingInput } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { records, remove, save, sha256 } from '@/shared/browser/storage';
 import { Result } from '@/shared/ui';
+import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
 
 const CHUNK_MS = 5000;
 const MAX_DURATION = 120 * 60 * 1000;
@@ -106,6 +108,9 @@ export function RecordingPanel({
   const active = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [mode, setMode] = useState<'personal' | 'meeting'>('personal');
+  const [initialClassification, setInitialClassification] = useState<
+    RecordingInput['initial_classification'] | ''
+  >('');
   const [consent, setConsent] = useState(false);
   const [starting, setStarting] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -220,7 +225,14 @@ export function RecordingPanel({
     await refresh();
   }
   async function start() {
-    if (!user || !device || !consent || active.current || startAttempt.current)
+    if (
+      !user ||
+      !device ||
+      !consent ||
+      !initialClassification ||
+      active.current ||
+      startAttempt.current
+    )
       throw new ApiError('녹음 시작 조건을 확인하세요.');
     if (
       !navigator.mediaDevices?.getUserMedia ||
@@ -259,7 +271,13 @@ export function RecordingPanel({
         throw new ApiError('마이크 권한 요청이 취소되었습니다.');
       const r = await call('startRecording', {
         path: { run_id: runId },
-        body: { device_id: device, mode, codec: 'opus', container: 'webm' },
+        body: {
+          device_id: device,
+          mode,
+          codec: 'opus',
+          container: 'webm',
+          initial_classification: initialClassification,
+        },
       });
       attempt.recordingId = r.id;
       if (attempt.cancelled || !mounted.current || startAttempt.current !== attempt) {
@@ -421,6 +439,25 @@ export function RecordingPanel({
         </select>
       </label>
       <label>
+        녹음 자료 기밀 등급
+        <select
+          value={initialClassification}
+          disabled={recording || starting}
+          onChange={(event) =>
+            setInitialClassification(
+              event.target.value as RecordingInput['initial_classification'] | '',
+            )
+          }
+          required
+        >
+          <option value="">등급 선택</option>
+          <option value="L1">L1 · 일반</option>
+          <option value="L2">L2 · 내부용</option>
+          <option value="L3">L3 · 기밀</option>
+        </select>
+      </label>
+      <p className="muted">전사 결과도 같은 등급을 상속합니다. {classificationPolicyGuidance}</p>
+      <label>
         <input
           type="checkbox"
           checked={consent}
@@ -432,7 +469,9 @@ export function RecordingPanel({
       <div className="row">
         <button
           type="submit"
-          disabled={recording || starting || !consent || !device || action.busy}
+          disabled={
+            recording || starting || !consent || !initialClassification || !device || action.busy
+          }
           onClick={() => void action.run(start, '녹음을 시작했습니다.')}
         >
           녹음 시작

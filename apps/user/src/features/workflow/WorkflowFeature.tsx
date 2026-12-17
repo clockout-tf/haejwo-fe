@@ -16,6 +16,7 @@ import type {
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
+import { sourceClassificationLabel } from './source-classification';
 import {
   companyWorkIsWritable,
   scopeFields,
@@ -42,6 +43,7 @@ export function NewWorkflow({
   onRegisterStart?: (open: () => void) => void;
 }) {
   const action = useAction();
+  const user = useSession();
   const sources = useApi('listSources', { query: { limit: 100 } });
   const [template, setTemplate] = useState(
     dashboard.defaults.template_id || dashboard.templates[0]?.id || '',
@@ -397,6 +399,15 @@ export function NewWorkflow({
                       />
                       {s.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} ·{' '}
                       {s.kind === 'drive' ? s.locator : '등록된 폴더'}
+                      <small className="muted">
+                        {' '}
+                        · 서버 기본 등급{' '}
+                        {sourceClassificationLabel(
+                          s.classification_defaults,
+                          workContext,
+                          user?.id,
+                        )}
+                      </small>
                     </label>
                   ))}
                   {!available.length && <Empty text="연결된 입력 폴더가 없습니다." />}

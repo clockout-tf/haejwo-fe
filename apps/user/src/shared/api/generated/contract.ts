@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.14.0 (commit 4d114182bc0a9efdaa72714c4b8ff7f97c95372c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.16.0 (commit 79d282b6bf60370fa5ea641c8af8f208339471a8). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -295,7 +295,7 @@ export const contract: Contract<OperationId> = {
       "csrf": false,
       "idempotency": false,
       "responseSchema": {},
-      "uiErrorAction": "인증 요청을 새로 시작하고 필요한 동의 범위만 확인한다."
+      "uiErrorAction": "oauth=cancelled 리다이렉트에는 취소 안내를 표시하고 OAUTH_STATE_INVALID이면 새 인증 요청을 시작한다."
     },
     "logout": {
       "method": "POST",
@@ -4375,6 +4375,182 @@ export const contract: Contract<OperationId> = {
         "$ref": "#/components/schemas/OwnerBackupResult"
       },
       "uiErrorAction": ""
+    },
+    "previewDocumentClassification": {
+      "method": "POST",
+      "path": "/documents/{document_id}/classification/preview",
+      "summary": "문서 등급 변경 영향 미리보기",
+      "pathParams": [
+        "document_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ClassificationPreviewInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/ClassificationPreview"
+      },
+      "uiErrorAction": ""
+    },
+    "updateSourceClassificationDefault": {
+      "method": "PUT",
+      "path": "/sources/{source_id}/classification-defaults/{scope_type}/{scope_id}",
+      "summary": "자동 수집 출처의 범위별 기본 등급 변경",
+      "pathParams": [
+        "source_id",
+        "scope_type",
+        "scope_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/SourceClassificationDefaultInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/SourceClassificationDefault"
+      },
+      "uiErrorAction": ""
+    },
+    "requestDocumentClassification": {
+      "method": "POST",
+      "path": "/documents/{document_id}/classification/requests",
+      "summary": "문서 등급 변경 요청",
+      "pathParams": [
+        "document_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ClassificationRequestInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/ClassificationRequest"
+      },
+      "uiErrorAction": ""
+    },
+    "previewReportClassification": {
+      "method": "POST",
+      "path": "/reports/{report_id}/classification/preview",
+      "summary": "보고서 등급 상향 영향 미리보기",
+      "pathParams": [
+        "report_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ClassificationPreviewInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/ClassificationPreview"
+      },
+      "uiErrorAction": ""
+    },
+    "requestReportClassification": {
+      "method": "POST",
+      "path": "/reports/{report_id}/classification/requests",
+      "summary": "보고서 등급 변경 요청",
+      "pathParams": [
+        "report_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ClassificationRequestInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/ClassificationRequest"
+      },
+      "uiErrorAction": ""
+    },
+    "listClassificationRequests": {
+      "method": "GET",
+      "path": "/classification-requests",
+      "summary": "등급 변경 요청 목록",
+      "pathParams": [],
+      "queryParams": [
+        {
+          "name": "status",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "expired",
+              "owner_confirmed"
+            ]
+          }
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/ClassificationRequestList"
+      },
+      "uiErrorAction": ""
+    },
+    "decideClassificationRequest": {
+      "method": "POST",
+      "path": "/classification-requests/{request_id}/decision",
+      "summary": "등급 변경 승인 또는 반려",
+      "pathParams": [
+        "request_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/ClassificationDecisionInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/ClassificationRequest"
+      },
+      "uiErrorAction": ""
     }
   },
   "schemas": {
@@ -4967,6 +5143,13 @@ export const contract: Contract<OperationId> = {
         "status": {
           "type": "string",
           "description": "등록된 입력·저장 위치의 현재 접근/연결 상태. 실제 조작 권한은 다시 검사한다."
+        },
+        "classification_defaults": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SourceClassificationDefault"
+          },
+          "description": "현재 사용자에게 허용된 개인·회사·독립 조직별 새 자료 기본 등급 설정"
         }
       },
       "additionalProperties": false,
@@ -4975,7 +5158,8 @@ export const contract: Contract<OperationId> = {
         "kind",
         "purpose",
         "locator",
-        "status"
+        "status",
+        "classification_defaults"
       ],
       "description": "입력·저장 위치 정보"
     },
@@ -6639,6 +6823,9 @@ export const contract: Contract<OperationId> = {
         },
         "role_id": {
           "$ref": "#/components/schemas/Key"
+        },
+        "classification": {
+          "$ref": "#/components/schemas/ClassificationSummary"
         }
       },
       "additionalProperties": false,
@@ -6779,6 +6966,9 @@ export const contract: Contract<OperationId> = {
             "excluded"
           ],
           "description": "실제 선택 자료의 확보 상태. 값: selected=실제 입력 대상으로 선택됨; acquiring=확보 중; valid=유효 입력 확보; failed=확보 실패 확정; excluded=사용자가 명시적으로 제외"
+        },
+        "classification": {
+          "$ref": "#/components/schemas/ClassificationSummary"
         },
         "document_version_id": {
           "anyOf": [
@@ -6935,7 +7125,8 @@ export const contract: Contract<OperationId> = {
         "client_filename",
         "excluded_at",
         "excluded_by",
-        "error"
+        "error",
+        "classification"
       ],
       "description": "선택한 개별 자료의 실제 상태. 문서 본문 확보·추출 또는 녹음 전사 완료 시만 valid. 실패 자동 누락 금지."
     },
@@ -7398,6 +7589,9 @@ export const contract: Contract<OperationId> = {
     "Document": {
       "type": "object",
       "properties": {
+        "classification": {
+          "$ref": "#/components/schemas/ClassificationSummary"
+        },
         "change_impacts": {
           "type": "array",
           "description": "최신 원본과 다른 버전을 실제 사용한 소유 보고서 및 항목",
@@ -7528,7 +7722,8 @@ export const contract: Contract<OperationId> = {
         "tracked",
         "tracking_reason",
         "last_successful_check_at",
-        "source_id"
+        "source_id",
+        "classification"
       ],
       "description": "원본 문서"
     },
@@ -7714,6 +7909,15 @@ export const contract: Contract<OperationId> = {
     "RecordingInput": {
       "type": "object",
       "properties": {
+        "initial_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ],
+          "description": "사용자가 녹음 시작 전에 지정하는 최초 기밀 등급. 전사 결과는 녹음 등급과 모든 제한을 상속한다."
+        },
         "device_id": {
           "type": "string",
           "format": "uuid",
@@ -7738,6 +7942,7 @@ export const contract: Contract<OperationId> = {
       },
       "additionalProperties": false,
       "required": [
+        "initial_classification",
         "device_id",
         "mode",
         "codec",
@@ -7748,6 +7953,9 @@ export const contract: Contract<OperationId> = {
     "Recording": {
       "type": "object",
       "properties": {
+        "classification": {
+          "$ref": "#/components/schemas/ClassificationSummary"
+        },
         "id": {
           "type": "string",
           "format": "uuid",
@@ -7796,6 +8004,7 @@ export const contract: Contract<OperationId> = {
       },
       "additionalProperties": false,
       "required": [
+        "classification",
         "id",
         "status",
         "received_sequences",
@@ -7901,6 +8110,9 @@ export const contract: Contract<OperationId> = {
     "Transcript": {
       "type": "object",
       "properties": {
+        "classification": {
+          "$ref": "#/components/schemas/ClassificationSummary"
+        },
         "id": {
           "type": "string",
           "format": "uuid",
@@ -7960,6 +8172,7 @@ export const contract: Contract<OperationId> = {
       },
       "additionalProperties": false,
       "required": [
+        "classification",
         "id",
         "status",
         "raw_text",
@@ -8725,6 +8938,9 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "업무별 독립 보고서 검토자 배정"
+        },
+        "classification": {
+          "$ref": "#/components/schemas/ClassificationSummary"
         }
       },
       "additionalProperties": false,
@@ -8734,7 +8950,8 @@ export const contract: Contract<OperationId> = {
         "latest_revision_id",
         "current_revision",
         "state_version",
-        "reviewer_assignment"
+        "reviewer_assignment",
+        "classification"
       ],
       "description": "보고서 정보"
     },
@@ -12028,6 +12245,15 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "format": "uuid",
           "description": "업로드 식별자"
+        },
+        "initial_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ],
+          "description": "직접 입력 자료의 최초 등급. direct 입력에는 필수이며 자동 수집·PC 확보는 생략해 경계별 출처 기본값을 적용한다."
         }
       },
       "additionalProperties": false,
@@ -20928,6 +21154,454 @@ export const contract: Contract<OperationId> = {
         "delivery_config"
       ],
       "description": "미확정 편집 내용"
+    },
+    "ClassificationPreviewInput": {
+      "type": "object",
+      "properties": {
+        "target_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ],
+          "description": "요청 대상 등급"
+        },
+        "owner_only_read": {
+          "type": "boolean",
+          "description": "L3 단일 열람 제한 사용 여부"
+        },
+        "sole_viewer_user_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "개인 owner 또는 회사·조직에서 지정한 활성 단일 열람자"
+        },
+        "expected_policy_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "target_classification",
+        "expected_policy_version"
+      ]
+    },
+    "ClassificationSummary": {
+      "type": "object",
+      "properties": {
+        "current_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        "effective_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        "confirmation_state": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "unconfirmed"
+          ]
+        },
+        "owner_only_read": {
+          "type": "boolean"
+        },
+        "sole_viewer_user_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "current_classification",
+        "effective_classification",
+        "confirmation_state",
+        "owner_only_read",
+        "sole_viewer_user_id",
+        "policy_version"
+      ]
+    },
+    "SourceClassificationDefaultInput": {
+      "type": "object",
+      "properties": {
+        "classification_default": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "L1",
+                "L2",
+                "L3"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_policy_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "classification_default",
+        "expected_policy_version"
+      ]
+    },
+    "SourceClassificationDefault": {
+      "type": "object",
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scope_type": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "company",
+            "organization"
+          ]
+        },
+        "scope_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "classification_default": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "L1",
+                "L2",
+                "L3"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "scope_type",
+        "scope_id",
+        "classification_default",
+        "policy_version"
+      ]
+    },
+    "ClassificationRequestInput": {
+      "type": "object",
+      "properties": {
+        "target_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        "owner_only_read": {
+          "type": "boolean"
+        },
+        "sole_viewer_user_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_policy_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "owner_confirmation": {
+          "type": "boolean",
+          "description": "개인 전용 preview의 change_mode=owner_confirmation일 때 owner가 명시적으로 true를 보내 본인 확인한다. 다른 change_mode에서 true는 허용하지 않는다."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "target_classification",
+        "expected_policy_version",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ClassificationDecisionInput": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "expected_policy_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "reason",
+        "expected_policy_version"
+      ]
+    },
+    "ClassificationPreview": {
+      "type": "object",
+      "properties": {
+        "change_mode": {
+          "type": "string",
+          "enum": [
+            "owner_confirmation",
+            "independent_review",
+            "unavailable"
+          ],
+          "description": "서버 판정 경로. 공유 개인 자료는 자료 자체에 고정된 기존 독립 검토 배정만 재사용하며 요청·결정 시점의 활성 계정·현재 열람 권한·독립성을 확인한다. 일반 열람 grant로 승인자를 추론하거나 연결 보고서 검토자를 원본에 승격하지 않는다. 배정·후보·자원 연결이 없거나 모호·변경되면 unavailable"
+        },
+        "current_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        "effective_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        "owner_only_read": {
+          "type": "boolean"
+        },
+        "sole_viewer_user_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "policy_version": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "affected_report_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "access_loss_user_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "decision_due_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "change_mode",
+        "current_classification",
+        "effective_classification",
+        "owner_only_read",
+        "sole_viewer_user_id",
+        "policy_version",
+        "affected_report_count",
+        "access_loss_user_count",
+        "decision_due_at"
+      ]
+    },
+    "ClassificationRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "resource_type": {
+          "type": "string",
+          "enum": [
+            "document",
+            "report"
+          ]
+        },
+        "resource_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "requested_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        "current_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        "effective_classification": {
+          "type": "string",
+          "enum": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "expired",
+            "owner_confirmed"
+          ]
+        },
+        "policy_version": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "decision_due_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "resource_type",
+        "resource_id",
+        "requested_classification",
+        "current_classification",
+        "effective_classification",
+        "status",
+        "policy_version",
+        "decision_due_at",
+        "effective_at"
+      ]
+    },
+    "ClassificationRequestList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ClassificationRequest"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "next_cursor"
+      ]
     }
   }
 };

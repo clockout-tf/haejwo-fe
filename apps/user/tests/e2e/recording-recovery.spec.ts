@@ -168,6 +168,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
 
     const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
     if (!(await recordingMode.isChecked())) await recordingMode.check();
+    await page.getByLabel('녹음 자료 기밀 등급').selectOption('L2');
     await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
     const started = page.waitForResponse(
       (response) =>
@@ -177,6 +178,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     await page.getByRole('button', { name: '녹음 시작' }).click();
     const startResponse = await started;
     expect(startResponse.status()).toBe(201);
+    expect(startResponse.request().postDataJSON()).toMatchObject({ initial_classification: 'L2' });
     const recordingId = ((await startResponse.json()).data as { id: string }).id;
     createdRecordingId = recordingId;
 
@@ -353,6 +355,7 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
 
       const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
       if (!(await recordingMode.isChecked())) await recordingMode.check();
+      await page.getByLabel('녹음 자료 기밀 등급').selectOption('L2');
       await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
       const started = page.waitForResponse(
         (response) =>
@@ -362,6 +365,9 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
       await page.getByRole('button', { name: '녹음 시작' }).click();
       const startResponse = await started;
       expect(startResponse.status()).toBe(201);
+      expect(startResponse.request().postDataJSON()).toMatchObject({
+        initial_classification: 'L2',
+      });
       const recordingId = ((await startResponse.json()).data as { id: string }).id;
       createdRecordingId = recordingId;
       await testInfo.attach('created-recording-run', {

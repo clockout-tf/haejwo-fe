@@ -1,5 +1,11 @@
 import { ApiError, call } from '@/shared/api/client';
-import type { InputItem, InputRole, OwnerRef, UploadInput } from '@/shared/api/generated/types';
+import type {
+  ClassificationSummary,
+  InputItem,
+  InputRole,
+  OwnerRef,
+  UploadInput,
+} from '@/shared/api/generated/types';
 import { sha256 } from '@/shared/browser/storage';
 
 export type CompanyInputOwner = Extract<OwnerRef, { kind: 'company' }>;
@@ -48,11 +54,13 @@ export async function addDirectInput(
     allowStructured = false,
     role,
     companyOwner,
+    initialClassification,
   }: {
     existing?: InputItem;
     allowStructured?: boolean;
     role?: InputRole;
     companyOwner?: CompanyInputOwner;
+    initialClassification?: ClassificationSummary['current_classification'];
   } = {},
 ) {
   if (role && !acceptsCalculationFile(file.name, role))
@@ -63,6 +71,7 @@ export async function addDirectInput(
         ? 'PDF, DOCX, TXT, CSV, JSON 파일만 선택하세요.'
         : 'PDF, DOCX, TXT 파일만 선택하세요. 스캔 PDF OCR은 지원하지 않습니다.',
     );
+  if (!initialClassification) throw new ApiError('자료의 기밀 등급을 선택하세요.');
   const input =
     existing ||
     (await call('selectInput', {
@@ -84,7 +93,7 @@ export async function addDirectInput(
     uploadId = up.id;
     return await call('attachInputUpload', {
       path: { input_id: input.id },
-      body: { upload_id: up.id },
+      body: { upload_id: up.id, initial_classification: initialClassification },
     });
   } catch (e) {
     if (
