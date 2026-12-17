@@ -4,6 +4,7 @@ import {
   ClassificationBadge,
   ClassificationChangePanel,
   ClassificationNotice,
+  canDownloadClassifiedFile,
 } from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
 import type {
@@ -544,9 +545,13 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
           <div className="item" key={v.id}>
             v{v.version_no} · 보존 {v.expires_at}
             <div className="row">
-              {doc.classification.effective_classification === 'L3' ? (
+              {!canDownloadClassifiedFile(doc.classification) ? (
                 <span className="muted" role="status">
-                  L3 기밀 문서의 버전 파일 다운로드는 제한됩니다.
+                  {doc.classification.confirmation_state === 'unconfirmed'
+                    ? '등급 확인이 끝날 때까지 원본 파일 다운로드가 제한됩니다.'
+                    : doc.classification.effective_classification === 'L3'
+                      ? 'L3 기밀 문서의 버전 파일 다운로드는 제한됩니다.'
+                      : 'L2 내부용 문서의 파일 다운로드는 제한됩니다.'}
                 </span>
               ) : (
                 <FileButton file={v.file} />
