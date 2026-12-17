@@ -15,7 +15,7 @@ import type {
   Workflow,
 } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
-import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { AiErrorGuidance, Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
 import {
   companyWorkIsWritable,
@@ -814,7 +814,12 @@ export function RunPanel({
                   <div className="row">
                     {j.kind} <Status value={j.status} />
                   </div>
-                  {j.error && <p>{j.error.message}</p>}
+                  {j.error && (
+                    <>
+                      <p>{j.error.message}</p>
+                      <AiErrorGuidance code={j.error.code} />
+                    </>
+                  )}
                   {j.error?.retryable && j.status !== 'unknown' && j.status !== 'succeeded' && (
                     <button
                       type="submit"

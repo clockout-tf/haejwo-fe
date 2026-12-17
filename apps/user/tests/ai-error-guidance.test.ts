@@ -1,16 +1,62 @@
 import { describe, expect, it } from 'vitest';
+import type { Error as ApiErrorInfo } from '@/shared/api/generated/types';
 import { getAiErrorGuidance } from '@/shared/ui/ai-error-guidance';
 
+const jobErrorCases: Array<{
+  code: string;
+  message: string;
+  resolution_owner: ApiErrorInfo['resolution_owner'];
+  expectedGuidance: string;
+}> = [
+  {
+    code: 'AI_POLICY_BLOCKED',
+    message: '현재 자료의 기밀·외부 전송 정책으로 AI 호출을 진행할 수 없습니다.',
+    resolution_owner: 'user',
+    expectedGuidance: '정책을 우회해 자동 재시도하지 마세요.',
+  },
+  {
+    code: 'COMPANY_AI_BUDGET_EXCEEDED',
+    message: '회사 AI 일간 예산 한도를 초과했습니다.',
+    resolution_owner: 'operator',
+    expectedGuidance: '호출을 반복하지 말고 기간 갱신',
+  },
+  {
+    code: 'COMPANY_AI_BUDGET_CONFIG_UNAVAILABLE',
+    message: '회사 AI 일·월 예산 한도 설정이 필요합니다.',
+    resolution_owner: 'operator',
+    expectedGuidance: '운영 설정이 복구될 때까지',
+  },
+  {
+    code: 'AI_PROVIDER_CONFIG_UNAVAILABLE',
+    message: '요청 조건을 확인하세요.',
+    resolution_owner: 'user',
+    expectedGuidance: '검증된 설정 복구를 요청',
+  },
+  {
+    code: 'AI_COST_LIMIT',
+    message: '요청 비용 한도를 넘습니다.',
+    resolution_owner: 'user',
+    expectedGuidance: 'USD 0.30을 넘을 것으로 예상됩니다.',
+  },
+];
+
 describe('AI 오류별 사용자 안내', () => {
-  it.each([
-    ['AI_POLICY_BLOCKED', '정책을 우회해 자동 재시도하지 마세요.'],
-    ['COMPANY_AI_BUDGET_EXCEEDED', '호출을 반복하지 말고 기간 갱신'],
-    ['COMPANY_AI_BUDGET_CONFIG_UNAVAILABLE', '운영 설정이 복구될 때까지'],
-    ['AI_PROVIDER_CONFIG_UNAVAILABLE', '검증된 설정 복구를 요청'],
-    ['AI_COST_LIMIT', 'USD 0.30을 넘을 것으로 예상됩니다.'],
-  ])('%s는 계약에 근거한 조치를 안내한다', (code, expectedGuidance) => {
-    expect(getAiErrorGuidance(code)).toContain(expectedGuidance);
-  });
+  it.each(jobErrorCases)(
+    '$code 작업 오류는 계약 메시지와 별도로 해결 안내를 제공한다',
+    (jobError) => {
+      const error: ApiErrorInfo = {
+        code: jobError.code,
+        message: jobError.message,
+        request_id: 'request-id',
+        retryable: false,
+        origin: 'backend',
+        resolution_owner: jobError.resolution_owner,
+        stage: 'other',
+        external_result: 'not_applicable',
+      };
+      expect(getAiErrorGuidance(error.code)).toContain(jobError.expectedGuidance);
+    },
+  );
 
   it('모르는 오류 코드에 임의의 조치를 덧붙이지 않는다', () => {
     expect(getAiErrorGuidance('UNKNOWN_AI_FAILURE')).toBeUndefined();

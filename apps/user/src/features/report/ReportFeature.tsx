@@ -20,6 +20,7 @@ import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { walkPages } from '@/shared/api/pagination';
 import { deref, validate } from '@/shared/api/schema';
 import {
+  AiErrorGuidance,
   Empty,
   ErrorState,
   FileButton,
@@ -981,6 +982,12 @@ export function ReportEditor({
                   임시본 v{check.version} 재검수: <Status value={checkJob.data.status} />{' '}
                   {checkJob.data.error_code}
                 </p>
+                {checkJob.data.error && (
+                  <>
+                    <p>{checkJob.data.error.message}</p>
+                    <AiErrorGuidance code={checkJob.data.error.code} />
+                  </>
+                )}
                 {checkJob.data.status === 'succeeded' && (
                   <Checks
                     id={state.current.base_revision_id}
