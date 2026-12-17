@@ -178,17 +178,21 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                     className="danger"
                     disabled={!d.can_reject || !sections.length || !reason.trim() || action.busy}
                     onClick={() =>
-                      void action.run(async () => {
-                        await call('rejectReport', {
-                          path: { review_id: id },
-                          body: {
-                            expected_revision_id: d.revision.id,
-                            section_ids: sections,
-                            reason: reason.trim(),
-                          },
-                        });
-                        onDone();
-                      })
+                      void action.run(
+                        async () => {
+                          await call('rejectReport', {
+                            path: { review_id: id },
+                            body: {
+                              expected_revision_id: d.revision.id,
+                              section_ids: sections,
+                              reason: reason.trim(),
+                            },
+                          });
+                          onDone();
+                        },
+                        undefined,
+                        { invalidateOnFailure: false },
+                      )
                     }
                   >
                     반려 확정
@@ -223,16 +227,20 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                             : '정식 버전과 고정 PDF를 내부 승인하시겠습니까?',
                       )
                     )
-                      void action.run(async () => {
-                        await call('approveReport', {
-                          path: { review_id: id },
-                          body: {
-                            expected_revision_id: d.revision.id,
-                            expected_config_digest: d.review.config_digest,
-                          },
-                        });
-                        onDone();
-                      });
+                      void action.run(
+                        async () => {
+                          await call('approveReport', {
+                            path: { review_id: id },
+                            body: {
+                              expected_revision_id: d.revision.id,
+                              expected_config_digest: d.review.config_digest,
+                            },
+                          });
+                          onDone();
+                        },
+                        undefined,
+                        { invalidateOnFailure: false },
+                      );
                   }}
                 >
                   {approvalLabel}

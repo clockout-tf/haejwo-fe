@@ -63,3 +63,26 @@ test('기본 요청이 실패해도 원래 오류를 보존하고 재조회를 �
   ).rejects.toBe(actionError);
   expect(refresh).toHaveBeenCalledExactlyOnceWith();
 });
+
+test('실패 무효화를 끈 결정 요청은 재조회를 시작하지 않는다', async () => {
+  const actionError = new Error('결정 충돌');
+  const refresh = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+  await expect(
+    runActionWithBackgroundRefresh(() => Promise.reject(actionError), refresh, {
+      invalidateOnFailure: false,
+    }),
+  ).rejects.toBe(actionError);
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+test('실패 무효화를 꺼도 결정 성공 시 목록 재조회를 시작한다', async () => {
+  const refresh = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+  await expect(
+    runActionWithBackgroundRefresh(() => Promise.resolve('승인됨'), refresh, {
+      invalidateOnFailure: false,
+    }),
+  ).resolves.toBe('승인됨');
+  expect(refresh).toHaveBeenCalledExactlyOnceWith();
+});
