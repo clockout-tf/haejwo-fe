@@ -86,7 +86,7 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     });
 
     await page.goto('/');
-    await expect(page.locator('main h1').last()).toHaveText('서비스 운영');
+    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봐요.');
     await expect.poll(() => requests.teams).toBe(1);
     await expect.poll(() => requests.usage).toBe(1);
 
@@ -187,7 +187,9 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
       await route.fulfill({ response, json: body });
     });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('main h1').last()).toHaveText('서비스 운영', { timeout: 15_000 });
+    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봐요.', {
+      timeout: 15_000,
+    });
     await expect(page.getByText('불러오는 중…').first()).toBeVisible();
     await expect(page.getByText('팀 목록이 비어 있습니다.')).toHaveCount(0);
     releaseResponse();
@@ -198,7 +200,9 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
   test('팀 조회 실패와 새로고침 실패에 기존 집계를 표시하지 않는다', async ({ page }) => {
     test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
     await page.goto('/');
-    await expect(page.locator('main h1').last()).toHaveText('서비스 운영', { timeout: 15_000 });
+    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봐요.', {
+      timeout: 15_000,
+    });
     await expect(page.getByText('현재 불러온 팀', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '팀 현황' })).toBeVisible();
 
@@ -298,12 +302,12 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
 
     const teamName = `E2E 운영팀 ${Date.now()}`;
     await page.goto('/');
-    await expect(page.locator('main h1').last()).toHaveText('서비스 운영');
+    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봐요.');
     await expect(page.getByRole('heading', { name: '서비스 저장량' })).toBeVisible();
     await expect(page.getByText('물리 저장량', { exact: true })).toBeVisible();
-    await page.getByRole('tab', { name: '팀과 소속' }).click();
+    await page.getByRole('tab', { name: '팀 관리' }).click();
 
-    await page.getByLabel('팀 이름').fill(teamName);
+    await page.getByLabel('팀 이름', { exact: true }).fill(teamName);
     await page.getByLabel('초기 팀 관리자 이메일').fill(operator ?? '');
     const adminLookupForm = page.getByLabel('초기 팀 관리자 이메일').locator('xpath=../..');
     await adminLookupForm.getByRole('button', { name: '정확히 조회' }).click();
@@ -338,14 +342,18 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     await expect(
       page.getByText('불러온 팀 중 가장 빠른 삭제 예정일', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('tab', { name: '팀과 소속' }).click();
+    await page.getByRole('tab', { name: '팀 관리' }).click();
 
-    page.once('dialog', (dialog) => void dialog.accept());
-    await page.getByRole('button', { name: '팀 제거' }).click();
+    // 2단계 확인: 팀 이름을 똑같이 입력하기 전에는 제거 단추가 꺼져 있다
+    const retireButton = page.getByRole('button', { name: '팀 제거' });
+    await expect(retireButton).toBeDisabled();
+    await page.getByLabel(/확인을 위해 팀 이름/).fill(teamName);
+    await retireButton.click();
     await expect(page.getByText('삭제 대기', { exact: true }).first()).toBeVisible();
 
-    await page.getByRole('tab', { name: 'AI·저장량' }).click();
+    await page.getByRole('tab', { name: '저장량' }).click();
     await expect(page.getByText('논리 사용량', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: '개인 AI 사용량' }).click();
     await page.getByLabel('조회할 가입 사용자 이메일').fill(member ?? '');
     const aiLookupForm = page.getByLabel('조회할 가입 사용자 이메일').locator('xpath=../..');
     await aiLookupForm.getByRole('button', { name: '정확히 조회' }).click();
@@ -367,6 +375,7 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     expect(requestUrl.searchParams.get('period_start')).toBe(`${startDate}T00:00:00.000Z`);
     expect(requestUrl.searchParams.get('period_end')).toBe(`${endDate}T00:00:00.000Z`);
     await expect(page.getByText('집계 범위', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: '저장량' }).click();
     await page.getByLabel('저장량 범위').selectOption('user');
     await page.getByLabel('조회할 개인의 가입 이메일').fill(member ?? '');
     const storageLookupForm = page.getByLabel('조회할 개인의 가입 이메일').locator('xpath=../..');

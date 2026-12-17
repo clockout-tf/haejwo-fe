@@ -6,12 +6,15 @@ import { call } from '@/shared/api/client';
 import type { OpsTeam, OpsUserLookupResult } from '@/shared/api/generated/types';
 import { ExactEmailLookup } from './ExactEmailLookup';
 import { useOpsReportError } from './OpsAccess';
+import { GradLight } from './OpsGradLight';
+import { isPulseTheme, useOpsThemeValue } from './OpsTheme';
 import { OpsPanel } from './OpsUi';
 import styles from './service-ops.module.css';
 
 export function TeamRegistrationForm({ onCreated }: { onCreated: (team: OpsTeam) => void }) {
   const queryClient = useQueryClient();
   const reportError = useOpsReportError();
+  const theme = useOpsThemeValue();
   const [teamName, setTeamName] = useState('');
   const [initialAdmin, setInitialAdmin] = useState<OpsUserLookupResult | null>(null);
   const [error, setError] = useState('');
@@ -44,6 +47,7 @@ export function TeamRegistrationForm({ onCreated }: { onCreated: (team: OpsTeam)
 
   return (
     <OpsPanel title="팀 등록" sub="초기 팀 관리자는 정확한 이메일로 활성 가입 여부를 확인합니다.">
+      {isPulseTheme(theme) && theme !== '3' && <GradLight />}
       <div className={styles.form}>
         <label>
           팀 이름

@@ -1,129 +1,543 @@
-.page {
-  --ops-ink: #20332d;
-  --ops-muted: #65756e;
-  --ops-line: #dce7df;
-  --ops-soft: #f2f7f1;
-  --ops-accent: #246f50;
-  max-width: 1440px;
+/* 운영 콘솔 디자인 — 시안 2 모노톤 에디토리얼 + 서비스 관리자 와이어프레임 v2 배치
+   색: 검정 #191919 · 크림 #fdfbf5 · 회색 선 #e6e6e6, 포인트는 보라→분홍 그라데이션 하나
+   글꼴: 영어·숫자는 Outfit, 한글은 Pretendard/Noto Sans KR
+   버튼: 그라데이션 테두리를 공통 언어로 쓴다(주 버튼은 검정 바탕, 보조 버튼은 흰 바탕) */
+/* 운영 앱에는 public 폴더가 없어 글꼴 파일을 이 CSS와 함께 묶어 보낸다(SIL OFL) */
+/* 시안 2의 영어·숫자 글꼴 Outfit(SIL OFL). 라틴 글자 범위만 맡고 한글은 다음 글꼴(Pretendard)로 넘어간다.
+   가운뎃점(U+00B7)은 Outfit에서 너무 작아 한글 사이에서 안 보이므로 한글 글꼴에 맡긴다 */
+@font-face {
+  font-family: "Ops Outfit";
+  src: url("./assets/fonts/outfit-latin-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range:
+    U+0000-00B6, U+00B8-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* 시안 5(보드)의 글꼴 Inter */
+@font-face {
+  font-family: "Ops Inter";
+  src: url("./assets/fonts/inter-latin-var.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 보드(시안 5-1~5-6) 글꼴 Pretendard(SIL OFL, 원 고지는 assets/fonts/pretendard-OFL.txt).
+   운영 앱에는 public 폴더가 없어 이 CSS와 함께 묶어 보낸다 */
+@font-face {
+  font-family: "Ops Pretendard";
+  src: url("./assets/fonts/pretendard-var.woff2") format("woff2");
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 시안 2(에디토리얼)의 영어 글꼴은 모두 Outfit. 시안 5(보드)는 자기 글꼴(--b-font)을 그대로 쓴다 */
+.shell[data-ops-theme="editorial"] {
+  --ops-display: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-body: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-number: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-mono: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+}
+
+.shell {
+  --ops-ink: #191919;
+  --ops-muted: #5d5d5d;
+  --ops-line: #e6e6e6;
+  --ops-soft: #fdfbf5;
+  --ops-accent: #191919;
+  --ops-display: Syne, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-body: Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-number: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-mono: "Roboto Mono", ui-monospace, monospace;
+  --ops-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ops-grad: linear-gradient(120deg, #6a4cf5, #9b5cf0 40%, #e35fb4 75%, #f2a3d6);
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: 100vh;
   color: var(--ops-ink);
+  font-family: var(--ops-body);
+  font-size: 15px;
+  line-height: 1.6;
 }
 
-.header {
+/* 왼쪽 메뉴: 로고 · 번호 메뉴 · 로그인 정보
+   레이아웃 A: 화면 높이에 고정돼 본문을 스크롤해도 움직이지 않는다 */
+.sidebar {
+  position: sticky;
+  top: 0;
+  overflow-y: auto;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 24px;
-  margin: 12px 0 28px;
+  flex-direction: column;
+  gap: 28px;
+  align-self: start;
+  height: 100vh;
+  padding: 28px 20px;
+  border-right: 1px solid var(--ops-line);
+  background: #fafafa;
 }
 
-.header h1 {
-  margin: 0;
-  font-size: clamp(30px, 4vw, 42px);
-  letter-spacing: -0.04em;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ops-ink);
+  text-decoration: none;
 }
 
-.header p:not(.eyebrow) {
-  max-width: 700px;
+.brandText {
+  display: grid;
+  gap: 2px;
+}
+
+.brand strong {
+  font-family: var(--ops-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.brand small {
   color: var(--ops-muted);
-}
-
-.eyebrow {
-  margin: 0 0 6px;
-  color: var(--ops-accent);
-  font-size: 12px;
-  font-weight: 800;
+  font-family: var(--ops-mono);
+  font-size: 10px;
+  font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.accessBadge,
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tabs button {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 500px;
+  background: transparent;
+  color: var(--ops-ink);
+  font-size: 15px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background-color 0.25s var(--ops-ease),
+    color 0.25s var(--ops-ease),
+    padding 0.25s var(--ops-ease);
+}
+
+.tabs button:hover {
+  padding-left: 18px;
+  background: #efefef;
+}
+
+.tabs .activeTab,
+.tabs .activeTab:hover {
+  padding-left: 14px;
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgb(155 92 240 / 0.32), transparent 62%), var(--ops-ink);
+  color: #fafafa;
+  font-weight: 500;
+}
+
+.tabNo {
+  color: var(--ops-muted);
+  font-family: var(--ops-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.activeTab .tabNo {
+  background: var(--ops-grad);
+  background-clip: text;
+  color: transparent;
+  font-weight: 500;
+}
+
+.sideFoot {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid var(--ops-line);
+  font-size: 14px;
+}
+
+/* 관리자 이름 옆의 작은 회색 로그아웃(흰 글씨, 별 없음) */
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.signOut,
+.signOut:hover {
+  flex: none;
+  min-height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 500px;
+  background: #a0a0a0;
+  box-shadow: none;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  transform: none;
+  transition: background 0.2s var(--ops-ease);
+}
+
+/* 마우스를 올리면 회색 바탕에 보라→분홍 그라데이션 색이 들어온다 */
+.signOut:hover {
+  background: linear-gradient(120deg, #7020da, #a930cd 55%, #d840bf);
+}
+
+/* 본문: 공통 main 스타일을 끊고, 메뉴 오른쪽 남은 공간의 가운데에 최대 1200px 폭으로 놓는다 */
+.page {
+  justify-self: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 1288px; /* 레이아웃 A: 본문 1200px + 좌우 여백 44px을 메뉴 오른쪽 공간 가운데에 */
+  margin: 0;
+  padding: 36px 44px 72px;
+  color: var(--ops-ink);
+}
+
+.panelArea {
+  animation: ops-rise 0.38s var(--ops-ease) both;
+}
+
+/* 제목 칸: 공통 header(화면 위에 붙어 따라다님·흰 배경) 스타일을 끊는다 */
+.header,
+.hero {
+  position: static;
+  z-index: auto;
+  margin: 0 0 36px;
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  align-items: stretch;
+  margin: 0;
+}
+
+/* 라벨과 제목 묶음: 다른 탭 제목과 같은 간격 */
+.heroTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 41.67px;
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 41.67px;
+  padding: 8px 0;
+}
+
+/* 시안 2: 제목 위 영문 줄(Overview · 01 등)을 없앤 자리만큼 제목 위를 비워 둔다(줄 높이 약 18px + 간격 약 42px) */
+.shell[data-ops-theme="editorial"] :is(.headerText, .heroTitle) > h1:first-child {
+  margin-top: 60px;
+}
+
+.headerText h1 {
+  margin: 0;
+  font-family: var(--ops-display);
+  font-size: 46px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.lede {
+  max-width: 420px;
+  margin: 0;
+  color: var(--ops-muted);
+}
+
+.heroFigure {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  margin: 0;
+  overflow: hidden;
+}
+
+.heroFigure figcaption {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  color: var(--ops-muted);
+  font-family: var(--ops-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mono {
+  color: var(--ops-muted);
+  font-family: var(--ops-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sideFoot > .mono {
+  font-size: 10px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .activeState,
 .retiredState {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   width: fit-content;
-  border: 1px solid #bbd7c5;
-  border-radius: 999px;
-  background: #eaf5ec;
-  color: #286747;
+  border: 1px solid var(--ops-ink);
+  border-radius: 500px;
+  background: transparent;
+  color: var(--ops-ink);
   font-size: 12px;
-  font-weight: 750;
-  padding: 6px 11px;
+  font-weight: 500;
+  padding: 5px 12px;
   white-space: nowrap;
+}
+
+.activeState {
+  background: var(--ops-ink);
+  color: #fafafa;
 }
 
 .retiredState {
-  border-color: #e4d8bd;
-  background: #faf4e6;
-  color: #776133;
-}
-
-.tabs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--ops-line);
-  margin-bottom: 22px;
-}
-
-.tabs button {
-  min-height: 44px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  background: transparent;
+  border-style: dashed;
+  border-color: #9a9a9a;
   color: var(--ops-muted);
-  white-space: nowrap;
-}
-
-.tabs .activeTab {
-  border-bottom-color: var(--ops-accent);
-  color: var(--ops-accent);
 }
 
 .content {
   display: grid;
-  gap: 18px;
+  gap: 36px;
 }
 
+.refreshRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.note {
+  margin: 14px 0 0;
+  color: var(--ops-muted);
+  font-size: 13px;
+}
+
+/* 01 서비스 저장량 카드 */
+.storageCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.storageCard,
+.storageCardMissing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid var(--ops-line);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.storageCardMissing {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  border: 1px dashed #c8c8c8;
+  background: var(--ops-soft);
+}
+
+.storageCardMissing > div {
+  display: grid;
+  gap: 4px;
+}
+
+.storageCard span,
+.storageCardMissing span {
+  color: var(--ops-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17.6px;
+}
+
+.storageCard strong,
+.storageCardMissing strong {
+  font-family: var(--ops-number);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.storageCardMissing strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.storageCard small,
+.storageCardMissing small {
+  color: var(--ops-muted);
+  font-size: 13px;
+}
+
+/* 02 팀 현황 큰 숫자 */
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
 }
 
 .metric {
   display: grid;
-  gap: 5px;
-  min-height: 132px;
+  gap: 8px;
   align-content: start;
-  padding: 20px;
-  border: 1px solid var(--ops-line);
-  border-radius: 16px;
-  background: linear-gradient(145deg, #fff, var(--ops-soft));
+  padding: 10px 22px 22px 0;
+  border-right: 1px solid var(--ops-line);
+}
+
+.metric + .metric {
+  padding-left: 22px;
+}
+
+.metric:last-child {
+  border-right: 0;
 }
 
 .metric > span {
   color: var(--ops-muted);
   font-size: 13px;
-  font-weight: 700;
+}
+
+.metric > .mono {
+  font-size: 11px;
+}
+
+.alertDot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.alertDot::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ea384c;
+  content: "";
 }
 
 .metric strong {
-  font-size: clamp(24px, 3vw, 32px);
-  letter-spacing: -0.04em;
+  font-family: var(--ops-number);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
-.metric small,
+.metric small {
+  margin-left: 4px;
+  color: var(--ops-muted);
+  font-size: 0.32em;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.metricFact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 13px;
+}
+
+.metricFact span {
+  color: var(--ops-muted);
+}
+
 .muted {
   color: var(--ops-muted);
+  font-size: 13px;
+}
+
+.teamFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--ops-line);
+}
+
+.footFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  color: var(--ops-muted);
+  font-size: 13px;
+}
+
+.footFacts article {
+  padding: 0 16px;
+  border-left: 1px solid var(--ops-line);
+}
+
+.footFacts article:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.footFacts b {
+  color: var(--ops-ink);
+  font-family: var(--ops-number);
+  font-weight: 600;
+}
+
+.footFacts small {
+  margin-left: 4px;
   font-size: 12px;
 }
 
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 18px;
+  gap: 28px;
   align-items: start;
 }
 
@@ -132,57 +546,304 @@
   line-height: 1.7;
 }
 
-.summaryRows {
-  display: grid;
-  gap: 2px;
-  margin-bottom: 18px;
-}
-
-.summaryRows > div,
 .usageFacts > div {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 16px;
-  padding: 10px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--ops-line);
 }
 
-.summaryRows span,
 .usageFacts dt {
   color: var(--ops-muted);
 }
 
+/* 03 바로 가기 줄 */
+.shortcuts {
+  display: grid;
+  margin-top: -12px;
+}
+
+.shortcut,
+.shortcut:hover {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  width: 100%;
+  min-height: 65px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ops-line);
+  border-radius: 0;
+  background:
+    var(--ops-grad) left bottom / 0% 1px no-repeat,
+    transparent;
+  color: var(--ops-ink);
+  font-size: 15px;
+  font-weight: 400;
+  text-align: left;
+  transition: background-size 0.45s var(--ops-ease);
+}
+
+.shortcut:hover {
+  background-size:
+    100% 1px,
+    auto;
+}
+
+.shortcut strong {
+  flex: none;
+  font-family: var(--ops-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.shortcut span {
+  flex: 1 1 200px;
+  color: var(--ops-muted);
+  font-size: 13px;
+}
+
+.shortcut i {
+  flex: none;
+  margin-left: auto;
+  color: var(--ops-ink);
+  font-size: 20px;
+  font-style: normal;
+  transition: transform 0.3s var(--ops-ease);
+}
+
+.shortcut:hover i {
+  transform: translateX(3px);
+}
+
+/* 제목 줄 오른쪽 이동 글자 버튼 */
+.sectionLink,
+.sectionLink:hover {
+  min-height: 0;
+  margin-left: auto;
+  padding: 0 0 1px;
+  border: 0;
+  border-radius: 0;
+  background:
+    var(--ops-grad) left bottom / 100% 1px no-repeat,
+    transparent;
+  color: var(--ops-ink);
+  font-family: var(--ops-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: background-size 0.35s var(--ops-ease);
+}
+
+.sectionLink:hover {
+  background-size:
+    100% 2px,
+    auto;
+}
+
+.auditBand {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 24px 28px;
+  border-radius: 1rem;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(155 92 240 / 0.28), transparent 55%), #191919;
+  color: #fafafa;
+}
+
+.auditBand > div {
+  display: grid;
+  gap: 4px;
+}
+
+.auditBand .mono {
+  color: #aaadb0;
+}
+
+.auditCat {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--ops-soft);
+}
+
+.auditBand strong {
+  font-family: var(--ops-display);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.auditBand p {
+  margin: 0;
+  color: #c8c8c8;
+  font-size: 13px;
+}
+
+/* ── 버튼: 그라데이션 테두리가 공통 언어 ── */
+/* 회전 각도는 버튼마다 따로 움직이므로 그라데이션도 버튼 안에서 만든다 */
 .primaryButton,
 .secondaryButton,
 .dangerButton {
-  min-height: 40px;
-  border-radius: 10px;
-  padding: 8px 14px;
-  font-weight: 750;
+  --ops-ring: conic-gradient(
+    from var(--ops-ring-angle),
+    #7020da,
+    #a930cd,
+    #d840bf,
+    #a930cd,
+    #7020da
+  );
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  gap: 10px;
+  min-height: 46px;
+  border: 2px solid transparent;
+  border-radius: 500px;
+  padding: 8px 24px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition:
+    transform 0.2s var(--ops-ease),
+    box-shadow 0.25s var(--ops-ease),
+    color 0.25s var(--ops-ease);
 }
 
+/* 주 버튼: 검정 알약 + 천천히 도는 그라데이션 테두리 + 마우스를 올리면 빛이 한 번 지나감 */
 .primaryButton {
-  background: var(--ops-accent);
-  color: #fff;
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgb(155 92 240 / 0.32), transparent 62%) padding-box,
+    linear-gradient(#191919, #191919) padding-box,
+    var(--ops-ring) border-box;
+  color: #fafafa;
+  animation: ops-ring-spin 5s linear infinite;
 }
 
+.primaryButton::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.3) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.75s var(--ops-ease);
+  content: "";
+}
+
+/* 보조 버튼: 흰 알약 + 같은 그라데이션 테두리 */
 .secondaryButton {
-  border: 1px solid #cbd9d0;
-  background: #fff;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--ops-ring) border-box;
   color: var(--ops-ink);
+  animation: ops-ring-spin 5s linear infinite;
 }
 
 .dangerButton {
-  border: 1px solid #e7c6c0;
-  background: #fff5f2;
-  color: #9b3e31;
+  border-color: #e35fb4;
+  background: #fff;
+  color: #c2418f;
+}
+
+.sparkle {
+  flex: none;
+  fill: #7150e3;
+  transition: transform 0.5s var(--ops-ease);
 }
 
 .primaryButton:disabled,
 .secondaryButton:disabled,
 .dangerButton:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+  border: 2px solid #e2e2e2;
+  background: #efefef;
+  color: #9a9a9a;
+  box-shadow: none;
+  pointer-events: none;
+  animation: none;
+}
+
+.primaryButton:hover {
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgb(155 92 240 / 0.32), transparent 62%) padding-box,
+    linear-gradient(#191919, #191919) padding-box,
+    var(--ops-ring) border-box;
+  box-shadow: 0 1px 2px rgb(155 92 240 / 0.14);
+  transform: translateY(-0.5px);
+  animation-duration: 1.6s;
+}
+
+.primaryButton:hover::after {
+  transform: translateX(120%);
+}
+
+.primaryButton:hover .sparkle {
+  transform: rotate(90deg) scale(1.1);
+}
+
+/* 새로고침: 6초마다 빛이 한 번 지나가고 별이 반짝인다(데이터는 자동으로 다시 불러오지 않음).
+   마우스를 올리면 별이 계속 돌고 빛이 반복해서 지나간다. 불러오는 동안에도 별이 돈다 */
+.refreshButton:enabled .sparkle {
+  animation: ops-refresh-twinkle 6s var(--ops-ease) 1.5s infinite;
+}
+
+.refreshButton:disabled .sparkle {
+  animation: ops-star-spin 1s linear infinite;
+}
+
+.refreshButton:enabled:hover .sparkle {
+  animation: ops-star-spin 1.2s linear infinite;
+}
+
+.refreshButton:enabled::after {
+  animation: ops-refresh-shine 6s var(--ops-ease) 1.5s infinite;
+}
+
+.refreshButton:enabled:hover::after {
+  animation: ops-refresh-shine-hover 1.4s var(--ops-ease) infinite;
+}
+
+.secondaryButton:hover {
+  background:
+    linear-gradient(#f7f3ff, #f7f3ff) padding-box,
+    var(--ops-ring) border-box;
+  box-shadow: 0 1px 2px rgb(155 92 240 / 0.14);
+  transform: translateY(-0.5px);
+  animation-duration: 1.6s;
+}
+
+.dangerButton:hover {
+  border-color: #c2418f;
+  background: #c2418f;
+  color: #fff;
+  box-shadow: 0 1px 2px rgb(227 95 180 / 0.14);
+  transform: translateY(-0.5px);
+}
+
+.primaryButton:active,
+.secondaryButton:active,
+.dangerButton:active {
+  transform: translateY(0) scale(0.99);
+  transition-duration: 0.08s;
+}
+
+.bigButton {
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.bigButton > svg {
+  width: 20px;
+  height: 20px;
 }
 
 .form,
@@ -197,6 +858,8 @@
 .membershipEditor label {
   display: grid;
   gap: 5px;
+  margin: 0; /* 공통 label의 위아래 7px 여백을 없애 옆 버튼·목록과 높이를 맞춘다 */
+  line-height: 19px; /* 이름 19 + 간격 5 + 입력칸 46 = 70px = 팀 목록 한 칸 높이 */
   color: var(--ops-muted);
   font-size: 12px;
   font-weight: 700;
@@ -208,9 +871,9 @@
 .usageControls select,
 .membershipEditor select {
   width: 100%;
-  min-height: 42px;
-  border: 1px solid #cbd9d0;
-  border-radius: 9px;
+  min-height: 46px; /* 버튼(46px)과 같은 높이 */
+  border: 1px solid #c8c8c8;
+  border-radius: 12px;
   background: #fff;
   color: var(--ops-ink);
   padding: 8px 10px;
@@ -225,11 +888,11 @@
 }
 
 .success {
-  color: #286747;
+  color: #191919;
 }
 
 .error {
-  color: #a0382e;
+  color: #b42335;
 }
 
 .teamList {
@@ -244,18 +907,33 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 68px;
+  min-height: 70px;
   border: 1px solid var(--ops-line);
-  border-radius: 12px;
+  border-radius: 1rem;
   background: #fff;
   color: var(--ops-ink);
-  padding: 11px 13px;
+  padding: 11px 16px;
   text-align: left;
+  transition:
+    background-color 0.2s var(--ops-ease),
+    border-color 0.2s var(--ops-ease),
+    box-shadow 0.2s var(--ops-ease);
 }
 
-.teamSelected {
-  border-color: #78ad8c;
-  background: #f0f7f1;
+/* 마우스를 올리면 회색 테두리가 같은 굵기(1px)의 그라데이션 선 하나로 바뀐다 */
+.teamRow:hover {
+  border-color: transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--ops-grad) border-box;
+}
+
+.teamSelected,
+.teamSelected:hover {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--ops-soft), var(--ops-soft)) padding-box,
+    var(--ops-grad) border-box;
 }
 
 .teamRow > span:first-child,
@@ -294,11 +972,74 @@
   margin-left: auto;
 }
 
+/* 선택한 팀 운영 상태: 이름 | 값 두 칸 표 */
+.teamFacts {
+  display: grid;
+  margin: 0 0 16px;
+  font-size: 12px;
+}
+
+.teamFacts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.teamFacts dt {
+  color: var(--ops-muted);
+}
+
+.teamFacts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* 팀 제거 2단계 확인 상자(빨간 안내) */
+.retireBox {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid #e3a3aa;
+  border-radius: 1rem;
+  background: #fff1f2;
+  color: #8a1c2b;
+  font-size: 12px;
+}
+
+.retireTitle {
+  margin: 0;
+  font-weight: 700;
+}
+
+.retireList {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+
+.retireConfirm {
+  display: grid;
+  gap: 6px;
+}
+
+.retireConfirm input {
+  width: 100%;
+}
+
+.retireBox .dangerButton {
+  width: 100%;
+}
+
 .lookupBox {
   margin: 12px 0 18px;
   padding: 15px;
-  border: 1px solid var(--ops-line);
-  border-radius: 12px;
+  border: 1px dashed #c8c8c8;
+  border-radius: 1rem;
   background: var(--ops-soft);
 }
 
@@ -326,6 +1067,21 @@
   max-width: 150px;
 }
 
+/* 마우스를 올리거나 눌러 고를 때도 1px 그라데이션 선 하나만 보인다(두꺼운 바깥 테두리 없음) */
+.usageControls select:hover,
+.membershipEditor select:hover,
+.usageControls select:focus,
+.membershipEditor select:focus,
+.form input:focus,
+.lookupForm input:focus,
+.usageControls input:focus {
+  border-color: transparent;
+  outline: none;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--ops-grad) border-box;
+}
+
 .tableWrap {
   overflow-x: auto;
 }
@@ -344,8 +1100,10 @@
 }
 
 .tableWrap th {
+  border-bottom-color: var(--ops-ink);
   color: var(--ops-muted);
   font-size: 12px;
+  font-weight: 500;
 }
 
 .tableWrap code {
@@ -385,60 +1143,212 @@
 
 .disclaimer {
   margin: 0;
-  border-left: 3px solid #8eae98;
+  border-left: 2px solid transparent;
+  border-image: var(--ops-grad) 1;
   padding: 8px 12px;
   color: var(--ops-muted);
   font-size: 12px;
 }
 
 .denied {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
   max-width: 640px;
   margin: 70px auto;
-  border: 1px solid var(--ops-line);
-  border-radius: 18px;
-  background: #fff;
-  padding: 32px;
+  border-radius: 1rem;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(155 92 240 / 0.28), transparent 55%), #191919;
+  color: #fafafa;
+  padding: 40px 32px;
   text-align: center;
 }
 
+.denied h1 {
+  margin: 0;
+  font-family: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 600;
+}
+
 .denied p:not(.eyebrow) {
-  color: var(--ops-muted);
+  margin: 0;
+  color: #c8c8c8;
+}
+
+.denied .eyebrow {
+  color: #aaadb0;
 }
 
 .denied a {
   display: inline-block;
   margin-top: 12px;
-  color: var(--ops-accent);
+  color: #fafafa;
   font-weight: 750;
 }
 
-.form input:focus-visible,
-.lookupForm input:focus-visible,
-.usageControls input:focus-visible,
-.usageControls select:focus-visible,
-.membershipEditor select:focus-visible,
 .tabs button:focus-visible,
 .teamRow:focus-visible,
-.teamSelected:focus-visible {
-  outline: 3px solid #89c8a2;
+.teamSelected:focus-visible,
+.shortcut:focus-visible,
+.sectionLink:focus-visible {
+  outline: 2px solid #9b5cf0;
   outline-offset: 2px;
 }
 
-@media (max-width: 850px) {
-  .grid {
+.cat {
+  display: inline-block;
+  flex: none;
+  background: url("./assets/ops-cat.webp") center / contain no-repeat;
+}
+
+/* 표정이 다른 고양이(마스코트 모음) */
+.catHeadband {
+  background-image: url("./assets/ops-mascot-headband.webp");
+}
+
+.catWave {
+  background-image: url("./assets/ops-mascot-wave.webp");
+}
+
+.catConfused {
+  background-image: url("./assets/ops-mascot-confused.webp");
+}
+
+.catRelax {
+  background-image: url("./assets/ops-mascot-relax.webp");
+}
+
+/* 개요의 큰 고양이: 반짝이·눈을 떼어 낸 바탕 위에 조각을 같은 자리(512px 그림 기준 %)로 겹친다 */
+.heroCat {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  background: url("./assets/ops-cat-hero-base.webp") center / contain no-repeat;
+}
+
+.heroCatSparkBig,
+.heroCatSparkSmall,
+.heroCatEyeL,
+.heroCatEyeR {
+  position: absolute;
+  background: center / 100% 100% no-repeat;
+  transform-origin: 50% 50%;
+}
+
+/* 반짝이 두 개는 서로 다른 간격·방향으로 가끔 한 번씩 돈다 */
+.heroCatSparkBig {
+  top: 31.445%;
+  left: 10.352%;
+  width: 12.109%;
+  height: 11.914%;
+  background-image: url("./assets/ops-cat-sparkBig.webp");
+  animation: ops-cat-spin 5s var(--ops-ease) 0.8s infinite;
+}
+
+.heroCatSparkSmall {
+  top: 41.992%;
+  left: 7.812%;
+  width: 8.984%;
+  height: 9.18%;
+  background-image: url("./assets/ops-cat-sparkSmall.webp");
+  animation: ops-cat-spin-back 7s var(--ops-ease) 3.1s infinite;
+}
+
+/* 눈: 두 눈이 함께 가끔 깜박이고, 다른 때에는 흰 별빛이 반짝 */
+.heroCatEyeL,
+.heroCatEyeR {
+  animation: ops-cat-blink 4.6s ease-in-out 1.2s infinite;
+}
+
+.heroCatEyeL {
+  top: 39.844%;
+  left: 39.062%;
+  width: 6.445%;
+  height: 6.641%;
+  background-image: url("./assets/ops-cat-eyeL.webp");
+}
+
+.heroCatEyeR {
+  top: 38.281%;
+  left: 53.32%;
+  width: 6.836%;
+  height: 6.445%;
+  background-image: url("./assets/ops-cat-eyeR.webp");
+}
+
+/* 반짝이는 눈: 별이 든 동그란 눈(사용자 제공 그림에서 떼어 냄)이 잠깐 원래 눈을 덮었다가 사라진다 */
+.heroCatGlint {
+  position: absolute;
+  inset: -6%;
+  background: center / contain no-repeat;
+  opacity: 0;
+  transform: scale(0.6);
+  animation: ops-cat-star-eyes 4.6s var(--ops-ease) 2.2s infinite;
+}
+
+.heroCatEyeL .heroCatGlint {
+  background-image: url("./assets/ops-cat-eyeStarL.webp");
+}
+
+.heroCatEyeR .heroCatGlint {
+  background-image: url("./assets/ops-cat-eyeStarR.webp");
+}
+
+@media (max-width: 1100px) {
+  .hero {
     grid-template-columns: 1fr;
   }
 
-  .metrics {
+  .heroFigure {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .shell {
     grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    gap: 14px;
+    padding: 14px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ops-line);
+  }
+
+  .tabs {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .sideFoot {
+    display: none;
+  }
+
+  .page {
+    padding: 28px 20px 56px;
+  }
+}
+
+@media (max-width: 850px) {
+  .grid,
+  .metrics,
+  .storageCards {
+    grid-template-columns: 1fr;
+  }
+
+  .metric,
+  .metric + .metric {
+    padding: 18px 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--ops-line);
   }
 }
 
 @media (max-width: 600px) {
-  .header {
-    display: grid;
-  }
-
   .teamRow,
   .teamSelected {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -460,4 +1370,7143 @@
   .usageFacts > div {
     align-items: flex-start;
   }
+
+  .shortcut strong {
+    flex-basis: 100%;
+  }
+}
+
+/* ── 화면 배치 전환 (A · B · D) ── */
+.layoutSwitch {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.layoutSwitch > div {
+  display: flex;
+  flex-wrap: wrap; /* 테마 버튼(2, 5-1 ~ 5-6)이 많아 좁은 메뉴에서는 줄을 넘긴다 */
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.layoutOption,
+.layoutOn {
+  width: 34px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid #d4d4d4;
+  border-radius: 500px;
+  background: #fff;
+  color: var(--ops-muted);
+  font-family: var(--ops-mono);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    border-color 0.2s var(--ops-ease),
+    color 0.2s var(--ops-ease);
+}
+
+.layoutOn {
+  border-color: var(--ops-ink);
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgb(155 92 240 / 0.32), transparent 62%), var(--ops-ink);
+  color: #fafafa;
+}
+
+/* 공통 button:hover 바탕색을 덮는다 */
+.layoutOption:hover {
+  border-color: #9b5cf0;
+  background: #fff;
+  color: var(--ops-ink);
+}
+
+.layoutOn:hover {
+  border-color: var(--ops-ink);
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgb(155 92 240 / 0.32), transparent 62%), var(--ops-ink);
+  color: #fafafa;
+}
+
+/* 테마 버튼은 글자가 길어(5-2) 폭을 글자에 맞춘다 */
+.wideOption {
+  width: auto;
+  min-width: 34px;
+  padding: 0 8px;
+}
+
+/* 메뉴 아이콘은 보드 테마에서만 보인다 */
+.tabIcon {
+  display: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 레이아웃 D 오른쪽 패널: 달력 · 바로 가기 · 감사 안내 (본문과 함께 스크롤) */
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 36px 32px 72px;
+  border-left: 1px solid var(--ops-line);
+  background: #fcfcfc;
+}
+
+.railSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-top: 1px solid var(--ops-ink);
+}
+
+.railHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+}
+
+.railHead h2 {
+  margin: 0;
+  font-family: var(--ops-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+/* 달력 제목: 보통 굵기로 "December 2026" (시안 2 영어 글꼴 Outfit) */
+.railHead .calTitle {
+  font-family: "Ops Outfit", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.calNav {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 이전·다음 달: 아주 옅은 테두리 원 + 가는 회색 화살표. 마우스를 올리면 테두리가 그라데이션으로 돈다 */
+.calButton,
+.calButton:hover {
+  --ops-ring: conic-gradient(
+    from var(--ops-ring-angle),
+    #7020da,
+    #a930cd,
+    #d840bf,
+    #a930cd,
+    #7020da
+  );
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid #ededed;
+  border-radius: 50%;
+  background: #fcfcfc;
+  box-shadow: none;
+  color: #a6a6a6;
+  line-height: 1;
+  transform: none;
+  transition: color 0.2s var(--ops-ease);
+}
+
+.calButton:hover {
+  border-color: transparent;
+  background:
+    linear-gradient(#fcfcfc, #fcfcfc) padding-box,
+    var(--ops-ring) border-box;
+  color: #9b5cf0;
+  animation: ops-ring-spin 1.6s linear infinite;
+}
+
+.calendar {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  margin: -8px 0;
+  padding: 0;
+  table-layout: fixed;
+}
+
+.calendar th {
+  padding-bottom: 4px;
+  color: var(--ops-muted);
+  font-family: var(--ops-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.calendar th:first-child {
+  color: #c2418f;
+}
+
+.calendar td {
+  padding: 0;
+  text-align: center;
+}
+
+.calDay,
+.calPast,
+.calToday {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f4f4f4;
+  color: var(--ops-ink);
+  font-family: var(--ops-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calPast {
+  background: transparent;
+  color: #8a8a8a;
+}
+
+.calToday {
+  background: var(--ops-ink);
+  color: #fafafa;
+  font-weight: 500;
+}
+
+.calDot {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #e35fb4;
+}
+
+.calLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendToday,
+.legendPurge {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ops-ink);
+}
+
+.legendPurge {
+  width: 6px;
+  height: 6px;
+  background: #e35fb4;
+}
+
+.railShortcut,
+.railShortcut:hover {
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ops-line);
+  border-radius: 0;
+  background:
+    var(--ops-grad) left bottom / 0% 1px no-repeat,
+    transparent;
+  color: var(--ops-ink);
+  font-weight: 400;
+  text-align: left;
+  transition: background-size 0.45s var(--ops-ease);
+}
+
+.railShortcut:hover {
+  background-size:
+    100% 1px,
+    auto;
+}
+
+.railText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.railShortcut strong {
+  font-family: var(--ops-display);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.railShortcut small {
+  color: var(--ops-muted);
+  font-size: 11px;
+}
+
+.railArrow {
+  flex: none;
+  color: #9a9a9a;
+  font-size: 13px;
+  font-style: normal;
+  transition: transform 0.3s var(--ops-ease);
+}
+
+.railShortcut:hover .railArrow {
+  transform: translateX(3px);
+}
+
+.railAudit {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 22px;
+  border-radius: 1rem;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(155 92 240 / 0.28), transparent 55%), #191919;
+  color: #fafafa;
+}
+
+/* 제목은 조금 크고 굵게, 설명은 작고 흐리게 + 줄 간격을 넉넉히 해 크기·간격 차이를 둔다 */
+.railAudit strong {
+  margin-bottom: 10px;
+  font-family: var(--ops-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+.railAuditText {
+  margin: 0;
+  color: #b9b2c4;
+  font-size: 12px;
+  line-height: 1.75;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.railShortcut:focus-visible,
+.layoutOption:focus-visible,
+.layoutOn:focus-visible,
+.calButton:focus-visible {
+  outline: 2px solid #9b5cf0;
+  outline-offset: 2px;
+}
+
+.shell[data-layout="d"] {
+  grid-template-columns: 260px minmax(0, 1fr) 380px;
+}
+
+/* 레이아웃 B: 왼쪽 메뉴를 화면 위 가로 줄로 바꾼다 */
+.shell[data-layout="b"] {
+  grid-template-columns: minmax(0, 1fr);
+  /* 위 메뉴 줄은 내용 높이만, 남는 높이는 본문 줄이 갖는다.
+     (없으면 내용이 짧은 메뉴에서 남는 높이가 두 줄에 나뉘어 제목이 아래로 밀린다) */
+  grid-template-rows: auto 1fr;
+}
+
+/* B 위쪽 메뉴: 화면 위에 떠 있는 둥근 간유리 막대 (참고: bauspacedesign.kr 의 glass-header 값).
+   본문이 뒤로 지나가면 흐리게 비친다(뒤 흐림 9px + 채도 1.5 + 밝기 1.04), 위쪽 가장자리는 빛을 받은 듯 밝게 */
+.shell[data-layout="b"] .sidebar {
+  top: 20px;
+  z-index: 50;
+  /* 세 칸: 왼쪽 로고 · 가운데 메뉴 · 오른쪽 로그인. 양쪽 칸을 같은 폭(1fr)으로 둬 메뉴가 막대 정가운데에 온다 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 28px;
+  justify-self: center;
+  /* 가로로 길게: 화면 양옆 20px만 남기고 최대 1600px */
+  width: calc(100% - 40px);
+  max-width: 1600px;
+  height: auto;
+  margin: 20px 0 0;
+  overflow: visible;
+  padding: 8px 12px 8px 36px;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 999px;
+  /* 거친 유리: 고운 알갱이(노이즈) + 옅은 회색 + 흰 빛 그라데이션 */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.36),
+      rgb(255 255 255 / 0.08) 48%,
+      rgb(255 255 255 / 0.24)
+    ),
+    rgb(232 233 235 / 0.12);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.04),
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(255 255 255 / 0.28),
+    inset 0 0 22px rgb(255 255 255 / 0.2),
+    0 10px 34px -14px rgb(0 0 0 / 0.24);
+  /* 뒤 화면이 알아볼 수 없게 뭉개지고 색만 은은하게 비친다.
+     흐림은 14px까지만: 크롬은 레티나(2배율)에서 16px을 넘기면 흐림을 오히려 적용하지 않는다(12-08 확인).
+     더 가리고 싶으면 흐림 대신 아래 회색(background 마지막 값)의 진하기를 올린다.
+     -webkit- 앞붙이는 직접 쓰지 않는다: 빌드 도구가 둘을 합치며 크롬용 줄을 지운다(빌드 도구가 알아서 붙임) */
+  backdrop-filter: blur(14px) saturate(1.5) brightness(1.04);
+  transition:
+    max-width 0.5s ease-out,
+    padding 0.5s ease-out,
+    background-color 0.5s ease-out,
+    box-shadow 0.5s ease-out,
+    backdrop-filter 0.5s ease-out;
+}
+
+/* 가장자리 빛: 테두리 위를 지나가는 흰 띠(안쪽은 마스크로 비운다) */
+.shell[data-layout="b"] .sidebar::before,
+.shell[data-layout="b"] .sidebar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.shell[data-layout="b"] .sidebar::before {
+  padding: 1px;
+  background: linear-gradient(
+    100deg,
+    rgb(255 255 255 / 0) 5%,
+    rgb(255 255 255 / 0.95) 28%,
+    rgb(255 255 255 / 0) 52%,
+    rgb(255 255 255 / 0.55) 82%,
+    rgb(255 255 255 / 0) 98%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+}
+
+/* 마우스 빛 반사: 마우스가 있는 가로 위치(--mx)의 위쪽이 둥글게 밝아진다 */
+.shell[data-layout="b"] .sidebar::after {
+  background: radial-gradient(
+    220px circle at var(--mx, 50%) 0%,
+    rgb(255 255 255 / 0.55),
+    transparent 65%
+  );
+  opacity: var(--glare, 0);
+  transition: opacity 0.35s;
+}
+
+/* 스크롤하면: 막대가 좁아지고, 위아래가 얇아지고, 바탕이 더 불투명해진다 */
+.shell[data-layout="b"] .sidebar[data-scrolled] {
+  max-width: 1280px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  background-color: rgb(236 237 239 / 0.22);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.05),
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(255 255 255 / 0.28),
+    inset 0 0 22px rgb(255 255 255 / 0.25),
+    0 14px 38px -14px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(14px) saturate(1.6) brightness(1.05);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell[data-layout="b"] .sidebar,
+  .shell[data-layout="b"] .sidebar::after {
+    transition: none;
+  }
+}
+
+.shell[data-layout="b"] .tabs {
+  flex: none;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* B 위쪽 메뉴: 번호·둥근 바탕 없이 글자만. 선택한 메뉴는 진한 글자 + 아래 1px 그라데이션 선 */
+/* B·D 메뉴에는 01~05 번호를 보이지 않는다 */
+.shell[data-layout="b"] .tabNo,
+.shell[data-layout="d"] .tabNo {
+  display: none;
+}
+
+/* 간유리 막대 안의 메뉴 (참고 사이트와 같은 방식)
+   · 글자는 회색, 마우스를 올리면 그 메뉴에만 옅은 흰 바탕(30%)
+   · 선택 표시는 버튼이 아니라 밑에 깔린 하얀 알약(.tabPill) 하나가 맡는다.
+     메뉴를 바꾸면 알약이 0.5초 동안 살짝 튕기듯 새 자리로 미끄러진다 */
+.shell[data-layout="b"] .tabs {
+  position: relative;
+}
+
+.tabPill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border: 1px solid rgb(255 255 255 / 0.8);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.55);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 6px 16px -8px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  transition:
+    transform 0.5s cubic-bezier(0.34, 1.4, 0.64, 1),
+    width 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.shell[data-layout="b"] .tabs button {
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: transparent;
+  color: #525252;
+  font-size: 15px;
+  font-weight: 500;
+  transition:
+    background-color 0.3s var(--ops-ease),
+    color 0.3s var(--ops-ease);
+}
+
+.shell[data-layout="b"] .tabs button:hover {
+  padding: 0 16px;
+  background: rgb(255 255 255 / 0.3);
+  color: #171717;
+}
+
+/* 선택한 메뉴는 바탕을 알약에 맡기고 글자만 진하게 */
+.shell[data-layout="b"] .tabs button.activeTab,
+.shell[data-layout="b"] .tabs button.activeTab:hover {
+  padding: 0 16px;
+  background: transparent;
+  box-shadow: none;
+  color: #171717;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabPill {
+    transition: none;
+  }
+}
+
+/* A 왼쪽 메뉴: 선택한 메뉴 바탕의 보라빛을 더 넓고 진하게 */
+.shell[data-layout="a"] .tabs .activeTab,
+.shell[data-layout="a"] .tabs .activeTab:hover {
+  background:
+    radial-gradient(140% 200% at 100% 0%, rgb(155 92 240 / 0.62), transparent 72%), var(--ops-ink);
+}
+
+/* D: 어두운 곳(검정 버튼·선택한 배치 버튼·오늘 날짜·감사 안내)마다 보라빛을 더 진하게 */
+.shell[data-layout="d"] .primaryButton,
+.shell[data-layout="d"] .primaryButton:hover {
+  background:
+    radial-gradient(140% 200% at 100% 0%, rgb(155 92 240 / 0.62), transparent 72%) padding-box,
+    linear-gradient(#191919, #191919) padding-box,
+    var(--ops-ring) border-box;
+}
+
+.shell[data-layout="d"] .calToday {
+  background:
+    radial-gradient(140% 200% at 100% 0%, rgb(155 92 240 / 0.62), transparent 72%), var(--ops-ink);
+}
+
+/* D 오른쪽 패널: 왼쪽 메뉴처럼 화면 높이에 고정해 본문을 스크롤해도 움직이지 않고, 패널 안에도 스크롤이 생기지 않게 */
+.shell[data-layout="d"] .rail {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 36px;
+}
+
+.shell[data-layout="d"] .railAudit {
+  background:
+    radial-gradient(130% 150% at 100% 0%, rgb(155 92 240 / 0.55), transparent 70%), #191919;
+}
+
+/* D 왼쪽 메뉴: A(밝은 회색 + 검정 알약)와 다른 분위기 — 밤하늘 같은 짙은 보라 바탕,
+   선택한 메뉴는 은은한 보라 빛 띠 + 왼쪽 빛줄 */
+.shell[data-layout="d"] .sidebar {
+  border-right: 0;
+  background:
+    radial-gradient(140% 45% at 0% 0%, rgb(155 92 240 / 0.38), transparent 72%),
+    radial-gradient(120% 35% at 100% 100%, rgb(216 64 191 / 0.2), transparent 72%), #17121f;
+  color: #ece8f3;
+}
+
+.shell[data-layout="d"] .brand {
+  color: #fff;
+}
+
+.shell[data-layout="d"] .brand small,
+.shell[data-layout="d"] .sidebar .mono {
+  color: #a9a1b8;
+}
+
+.shell[data-layout="d"] .sideFoot {
+  border-top-color: rgb(255 255 255 / 0.1);
+}
+
+.shell[data-layout="d"] .sidebar .tabs button {
+  color: #cfc8db;
+}
+
+.shell[data-layout="d"] .sidebar .tabs button:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+
+.shell[data-layout="d"] .sidebar .tabs button.activeTab {
+  position: relative;
+  padding-left: 14px;
+  background: transparent;
+  color: #fff;
+  font-weight: 500;
+}
+
+/* 선택한 메뉴: 바탕은 비우고 얇은(1px) 보라→분홍 그라데이션 테두리 알약만 */
+.shell[data-layout="d"] .sidebar .tabs button.activeTab::before {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(120deg, #9d6bff, #c77dff 50%, #ff7ac8);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  content: "";
+}
+
+.shell[data-layout="d"] .layoutOption {
+  border-color: rgb(255 255 255 / 0.22);
+  background: transparent;
+  color: #cfc8db;
+}
+
+.shell[data-layout="d"] .layoutOn {
+  border-color: #fff;
+  background: #fff;
+  color: #17121f;
+}
+
+.shell[data-layout="d"] .layoutOption:hover {
+  border-color: #c9a6ff;
+  background: transparent;
+  color: #fff;
+}
+
+.shell[data-layout="d"] .layoutOn:hover {
+  border-color: #fff;
+  background: #fff;
+  color: #17121f;
+}
+
+.shell[data-layout="d"] .signOut {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.shell[data-layout="d"] .signOut:hover {
+  background: linear-gradient(120deg, #7020da, #a930cd 55%, #d840bf);
+}
+
+/* B 막대 왼쪽 칸: 로고 링크가 칸 전체로 늘어나지 않게 */
+.shell[data-layout="b"] .brand {
+  justify-self: start;
+}
+
+/* B 막대 오른쪽 끝: 로그인 정보 + 로그아웃 */
+.barAccount {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* B 오른쪽 고정 줄 (OpsQuickRail, 검정 테마·단순하게)
+   평소: 검정 세로 알약 안에 아이콘 두 개(테마·배치)
+   마우스를 올리거나 키보드로 들어가면 그 줄이 왼쪽으로 검정 알약처럼 펼쳐져 값을 고른다 */
+.quickRail {
+  position: fixed;
+  /* 위쪽 간유리 막대와 겹치지 않게 막대 아래 공간의 가운데에 */
+  top: calc(50% + 46px);
+  right: 20px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #141414;
+  box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.45);
+  transform: translateY(-50%);
+  /* 둥둥 떠 있는 움직임: 위아래로 4px씩 천천히. 마우스를 올리거나 키보드로 들어가면 멈춰서 고르기 쉽게 한다 */
+  animation: quickFloat 3.2s ease-in-out infinite;
+}
+
+.quickRail:is(:hover, :focus-within) {
+  animation-play-state: paused;
+}
+
+@keyframes quickFloat {
+  0%,
+  100% {
+    transform: translateY(-50%);
+  }
+
+  50% {
+    transform: translateY(calc(-50% - 6px));
+  }
+}
+
+.quickRow {
+  position: relative;
+  display: flex;
+}
+
+.quickHandle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: rgb(255 255 255 / 0.8);
+  transition:
+    background-color 0.2s var(--ops-ease),
+    color 0.2s var(--ops-ease);
+}
+
+.quickRow:hover .quickHandle,
+.quickRow:focus-within .quickHandle {
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+}
+
+/* 펼쳐지는 선택지 */
+.quickFlyout {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 12px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #141414;
+  box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(10px, -50%);
+  transition:
+    opacity 0.2s var(--ops-ease),
+    transform 0.25s var(--ops-ease);
+}
+
+/* 아이콘과 펼친 줄 사이 틈에서 마우스가 빠져도 닫히지 않게 잇는 투명 다리 */
+.quickFlyout::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -12px;
+  bottom: 0;
+  width: 12px;
+}
+
+.quickRow:hover .quickFlyout,
+.quickRow:focus-within .quickFlyout {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(0, -50%);
+}
+
+.quickOption,
+.quickOption:hover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: #ffffff;
+  animation: none;
+  font-size: 13px;
+  font-weight: 600;
+  transform: none;
+  transition: background-color 0.2s var(--ops-ease);
+}
+
+.quickOption:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* 고른 값: 흰 테두리(색 동그라미) · 흰 바탕(글자) */
+.quickOption[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+.quickOption[aria-pressed="true"]:has(svg[stroke]) {
+  background: #ffffff;
+  color: #141414;
+}
+
+.quickOption:focus-visible {
+  outline: 2px solid #9b5cf0;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quickHandle,
+  .quickFlyout,
+  .quickOption {
+    transition: none;
+  }
+
+  .quickRail {
+    animation: none;
+  }
+}
+
+.shell[data-layout="b"] .page {
+  max-width: 1408px;
+  padding-top: 44px;
+}
+
+@media (max-width: 1200px) {
+  .shell[data-layout="d"] {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .shell[data-layout="d"] .rail {
+    position: static;
+    height: auto;
+    overflow: visible;
+    grid-column: 2;
+    min-height: 0;
+    border-top: 1px solid var(--ops-line);
+    border-left: 0;
+  }
+
+  .shell[data-layout="b"] .signedIn {
+    display: none;
+  }
+}
+
+/* 낮은 화면에서도 오른쪽 패널이 잘리지 않게 간격을 줄인다 */
+@media (max-height: 880px) {
+  .shell[data-layout="d"] .rail {
+    gap: 22px;
+    padding-top: 22px;
+    padding-bottom: 20px;
+  }
+
+  .shell[data-layout="d"] .calendar {
+    border-spacing: 0 5px;
+    margin: -5px 0;
+  }
+}
+
+@media (max-width: 960px) {
+  .shell[data-layout="d"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell[data-layout="d"] .rail {
+    grid-column: 1;
+    padding: 28px 20px 56px;
+  }
+
+  .shell[data-layout="b"] .sidebar {
+    padding: 6px 16px;
+    border-radius: 28px;
+  }
+}
+
+/* ───────── 테마: 시안 5 보드(네오 브루탈) ─────────
+   색은 data-ops-color 마다 변수로만 바꾼다(5-2부터, 5-3 … 은 같은 변수에 값만 추가) */
+/* 시안 5 색 변형(5-1 ~ 5-6). 보드 테마 규칙은 아래 색 이름만 쓴다.
+   side=왼쪽 메뉴, nav-on=선택한 메뉴, h1·h2·h3=세 칸 머리(확인 필요·삭제 대기·저장량), cta=새 팀 등록, danger=팀 제거 */
+.shell[data-ops-color="5-2"] {
+  --b-bg: #82aaad;
+  --b-paper: #eee8de;
+  --b-card: #fbf9f5;
+  --b-ink: #323840;
+  --b-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23323840' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --b-side: #323840;
+  --b-line: #4a525c;
+  --b-muted: #4a525c;
+  --b-side-text: #eee8de;
+  --b-side-sub: #9cc3c5;
+  --b-nav-on: #eee8de;
+  --b-nav-on-text: #323840;
+  --b-h1: #d9542a;
+  --b-h1-text: #ffffff;
+  --b-h2: #82aaad;
+  --b-h2-text: #323840;
+  --b-h3: #323840;
+  --b-h3-text: #eee8de;
+  --b-cta: #d9542a;
+  --b-cta-text: #ffffff;
+  --b-soft: #82aaad;
+  --b-soft-2: #dce8e8;
+  --b-accent: #d9542a;
+  --b-danger: #d9542a;
+}
+
+.shell[data-ops-color="5-3"] {
+  --b-bg: #b6b9ec;
+  --b-paper: #f3f3fb;
+  --b-card: #ffffff;
+  --b-ink: #0b0909;
+  --b-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%230b0909' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --b-side: #0b0909;
+  --b-line: #334440;
+  --b-muted: #334440;
+  --b-side-text: #f3f3fb;
+  --b-side-sub: #b6b9ec;
+  --b-nav-on: #f3f3fb;
+  --b-nav-on-text: #0b0909;
+  --b-h1: #507f75;
+  --b-h1-text: #ffffff;
+  --b-h2: #b6b9ec;
+  --b-h2-text: #0b0909;
+  --b-h3: #334440;
+  --b-h3-text: #f3f3fb;
+  --b-cta: #b6b9ec;
+  --b-cta-text: #0b0909;
+  --b-soft: #b6b9ec;
+  --b-soft-2: #e9eaf8;
+  --b-accent: #507f75;
+  --b-danger: #b3261e;
+}
+
+.shell[data-ops-color="5-7"] {
+  --b-bg: #b2d5fb;
+  --b-paper: #f4f9ff;
+  --b-card: #ffffff;
+  --b-ink: #141414;
+  --b-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --b-side: #ffffff;
+  --b-line: #3a3a3a;
+  --b-muted: #3a3a3a;
+  --b-side-text: #141414;
+  --b-side-sub: #b4500f;
+  --b-nav-on: #ff8946;
+  --b-nav-on-text: #141414;
+  --b-h1: #ff8946;
+  --b-h1-text: #141414;
+  --b-h2: #b2d5fb;
+  --b-h2-text: #141414;
+  --b-h3: #d6e9fb;
+  --b-h3-text: #141414;
+  --b-cta: #ff8946;
+  --b-cta-text: #141414;
+  --b-soft: #b2d5fb;
+  --b-soft-2: #e3f0fc;
+  --b-accent: #ff8946;
+  --b-danger: #b4500f;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] {
+  /* 크림 바탕에서도 보이게, 저장량 표·목록의 옅은 회색 구분선을 차콜 30%로 */
+  --ops-line: color-mix(in srgb, var(--b-ink) 30%, transparent);
+  /* 시안 2의 보라 그라데이션 선이 남은 곳은 차콜 단색으로 */
+  --ops-grad: linear-gradient(var(--b-ink), var(--b-ink));
+  /* 보드 6개 모두 프리텐다드(12-16) */
+  --b-font: "Ops Pretendard", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-display: var(--b-font);
+  --ops-body: var(--b-font);
+  --ops-number: var(--b-font);
+  grid-template-columns: 300px minmax(0, 1fr);
+  /* 레이아웃 A와 같은 틀: 바깥 여백 없이 화면 전체를 쓰고, 메뉴 오른쪽은 본문 판 색으로 채운다 */
+  background: var(--b-paper);
+  color: var(--b-ink);
+  font-family: var(--b-font);
+}
+
+/* 왼쪽 메뉴: 차콜 바탕 + 아이콘 메뉴, 선택한 메뉴는 크림 알약 */
+.shell[data-ops-theme="board"][data-ops-color] .sidebar {
+  /* 레이아웃 A처럼 화면 왼쪽 끝에 붙어 높이에 고정된다 */
+  gap: 26px;
+  padding: 32px 24px 24px;
+  border-right: 0;
+  background: var(--b-side);
+  color: var(--b-side-text);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .brand {
+  gap: 12px;
+  padding-bottom: 26px;
+  border-bottom: 2px solid var(--b-line);
+  color: #fff;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .brand > .cat {
+  border-radius: 12px;
+  background-color: var(--b-paper);
+  background-size: 88%;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .brand strong {
+  font-family: var(--b-font);
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .brand small {
+  color: var(--b-side-sub);
+  font-family: var(--b-font);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .tabs {
+  gap: 8px;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .tabNo {
+  display: none;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .tabIcon {
+  display: block;
+  flex: none;
+}
+
+/* 보드 테마의 클래스 없는 기본 버튼(다시 조회·답변 등록): 시안 카드처럼 크림 바탕 + 차콜 테두리 + 엇갈린 그림자.
+   칸 제목(차콜 띠)과 헷갈리지 않게 글자 길이만큼만 차지한다. */
+.shell[data-ops-theme="board"][data-ops-color] button:not([class]):not([role]) {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 8px 22px;
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-card);
+  box-shadow: 3px 3px 0 var(--b-ink);
+  color: var(--b-ink);
+  font-weight: 700;
+  animation: none;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] button:not([class]):hover {
+  background: #fff;
+  box-shadow: 4px 4px 0 var(--b-ink);
+  transform: translate(-1px, -1px);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] button:not([class]):active {
+  box-shadow: 1px 1px 0 var(--b-ink);
+  transform: translate(2px, 2px);
+}
+
+/* 보드 테마의 오류 상자: 분홍 대신 카드 바탕 + 주황 테두리 */
+.shell[data-ops-theme="board"][data-ops-color] [class~="error"] {
+  margin: 0;
+  padding: 14px 16px;
+  border: 2px solid var(--b-danger);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-ink);
+  font-size: 14px;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] button:not([class]):disabled {
+  border-color: #c9c3b8;
+  background: #e4dfd5;
+  color: #8a857c;
+  box-shadow: none;
+  transform: none;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .sidebar .tabs button {
+  gap: 14px;
+  min-height: 50px;
+  padding: 0 16px;
+  border-radius: 8px;
+  color: var(--b-side-text);
+  font-size: 16px;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .sidebar .tabs button:hover {
+  padding-left: 16px;
+  background: rgb(255 255 255 / 0.07);
+  color: #fff;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .sidebar .tabs button.activeTab {
+  padding-left: 16px;
+  background: var(--b-nav-on);
+  color: var(--b-nav-on-text);
+  font-weight: 600;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .sideFoot {
+  margin-top: 0;
+  padding-top: 18px;
+  border-top: 2px solid var(--b-line);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .sidebar .mono {
+  color: var(--b-side-sub);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .layoutOption {
+  border-color: rgb(255 255 255 / 0.28);
+  background: transparent;
+  color: var(--b-side-text);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .layoutOn {
+  border-color: var(--b-paper);
+  background: var(--b-paper);
+  color: var(--b-ink);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .layoutOption:hover {
+  border-color: var(--b-paper);
+  background: transparent;
+  color: #fff;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .layoutOn:hover {
+  border-color: var(--b-paper);
+  background: var(--b-paper);
+  color: var(--b-ink);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .signOut {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .signOut:hover {
+  background: var(--b-accent);
+}
+
+/* 왼쪽 아래 주황 "새 팀 등록"(보드 테마에서만 그린다) */
+.boardCta,
+.boardCta:hover {
+  margin-top: auto;
+  min-height: 56px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--b-cta);
+  color: var(--b-cta-text);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition:
+    transform 0.2s var(--ops-ease),
+    box-shadow 0.2s var(--ops-ease);
+}
+
+.boardCta:hover {
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.35);
+  transform: translate(-2px, -2px);
+}
+
+/* 본문: 레이아웃 A와 같이 1200px(+좌우 여백)을 메뉴 오른쪽 공간 가운데에 두고 페이지 전체를 스크롤한다.
+   너비·여백은 기본 .page 규칙(레이아웃 A)을 그대로 쓴다. */
+
+.shell[data-ops-theme="board"][data-ops-color] .header {
+  /* 개요(.boardHead)와 같은 높이: 아래 가로선과 첫 콘텐츠 제목 위치가 모든 메뉴에서 같아진다 */
+  box-sizing: border-box;
+  min-height: 134px;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--b-ink);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .headerText {
+  gap: 10px;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .headerText h1 {
+  font-family: var(--b-font);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* 버튼: 차콜 바탕 · 2px 테두리 · 마우스를 올리면 엇갈린 그림자 */
+.shell[data-ops-theme="board"][data-ops-color] .primaryButton,
+.shell[data-ops-theme="board"][data-ops-color] .primaryButton:hover {
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-ink);
+  color: #fff;
+  animation: none;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .secondaryButton,
+.shell[data-ops-theme="board"][data-ops-color] .secondaryButton:hover {
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-ink);
+  animation: none;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .dangerButton {
+  border: 2px solid var(--b-danger);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-danger);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .primaryButton:hover {
+  box-shadow: 3px 3px 0 var(--b-accent);
+  transform: translate(-1.5px, -1.5px);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .secondaryButton:hover {
+  box-shadow: 3px 3px 0 var(--b-ink);
+  transform: translate(-1.5px, -1.5px);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .dangerButton:hover {
+  border-color: var(--b-danger);
+  background: var(--b-danger);
+  color: #fff;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .primaryButton:disabled,
+.shell[data-ops-theme="board"][data-ops-color] .secondaryButton:disabled,
+.shell[data-ops-theme="board"][data-ops-color] .dangerButton:disabled {
+  border-color: #c9c3b8;
+  background: #e4dfd5;
+  color: #8a857c;
+  box-shadow: none;
+  transform: none;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .primaryButton::after {
+  display: none;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .sparkle {
+  fill: var(--b-accent);
+}
+
+/* 보드 테마 날짜 입력: 브라우저 달력 대신 직접 그린 네오 브루탈 달력 */
+.dateField {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  line-height: 19px;
+  color: var(--b-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dateTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 210px;
+  min-height: 46px;
+  padding: 8px 12px 8px 14px;
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.dateTrigger svg,
+.dateNav svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dateTrigger:hover {
+  background: #fff;
+}
+
+.dateTrigger[aria-expanded="true"],
+.dateTrigger:focus-visible {
+  outline: none;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--b-ink);
+  transform: translate(-1px, -1px);
+}
+
+.datePop {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  gap: 10px;
+  width: 300px;
+  padding: 16px;
+  border: 2px solid var(--b-ink);
+  border-radius: 10px;
+  background: var(--b-card);
+  box-shadow: 5px 5px 0 var(--b-ink);
+  color: var(--b-ink);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.dateHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--b-ink);
+}
+
+.dateTitle {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.dateNav,
+.dateNav:hover {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  min-width: 0;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid var(--b-ink);
+  border-radius: 6px;
+  background: var(--b-card);
+  color: var(--b-ink);
+}
+
+.dateNav:hover {
+  background: var(--b-soft-2);
+}
+
+.dateNav:disabled {
+  border-color: var(--b-line);
+  background: transparent;
+  opacity: 0.35;
+}
+
+.dateWeek,
+.dateGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.dateWeekDay {
+  color: var(--b-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dateWeekDay:first-child {
+  color: var(--b-accent);
+}
+
+.dateDay,
+.dateDay:hover {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--b-ink);
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.dateDay:hover {
+  border-color: var(--b-ink);
+  background: #fff;
+}
+
+.dateDay[data-today] {
+  border-style: dashed;
+  border-color: var(--b-line);
+}
+
+.dateDay[data-in-range] {
+  background: var(--b-soft-2);
+}
+
+.dateDay[data-edge] {
+  border-style: solid;
+  border-color: var(--b-ink);
+  background: var(--b-soft);
+}
+
+.dateDay[data-selected] {
+  border-style: solid;
+  border-color: var(--b-ink);
+  background: var(--b-accent);
+  box-shadow: 2px 2px 0 var(--b-ink);
+  color: #fff;
+  font-weight: 700;
+}
+
+.dateDay:focus-visible {
+  outline: 2px solid var(--b-accent);
+  outline-offset: 2px;
+}
+
+.dateDay:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--b-muted);
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.dateFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 2px dashed var(--b-line);
+  color: var(--b-muted);
+  font-size: 12px;
+}
+
+.dateToday,
+.dateToday:hover {
+  min-height: 0;
+  padding: 4px 12px;
+  border: 2px solid var(--b-ink);
+  border-radius: 6px;
+  background: var(--b-ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dateToday:hover {
+  box-shadow: 2px 2px 0 var(--b-accent);
+}
+
+.dateToday:disabled {
+  opacity: 0.4;
+}
+
+/* 보드 개요 */
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 37px; /* 다른 메뉴의 제목 칸 아래 간격(36px + 1px)과 같게 */
+}
+
+/* 공통 header 스타일(흰 바탕·고정 위치)을 끊는다 */
+.boardHead {
+  position: static;
+  z-index: auto;
+  background: transparent;
+  display: flex;
+  flex-wrap: wrap;
+  /* 줄을 위에 붙여서, 높이가 늘어나도 돋보기는 새로고침 줄 높이에 남는다 */
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 18px;
+  box-sizing: border-box;
+  min-height: 134px; /* 다른 메뉴 제목 칸과 같은 높이 */
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--b-ink);
+}
+
+.boardCat {
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-card);
+}
+
+/* 다른 메뉴 제목 앞 아이콘 칸: 고양이 칸과 같은 틀, 아이콘은 차콜 */
+.titleIcon {
+  color: var(--b-ink);
+}
+
+.boardH1 {
+  margin: 0;
+  font-family: var(--b-font);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.boardSub {
+  margin: 0;
+  color: var(--b-muted);
+  font-size: 14px;
+}
+
+.boardSubRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* 기준 시각 옆의 작은 새로고침 */
+.boardRefresh,
+.boardRefresh:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 0;
+  padding: 3px 10px 3px 8px;
+  border: 2px solid var(--b-ink);
+  border-radius: 6px;
+  background: var(--b-card);
+  color: var(--b-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.boardRefresh svg {
+  width: 14px;
+  height: 14px;
+}
+
+.boardRefresh:hover {
+  box-shadow: 2px 2px 0 var(--b-ink);
+  transform: translate(-1px, -1px);
+}
+
+.boardRefresh:disabled {
+  border-color: var(--b-line);
+  color: var(--b-muted);
+  box-shadow: none;
+  transform: none;
+}
+
+.boardRefresh:focus-visible {
+  outline: 2px solid var(--b-accent);
+  outline-offset: 2px;
+}
+
+.boardTools {
+  /* 돋보기 아래쪽을 기준 시각 줄(새로고침)의 아래쪽에 맞춘다 */
+  align-self: flex-end;
+  margin-bottom: 8px; /* 제목 묶음(headerText)의 아래 안쪽 여백 8px만큼 */
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.boardTool,
+.boardTool:hover {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--b-ink);
+  color: #fff;
+  transition:
+    transform 0.2s var(--ops-ease),
+    box-shadow 0.2s var(--ops-ease);
+}
+
+.boardTool:hover {
+  box-shadow: 3px 3px 0 var(--b-accent);
+  transform: translate(-1.5px, -1.5px);
+}
+
+/* 왼쪽 위 "해줘" 옆 계정 버튼(사람 아이콘)과 아래로 열리는 펼침 상자 */
+.brandRow {
+  position: relative;
+}
+
+.accountMenu {
+  position: relative;
+}
+
+/* "해줘" 글자 줄 높이에 맞춰 오른쪽 끝에 */
+.brandRow > .accountMenu {
+  position: absolute;
+  top: 4px;
+  right: -8px;
+}
+
+/* 사람 아이콘만 보이는 버튼(상자 없음) */
+.accountButton,
+.accountButton:hover {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--b-side-text);
+  transition: color 0.15s ease;
+}
+
+.accountButton:hover,
+.accountButton[aria-expanded="true"] {
+  color: var(--b-cta);
+}
+
+.accountButton:focus-visible {
+  outline: 2px solid var(--b-accent);
+  outline-offset: 2px;
+}
+
+.accountPop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -8px;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  width: 230px;
+  padding: 16px;
+  border: 2px solid var(--b-ink);
+  border-radius: 10px;
+  background: var(--b-card);
+  box-shadow: 5px 5px 0 var(--b-ink);
+  color: var(--b-ink);
+}
+
+.accountPopLabel {
+  color: var(--b-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.accountPopName {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountPopRole {
+  margin-bottom: 10px;
+  padding-bottom: 12px;
+  border-bottom: 2px dashed var(--b-line);
+  color: var(--b-muted);
+  font-size: 13px;
+}
+
+.accountPopOut,
+.accountPopOut:hover {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-ink);
+  font-size: 14px;
+  font-weight: 700;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.accountPopOut:hover {
+  border-color: var(--b-accent);
+  background: var(--b-accent);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--b-ink);
+  transform: translate(-1px, -1px);
+}
+
+.accountPopOut:focus-visible {
+  outline: 2px solid var(--b-accent);
+  outline-offset: 2px;
+}
+
+/* 보드 위 도구 줄: 삭제 예정일 순 · 목록 보기 / 보드 보기 (시안 5) */
+.boardBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-bottom: -10px; /* 도구 줄과 칸 사이는 조금 좁게 */
+  font-size: 15px;
+}
+
+.boardViews {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  gap: 18px;
+  margin-left: auto;
+}
+
+.boardBarButton,
+.boardBarButton:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--b-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.boardBarNote {
+  color: var(--b-muted);
+  font-size: 12px;
+}
+
+.boardBarButton[aria-pressed="false"] {
+  color: var(--b-muted);
+  font-weight: 400;
+}
+
+.boardBarButton[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.boardBarButton:hover {
+  color: var(--b-accent);
+}
+
+.boardBarButton:focus-visible {
+  outline: 2px solid var(--b-accent);
+  outline-offset: 2px;
+}
+
+.boardCols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 28px;
+}
+
+.boardCol {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.boardColHead {
+  margin: 0;
+  padding: 12px 18px;
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  box-shadow: 4px 4px 0 var(--b-ink);
+  font-family: var(--b-font);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.boardColHead[data-tone="accent"] {
+  background: var(--b-h1);
+  color: var(--b-h1-text);
+}
+
+.boardColHead[data-tone="soft"] {
+  background: var(--b-h2);
+  color: var(--b-h2-text);
+}
+
+.boardColHead[data-tone="ink"] {
+  background: var(--b-h3);
+  color: var(--b-h3-text);
+}
+
+/* 목록 보기: 세 칸을 위아래로 쌓고, 칸 안의 카드는 옆으로 채운다 */
+.boardCols[data-view="list"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.boardCols[data-view="list"] .boardCol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-items: start;
+}
+
+.boardCols[data-view="list"] .boardColHead {
+  grid-column: 1 / -1;
+}
+
+.boardCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px 22px;
+  border: 2px solid var(--b-ink);
+  border-radius: 10px;
+  background: var(--b-card);
+  box-shadow: 4px 4px 0 var(--b-ink);
+}
+
+.boardH3 {
+  margin: 0;
+  font-family: var(--b-font);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.boardText {
+  margin: 0;
+  color: #2a2a2a;
+  font-size: 15px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.boardSmall {
+  font-size: 14px;
+}
+
+.boardCardFoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.boardChip,
+.boardChip:hover,
+.boardChipStatic {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-ink);
+}
+
+.boardChip:hover {
+  background: var(--b-soft-2);
+}
+
+.boardChipStatic[data-tone="soft"] {
+  background: var(--b-soft);
+}
+
+.boardWhen {
+  margin-left: auto;
+  color: var(--b-muted);
+  font-size: 14px;
+}
+
+.boardCard > .boardWhen {
+  margin-left: 0;
+  font-size: 13px;
+}
+
+.boardCatRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.boardStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.boardStats > div {
+  padding: 10px 12px;
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+}
+
+.boardStats > div[data-tone="soft"] {
+  background: var(--b-soft-2);
+}
+
+.boardStatLabel {
+  font-size: 13px;
+}
+
+.boardStatValue {
+  display: block;
+  font-family: var(--b-font);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.boardBig {
+  font-family: var(--b-font);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.boardLinks {
+  display: flex;
+  flex-direction: column;
+}
+
+.boardLink,
+.boardLink:hover {
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid var(--b-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--b-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.boardLink:hover {
+  color: var(--b-accent);
+}
+
+.boardLink:last-child {
+  border-bottom: 0;
+}
+
+.boardTool:focus-visible,
+.boardChip:focus-visible,
+.boardLink:focus-visible,
+.boardCta:focus-visible {
+  outline: 3px solid var(--b-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1280px) {
+  .boardCols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .shell[data-ops-theme="board"][data-ops-color] {
+    grid-template-columns: 1fr;
+  }
+
+  .shell[data-ops-theme="board"][data-ops-color] .sidebar {
+    position: static;
+    height: auto;
+  }
+
+  .shell[data-ops-theme="board"][data-ops-color] .page {
+    padding: 24px 16px 40px;
+  }
+
+  .boardCols {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 보드 테마 입력칸·셀렉트박스·글 상자: 차콜 2px 테두리 + 카드 색 바탕, 누르면 시안의 카드처럼 그림자가 생긴다 */
+.shell[data-ops-theme="board"][data-ops-color] input:where(:not([type="checkbox"], [type="radio"])),
+.shell[data-ops-theme="board"][data-ops-color] select,
+.shell[data-ops-theme="board"][data-ops-color] textarea {
+  min-height: 46px;
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-ink);
+  font-size: 15px;
+  font-weight: 400;
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] select {
+  appearance: none;
+  padding-right: 40px;
+  background:
+    var(--b-arrow) right 14px center / 14px no-repeat,
+    var(--b-card);
+  cursor: pointer;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] textarea {
+  min-height: 120px;
+  padding: 12px 14px;
+  line-height: 1.6;
+}
+
+.shell[data-ops-theme="board"][data-ops-color]
+  input:where(:not([type="checkbox"], [type="radio"])):hover,
+.shell[data-ops-theme="board"][data-ops-color] textarea:hover {
+  border-color: var(--b-ink);
+  background: #fff;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] select:hover {
+  border-color: var(--b-ink);
+  background:
+    var(--b-arrow) right 14px center / 14px no-repeat,
+    #fff;
+}
+
+.shell[data-ops-theme="board"][data-ops-color]
+  input:where(:not([type="checkbox"], [type="radio"])):focus,
+.shell[data-ops-theme="board"][data-ops-color] select:focus,
+.shell[data-ops-theme="board"][data-ops-color] textarea:focus {
+  border-color: var(--b-ink);
+  outline: none;
+  box-shadow: 3px 3px 0 var(--b-ink);
+  transform: translate(-1px, -1px);
+}
+
+.shell[data-ops-theme="board"][data-ops-color]
+  input:where(:not([type="checkbox"], [type="radio"])):focus,
+.shell[data-ops-theme="board"][data-ops-color] textarea:focus {
+  background: #fff;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] input:disabled,
+.shell[data-ops-theme="board"][data-ops-color] select:disabled,
+.shell[data-ops-theme="board"][data-ops-color] textarea:disabled {
+  border-color: var(--b-line);
+  background-color: var(--b-paper);
+  color: var(--b-muted);
+  cursor: not-allowed;
+}
+
+/* 보드 테마 팀 목록: 시안 카드처럼 크림 바탕 + 차콜 2px 테두리, 고른 팀은 청록 바탕 + 엇갈린 그림자 */
+.shell[data-ops-theme="board"][data-ops-color] .teamRow,
+.shell[data-ops-theme="board"][data-ops-color] .teamSelected {
+  border: 2px solid var(--b-ink);
+  border-radius: 8px;
+  background: var(--b-card);
+  color: var(--b-ink);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .teamRow:hover {
+  border-color: var(--b-ink);
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--b-ink);
+  transform: translate(-1px, -1px);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .teamSelected,
+.shell[data-ops-theme="board"][data-ops-color] .teamSelected:hover {
+  border-color: var(--b-ink);
+  background: var(--b-soft-2);
+  box-shadow: 4px 4px 0 var(--b-ink);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .teamRow small,
+.shell[data-ops-theme="board"][data-ops-color] .teamSelected small,
+.shell[data-ops-theme="board"][data-ops-color] .teamRow > span:last-child,
+.shell[data-ops-theme="board"][data-ops-color] .teamSelected > span:last-child {
+  color: var(--b-muted);
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .teamRow:focus-visible,
+.shell[data-ops-theme="board"][data-ops-color] .teamSelected:focus-visible {
+  outline: 2px solid var(--b-accent);
+  outline-offset: 3px;
+}
+
+/* 상태 표시: 둥근 알약 대신 네모난 꼬리표 */
+.shell[data-ops-theme="board"][data-ops-color] .activeState,
+.shell[data-ops-theme="board"][data-ops-color] .retiredState {
+  border: 2px solid var(--b-ink);
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .activeState {
+  background: var(--b-ink);
+  color: #fff;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .retiredState {
+  border-style: dashed;
+  border-color: var(--b-line);
+  background: transparent;
+  color: var(--b-muted);
+}
+
+/* 보드 테마 안내 글(팀 필터는 …): 보라 그라데이션 선 대신 청록 굵은 선 + 연한 청록 바탕 */
+.shell[data-ops-theme="board"][data-ops-color] .disclaimer {
+  border-left: 4px solid var(--b-soft);
+  border-image: linear-gradient(var(--b-soft), var(--b-soft)) 1;
+  background: var(--b-soft-2);
+  padding: 10px 14px;
+  color: var(--b-ink);
+}
+
+@keyframes ops-refresh-twinkle {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  7% {
+    transform: rotate(90deg) scale(1.3);
+  }
+
+  14%,
+  100% {
+    transform: rotate(180deg) scale(1);
+  }
+}
+
+@keyframes ops-refresh-shine {
+  0% {
+    transform: translateX(-120%);
+  }
+
+  16%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes ops-refresh-shine-hover {
+  0% {
+    transform: translateX(-120%);
+  }
+
+  60%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes ops-star-spin {
+  from {
+    transform: rotate(0deg) scale(1.1);
+  }
+
+  to {
+    transform: rotate(360deg) scale(1.1);
+  }
+}
+
+@keyframes ops-cat-spin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  10% {
+    transform: rotate(90deg) scale(1.18);
+  }
+
+  20%,
+  100% {
+    transform: rotate(180deg) scale(1);
+  }
+}
+
+@keyframes ops-cat-spin-back {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  8% {
+    transform: rotate(-90deg) scale(1.22);
+  }
+
+  16%,
+  100% {
+    transform: rotate(-180deg) scale(1);
+  }
+}
+
+@keyframes ops-cat-blink {
+  0%,
+  88%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  91% {
+    transform: scaleY(0.18);
+  }
+
+  94% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes ops-cat-star-eyes {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  6% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+
+  10%,
+  32% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes ops-ring-spin {
+  to {
+    --ops-ring-angle: 360deg;
+  }
+}
+
+@keyframes ops-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panelArea,
+  .primaryButton,
+  .secondaryButton,
+  .calButton:hover {
+    animation: none;
+  }
+
+  .primaryButton,
+  .secondaryButton,
+  .dangerButton,
+  .primaryButton::after,
+  .sparkle,
+  .tabs button,
+  .teamRow,
+  .teamSelected,
+  .shortcut,
+  .shortcut i,
+  .railShortcut,
+  .railArrow,
+  .sectionLink {
+    transition: none;
+  }
+
+  .heroCatSparkBig,
+  .heroCatSparkSmall,
+  .heroCatEyeL,
+  .heroCatEyeR,
+  .heroCatGlint,
+  .refreshButton:enabled .sparkle,
+  .refreshButton:disabled .sparkle,
+  .refreshButton:enabled:hover .sparkle,
+  .refreshButton:enabled::after,
+  .refreshButton:enabled:hover::after {
+    animation: none;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   시안 10 · Win98 운영 콘솔 (OpsWin98.tsx)
+   청록 바탕화면 #008080 · 창/메뉴 칸 #d4d0c8 · 본문 #d4d0c8 · 제목줄 #000080 → #1084d0
+   볼록 부품 = 흰 위·왼쪽 + 어두운 아래·오른쪽 테두리, 오목 부품 = 그 반대
+   ════════════════════════════════════════════════════════════════ */
+.shell[data-ops-theme="win98"] {
+  --w98-face: #d4d0c8;
+  --w98-paper: #d4d0c8;
+  --w98-navy: #000080;
+  --w98-teal: #008080;
+  --w98-raised-border: #fff #404040 #404040 #fff;
+  --w98-raised-shadow: inset -1px -1px #808080, inset 1px 1px #ece9e2;
+  --w98-sunken-border: #808080 #fff #fff #808080;
+  --w98-sunken-shadow: inset 1px 1px #404040;
+  --w98-mono: "IBM Plex Mono", "Roboto Mono", ui-monospace, monospace;
+  display: block;
+  min-height: 100vh;
+  background: var(--w98-teal);
+  color: #000;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.w98Desktop {
+  --w98-face: #d4d0c8;
+  --w98-paper: #d4d0c8;
+  --w98-navy: #000080;
+  --w98-raised-border: #fff #404040 #404040 #fff;
+  --w98-raised-shadow: inset -1px -1px #808080, inset 1px 1px #ece9e2;
+  --w98-sunken-border: #808080 #fff #fff #808080;
+  --w98-sunken-shadow: inset 1px 1px #404040;
+  --w98-mono: "IBM Plex Mono", "Roboto Mono", ui-monospace, monospace;
+  /* 시안 7 배치: 맨 위 메뉴 막대 높이 · 왼쪽 단추 줄 폭 · 아래 작업표시줄 높이 */
+  --w98-top-h: 32px;
+  --w98-dock-w: 76px;
+  --w98-taskbar-h: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 16px 16px 0;
+  background: #008080;
+  color: #000;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* 운영 콘솔 틀: 위 막대와 왼쪽 단추 줄을 고정하므로 그만큼 창 자리를 비운다.
+   비켜 쌓인 창이 화면 오른쪽 끝을 넘으면 잘라 보여 준다(가로 스크롤 없음) */
+.w98Desktop[data-w98-shell] {
+  overflow-x: clip;
+  padding: calc(var(--w98-top-h) + 14px) 16px 0 calc(var(--w98-dock-w) + 36px);
+}
+
+/* 맨 위 메뉴 막대(화면 전체 폭, 고정) */
+.w98Topbar {
+  /* 회원 앱 공용 header 규칙(흰 바탕·위에 붙음)을 덮어쓴다 */
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: var(--w98-top-h);
+  padding: 0 8px;
+  border-bottom: 1px solid #404040;
+  background: var(--w98-face);
+  box-shadow:
+    inset 0 -1px #808080,
+    inset 0 1px #fff;
+}
+
+.w98TopBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #000;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.w98TopBrand > span:last-child {
+  font-family: var(--w98-mono);
+  font-size: 12px;
+}
+
+.w98TopBrand:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: 2px;
+}
+
+.w98TopMenu {
+  display: flex;
+  gap: 2px;
+  font-size: 12.5px;
+}
+
+.w98TopMenu > span {
+  padding: 2px 8px;
+}
+
+/* 보기(V): 진짜 메뉴. 펼치면 남색으로 눌린 표시 */
+.w98TopMenu > .w98MenuWrap {
+  position: relative;
+  padding: 0;
+}
+
+.w98MenuButton {
+  min-height: 0;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #000;
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+  transition: none;
+}
+
+.w98MenuButton:hover,
+.w98MenuButton[aria-expanded="true"] {
+  background: var(--w98-navy);
+  color: #fff;
+}
+
+.w98MenuButton:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -2px;
+}
+
+/* 펼친 메뉴: 볼록 회색 판 */
+.w98MenuPanel {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 230px;
+  padding: 3px;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  background: var(--w98-face);
+  box-shadow:
+    var(--w98-raised-shadow),
+    2px 2px 0 rgb(0 0 0 / 35%);
+}
+
+.w98MenuCaption {
+  padding: 4px 8px 4px 26px;
+  border-bottom: 1px solid #808080;
+  box-shadow: 0 1px #fff;
+  margin-bottom: 3px;
+  color: #303030;
+  font-size: 11.5px;
+}
+
+.w98MenuItem {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #000;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: none;
+}
+
+.w98MenuItem > span {
+  font-size: 9px;
+  text-align: center;
+}
+
+.w98MenuItem:hover,
+.w98MenuItem:focus-visible {
+  background: var(--w98-navy);
+  color: #fff;
+  outline: none;
+}
+
+.w98TopRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.w98Admin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid;
+  border-color: var(--w98-sunken-border);
+  box-shadow: var(--w98-sunken-shadow);
+  background: #ece9e2;
+  color: #006666;
+  font-family: var(--w98-mono);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 왼쪽 메뉴: Win98 바탕화면 아이콘 — 청록 바탕 위에 컬러 그림 32px + 흰 이름(단추 틀·막대 없음, 고정) */
+.w98Dock {
+  position: fixed;
+  top: calc(var(--w98-top-h) + 18px);
+  left: 14px;
+  /* Win98 바탕화면처럼 아이콘은 창(16) 뒤. 끌어서 창 위에 놓으면 창에 가려진다 */
+  z-index: 15;
+  width: var(--w98-dock-w);
+}
+
+.w98DockTabs {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.w98DockItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: var(--w98-dock-w);
+  min-height: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transition: none;
+  /* 끌어 옮긴 만큼(OpsWin98.tsx useIconDrag) */
+  transform: translate(var(--w98-icon-dx, 0), var(--w98-icon-dy, 0));
+  touch-action: none;
+  user-select: none;
+}
+
+.w98DockItem:hover {
+  background: transparent;
+}
+
+.w98DeskPic {
+  position: relative;
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.w98DeskPic svg {
+  display: block;
+}
+
+/* 선택한 메뉴: 같은 그림을 남색으로 반쯤 겹쳐 아이콘 모양대로 물들인다(Win98 바탕화면 선택) */
+.w98DeskTint {
+  position: absolute;
+  inset: 0;
+  display: none !important;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+}
+
+.w98DeskTint * {
+  fill: #000080;
+  stroke: #000080;
+}
+
+.w98DockItem[aria-selected="true"] .w98DeskTint,
+.w98DockItem[data-on] .w98DeskTint {
+  display: block !important;
+}
+
+.w98DeskLabel {
+  padding: 1px 3px;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.w98DockItem:hover .w98DeskLabel {
+  text-decoration: underline;
+}
+
+/* 선택한 메뉴 이름: 남색 바탕 + 노란 점선 */
+.w98DockItem[aria-selected="true"] .w98DeskLabel,
+.w98DockItem[data-on] .w98DeskLabel {
+  background: var(--w98-navy);
+  outline: 1px dotted #ffff80;
+  outline-offset: -1px;
+}
+
+/* 키보드 초점: 이름에 흰 점선 */
+.w98DockItem:focus-visible {
+  outline: none;
+}
+
+.w98DockItem:focus-visible .w98DeskLabel {
+  outline: 1px dotted #fff;
+  outline-offset: 1px;
+}
+
+/* 창: 볼록 회색 틀 */
+.w98Window,
+.w98Dialog {
+  display: flex;
+  flex-direction: column;
+  padding: 2px;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  background: var(--w98-face);
+  box-shadow: var(--w98-raised-shadow);
+}
+
+.w98Title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 3px 0 6px;
+  background: linear-gradient(90deg, #000080, #1084d0);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 앱 창 제목줄: 잡고 끌어서 창을 옮긴다(로그인 대화상자 제목줄은 제외) */
+.w98TitleDrag {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+/* 띄운 창들을 한 자리(같은 칸)에 겹쳐 쌓는다. 왼쪽 메뉴보다 위, 작업표시줄보다 아래 */
+.w98Stack {
+  position: relative;
+  z-index: 16;
+  display: grid;
+  align-items: start;
+  /* 창들을 담는 칸 자체는 투명: 빈 바탕 위의 아이콘은 그대로 누를 수 있게 클릭을 통과시키고, 창만 받는다 */
+  pointer-events: none;
+}
+
+.w98Stack > * {
+  pointer-events: auto;
+}
+
+/* 모든 창은 개요 창과 같은 자리(맨 위)에서 열리고, 끈 만큼(--w98-dx·dy) 옮긴다.
+   높이는 기준 높이(개요 창 높이 786px)보다 짧아지지 않는다. 내용이 길면 그만큼 길어진다.
+   폭은 시안 10 창 크기(1024px)이고, 왼쪽 메뉴 오른쪽 남은 칸의 가운데에 놓는다. 칸이 좁으면 칸에 맞춘다 */
+.w98Stack > .w98Window {
+  grid-area: 1 / 1;
+  justify-self: center;
+  /* 손잡이로 크기를 바꾸면 --w98-win-w 가 정해진다(처음은 시안 폭 1024px) */
+  width: min(100%, var(--w98-win-w, 1024px));
+  min-width: 0;
+  /* 아래로만 비킨다: 오른쪽으로 비키면 꽉 찬 폭의 창 단추(_ □ ×)가 화면 밖으로 밀려나 누를 수 없다 */
+  min-height: var(--w98-base-h, 786px);
+  margin: 0;
+  transform: translate(var(--w98-dx, 0), var(--w98-dy, 0));
+}
+
+/* 높이를 줄인 창: 제목줄·메뉴·상태줄은 그대로, 본문만 창 안에서 스크롤 */
+.w98Stack > .w98Window[data-sized] {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 내용이 짧아 창이 기준 높이까지 늘어나도 내용 줄은 늘리지 않고 위에 붙인다(남는 자리는 아래 빈칸) */
+.w98Stack > .w98Window .w98Body {
+  align-content: start;
+}
+
+.w98Stack > .w98Window[data-sized] .w98Body {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 상태줄 오른쪽 끝 크기 조절 손잡이(Win98 빗금 모서리) */
+.w98Grip {
+  flex: none;
+  align-self: flex-end;
+  width: 14px;
+  height: 14px;
+  margin: 0 -2px -1px 0;
+  background: linear-gradient(
+    135deg,
+    transparent 0 40%,
+    #fff 40% 46%,
+    #808080 46% 54%,
+    transparent 54% 62%,
+    #fff 62% 68%,
+    #808080 68% 76%,
+    transparent 76% 84%,
+    #fff 84% 90%,
+    #808080 90%
+  );
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+/* 왼쪽 아래 손잡이: 오른쪽 아래 빗금을 좌우로 뒤집은 모양 */
+.w98GripLeft {
+  margin: 0 0 -1px -2px;
+  transform: scaleX(-1);
+  cursor: nesw-resize;
+}
+
+.w98Stack > .w98Window[hidden] {
+  display: none;
+}
+
+/* □ 크게: 비킨 자리와 끈 자리를 무시하고 창 칸을 꽉 채운다 */
+.w98Stack > .w98Window[data-maximized] {
+  width: 100%;
+  margin: 0;
+  transform: none;
+}
+
+/* 뒤에 있는 창은 제목줄이 회색(Win98과 같음) */
+.w98Stack > .w98Window:not([data-active]) .w98Title {
+  background: linear-gradient(90deg, #808080, #b5b5b5);
+  color: #d4d0c8;
+}
+
+.w98Empty {
+  grid-area: 1 / 1;
+  margin: 24px 0 0;
+  color: #fff;
+  font-size: 13px;
+}
+
+.w98Title > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w98WinButtons {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.w98WinButtons > span,
+.w98WinButton {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  background: var(--w98-face);
+  box-shadow: var(--w98-raised-shadow);
+  color: #000;
+  font: 700 12px / 1 monospace;
+}
+
+.w98WinButton {
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  cursor: pointer;
+  transition: none;
+}
+
+.w98WinButton:hover {
+  background: var(--w98-face);
+}
+
+.w98WinButton:active {
+  border-color: var(--w98-sunken-border);
+  box-shadow: inset 1px 1px #808080;
+}
+
+.w98WinButton:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.w98Menubar {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-bottom: 1px solid #808080;
+  font-size: 12px;
+}
+
+.w98MenuNote {
+  margin-left: auto;
+  color: #303030;
+  font-family: var(--w98-mono);
+  font-size: 11px;
+}
+
+.w98Body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  border-top: 1px solid #fff;
+}
+
+.w98Refresh:focus-visible,
+.w98LoginButton:focus-visible,
+.w98AccountButton:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.w98AccountButton,
+.w98Refresh,
+.w98LoginButton,
+.shell[data-ops-theme="win98"] .primaryButton,
+.shell[data-ops-theme="win98"] .secondaryButton,
+.shell[data-ops-theme="win98"] .dangerButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  border-radius: 0;
+  background: var(--w98-face);
+  box-shadow: var(--w98-raised-shadow);
+  color: #000;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: none;
+  transition: none;
+  transform: none;
+}
+
+.shell[data-ops-theme="win98"] .primaryButton::after {
+  display: none;
+}
+
+/* 기본 동작 단추(팀 등록·새로고침)는 안쪽 검정 점선 테두리 */
+.w98Refresh,
+.w98LoginButton,
+.shell[data-ops-theme="win98"] .primaryButton {
+  outline: 1px solid #000;
+  outline-offset: -4px;
+}
+
+.shell[data-ops-theme="win98"] .dangerButton {
+  border-color: #e06060 #400000 #400000 #e06060;
+  background: #a80000;
+  box-shadow: none;
+  color: #fff;
+}
+
+.w98AccountButton:hover,
+.w98Refresh:hover,
+.w98LoginButton:hover,
+.shell[data-ops-theme="win98"] .primaryButton:hover,
+.shell[data-ops-theme="win98"] .secondaryButton:hover {
+  background: #cacaca;
+  box-shadow: var(--w98-raised-shadow);
+  transform: none;
+}
+
+.shell[data-ops-theme="win98"] .dangerButton:hover {
+  background: #bb1010;
+  transform: none;
+}
+
+/* 누르는 동안 오목하게 */
+.w98AccountButton:active:not(:disabled),
+.w98Refresh:active:not(:disabled),
+.w98LoginButton:active:not(:disabled),
+.shell[data-ops-theme="win98"] .primaryButton:active:not(:disabled),
+.shell[data-ops-theme="win98"] .secondaryButton:active:not(:disabled) {
+  border-color: #404040 #fff #fff #404040;
+  box-shadow: inset 1px 1px #808080;
+  transform: translate(1px, 1px);
+}
+
+.w98AccountButton:disabled,
+.w98Refresh:disabled,
+.w98LoginButton:disabled,
+.shell[data-ops-theme="win98"] .primaryButton:disabled,
+.shell[data-ops-theme="win98"] .secondaryButton:disabled,
+.shell[data-ops-theme="win98"] .dangerButton:disabled {
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  background: var(--w98-face);
+  box-shadow: var(--w98-raised-shadow);
+  color: #808080;
+  text-shadow: 1px 1px #fff;
+  cursor: default;
+}
+
+/* 본문 */
+.w98Main {
+  /* 회원 앱 공용 main 규칙(가운데 고정 폭·여백)을 쓰지 않는다 */
+  max-width: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 20px 24px 24px;
+  background: var(--w98-paper);
+}
+
+.w98Header {
+  /* 회원 앱 공용 header 규칙(흰 바탕·위에 붙음)을 쓰지 않는다 */
+  position: static;
+  z-index: auto;
+  background: transparent;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #808080;
+  box-shadow: 0 1px #fff;
+}
+
+.w98Header > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.w98Header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.w98Header p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.w98Header .w98Lede {
+  color: #303030;
+  font-size: 11.5px;
+}
+
+.w98Header .w98Sub {
+  color: #303030;
+  font-family: var(--w98-mono);
+  font-size: 11.5px;
+}
+
+.w98HeaderTools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.w98Refresh {
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 12.5px;
+}
+
+.w98Panels,
+.w98Overview {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.w98Status {
+  display: flex;
+  gap: 6px;
+  padding: 4px 4px 2px;
+  border-top: 1px solid #808080;
+}
+
+/* 상태줄 칸(양 끝의 크기 조절 손잡이 .w98Grip 은 빼고) */
+.w98Status > span:not(.w98Grip) {
+  padding: 3px 8px;
+  border: 1px solid;
+  border-color: var(--w98-sunken-border);
+  font-size: 12px;
+}
+
+/* 첫 칸(준비 완료 · 메뉴 이름)이 남는 폭을 채운다. 맨 앞은 왼쪽 손잡이라 두 번째 span */
+.w98Status > span:nth-child(2) {
+  flex: 1;
+}
+
+.w98Status > span:not(.w98Grip):not(:nth-child(2)) {
+  font-family: var(--w98-mono);
+  font-size: 11px;
+}
+
+/* 작업표시줄: 화면 아래에 붙어 있다 */
+.w98Taskbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--w98-taskbar-h);
+  margin: auto -16px 0;
+  padding: 3px 6px;
+  border-top: 1px solid #fff;
+  background: var(--w98-face);
+  box-shadow: inset 0 1px #ece9e2;
+}
+
+.w98Desktop[data-w98-shell] .w98Taskbar {
+  margin-left: calc(-1 * (var(--w98-dock-w) + 36px));
+}
+
+/* 작업표시줄 시계 앞 초록 불(서버 연결 상태가 아니라 장식) */
+.w98ClockLed {
+  width: 8px;
+  height: 8px;
+  background: #00a000;
+  box-shadow: inset -1px -1px #006000;
+}
+
+/* 창 상태줄 오른쪽 청록 글씨 칸 */
+.w98Status > .w98StatusTeal {
+  color: #006666;
+}
+
+/* 개요 맨 아래 줄(시안 7): 왼쪽 기준 시각 · 오른쪽 큰 새로고침 */
+.w98ActionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #808080;
+  box-shadow: inset 0 1px #fff;
+}
+
+.w98AsOf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  margin: 0;
+  font-family: var(--w98-mono);
+  font-size: 12px;
+}
+
+.w98AsOf > small {
+  flex-basis: 100%;
+  color: #303030;
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+  font-size: 12px;
+}
+
+.w98ActionBar > .w98Refresh {
+  min-height: 40px;
+  padding: 0 22px;
+  border-width: 2px;
+  font-size: 14px;
+}
+
+.w98Overview > .w98Lede {
+  margin: 0;
+  color: #303030;
+  font-size: 11.5px;
+}
+
+.w98Start,
+.w98Task,
+.w98Clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.w98Start {
+  border-color: var(--w98-raised-border);
+  box-shadow: var(--w98-raised-shadow);
+  font-size: 13px;
+}
+
+.w98Start svg,
+.w98Task svg {
+  color: var(--w98-navy);
+}
+
+.w98Task {
+  border-color: var(--w98-sunken-border);
+  background: var(--w98-paper);
+  font-size: 11.5px;
+}
+
+/* 작업표시줄 가운데: 띄운 창 단추가 [시작] 옆에 차례대로 쌓인다 */
+.w98Tasks {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* 작업 하나 = [아이콘 이름] + [×]. 바깥 틀이 Win98 단추 모양을 그린다 */
+.w98TaskItem {
+  display: inline-flex;
+  flex: 0 1 190px;
+  align-items: center;
+  min-width: 72px;
+  height: 26px;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  background: var(--w98-face);
+  box-shadow: var(--w98-raised-shadow);
+}
+
+/* 맨 앞 창: 눌린 모양 + 밝은 바탕 */
+.w98TaskItem[data-front] {
+  border-color: var(--w98-sunken-border);
+  background: #ece9e2;
+  box-shadow: inset 1px 1px #404040;
+}
+
+.w98TaskButton {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0 4px 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #000;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: none;
+}
+
+.w98TaskLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.w98TaskButton svg {
+  flex: none;
+  color: var(--w98-navy);
+}
+
+.w98TaskButton:hover {
+  background: transparent;
+}
+
+.w98TaskButton:focus-visible,
+.w98TaskClose:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -3px;
+}
+
+/* 작업 단추 안 작은 × (제목줄 × 와 같은 모양) */
+.w98TaskClose {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 16px;
+  min-height: 0;
+  margin-right: 3px;
+  padding: 0;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  border-radius: 0;
+  background: var(--w98-face);
+  box-shadow: var(--w98-raised-shadow);
+  color: #000;
+  font: 700 12px / 1 var(--w98-mono);
+  cursor: pointer;
+  transition: none;
+}
+
+.w98TaskClose:hover {
+  background: var(--w98-face);
+}
+
+.w98TaskClose:active {
+  border-color: var(--w98-sunken-border);
+  box-shadow: inset 1px 1px #404040;
+}
+
+.w98Clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.w98Start {
+  border-color: var(--w98-raised-border);
+  box-shadow: var(--w98-raised-shadow);
+  font-size: 13px;
+}
+
+.w98Start svg,
+.w98Task svg {
+  color: var(--w98-navy);
+}
+
+.w98Task {
+  border-color: var(--w98-sunken-border);
+  background: var(--w98-paper);
+  font-size: 11.5px;
+}
+
+/* 작업표시줄 가운데: 띄운 창 단추가 [시작] 옆에 차례대로 쌓인다 */
+.w98Tasks {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.w98TaskButton {
+  display: inline-flex;
+  flex: 0 1 170px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 48px;
+  height: 26px;
+  min-height: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  border-radius: 0;
+  background: var(--w98-face);
+  box-shadow: var(--w98-raised-shadow);
+  color: #000;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: none;
+}
+
+.w98TaskButton svg {
+  flex: none;
+  color: var(--w98-navy);
+}
+
+.w98TaskButton:hover {
+  background: var(--w98-face);
+}
+
+/* 맨 앞 창 단추: 눌린 모양 + 밝은 바탕 */
+.w98TaskButton[aria-pressed="true"] {
+  border-color: var(--w98-sunken-border);
+  background: #ece9e2;
+  box-shadow: inset 1px 1px #404040;
+}
+
+.w98TaskButton:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.w98Clock {
+  margin-left: auto;
+  border-color: var(--w98-sunken-border);
+  font-family: var(--w98-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+/* 개요(시안 7 배치) · 번호 붙은 묶음 상자: 오목 선 테두리 + 위 선에 걸친 남색 제목 */
+.w98Box {
+  position: relative;
+  margin-top: 8px;
+  padding: 22px 16px 16px;
+  border: 1px solid #808080;
+  box-shadow:
+    1px 1px #fff,
+    inset 1px 1px #fff;
+}
+
+.w98Legend {
+  position: absolute;
+  top: -10px;
+  left: 12px;
+  margin: 0;
+  padding: 0 6px;
+  background: var(--w98-paper);
+  color: var(--w98-navy);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* 1. 서비스 저장량: 까만 LCD 칸 3개 + 흰 안내 칸 */
+.w98Lcds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.1fr);
+  gap: 12px;
+}
+
+.w98Lcd {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 2px solid;
+  border-color: #808080 #fff #fff #808080;
+  background: #001400;
+  color: #02ff40;
+  font-family: var(--w98-mono);
+}
+
+.w98Lcd > span,
+.w98Lcd > small {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w98Lcd > small {
+  opacity: 0.8;
+}
+
+.w98Lcd > strong {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 0 0 6px rgb(2 255 64 / 45%);
+}
+
+.w98LcdReserved,
+.w98Lcd > .w98LcdAmber {
+  color: #ffb000;
+}
+
+.w98LcdReserved > strong,
+.w98Lcd > .w98LcdAmber {
+  text-shadow: 0 0 6px rgb(255 176 0 / 45%);
+}
+
+.w98Info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid;
+  border-color: #808080 #fff #fff #808080;
+  background: #fff;
+}
+
+.w98Info > p {
+  margin: 0;
+  color: #222;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.w98Info strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #000;
+  font-size: 13px;
+}
+
+/* 묶음 상자 아래 줄: 요약 글 · 단추 */
+.w98BoxFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  margin-top: 12px;
+  font-size: 12.5px;
+}
+
+.w98BoxButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.w98Summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.w98Summary > span[aria-hidden] {
+  margin: 0 4px;
+  color: #808080;
+}
+
+.w98Summary small {
+  color: #303030;
+  font-size: 11.5px;
+}
+
+/* Win98 볼록 단추(개요 안) */
+.w98Button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  border-radius: 0;
+  background: var(--w98-face);
+  box-shadow: var(--w98-raised-shadow);
+  color: #000;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: none;
+}
+
+.w98Button:hover {
+  background: var(--w98-face);
+}
+
+.w98Button:active:not(:disabled) {
+  border-color: var(--w98-sunken-border);
+  box-shadow: inset 1px 1px #808080;
+}
+
+.w98Button:disabled {
+  color: #808080;
+  text-shadow: 1px 1px #fff;
+  cursor: default;
+  opacity: 1;
+}
+
+.w98Button:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+/* 2. 팀 현황판 표 */
+.w98TableBox {
+  overflow-x: auto;
+  border: 2px solid;
+  border-color: #808080 #fff #fff #808080;
+  background: #fff;
+}
+
+.w98Table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.w98Table th {
+  padding: 5px 8px;
+  border: 1px solid;
+  border-color: #fff #808080 #808080 #fff;
+  background: var(--w98-face);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.w98Table td {
+  padding: 8px;
+  border-bottom: 1px solid #e2e0da;
+  vertical-align: middle;
+}
+
+.w98Table tr[data-attention] td {
+  background: #fff8dd;
+}
+
+.w98Id {
+  color: #555;
+  font-family: var(--w98-mono);
+  font-size: 11.5px;
+}
+
+.w98Danger {
+  color: #b3261e;
+  font-weight: 700;
+}
+
+/* 진행 상황 막대: 정상(남색) · 관리자 지정 필요(흰 바탕 빨강 글씨) · 삭제 예정(회색) */
+.w98Bar {
+  display: block;
+  min-width: 150px;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid;
+  border-color: #808080 #fff #fff #808080;
+  box-shadow: inset 1px 1px #404040;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.w98BarOk {
+  background: var(--w98-navy);
+  color: #fff;
+}
+
+.w98BarNeed {
+  background: #fff;
+  color: #b3261e;
+}
+
+.w98BarPurge {
+  background: #808080;
+  color: #fff;
+  font-family: var(--w98-mono);
+}
+
+/* 3. 바로 가기 · 4. 권한 안내: 두 칸 나란히 */
+.w98BoxRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.w98ShortcutRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.w98Hint {
+  margin: 10px 0 0;
+  color: #303030;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.w98Notice98 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 2px solid;
+  border-color: #808080 #fff #fff #808080;
+  background: #fff;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.w98Notice98 > svg {
+  flex: none;
+}
+
+.w98Ready {
+  color: #006400;
+  font-weight: 700;
+}
+
+/* 고양이: 화면마다 다른 움직임, 마우스를 올리면 폴짝 */
+.w98Mascot {
+  display: inline-flex;
+  flex: none;
+  transform-origin: 50% 90%;
+}
+
+.w98MotionWave {
+  animation: w98-wave 3.2s ease-in-out infinite;
+}
+
+.w98MotionCheer {
+  animation: w98-cheer 1.8s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+}
+
+.w98MotionBreathe {
+  animation: w98-breathe 3.6s ease-in-out infinite;
+}
+
+.w98MotionTilt {
+  animation: w98-tilt 4s ease-in-out infinite;
+}
+
+.w98Mascot:hover,
+.w98TopBrand:hover .heroCat {
+  animation: w98-hop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes w98-wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  68% {
+    transform: rotate(-8deg);
+  }
+
+  76% {
+    transform: rotate(6deg);
+  }
+
+  84% {
+    transform: rotate(-5deg);
+  }
+
+  92% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes w98-cheer {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+
+  70% {
+    transform: translateY(-5px);
+  }
+
+  85% {
+    transform: translateY(0) scaleY(0.96);
+  }
+}
+
+@keyframes w98-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.04, 0.97);
+  }
+}
+
+@keyframes w98-tilt {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  50%,
+  65% {
+    transform: rotate(-9deg);
+  }
+
+  75% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes w98-hop {
+  0% {
+    transform: translateY(0);
+  }
+
+  40% {
+    transform: translateY(-8px) rotate(-4deg);
+  }
+
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* ── 시안 10 · 안쪽 화면 부품(팀 관리·AI 사용량·저장량) 모양 바꾸기 ── */
+.shell[data-ops-theme="win98"] .content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shell[data-ops-theme="win98"] .grid {
+  gap: 18px;
+}
+
+.shell[data-ops-theme="win98"] .form,
+.shell[data-ops-theme="win98"] .exactLookup {
+  gap: 10px;
+}
+
+.shell[data-ops-theme="win98"] .form label,
+.shell[data-ops-theme="win98"] .lookupForm label,
+.shell[data-ops-theme="win98"] .usageControls label,
+.shell[data-ops-theme="win98"] .dateField {
+  color: #000;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="win98"] .form input,
+.shell[data-ops-theme="win98"] .lookupForm input,
+.shell[data-ops-theme="win98"] .usageControls input,
+.shell[data-ops-theme="win98"] .usageControls select,
+.shell[data-ops-theme="win98"] .membershipEditor select {
+  min-height: 28px;
+  padding: 2px 7px;
+  border: 1px solid;
+  border-color: #404040 #fff #fff #404040;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+  font-weight: 400;
+}
+
+.shell[data-ops-theme="win98"] .lookupForm {
+  gap: 4px;
+}
+
+.shell[data-ops-theme="win98"] .muted,
+.shell[data-ops-theme="win98"] .disclaimer {
+  color: #303030;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="win98"] .disclaimer {
+  margin: 0;
+  padding: 13px 12px;
+  border: 1px dashed #555;
+  border-radius: 0;
+  background: #efede6;
+  color: #222;
+}
+
+.shell[data-ops-theme="win98"] .success {
+  padding: 7px 8px;
+  border: 1px solid #808080;
+  background: var(--w98-paper);
+  color: #000;
+  font-family: var(--w98-mono);
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="win98"] .error {
+  color: #a80000;
+  font-size: 12px;
+}
+
+/* 팀 목록: 흰 오목 칸 안의 줄, 선택은 남색, 관리자 0명은 노랑 */
+.shell[data-ops-theme="win98"] .teamList {
+  gap: 1px;
+  padding: 2px;
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.shell[data-ops-theme="win98"] .teamRow,
+.shell[data-ops-theme="win98"] .teamSelected,
+.shell[data-ops-theme="win98"] .teamRow:hover,
+.shell[data-ops-theme="win98"] .teamSelected:hover {
+  min-height: 41px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  color: #000;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="win98"] .teamRow:hover {
+  background: #e6e6f5;
+}
+
+.shell[data-ops-theme="win98"] .teamRow[data-attention] {
+  background: #fff4cc;
+  outline: 1px solid #bf9b4d;
+  outline-offset: -1px;
+  color: #5a3d00;
+}
+
+.shell[data-ops-theme="win98"] .teamSelected,
+.shell[data-ops-theme="win98"] .teamSelected:hover {
+  background: var(--w98-navy);
+  color: #fff;
+}
+
+.shell[data-ops-theme="win98"] .teamRow > span:first-child,
+.shell[data-ops-theme="win98"] .teamRow > span:last-child,
+.shell[data-ops-theme="win98"] .teamSelected > span:first-child,
+.shell[data-ops-theme="win98"] .teamSelected > span:last-child {
+  color: inherit;
+}
+
+.shell[data-ops-theme="win98"] .teamRow small,
+.shell[data-ops-theme="win98"] .teamSelected small {
+  color: inherit;
+  font-family: var(--w98-mono);
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+.shell[data-ops-theme="win98"] .teamList > .secondaryButton {
+  justify-self: end;
+  margin: 6px;
+}
+
+/* 상태 표시: 시안 7 LCD 조각(까만 바탕 초록 글씨), 삭제 대기는 앰버 */
+.shell[data-ops-theme="win98"] .activeState,
+.shell[data-ops-theme="win98"] .retiredState {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid;
+  border-color: #808080 #fff #fff #808080;
+  border-radius: 0;
+  background: #001400;
+  color: #02ff40;
+  font-family: var(--w98-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="win98"] .retiredState {
+  color: #ffb000;
+}
+
+/* 선택한 팀 줄(남색) 안에서도 상태 조각은 그대로 보이게 */
+.shell[data-ops-theme="win98"] .teamSelected .activeState,
+.shell[data-ops-theme="win98"] .teamSelected .retiredState {
+  border-color: #fff;
+}
+
+.shell[data-ops-theme="win98"] .teamInfo {
+  gap: 10px 14px;
+  padding: 8px 10px;
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  background: #fff;
+  font-family: var(--w98-mono);
+  font-size: 11.5px;
+}
+
+.shell[data-ops-theme="win98"] .lookupBox,
+.shell[data-ops-theme="win98"] .lookupResult {
+  padding: 8px;
+  border: 1px solid;
+  border-color: var(--w98-sunken-border);
+  border-radius: 0;
+  background: var(--w98-paper);
+}
+
+.shell[data-ops-theme="win98"] .tableWrap {
+  border: 1px solid;
+  border-color: var(--w98-sunken-border);
+  border-radius: 0;
+  background: #fff;
+}
+
+.shell[data-ops-theme="win98"] .tableWrap th {
+  padding: 4px 7px;
+  border: 1px solid;
+  border-color: #fff #808080 #808080 #fff;
+  background: var(--w98-face);
+  color: #000;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.shell[data-ops-theme="win98"] .tableWrap td {
+  padding: 8px 7px;
+  border-bottom: 1px solid #e0e0e0;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="win98"] .tableWrap code {
+  font-family: var(--w98-mono);
+  font-size: 11px;
+}
+
+/* 팀 관리: 시안 10처럼 2×2 칸 — 팀 등록 | 팀 목록 / 운영 상태 | 팀 소속 */
+.shell[data-ops-theme="win98"] .teamsLayout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 18px;
+}
+
+.shell[data-ops-theme="win98"] .teamsLayout > .grid {
+  display: contents;
+}
+
+/* 절반 폭 칸의 소속 표: 사용자 ID는 한 줄로 줄이고(…), 소속·변경 칸은 줄바꿈하지 않는다 */
+.shell[data-ops-theme="win98"] .teamsLayout .tableWrap table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.shell[data-ops-theme="win98"] .teamsLayout .tableWrap th:first-child {
+  width: 38%;
+}
+
+.shell[data-ops-theme="win98"] .teamsLayout .tableWrap th:nth-child(2) {
+  width: 70px;
+}
+
+.shell[data-ops-theme="win98"] .teamsLayout .tableWrap td,
+.shell[data-ops-theme="win98"] .teamsLayout .tableWrap th {
+  white-space: nowrap;
+}
+
+.shell[data-ops-theme="win98"] .teamsLayout .tableWrap td:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell[data-ops-theme="win98"] .teamsLayout .membershipEditor {
+  min-width: 0;
+  gap: 4px;
+}
+
+.shell[data-ops-theme="win98"] .teamsLayout .membershipEditor select {
+  flex: 1;
+  min-width: 0;
+  max-width: 110px;
+}
+
+/* 관리자 0명 활성 팀: 노란 줄 앞에 ⚠ */
+.shell[data-ops-theme="win98"] .teamRow[data-attention] > span:first-child strong::before {
+  content: "⚠ ";
+}
+
+/* 운영 상태 표: 흰 오목 칸 안에 이름 | 값 */
+.shell[data-ops-theme="win98"] .teamFacts {
+  padding: 4px 10px;
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.shell[data-ops-theme="win98"] .teamFacts > div {
+  border-bottom: 0;
+}
+
+.shell[data-ops-theme="win98"] .teamFacts dt {
+  color: #000;
+}
+
+.shell[data-ops-theme="win98"] .teamFacts dd {
+  font-family: var(--w98-mono);
+  font-weight: 400;
+}
+
+/* 팀 제거 2단계 상자: 시안 10 빨간 안내 상자 */
+.shell[data-ops-theme="win98"] .retireBox {
+  padding: 12px 12px 14px;
+  border: 1px solid #b3261e;
+  border-radius: 0;
+  background: #ffe6e6;
+  color: #a80000;
+}
+
+.shell[data-ops-theme="win98"] .retireList {
+  padding-left: 0;
+  list-style: none;
+}
+
+.shell[data-ops-theme="win98"] .retireList li::before {
+  content: "· ";
+}
+
+.shell[data-ops-theme="win98"] .retireConfirm span {
+  color: #000;
+  font-size: 11.5px;
+}
+
+.shell[data-ops-theme="win98"] .retireConfirm input {
+  min-height: 28px;
+  padding: 2px 7px;
+  border: 1px solid;
+  border-color: #404040 #fff #fff #404040;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+}
+
+/* 사용량 결과(저장량·AI 사용량): 시안 7 LCD 칸 — 까만 바탕에 초록 숫자, 3칸씩 */
+.shell[data-ops-theme="win98"] .usageFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.shell[data-ops-theme="win98"] .usageFacts > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 2px solid;
+  border-color: #808080 #fff #fff #808080;
+  border-radius: 0;
+  background: #001400;
+}
+
+.shell[data-ops-theme="win98"] .usageFacts dt {
+  color: #02ff40;
+  font-family: var(--w98-mono);
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+
+.shell[data-ops-theme="win98"] .usageFacts dd {
+  max-width: none;
+  margin: 0;
+  color: #02ff40;
+  font: 700 18px / 1.3 var(--w98-mono);
+  text-align: left;
+  text-shadow: 0 0 6px rgb(2 255 64 / 45%);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1200px) {
+  .w98Lcds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .w98Desktop[data-w98-shell] {
+    padding-left: 16px;
+  }
+
+  .w98Desktop[data-w98-shell] .w98Taskbar {
+    margin-left: -16px;
+  }
+
+  /* 좁은 화면: 위 막대의 장식 메뉴는 숨기고, 왼쪽 단추 줄은 창 위에 가로로 놓는다 */
+  .w98TopMenu,
+  .w98TopBrand > span:last-child {
+    display: none;
+  }
+
+  .w98Dock {
+    position: static;
+    width: auto;
+    margin-bottom: 10px;
+  }
+
+  .w98DockTabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  /* 좁은 화면에서는 아이콘을 끌지 않고 제자리(가로 줄)에 둔다 */
+  .w98DockItem {
+    transform: none;
+    touch-action: auto;
+  }
+
+  /* 좁은 화면은 창이 화면 폭에 맞춰지므로 크기 조절 손잡이를 숨긴다 */
+  .w98Grip {
+    display: none;
+  }
+
+  /* 좁은 화면은 내용 길이만큼만(기준 높이 없음) */
+  .w98Stack > .w98Window {
+    min-height: 0;
+  }
+
+  /* 좁은 화면에서는 창을 끌지 않고 제자리에 둔다 */
+  .w98TitleDrag {
+    cursor: default;
+  }
+
+  .w98Stack > .w98Window {
+    transform: none;
+  }
+
+  .w98Lcds,
+  .w98BoxRow,
+  .shell[data-ops-theme="win98"] .teamsLayout,
+  .shell[data-ops-theme="win98"] .usageFacts {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── 시안 10 · 로그인 창 ── */
+.w98LoginDesktop {
+  justify-content: space-between;
+}
+
+.w98LoginWrap {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.w98Dialog {
+  width: min(520px, 100%);
+}
+
+.w98DialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 22px 26px;
+}
+
+.w98DialogHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.w98DialogHead > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.w98DialogHead h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.w98DialogHead p {
+  margin: 0;
+  color: #303030;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.w98LoginButton {
+  min-height: 40px;
+  border-width: 2px;
+  font-size: 13px;
+}
+
+.w98LoginButton svg {
+  color: var(--w98-navy);
+}
+
+.w98Checking,
+.w98Notice,
+.w98Error {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #808080;
+  background: var(--w98-paper);
+  font-size: 12px;
+}
+
+.w98Error {
+  border-color: #a80000;
+  background: #ffdad6;
+  color: #690005;
+}
+
+.w98LoginHelp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 10px;
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  background: #fff;
+  font-size: 11.5px;
+}
+
+.w98LoginHelp b {
+  font-size: 11px;
+}
+
+.w98AuditLine {
+  margin: 0;
+  color: #303030;
+  font-family: var(--w98-mono);
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w98Mascot,
+  .w98Mascot:hover,
+  .w98TopBrand:hover .heroCat {
+    animation: none;
+  }
+}
+
+/* ══ 개인 AI 사용량 · 고객 문의: 시안 10 배치 (12/9) ══
+   앞쪽은 모든 테마의 기본 모양, 뒤쪽 .shell[data-ops-theme="win98"] 은 시안 10 모양 */
+
+/* AI 사용량: 조회 대상 = [이메일 정확 조회] | [팀에서 구성원 고르기] 두 칸 */
+.aiTarget {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ops-line);
+}
+
+.aiTargetNote {
+  margin: 8px 0 0;
+  padding: 6px 9px;
+  border: 1px solid var(--ops-line);
+  border-radius: 10px;
+  font-family: var(--ops-mono, monospace);
+  font-size: 12px;
+}
+
+.memberPicker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.memberPicker legend {
+  margin-bottom: 5px;
+  padding: 0;
+  color: var(--ops-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.memberPicker select {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid #c8c8c8;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.aiDateHint {
+  display: block;
+  margin-top: 4px;
+  color: var(--ops-muted);
+  font-size: 11px;
+}
+
+/* AI 결과: 숫자 카드 4개 + 자세한 정보 표 */
+.aiResult {
+  display: grid;
+  gap: 14px;
+}
+
+.aiCards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.aiCards > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ops-line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.aiCards dt {
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.aiCards dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.aiCards .aiCardNote {
+  color: var(--ops-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.aiCards > .aiCardReserved {
+  border-style: dashed;
+  background: transparent;
+}
+
+.aiFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ops-line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.aiFacts > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.aiFacts dt {
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.aiFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--ops-mono, monospace);
+  font-size: 12px;
+}
+
+/* 고객 문의: [문의 목록] | [문의 상세] */
+.supportLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ticketList {
+  display: grid;
+  gap: 4px;
+}
+
+.ticketRow {
+  display: grid;
+  /* 단추는 내용을 가운데로 모으므로, 글이 짧은 줄도 칸을 꽉 채우게 한 칸 너비를 고정 */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  width: 100%;
+  /* 공용 단추 규칙(옆 단추 사이 여백·굵은 글씨)을 끈다 */
+  margin: 0;
+  font-weight: 400;
+  padding: 10px 12px;
+  border: 1px solid var(--ops-line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ops-ink);
+  text-align: left;
+}
+
+/* 고른 문의: 밝은 바탕 + 진한 테두리(공용 눌림 단추의 어두운 바탕을 덮어씀). 시안 10은 아래에서 남색 */
+.ticketRow[aria-pressed="true"],
+.ticketRow[aria-pressed="true"]:hover {
+  border-color: var(--ops-ink);
+  background: var(--ops-soft, #f3f0fa);
+  color: var(--ops-ink);
+}
+
+.ticketRowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.ticketRowBody {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12.5px;
+}
+
+.ticketOpen,
+.ticketAnswered,
+.ticketType {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ticketOpen {
+  background: #fff4cc;
+  color: #5a3d00;
+}
+
+.ticketAnswered {
+  background: #008080;
+  color: #fff;
+}
+
+.ticketType {
+  background: var(--ops-ink, #000);
+  color: #fff;
+}
+
+.ticketDetail {
+  display: grid;
+  gap: 10px;
+}
+
+.ticketBadges {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+
+.ticketBody {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--ops-line);
+  border-radius: 12px;
+  background: #fff;
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+.ticketHeading {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.ticketReply {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--ops-line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.ticketReply p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.ticketDelivery {
+  justify-self: start;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #008080;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ticketDelivery[data-status="failed"],
+.ticketDelivery[data-status="unknown"] {
+  background: #a80000;
+}
+
+.ticketDelivery[data-status="pending"],
+.ticketDelivery[data-status="sending"] {
+  background: #fff4cc;
+  color: #5a3d00;
+}
+
+.ticketForm {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ops-line);
+}
+
+.ticketForm label {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ticketForm label small {
+  color: var(--ops-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.ticketForm textarea {
+  width: 100%;
+  min-height: 90px;
+  resize: vertical;
+}
+
+.ticketForm button {
+  justify-self: end;
+}
+
+/* ── 시안 10 (Win98) 모양 ── */
+.shell[data-ops-theme="win98"] .aiTarget {
+  border-bottom: 1px solid #808080;
+  box-shadow: 0 1px #fff;
+}
+
+.shell[data-ops-theme="win98"] .aiTargetNote {
+  border: 1px solid;
+  border-color: var(--w98-sunken-border);
+  border-radius: 0;
+  background: var(--w98-paper);
+  font-family: var(--w98-mono);
+}
+
+.shell[data-ops-theme="win98"] .memberPicker legend {
+  color: #000;
+  font-size: 11.5px;
+}
+
+.shell[data-ops-theme="win98"] .memberPicker select,
+.shell[data-ops-theme="win98"] .ticketForm textarea {
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid;
+  border-color: #404040 #fff #fff #404040;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+  font: inherit;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="win98"] .ticketForm textarea {
+  min-height: 80px;
+  padding: 6px 8px;
+}
+
+.shell[data-ops-theme="win98"] .aiDateHint {
+  color: #303030;
+}
+
+/* 숫자 카드: 흰 오목 칸 + 큰 고정폭 숫자, 예약 비용은 점선 */
+.shell[data-ops-theme="win98"] .aiCards > div {
+  padding: 12px 14px;
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.shell[data-ops-theme="win98"] .aiCards > .aiCardReserved {
+  border: 1px dashed #404040;
+  background: transparent;
+  box-shadow: none;
+}
+
+.shell[data-ops-theme="win98"] .aiCards dt {
+  color: #000;
+}
+
+.shell[data-ops-theme="win98"] .aiCards dd {
+  font-family: var(--w98-mono);
+  font-size: 22px;
+}
+
+.shell[data-ops-theme="win98"] .aiCards .aiCardNote {
+  color: #303030;
+  font-size: 11.5px;
+}
+
+.shell[data-ops-theme="win98"] .aiFacts {
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  border-radius: 0;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.shell[data-ops-theme="win98"] .aiFacts dt {
+  color: #000;
+}
+
+/* 문의 목록: 흰 오목 칸 안의 줄, 고른 줄은 남색 */
+.shell[data-ops-theme="win98"] .ticketList {
+  gap: 1px;
+  padding: 2px;
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.shell[data-ops-theme="win98"] .ticketRow {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  box-shadow: none;
+}
+
+.shell[data-ops-theme="win98"] .ticketRow:hover {
+  background: #e6e6f5;
+}
+
+.shell[data-ops-theme="win98"] .ticketRow[aria-pressed="true"],
+.shell[data-ops-theme="win98"] .ticketRow[aria-pressed="true"]:hover {
+  background: var(--w98-navy);
+  color: #fff;
+}
+
+.shell[data-ops-theme="win98"] .ticketOpen,
+.shell[data-ops-theme="win98"] .ticketAnswered,
+.shell[data-ops-theme="win98"] .ticketType,
+.shell[data-ops-theme="win98"] .ticketDelivery {
+  border-radius: 0;
+}
+
+.shell[data-ops-theme="win98"] .ticketOpen {
+  border: 1px solid #bf9b4d;
+}
+
+.shell[data-ops-theme="win98"] .ticketType {
+  background: var(--w98-navy);
+}
+
+.shell[data-ops-theme="win98"] .ticketBody,
+.shell[data-ops-theme="win98"] .ticketReply {
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.shell[data-ops-theme="win98"] .ticketForm {
+  border-top: 1px solid #808080;
+  box-shadow: inset 0 1px #fff;
+}
+
+@media (max-width: 900px) {
+  .aiTarget,
+  .supportLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .aiCards,
+  .aiFacts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ══ 화면 테마 아이콘(왼쪽 아래) + 테마 고르기 창 (12/9) ══ */
+.w98ThemeIconWrap {
+  position: fixed;
+  bottom: calc(var(--w98-taskbar-h) + 16px);
+  left: 14px;
+  z-index: 15;
+  width: var(--w98-dock-w);
+}
+
+/* 창은 화면 가운데에 뜨고, 다른 창(16)과 위 막대 사이(24) */
+.w98ThemeDialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100vh - var(--w98-top-h) - var(--w98-taskbar-h) - 16px);
+  padding: 2px;
+  overflow: auto;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  background: var(--w98-face);
+  box-shadow:
+    var(--w98-raised-shadow),
+    4px 4px 0 rgb(0 0 0 / 35%);
+  color: #000;
+  transform: translate(-50%, -50%);
+}
+
+.w98ThemeBody {
+  display: grid;
+  gap: 10px;
+  margin: 8px;
+  padding: 12px;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  box-shadow: var(--w98-raised-shadow);
+}
+
+/* 미리보기 모니터 */
+.w98ThemeMonitor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.w98ThemeScreen {
+  position: relative;
+  width: 180px;
+  height: 110px;
+  border: 8px solid #e8e4d4;
+  outline: 1px solid #000;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.w98ThemeScreen span {
+  position: absolute;
+  top: 16px;
+  left: 30px;
+  width: 104px;
+  height: 62px;
+  border: 1px solid;
+  border-color: var(--w98-raised-border);
+  background:
+    linear-gradient(90deg, #000080, #1084d0) top / 100% 9px no-repeat,
+    var(--w98-face);
+}
+
+.w98ThemeMonitor i {
+  width: 36px;
+  height: 9px;
+  border: 1px solid #000;
+  border-top: 0;
+  background: #c8c3b0;
+}
+
+.w98ThemeMonitor b {
+  width: 104px;
+  height: 7px;
+  border: 1px solid #000;
+  background: #e8e4d4;
+}
+
+/* 테마 목록: "테마(T):" 아래 흰 오목 칸 안의 줄(라디오 단추는 숨기고 줄 전체가 선택 칸) */
+.w98ThemeList {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.w98ThemeList legend {
+  margin: 0 0 4px;
+  padding: 0;
+  font-size: 12px;
+}
+
+.w98ThemeOptions {
+  display: grid;
+  padding: 2px;
+  border: 1px solid;
+  border-color: #808080 #fff #fff #808080;
+  background: #fff;
+  box-shadow: inset 1px 1px #404040;
+}
+
+.w98ThemeList label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 20px;
+  margin: 0;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.w98ThemeList input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.w98ThemeList label[data-checked] {
+  background: var(--w98-navy);
+  color: #fff;
+}
+
+.w98ThemeList label:has(input:focus-visible) {
+  outline: 1px dotted #ffff80;
+  outline-offset: -1px;
+}
+
+.w98ThemeSwatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #000;
+}
+
+.w98ThemeNo {
+  width: 62px;
+  font-family: var(--w98-mono);
+  font-size: 11px;
+}
+
+.w98ThemeHint {
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px dashed #555;
+  background: #efede6;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.w98ThemeButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+
+.w98ThemeButtons .w98Button {
+  min-width: 74px;
+}
+
+@media (max-width: 900px) {
+  /* 좁은 화면: 테마 아이콘은 메뉴 줄 아래 제자리 */
+  .w98ThemeIconWrap {
+    position: static;
+    width: auto;
+    margin: -4px 0 10px;
+  }
+}
+
+/* AI 기간 입력: 아래 작은 도움말은 높이에 넣지 않아 [AI 사용량 새로고침] 단추가 입력칸과 나란히 선다 */
+.usageControls > div {
+  position: relative;
+}
+
+.aiDateHint {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  white-space: nowrap;
+}
+
+.usageControls:has(.aiDateHint) {
+  margin-bottom: 30px;
+}
+
+/* 시안 10 · 고객 문의: 목록 0.72 : 상세 1, 두 칸 높이를 맞춘다 */
+.shell[data-ops-theme="win98"] .supportLayout {
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+/* 문의 목록 아래 '더 보기'는 칸 맨 아래 오른쪽 */
+.ticketListFoot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.ticketListFoot:empty {
+  display: none;
+}
+
+.shell[data-ops-theme="win98"] .supportLayout > section:first-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.shell[data-ops-theme="win98"] .ticketListFoot {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+/* 답변 칸: 답변 여러 개를 오목한 흰 칸 하나에 모은다 */
+.ticketReplies {
+  display: grid;
+  gap: 6px;
+}
+
+.ticketDeliveryHelp {
+  color: var(--ops-muted, #555);
+  font-size: 11px;
+}
+
+.ticketFormTitle {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.ticketFormTitle small {
+  font-weight: 400;
+}
+
+.ticketFormFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ticketFormFoot .muted {
+  margin: 0;
+}
+
+/* 시안 10 목록: 회색 오목 칸 안에 회색 줄, 줄 사이 3px, 고른 줄은 남색 */
+.shell[data-ops-theme="win98"] .ticketList {
+  gap: 3px;
+  background: #c0c0c0;
+}
+
+.shell[data-ops-theme="win98"] .ticketRow {
+  gap: 5px;
+  padding: 8px 9px;
+  background: #d4d0c8;
+}
+
+.shell[data-ops-theme="win98"] .ticketRowHead > span:last-child {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+}
+
+.shell[data-ops-theme="win98"] .ticketRowBody {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 시안 10 상세: 답변들은 오목 칸 하나 안에서 줄로, 발송 상태 뱃지는 오른쪽 */
+.shell[data-ops-theme="win98"] .ticketReplies {
+  padding: 8px;
+  border: 2px solid;
+  border-color: #404040 #fff #fff #404040;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+}
+
+.shell[data-ops-theme="win98"] .ticketReplies .ticketReply {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="win98"] .ticketDelivery {
+  flex: none;
+}
+
+.shell[data-ops-theme="win98"] .ticketDelivery[data-status="accepted"] {
+  background: #409f9f;
+}
+
+.shell[data-ops-theme="win98"] .ticketDeliveryHelp {
+  color: #303030;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+.shell[data-ops-theme="win98"] .ticketForm {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #808080;
+  box-shadow: inset 0 1px #fff;
+}
+
+.shell[data-ops-theme="win98"] .ticketFormTitle {
+  font-size: 11.5px;
+}
+
+.shell[data-ops-theme="win98"] .ticketFormFoot .muted {
+  color: #303030;
+  font-size: 12px;
+}
+
+/* 답변 등록 = 기본 단추(안쪽 검은 점선 테두리) */
+.shell[data-ops-theme="win98"] .ticketFormFoot button {
+  min-height: 32px;
+  outline: 1px solid #000;
+  outline-offset: -4px;
+}
+
+/* ── 시안 12 · Pulse 글래스: 틀은 OpsPulse.tsx(ops-pulse.module.css).
+   여기는 같은 부품을 쓰는 팀 관리 화면(OpsTeamManagement · TeamRegistrationForm · TeamMembersPanel)만
+   시안 12 보드 모양으로 바꾼다: 등록 = 남보라 그라데이션 카드, 목록 = 아이콘 원 줄, 운영 상태 = 칸 3개,
+   팀 제거 = 분홍 칸 안 영향 3칸, 소속 = 흰 입력칸 + 검정 알약 */
+.shell[data-ops-theme="pulse"] {
+  display: block;
+  --ops-ink: #141416;
+  --ops-muted: #74747c;
+  --ops-line: #ececef;
+  --ops-soft: rgb(255 255 255 / 0.62);
+  --ops-display: "Ops Inter", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-body: "Ops Inter", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-number: "Ops Inter", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-mono: "Roboto Mono", ui-monospace, monospace;
+}
+
+.shell[data-ops-theme="pulse"] .teamsLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid {
+  display: contents;
+}
+
+/* 팀 등록: 남보라 그라데이션 카드.
+   공용 패널 규칙(operator.css, #operator-main 기준이라 더 셈)의 유리 바탕을 이 카드만 덮어야 해서 !important */
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid > :first-child {
+  position: relative;
+  overflow: hidden;
+  min-height: 560px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  background:
+    radial-gradient(85% 75% at 6% 4%, #2507e5 0%, transparent 62%),
+    radial-gradient(70% 60% at 98% 6%, #5a14bd 0%, transparent 62%),
+    radial-gradient(60% 55% at 58% 52%, #e9f1fb 0%, transparent 70%),
+    radial-gradient(70% 60% at 0% 100%, #6fb6f6 0%, transparent 72%),
+    radial-gradient(70% 60% at 100% 100%, #74dbfd 0%, transparent 72%),
+    linear-gradient(170deg, #6a55ee, #9ae4fd) !important;
+  box-shadow:
+    inset 0 0 10px rgb(255 255 255 / 0.5),
+    inset 0 -14px 10px rgb(255 255 255 / 0.4),
+    0 10px 10px -10px rgb(40 30 120 / 0.3) !important;
+  color: #fff;
+}
+
+/* 팀 등록 카드도 다른 그라데이션 카드처럼 흰 빛(OpsGradLight.tsx, TeamRegistrationForm에서 테마 12일 때만 넣음)이 돎.
+   빛이 카드 바깥까지 번지도록 overflow를 풂 */
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid > :first-child {
+  overflow: visible;
+  border-color: rgb(255 255 255 / 0.75);
+}
+
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid > :first-child :is(label, small, p, h2) {
+  color: #fff;
+}
+
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid > :first-child .form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 400px;
+}
+
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid > :first-child input {
+  min-height: 50px;
+  border: 1px solid rgb(255 255 255 / 0.85);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.22);
+  color: #fff;
+}
+
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid > :first-child .secondaryButton {
+  border: 1px solid rgb(255 255 255 / 0.85);
+  background: rgb(255 255 255 / 0.2);
+  color: #fff;
+}
+
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid > :first-child .primaryButton {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.shell[data-ops-theme="pulse"] .teamsLayout > .grid > :first-child :is(.success, .muted) {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 999px;
+  background: rgb(36 44 110 / 0.35);
+  font-size: 12px;
+}
+
+/* 팀 목록 줄: 왼쪽 아이콘 원 + 이름 · ID, 고른 줄은 남보라 테두리 */
+.shell[data-ops-theme="pulse"] :is(.teamRow, .teamSelected) {
+  position: relative;
+  min-height: 84px;
+  padding: 14px 16px 14px 68px;
+  border: 1px solid transparent;
+  border-bottom-color: #ececef;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #141416;
+}
+
+.shell[data-ops-theme="pulse"] :is(.teamRow, .teamSelected)::before {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8.5' r='3.2'/%3E%3Cpath d='M3.5 19c.7-3.2 3-5 5.5-5s4.8 1.8 5.5 5M15.5 5.5a3 3 0 0 1 0 6M17.5 14.3c1.8.6 2.8 2.2 3 4.7'/%3E%3C/svg%3E")
+    center / 18px no-repeat,
+    linear-gradient(150deg, #0106c3, #9a86ee);
+  box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.25);
+  content: "";
+  transform: translateY(-50%);
+}
+
+.shell[data-ops-theme="pulse"] .teamSelected {
+  border: 1px solid #5b5fe0;
+  border-radius: 18px;
+  background: rgb(233 235 255 / 0.55);
+}
+
+.shell[data-ops-theme="pulse"] :is(.teamRow, .teamSelected)[data-attention] {
+  border-radius: 18px;
+  background: rgb(255 231 243 / 0.55);
+}
+
+.shell[data-ops-theme="pulse"] :is(.teamRow, .teamSelected)[data-attention]::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 4 21 19.5H3z'/%3E%3Cpath d='M12 10v4M12 16.8v.2'/%3E%3C/svg%3E")
+    center / 18px no-repeat,
+    linear-gradient(150deg, #ff00cc 29%, #ffd596);
+}
+
+.shell[data-ops-theme="pulse"] :is(.teamRow, .teamSelected):has(.retiredState)::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12'/%3E%3C/svg%3E")
+    center / 18px no-repeat,
+    linear-gradient(150deg, #51515f, #b3b3bb);
+}
+
+.shell[data-ops-theme="pulse"] :is(.teamRow, .teamSelected) small {
+  font-family: "Roboto Mono", ui-monospace, monospace;
+}
+
+.shell[data-ops-theme="pulse"] :is(.activeState, .retiredState) {
+  border-radius: 999px;
+  font-size: 10.5px;
+}
+
+.shell[data-ops-theme="pulse"] .activeState {
+  background: #e9ebff;
+  color: #3439b3;
+}
+
+.shell[data-ops-theme="pulse"] .retiredState {
+  background: #efeff2;
+  color: #4a4a52;
+}
+
+/* 운영 상태: 상태 · 삭제 예정 시각 · revision 칸 3개 */
+.shell[data-ops-theme="pulse"] .teamFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.shell[data-ops-theme="pulse"] .teamFacts > div {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.55);
+}
+
+.shell[data-ops-theme="pulse"] .teamFacts dd {
+  font-size: 15px;
+}
+
+/* 팀 제거: 분홍 칸 + 영향 3칸 */
+.shell[data-ops-theme="pulse"] .retireBox {
+  border: 0;
+  border-radius: 22px;
+  background: rgb(255 231 243 / 0.7);
+}
+
+.shell[data-ops-theme="pulse"] .retireTitle {
+  color: #b0126e;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.shell[data-ops-theme="pulse"] .retireList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.shell[data-ops-theme="pulse"] .retireList li {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.85);
+  color: #141416;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="pulse"] .retireConfirm input {
+  min-height: 48px;
+  border: 0;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.9);
+}
+
+.shell[data-ops-theme="pulse"] .retireBox .dangerButton {
+  align-self: flex-end;
+  border: 0;
+  background: #e0548f;
+  color: #fff;
+  animation: none;
+}
+
+.shell[data-ops-theme="pulse"] .retireBox .dangerButton:disabled {
+  background: #f0a8c6;
+}
+
+/* 카드 안 입력칸·단추 공통: 흰 둥근 칸 + 검정 알약 */
+.shell[data-ops-theme="pulse"] :is(input, select):not([type="checkbox"]):not([type="radio"]) {
+  min-height: 48px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 6px 12px -10px rgb(60 60 120 / 0.35);
+}
+
+.shell[data-ops-theme="pulse"] :is(.primaryButton, .secondaryButton) {
+  border: 0;
+  background: #141416;
+  color: #fff;
+  animation: none;
+}
+
+.shell[data-ops-theme="pulse"] :is(.primaryButton, .secondaryButton):hover:not(:disabled) {
+  background: #2c2c31;
+}
+
+.shell[data-ops-theme="pulse"] :is(.primaryButton, .secondaryButton):disabled {
+  background: #c9c9cf;
+  color: #fff;
+}
+
+.shell[data-ops-theme="pulse"] .membershipEditor .secondaryButton {
+  min-height: 40px;
+  border: 1px solid #ececef;
+  background: #fff;
+  color: #141416;
+}
+
+.shell[data-ops-theme="pulse"] .membershipEditor .secondaryButton:disabled {
+  background: rgb(255 255 255 / 0.6);
+  color: #a3a3aa;
+}
+
+.shell[data-ops-theme="pulse"] .lookupBox {
+  border: 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.4);
+}
+
+.shell[data-ops-theme="pulse"] table th {
+  border-bottom: 1px solid #ececef;
+  color: #74747c;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.shell[data-ops-theme="pulse"] table code {
+  font-family: "Roboto Mono", ui-monospace, monospace;
+}
+
+/* 시안 12: 소속 표의 버튼·현재 소속 글자가 두 줄로 꺾이지 않게 */
+.shell[data-ops-theme="pulse"] table td button,
+.shell[data-ops-theme="pulse"] table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+@media (max-width: 1200px) {
+  .shell[data-ops-theme="pulse"] .teamsLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── 시안 13 · Pulse 블랙: 팀 관리 화면(같은 부품)을 보드 Concept13BlackTeams 색으로.
+   틀·배치는 시안 12 그대로, 색만 바꾼다 ── */
+.shell[data-ops-theme="pulse"][data-ops-color="13"] {
+  --ops-ink: #f2f2f5;
+  --ops-muted: #8f8f9a;
+  --ops-line: #1d2027;
+  --ops-soft: rgb(28 30 38 / 0.55);
+}
+
+/* 팀 등록: 반투명 보라 유리 카드 + 바깥 보라 빛 */
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .teamsLayout > .grid > :first-child {
+  border-color: rgb(226 200 255 / 0.32);
+  background:
+    radial-gradient(70% 55% at 55% 70%, rgb(143 77 255 / 0.95) 0%, transparent 70%),
+    radial-gradient(40% 40% at 0% 100%, rgb(185 140 255 / 0.8) 0%, transparent 70%),
+    linear-gradient(
+      178deg,
+      rgb(28 10 64 / 0.92) 0%,
+      rgb(63 22 144 / 0.9) 40%,
+      rgb(139 0 177 / 0.9) 70%,
+      rgb(38 16 90 / 0.92) 100%
+    ) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 0 60px -14px rgb(138 60 255 / 0.55) !important;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .teamsLayout > .grid > :first-child input {
+  border-color: rgb(255 255 255 / 0.45);
+  background: rgb(255 255 255 / 0.18);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  .secondaryButton {
+  border: 1px solid rgb(255 255 255 / 0.2);
+  background: rgb(30 10 70 / 0.6);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  :is(.success, .muted) {
+  border-color: rgb(255 255 255 / 0.5);
+  background: rgb(40 20 110 / 0.45);
+}
+
+/* 팀 목록 줄: 아이콘 원 보라 톤, 고른 줄은 보라 테두리 + 어두운 남색 칸 */
+.shell[data-ops-theme="pulse"][data-ops-color="13"] :is(.teamRow, .teamSelected) {
+  border-bottom-color: #1d2027;
+  color: #f2f2f5;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] :is(.teamRow, .teamSelected)::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8.5' r='3.2'/%3E%3Cpath d='M3.5 19c.7-3.2 3-5 5.5-5s4.8 1.8 5.5 5M15.5 5.5a3 3 0 0 1 0 6M17.5 14.3c1.8.6 2.8 2.2 3 4.7'/%3E%3C/svg%3E")
+    center / 18px no-repeat,
+    linear-gradient(150deg, #3a22c9, #a58cff);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .teamSelected {
+  border-color: #6a6cf0;
+  background: rgb(30 32 64 / 0.55);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] :is(.teamRow, .teamSelected)[data-attention] {
+  background: linear-gradient(120deg, rgb(150 80 255 / 0.22), rgb(150 80 255 / 0.07));
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"]
+  :is(.teamRow, .teamSelected)[data-attention]::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 4 21 19.5H3z'/%3E%3Cpath d='M12 10v4M12 16.8v.2'/%3E%3C/svg%3E")
+    center / 18px no-repeat,
+    linear-gradient(150deg, #8d2cff, #e0b8ff);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"]
+  :is(.teamRow, .teamSelected):has(.retiredState)::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12'/%3E%3C/svg%3E")
+    center / 18px no-repeat,
+    linear-gradient(150deg, #51515f, #b3b3bb);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .activeState {
+  background: rgb(120 90 255 / 0.16);
+  color: #c3b4ff;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .retiredState {
+  background: #22232c;
+  color: #c9c9d2;
+}
+
+/* 운영 상태 칸 · 조회 칸 */
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .teamFacts > div {
+  background: rgb(5 6 10 / 0.55);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .lookupBox {
+  background: rgb(255 255 255 / 0.03);
+}
+
+/* 팀 제거: 검정 칸 + 아래 보라 빛(위험 구역) */
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .retireBox {
+  border: 1px solid rgb(190 150 255 / 0.22);
+  border-top-color: rgb(220 190 255 / 0.32);
+  background:
+    linear-gradient(180deg, rgb(120 40 160 / 0.12), rgb(120 40 160 / 0.04) 60%), rgb(14 10 22 / 0.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    inset 0 -34px 44px -34px rgb(170 40 200 / 0.5),
+    0 0 40px -18px rgb(170 40 200 / 0.4);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .retireTitle {
+  color: #e6d5ff;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .retireList li {
+  background: rgb(5 6 10 / 0.6);
+  color: #f2f2f5;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] :is(.retireConfirm, .retireConfirm span) {
+  color: #8f8f9a;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .retireConfirm input {
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(10 11 16 / 0.7);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .retireBox .dangerButton {
+  background: #7a3cf0;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .retireBox .dangerButton:disabled {
+  background: rgb(122 60 240 / 0.35);
+  color: rgb(255 255 255 / 0.5);
+}
+
+/* 입력칸: 어두운 칸 + 옅은 테두리 / 주 단추: 흰 알약 */
+.shell[data-ops-theme="pulse"][data-ops-color="13"]
+  :is(input, select):not([type="checkbox"]):not([type="radio"]) {
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(10 11 16 / 0.7);
+  box-shadow: none;
+  color: #f2f2f5;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] :is(input, textarea)::placeholder {
+  color: #6f6f7a;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] :is(.primaryButton, .secondaryButton) {
+  background: #f2f2f5;
+  color: #0b0b0f;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"]
+  :is(.primaryButton, .secondaryButton):hover:not(:disabled) {
+  background: #fff;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] :is(.primaryButton, .secondaryButton):disabled {
+  background: rgb(255 255 255 / 0.22);
+  color: rgb(255 255 255 / 0.6);
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .membershipEditor .secondaryButton {
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(28 30 38 / 0.55);
+  color: #f2f2f5;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .membershipEditor .secondaryButton:disabled {
+  background: rgb(28 30 38 / 0.3);
+  color: #5f5f6a;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] table :is(th, td) {
+  border-bottom-color: #1d2027;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] table th {
+  color: #8f8f9a;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .success {
+  color: #c9b8ff;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="13"] .error {
+  color: #dcc7ff;
+}
+
+/* 시안 11(Pulse 메시): 흰 카드 안 입력칸은 연회색 칸 + 얇은 회색 선(보드 .fld). 팀 등록(그라데이션) 칸은 유리 그대로 */
+.shell[data-ops-theme="pulse"][data-ops-color="11"]
+  :is(input, select):not([type="checkbox"]):not([type="radio"]) {
+  min-height: 44px;
+  border: 1px solid #e1e1e7;
+  border-radius: 14px;
+  background: #f7f7f9;
+  box-shadow: none;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="11"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  input:not([type="checkbox"]):not([type="radio"]) {
+  border: 1px solid rgb(255 255 255 / 0.6);
+  background: rgb(255 255 255 / 0.22);
+}
+
+/* 시안 11: 팀 등록 카드도 보드 남보라 메시 색 그대로(시안 12보다 진함) */
+.shell[data-ops-theme="pulse"][data-ops-color="11"] .teamsLayout > .grid > :first-child {
+  border-radius: 28px;
+  background:
+    radial-gradient(45% 60% at 25% 0%, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 100%),
+    radial-gradient(85% 75% at 6% 4%, #2507e5 0%, transparent 62%),
+    radial-gradient(70% 60% at 98% 6%, #5a14bded 0%, transparent 62%),
+    radial-gradient(60% 55% at 58% 52%, #e9f1fb 0%, rgb(233 241 251 / 0) 70%),
+    radial-gradient(
+      70% 60% at 0% 100%,
+      color-mix(in srgb, #74dbfd 70%, #2507e5) 0%,
+      transparent 72%
+    ),
+    radial-gradient(70% 60% at 100% 100%, #74dbfd 0%, transparent 72%),
+    linear-gradient(
+      170deg,
+      color-mix(in srgb, #2507e5 72%, #fff),
+      color-mix(in srgb, #74dbfd 75%, #fff)
+    ) !important;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="11"] .teamsLayout > .grid > :first-child {
+  box-shadow:
+    0 10px 10px -10px rgb(70 64 200 / 0.2),
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    inset 0 0 0 1px rgb(255 255 255 / 0.22) !important;
+}
+
+/* 시안 11 팀 관리 단추·상태 칸(보드 그대로): 팀 등록 카드의 "정확히 조회"는 흰 알약 + 남보라 글씨,
+   "팀 등록"은 검정 알약(잠겨 있으면 흐리게), 운영 상태 칸은 연회색 둥근 칸 */
+.shell[data-ops-theme="pulse"][data-ops-color="11"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  .secondaryButton {
+  border: 0;
+  background: #fff;
+  color: #2507e5;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="11"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  .primaryButton {
+  border: 0;
+  background: #111114;
+  color: #fff;
+  font-weight: 600;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="11"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  :is(.primaryButton, .secondaryButton):disabled {
+  opacity: 0.45;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="11"] .teamFacts > div {
+  border: 0;
+  border-radius: 18px;
+  background: #f6f6f8;
+  box-shadow: none;
+}
+
+/* ── 시안 3 · 웜 대시보드: 팀 관리 화면(같은 부품)을 보드 Concept3Teams 모양으로.
+   2×2 연회색 패널, 흰 입력칸(테두리 #e2e0dd · 둥근 10px), 갈색 단추, 관리자 0명 줄은 연분홍,
+   팀 제거 칸은 흰 바탕 + 산호색 테두리 ── */
+.shell[data-ops-theme="pulse"][data-ops-color="3"] {
+  --ops-ink: #2b2622;
+  --ops-muted: #6b6762;
+  --ops-line: #eceded;
+  --ops-display: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-body: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-number: Inter, Pretendard, "Noto Sans KR", system-ui, sans-serif;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamsLayout {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamsLayout > .grid > :first-child {
+  min-height: 0;
+  border: 0;
+  border-radius: 16px;
+  background: #f7f8fa !important;
+  box-shadow: none !important;
+  color: #2b2622;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  :is(label, small, p, h2) {
+  color: #2b2622;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamsLayout > .grid > :first-child small {
+  color: #6b6762;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamsLayout > .grid > :first-child .form {
+  min-height: 0;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"]
+  :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]),
+.shell[data-ops-theme="pulse"][data-ops-color="3"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 44px;
+  border: 1px solid #e2e0dd;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: none;
+  color: #2b2622;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] :is(.primaryButton, .secondaryButton),
+.shell[data-ops-theme="pulse"][data-ops-color="3"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  :is(.primaryButton, .secondaryButton) {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #4e4741;
+  color: #fff;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"]
+  :is(.primaryButton, .secondaryButton):hover:not(:disabled) {
+  background: #5d554e;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] :is(.primaryButton, .secondaryButton):disabled {
+  background: #4e4741;
+  opacity: 0.45;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  .primaryButton {
+  align-self: flex-end;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"]
+  .teamsLayout
+  > .grid
+  > :first-child
+  :is(.success, .muted) {
+  align-self: stretch;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #eef6e3;
+  color: #3f6a10;
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamsLayout > .grid > :first-child .muted {
+  background: transparent;
+  color: #6b6762;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .membershipEditor .secondaryButton {
+  min-height: 40px;
+  border: 1px solid #e2e0dd;
+  background: #fff;
+  color: #2b2622;
+}
+
+/* 팀 목록: 표처럼 줄만(아이콘 원 없음), 고른 줄은 흰 칸 + 왼쪽 갈색 줄, 관리자 0명 줄은 연분홍 */
+.shell[data-ops-theme="pulse"][data-ops-color="3"] :is(.teamRow, .teamSelected) {
+  min-height: 0;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid #eceded;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  color: #2b2622;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] :is(.teamRow, .teamSelected)::before {
+  display: none;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamSelected {
+  border-left-color: #2b2622;
+  background: #fff;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] :is(.teamRow, .teamSelected)[data-attention] {
+  border-radius: 0;
+  background: #fdeae6;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .activeState {
+  background: #eef6e3;
+  color: #4b7a16;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .retiredState {
+  background: #e6f4f1;
+  color: #2a7f70;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamFacts > div {
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+
+/* 팀 제거 2단계 확인: 흰 칸 + 산호색 테두리, 영향 칸은 연한 복숭아색 */
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .retireBox {
+  border: 1px solid #f3c9bb;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .retireTitle {
+  color: #b23e20;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .retireList li {
+  border-radius: 10px;
+  background: #fbf6f1;
+  color: #2b2622;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .retireConfirm input {
+  border: 1px solid #e2e0dd;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .retireBox .dangerButton {
+  border-radius: 10px;
+  background: #c24a2b;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .retireBox .dangerButton:disabled {
+  background: #c24a2b;
+  opacity: 0.45;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .lookupBox {
+  border-radius: 12px;
+  background: transparent;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] table th {
+  border-bottom-color: #e2e3e6;
+  color: #6b6762;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .error {
+  border-radius: 10px;
+  background: #fdebe5;
+  color: #a83a1d;
+}
+
+@media (max-width: 1200px) {
+  .shell[data-ops-theme="pulse"][data-ops-color="3"] .teamsLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 시안 3: 운영 상태 3칸은 이름 위 · 값 아래(보드 그대로), 소속 표의 고르기 칸·단추를 줄여 사용자 ID가 덜 꺾이게 */
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamFacts > div {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] .teamFacts dt {
+  color: #6b6762;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] table select {
+  width: 120px;
+  min-width: 0;
+}
+
+.shell[data-ops-theme="pulse"][data-ops-color="3"] table code {
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+/* ───────── 시안 6 · Editorial Cream ─────────
+   틀·화면은 OpsCream.tsx + ops-cream.module.css. 여기는 기본 .shell 격자를 끄고,
+   팀 관리 공용 부품(OpsTeamManagement)을 보드처럼 "왼쪽 칸(선 그림 · 영어 제목 · 한글 이름) + 오른쪽 칸"으로 바꾼다 */
+.shell[data-ops-theme="cream"] {
+  display: block;
+  --ops-ink: #191919;
+  --ops-muted: #6a665e;
+  --ops-line: #cfcbc1;
+  --ops-soft: #fdfbf5;
+  font-family: "Noto Sans KR", Pretendard, system-ui, sans-serif;
+  font-size: 14px;
+}
+
+/* 시안 6: 공용 입력 부품(이메일 정확 조회 · 날짜 · 소속 고르기)과 버튼 — 크림 칸 + 검정 1px 선 + 4px 모서리,
+   이름표는 작은 고정폭 대문자, 버튼은 고정폭 대문자(주 버튼 검정 · 보조 버튼 선) */
+.shell[data-ops-theme="cream"] :is(.form, .lookupForm) {
+  gap: 14px;
+}
+
+.shell[data-ops-theme="cream"] .lookupForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.shell[data-ops-theme="cream"] .lookupForm label {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.shell[data-ops-theme="cream"] :is(.form, .lookupForm, .membershipEditor, .retireConfirm) label,
+.shell[data-ops-theme="cream"] .retireConfirm > span {
+  gap: 6px;
+  line-height: 1.1;
+  color: #6a665e;
+  font-family: "Ops Roboto Mono", "Noto Sans KR", monospace;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.shell[data-ops-theme="cream"] :is(.form, .lookupForm, .retireConfirm) input,
+.shell[data-ops-theme="cream"] .membershipEditor select {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #191919;
+  border-radius: 4px;
+  background: #fdfbf5;
+  color: #191919;
+  font-family: "Noto Sans KR", Pretendard, system-ui, sans-serif;
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.shell[data-ops-theme="cream"] :is(.form, .lookupForm, .retireConfirm) input:focus,
+.shell[data-ops-theme="cream"] .membershipEditor select:is(:hover, :focus) {
+  border-color: #191919;
+  outline: 2px solid #191919;
+  outline-offset: -2px;
+  background: #fdfbf5;
+}
+
+.shell[data-ops-theme="cream"] :is(.primaryButton, .secondaryButton, .dangerButton) {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #191919;
+  border-radius: 4px;
+  background: #191919;
+  box-shadow: none;
+  color: #fdfbf5;
+  font-family: "Ops Roboto Mono", "Noto Sans KR", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: none;
+}
+
+.shell[data-ops-theme="cream"] .primaryButton::after {
+  display: none;
+}
+
+.shell[data-ops-theme="cream"] .secondaryButton {
+  background: transparent;
+  color: #191919;
+}
+
+.shell[data-ops-theme="cream"] :is(.primaryButton, .dangerButton):hover {
+  background: #000;
+  box-shadow: none;
+  transform: none;
+}
+
+.shell[data-ops-theme="cream"] .secondaryButton:hover {
+  background: #191919;
+  box-shadow: none;
+  color: #fdfbf5;
+  transform: none;
+}
+
+.shell[data-ops-theme="cream"] :is(.primaryButton, .secondaryButton, .dangerButton):disabled {
+  border: 1px solid #191919;
+  opacity: 0.45;
+}
+
+.shell[data-ops-theme="cream"] :is(.primaryButton, .dangerButton):disabled {
+  background: #191919;
+  color: #fdfbf5;
+}
+
+.shell[data-ops-theme="cream"] .secondaryButton:disabled {
+  background: transparent;
+  color: #191919;
+}
+
+.shell[data-ops-theme="cream"] .form > .primaryButton {
+  justify-self: start;
+  width: 120px;
+}
+
+.shell[data-ops-theme="cream"] :is(.success, .muted, .error) {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.shell[data-ops-theme="cream"] .success {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid #cfcbc1;
+  border-bottom: 1px solid #cfcbc1;
+  overflow-wrap: anywhere;
+}
+
+.shell[data-ops-theme="cream"] .success::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #0acfe7;
+}
+
+.shell[data-ops-theme="cream"] .muted {
+  color: #4b4842;
+  font-size: 12.5px;
+}
+
+/* 팀 관리: 구역 4개를 위아래로(보드 순서 등록 → 목록 → 상태 → 소속) */
+.shell[data-ops-theme="cream"] .teamsLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.shell[data-ops-theme="cream"] .teamsLayout > .grid {
+  display: contents;
+}
+
+/* 팀 목록: 줄마다 선만 있는 표(팀 이름 · ID · 상태 · 인원) */
+.shell[data-ops-theme="cream"] .teamList {
+  gap: 0;
+  border-top: 1px solid #191919;
+}
+
+.shell[data-ops-theme="cream"] :is(.teamRow, .teamSelected) {
+  grid-template-columns: minmax(0, 1.4fr) 150px 150px 190px;
+  gap: 0 14px;
+  min-height: 0;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px solid #cfcbc1;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="cream"] :is(.teamRow, .teamSelected):hover,
+.shell[data-ops-theme="cream"] .teamSelected {
+  border: 0;
+  border-bottom: 1px solid #cfcbc1;
+  background: #f3efe5;
+}
+
+.shell[data-ops-theme="cream"] :is(.teamRow, .teamSelected) > span:first-child {
+  display: contents;
+}
+
+.shell[data-ops-theme="cream"] :is(.teamRow, .teamSelected) strong {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell[data-ops-theme="cream"] .teamSelected strong {
+  font-weight: 500;
+}
+
+.shell[data-ops-theme="cream"] :is(.teamRow, .teamSelected) small {
+  color: #6a665e;
+  font-family: "Ops Roboto Mono", monospace;
+  font-size: 11.5px;
+  letter-spacing: 1px;
+}
+
+.shell[data-ops-theme="cream"] :is(.teamRow, .teamSelected) > span:last-child {
+  justify-self: end;
+  color: #191919;
+  font-size: 13px;
+}
+
+/* 관리자 0명 활성 팀: 인원 칸을 검정 알약 + 청록 점으로 */
+.shell[data-ops-theme="cream"] :is(.teamRow, .teamSelected)[data-attention] > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #191919;
+  color: #fdfbf5;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="cream"]
+  :is(.teamRow, .teamSelected)[data-attention]
+  > span:last-child::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0acfe7;
+}
+
+.shell[data-ops-theme="cream"] :is(.activeState, .retiredState) {
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid #191919;
+  border-radius: 999px;
+  background: transparent;
+  color: #191919;
+  font-family: "Ops Roboto Mono", "Noto Sans KR", monospace;
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 1px;
+}
+
+.shell[data-ops-theme="cream"] .retiredState {
+  border-style: solid;
+  border-color: #cfcbc1;
+  color: #6a665e;
+}
+
+/* 운영 상태: 숫자 칸 3개(위아래 검정 선) */
+.shell[data-ops-theme="cream"] .teamFacts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-height: 112px;
+  margin: 14px 0 0;
+  border-top: 1px solid #191919;
+  border-bottom: 1px solid #191919;
+}
+
+.shell[data-ops-theme="cream"] .teamFacts > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 0;
+  border-left: 1px solid #cfcbc1;
+}
+
+.shell[data-ops-theme="cream"] .teamFacts > div:first-child {
+  border-left: 0;
+}
+
+.shell[data-ops-theme="cream"] .teamFacts dt {
+  color: #6a665e;
+  font-family: "Ops Roboto Mono", "Noto Sans KR", monospace;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.shell[data-ops-theme="cream"] .teamFacts dd {
+  font-family: "Ops Syne", "Noto Sans KR", sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.shell[data-ops-theme="cream"] .teamFacts dd :is(.activeState, .retiredState) {
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: 0;
+}
+
+/* 팀 제거 2단계: 검정 선 상자 + 오른쪽 아래 검정 그림자 */
+.shell[data-ops-theme="cream"] .retireBox {
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 16px 18px;
+  border: 1px solid #191919;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 4px 4px 0 0 #191919;
+  color: #191919;
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="cream"] .retireTitle {
+  font-weight: 500;
+}
+
+.shell[data-ops-theme="cream"] .retireList {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.shell[data-ops-theme="cream"] .retireList li {
+  padding: 8px 0;
+  border-bottom: 1px solid #cfcbc1;
+  font-family: "Ops Roboto Mono", "Noto Sans KR", monospace;
+  font-size: 11.5px;
+  letter-spacing: 1px;
+  line-height: 1.35;
+}
+
+.shell[data-ops-theme="cream"] .retireList li:nth-child(-n + 2) {
+  border-top: 1px solid #cfcbc1;
+}
+
+.shell[data-ops-theme="cream"] .retireBox .dangerButton {
+  justify-self: end;
+  width: auto;
+}
+
+/* 팀 소속 */
+.shell[data-ops-theme="cream"] .teamInfo {
+  margin: 0;
+}
+
+.shell[data-ops-theme="cream"] .lookupBox {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.shell[data-ops-theme="cream"] .lookupResult {
+  margin: 10px 0 0;
+  color: #191919;
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="cream"] .tableWrap th,
+.shell[data-ops-theme="cream"] .tableWrap td {
+  padding: 9px 14px 9px 0;
+  border-bottom: 1px solid #cfcbc1;
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="cream"] .tableWrap th {
+  border-top: 1px solid #191919;
+  border-bottom-color: #191919;
+  color: #6a665e;
+  font-family: "Ops Roboto Mono", "Noto Sans KR", monospace;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.shell[data-ops-theme="cream"] .tableWrap code {
+  font-family: "Ops Roboto Mono", monospace;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+
+.shell[data-ops-theme="cream"] .membershipEditor select {
+  min-height: 34px;
+}
+
+.shell[data-ops-theme="cream"] .membershipEditor .secondaryButton {
+  min-height: 34px;
+}
+
+/* 시안 6: 날짜 칸(OpsDateInput) — 이름표는 작은 고정폭 대문자, 칸은 크림 + 검정 1px 선 */
+.shell[data-ops-theme="cream"] {
+  --b-ink: #191919;
+  --b-muted: #6a665e;
+  --b-card: #fdfbf5;
+  --b-line: #cfcbc1;
+  --b-accent: #0acfe7;
+  --b-soft: #f3efe5;
+}
+
+.shell[data-ops-theme="cream"] .dateField {
+  gap: 6px;
+  line-height: 1.1;
+  font-family: "Ops Roboto Mono", "Noto Sans KR", monospace;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.shell[data-ops-theme="cream"] .dateTrigger {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #191919;
+  border-radius: 4px;
+  background: #fdfbf5;
+  font-family: "Noto Sans KR", Pretendard, system-ui, sans-serif;
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* 팀 등록: 팀 이름 | 첫 팀 관리자 이메일 두 칸, 확인·오류·버튼은 아래 한 줄 */
+.shell[data-ops-theme="cream"] .teamsLayout .form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+  align-items: end;
+}
+
+.shell[data-ops-theme="cream"] .teamsLayout .form > :not(label, .exactLookup) {
+  grid-column: 1 / -1;
+}
+
+/* 팀 ID는 한 줄(넘치면 …) */
+.shell[data-ops-theme="cream"] :is(.teamRow, .teamSelected) small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 시안 6: 공용 버튼도 마우스 오버 때 글자색 · 바탕색 그대로 */
+.shell[data-ops-theme="cream"] .secondaryButton:is(:hover, :focus-visible):not(:disabled) {
+  background: transparent;
+  color: #191919;
+}
+
+.shell[data-ops-theme="cream"]
+  :is(.primaryButton, .dangerButton):is(:hover, :focus-visible):not(:disabled) {
+  background: #191919;
+  color: #fdfbf5;
+}
+
+/* ───── 모노톤(12-16) ───── */
+
+/* 메뉴의 '테마'(시안 1 · 왼쪽 메뉴 A·D): 업무 메뉴 아래 가는 선 밑, 번호 대신 팔레트 아이콘 + 연한 글자.
+   고르면 다른 메뉴처럼 검정 알약(.activeTab) */
+.tabs button.themeTab {
+  position: relative;
+  margin-top: 17px;
+  color: var(--ops-muted);
+}
+
+.tabs button.themeTab::after {
+  position: absolute;
+  top: -9px;
+  right: 14px;
+  left: 14px;
+  border-top: 1px solid var(--ops-line);
+  content: "";
+}
+
+.tabs button.themeTab.activeTab {
+  color: #fafafa;
+}
+
+.themeTabIcon {
+  flex: none;
+}
+
+/* 오른쪽 패널(D) 어두운 메뉴: 선과 글자를 밝게 */
+.shell[data-layout="d"] .tabs button.themeTab:not(.activeTab) {
+  color: rgb(255 255 255 / 0.62);
+}
+
+.shell[data-layout="d"] .tabs button.themeTab::after {
+  border-top-color: rgb(255 255 255 / 0.16);
+}
+
+/* 위쪽 메뉴(B)의 '테마'(시안 5): 로그인 정보 왼쪽 동그라미 아이콘, 올리면 아래에 "테마" 말풍선 */
+.shell .barAccount {
+  align-items: center;
+  gap: 10px;
+}
+
+.shell .themeRound,
+.shell .themeRound:hover {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #d4d4d4;
+  color: #404040;
+  cursor: pointer;
+}
+
+.shell .themeRound:hover {
+  box-shadow: inset 0 0 0 1px #191919;
+  color: #191919;
+}
+
+.shell .themeRound[aria-current="page"] {
+  background: #191919;
+  box-shadow: none;
+  color: #fff;
+}
+
+.themeRound:focus-visible {
+  outline: 2px solid #9b5cf0;
+  outline-offset: 2px;
+}
+
+.themeRoundTip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #141414;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.15s;
+}
+
+.themeRound:hover .themeRoundTip,
+.themeRound:focus-visible .themeRoundTip {
+  opacity: 1;
+}
+
+/* 개요 기준 시각: 시계 아이콘만, 마우스를 올리면 작은 검정 말풍선으로 시각 */
+.asOf {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--ops-muted);
+  cursor: default;
+}
+
+.asOf:hover {
+  background: #efefef;
+  color: var(--ops-ink);
+}
+
+.asOfTip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #141414;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.15s;
+}
+
+.asOf:hover .asOfTip {
+  opacity: 1;
+}
+
+/* B(위쪽 메뉴): 개요 상자 높이를 줄인다 — 저장량 카드 · 팀 현황 칸 · 바로 가기 줄 · 감사 띠 */
+.shell[data-layout="b"] .storageCard,
+.shell[data-layout="b"] .storageCardMissing {
+  gap: 6px;
+  padding: 14px 18px;
+}
+
+.shell[data-layout="b"] .metric {
+  padding-top: 4px;
+  padding-bottom: 12px;
+}
+
+.shell[data-layout="b"] .shortcut,
+.shell[data-layout="b"] .shortcut:hover {
+  min-height: 50px;
+}
+
+.shell[data-layout="b"] .auditBand {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.shell[data-layout="b"] .auditCat {
+  width: 60px;
+  height: 60px;
+}
+
+/* 시안 12 화이트 · 13 블랙(12-16 2차): 팀 등록 상자의 빈 높이를 없애고 사이 간격도 줄임 */
+.shell[data-ops-theme="pulse"]:is(
+    [data-ops-color="11"],
+    [data-ops-color="12"],
+    [data-ops-color="13"]
+  )
+  .teamsLayout {
+  gap: 16px;
+}
+
+.shell[data-ops-theme="pulse"]:is(
+    [data-ops-color="11"],
+    [data-ops-color="12"],
+    [data-ops-color="13"]
+  )
+  .teamsLayout
+  > .grid
+  > :first-child {
+  min-height: 0;
+}
+
+.shell[data-ops-theme="pulse"]:is(
+    [data-ops-color="11"],
+    [data-ops-color="12"],
+    [data-ops-color="13"]
+  )
+  .teamsLayout
+  > .grid
+  > :first-child
+  .form {
+  min-height: 0;
+}
+
+/* 보드(5-1~5-6) 공통(12-16): "미확인" 글자는 원래 크기의 50% */
+.shell[data-ops-theme="board"][data-ops-color] .boardBig[data-unknown] {
+  font-size: 17px;
+}
+
+.shell[data-ops-theme="board"][data-ops-color] .storageCardMissing strong {
+  font-size: 13px;
+}
+
+/* ───────── 시안 5 보드(12-16 다시 그리기, OpsBoard.tsx): 공용 부품 모양 ─────────
+   5-2 · 5-3만. 색은 OpsBoard 틀(.root[data-color])의 --n-* 변수를 쓴다(안쪽 부품이라 이어받음).
+   크기는 캔버스 시안 Concept5SOTeams · SOAi · SOStorage 값 그대로. 패널 카드 테두리는 operator.css */
+.shell[data-ops-theme="nb"] {
+  display: block;
+  --ops-ink: var(--n-ink, #323840);
+  --ops-muted: var(--n-muted, #4a525c);
+  --ops-line: var(--n-ink, #323840);
+  --ops-soft: #fff;
+  --ops-display: "Ops Pretendard", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-body: "Ops Pretendard", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --ops-number: "Ops Pretendard", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  font-family: var(--ops-body);
+}
+
+/* 입력 이름(라벨) · 입력칸 · 단추 */
+.shell[data-ops-theme="nb"] :is(.form, .lookupForm, .membershipEditor) label,
+.shell[data-ops-theme="nb"] .retireConfirm,
+.shell[data-ops-theme="nb"] .memberPicker legend,
+.shell[data-ops-theme="nb"] .dateField {
+  gap: 6px;
+  line-height: 1.4;
+  color: var(--n-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="nb"]
+  :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 2px solid var(--n-ink);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: none;
+  color: var(--n-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.shell[data-ops-theme="nb"] textarea {
+  padding: 10px 12px !important;
+}
+
+.shell[data-ops-theme="nb"] :is(input, select, textarea):is(:hover, :focus) {
+  border-color: var(--n-ink);
+  outline: none;
+  background: #fff;
+}
+
+.shell[data-ops-theme="nb"] :is(input, select, textarea):focus-visible {
+  outline: 3px solid var(--n-acc);
+  outline-offset: 1px;
+}
+
+.shell[data-ops-theme="nb"] .memberPicker {
+  gap: 8px;
+}
+
+.shell[data-ops-theme="nb"] .memberPicker legend {
+  margin-bottom: 6px;
+}
+
+.shell[data-ops-theme="nb"] .dateTrigger {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px 0 12px;
+  border-color: var(--n-ink);
+  background: #fff;
+  color: var(--n-ink);
+  font-size: 14px;
+}
+
+.shell[data-ops-theme="nb"] :is(.primaryButton, .secondaryButton, .dangerButton) {
+  min-height: 40px;
+  padding: 0 16px;
+  overflow: visible;
+  border: 2px solid var(--n-ink);
+  border-radius: 8px;
+  background: var(--n-ink);
+  box-shadow: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: none;
+  transform: none;
+}
+
+.shell[data-ops-theme="nb"] :is(.primaryButton, .secondaryButton, .dangerButton)::after {
+  content: none;
+}
+
+.shell[data-ops-theme="nb"] .secondaryButton {
+  background: #fff;
+  color: var(--n-ink);
+}
+
+.shell[data-ops-theme="nb"] .secondaryButton:hover:not(:disabled) {
+  background: var(--n-hover);
+  box-shadow: none;
+  transform: none;
+}
+
+.shell[data-ops-theme="nb"] .primaryButton {
+  min-height: 44px;
+  margin-top: 4px;
+  background: var(--n-acc);
+  box-shadow: 3px 3px 0 var(--n-ink);
+  color: var(--n-acc-text);
+}
+
+.shell[data-ops-theme="nb"] .primaryButton:hover:not(:disabled) {
+  background: var(--n-acc);
+  box-shadow: 4px 4px 0 var(--n-ink);
+  transform: translate(-1px, -1px);
+}
+
+.shell[data-ops-theme="nb"] .dangerButton {
+  background: #fff;
+  color: var(--n-sub);
+}
+
+.shell[data-ops-theme="nb"] .dangerButton:hover:not(:disabled) {
+  border-color: var(--n-ink);
+  background: var(--n-acc);
+  color: var(--n-acc-text);
+  transform: none;
+}
+
+.shell[data-ops-theme="nb"] :is(.primaryButton, .secondaryButton, .dangerButton):disabled {
+  border: 2px solid var(--n-ink);
+  background: #fff;
+  box-shadow: none;
+  color: var(--n-ink);
+  opacity: 0.45;
+}
+
+.shell[data-ops-theme="nb"] .lookupForm {
+  gap: 8px;
+}
+
+.shell[data-ops-theme="nb"] :is(.success, .error) {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 팀 관리: 위 줄 [팀 등록 | 팀 목록], 아래 줄 [운영 상태 | 팀 소속] (1 : 1.4) */
+.shell[data-ops-theme="nb"] .teamsLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: stretch;
+  gap: 18px 16px;
+}
+
+.shell[data-ops-theme="nb"] .teamsLayout > .grid {
+  display: contents;
+}
+
+.shell[data-ops-theme="nb"] .teamsLayout [class~="panel"] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 카드 안 칸(패널 머리 아래)의 안쪽 여백 */
+.shell[data-ops-theme="nb"] .teamsLayout .form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.shell[data-ops-theme="nb"] .teamsLayout [class~="panel"] > .muted {
+  margin: auto 0 0;
+  padding: 10px 16px;
+  color: var(--n-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 팀 목록 줄: 사람 아이콘 칸 · 이름/ID · 상태 알약 · 인원 */
+.shell[data-ops-theme="nb"] .teamList {
+  gap: 0;
+}
+
+.shell[data-ops-theme="nb"] :is(.teamRow, .teamSelected) {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  min-height: 58px;
+  padding: 6px 16px 6px 64px;
+  border: 0;
+  border-bottom: 2px solid var(--n-ink);
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  color: var(--n-ink);
+}
+
+.shell[data-ops-theme="nb"] :is(.teamRow, .teamSelected)::before {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--n-ink);
+  border-radius: 8px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='2'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5'/%3E%3C/svg%3E")
+    center / 18px no-repeat,
+    var(--n-sky);
+  content: "";
+  transform: translateY(-50%);
+}
+
+.shell[data-ops-theme="nb"] .teamRow:hover {
+  background: var(--n-hover);
+}
+
+.shell[data-ops-theme="nb"] :is(.teamSelected, .teamSelected:hover) {
+  background: var(--n-hover);
+  box-shadow: inset 4px 0 0 var(--n-acc);
+}
+
+.shell[data-ops-theme="nb"] :is(.teamRow, .teamSelected) strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.shell[data-ops-theme="nb"] :is(.teamRow, .teamSelected) small {
+  color: var(--n-muted);
+  font-family: "Roboto Mono", ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="nb"] :is(.teamRow, .teamSelected) > span:last-child {
+  color: var(--n-muted);
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="nb"] .teamList > .secondaryButton {
+  margin: 10px 16px;
+}
+
+.shell[data-ops-theme="nb"] :is(.activeState, .retiredState) {
+  padding: 4px 10px;
+  border: 2px solid var(--n-ink);
+  border-radius: 999px;
+  background: var(--n-sky);
+  color: var(--n-sky-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.shell[data-ops-theme="nb"] .retiredState {
+  background: var(--n-pale);
+  color: var(--n-ink);
+}
+
+.shell[data-ops-theme="nb"] :is(.teamRow, .teamSelected)[data-attention] .activeState {
+  background: var(--n-acc);
+  color: var(--n-acc-text);
+}
+
+/* 운영 상태: 상태 · 삭제 예정 시각 · revision 작은 칸 3개 */
+.shell[data-ops-theme="nb"] .teamFacts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 14px 16px 0;
+}
+
+.shell[data-ops-theme="nb"] .teamFacts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 2px solid var(--n-ink);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.shell[data-ops-theme="nb"] .teamFacts dt {
+  color: var(--n-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.shell[data-ops-theme="nb"] .teamFacts dd {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="nb"] .teamFacts dd :is(.activeState, .retiredState) {
+  display: inline-block;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="nb"] .retireBox {
+  gap: 10px;
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border: 2px solid var(--n-ink);
+  border-radius: 10px;
+  background: var(--n-warm);
+  color: var(--n-ink);
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="nb"] .retireTitle {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="nb"] .retireList {
+  gap: 0;
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="nb"] .retireBox .dangerButton {
+  width: 100%;
+}
+
+.shell[data-ops-theme="nb"]
+  .teamsLayout
+  > [class~="panel"]
+  > :is(.muted, .success, .error, .error-box),
+.shell[data-ops-theme="nb"] .teamsLayout > [class~="panel"] > p {
+  margin: 12px 16px 0;
+  color: var(--n-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.shell[data-ops-theme="nb"] .teamsLayout > [class~="panel"] > :last-child {
+  margin-bottom: 14px;
+}
+
+/* 팀 소속: 상태 줄 · 안내 · 정확 조회 칸 · 표 */
+.shell[data-ops-theme="nb"] .teamInfo {
+  margin: 0;
+  padding: 12px 16px 0;
+  color: var(--n-muted);
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="nb"] .lookupBox {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  border: 0;
+  border-top: 2px solid var(--n-ink);
+  border-bottom: 2px solid var(--n-ink);
+  border-radius: 0;
+  background: #fff;
+}
+
+.shell[data-ops-theme="nb"] .lookupResult {
+  color: var(--n-ink);
+  font-size: 13px;
+}
+
+.shell[data-ops-theme="nb"] .tableWrap {
+  margin-top: 12px;
+  border-top: 2px solid var(--n-ink);
+}
+
+.shell[data-ops-theme="nb"] .tableWrap th,
+.shell[data-ops-theme="nb"] .tableWrap td {
+  padding: 0 16px;
+  border-bottom: 2px solid var(--n-ink);
+  font-size: 14px;
+}
+
+.shell[data-ops-theme="nb"] .tableWrap td {
+  height: 52px;
+}
+
+.shell[data-ops-theme="nb"] .tableWrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.shell[data-ops-theme="nb"] .tableWrap th {
+  height: 36px;
+  background: var(--n-hover);
+  color: var(--n-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shell[data-ops-theme="nb"] .tableWrap td:nth-child(2) {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shell[data-ops-theme="nb"] .tableWrap code {
+  font-family: "Roboto Mono", ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.shell[data-ops-theme="nb"] .membershipEditor {
+  gap: 8px;
+  min-width: 0;
+}
+
+.shell[data-ops-theme="nb"] .membershipEditor select {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.shell[data-ops-theme="nb"] .membershipEditor .secondaryButton {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .shell[data-ops-theme="nb"] .teamsLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.shell[data-ops-theme="nb"] .dateTrigger {
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+/* ───── 시안 2 모노톤: 화면 · 상자 높이 줄임(12-16) ─────
+   제목 위 빈자리 · 제목 크기 · 구역 사이 간격 · 입력칸/단추 · 목록 줄 · 표 줄을 낮춘다. 배치 A·B·D 모두 */
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .page {
+  padding-top: 24px;
+  padding-bottom: 48px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"]
+  :is(.headerText, .heroTitle)
+  > h1:first-child {
+  margin-top: 8px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] :is(.headerText, .heroTitle) {
+  gap: 12px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .headerText h1 {
+  font-size: 34px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .lede {
+  max-width: 640px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] :is(.header, .hero) {
+  margin-bottom: 20px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .heroFigure {
+  min-height: 0;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .heroFigure .heroCat {
+  width: 210px !important;
+  height: 210px !important;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .content {
+  gap: 24px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .metric {
+  padding-bottom: 14px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] :is(.storageCard, .storageCardMissing) {
+  padding: 16px 18px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] :is(.shortcut, .shortcut:hover) {
+  min-height: 52px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .auditBand {
+  padding: 16px 22px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"]
+  :is(.form, .lookupForm, .usageControls)
+  input,
+.shell[data-ops-theme="editorial"][data-ops-color="2"]
+  :is(.usageControls, .membershipEditor)
+  select,
+.shell[data-ops-theme="editorial"][data-ops-color="2"]
+  :is(.primaryButton, .secondaryButton, .dangerButton),
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .dateTrigger {
+  min-height: 40px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] :is(.teamRow, .teamSelected) {
+  min-height: 56px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .tableWrap :is(th, td) {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] :is(.retireBox, .lookupBox) {
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .grid {
+  gap: 24px;
+}
+
+/* 시안 2 모노톤 개요 위쪽(제목 · 안내 · 새로고침 · 고양이)을 지금 높이(210px)의 반으로(12-16).
+   제목 한 줄 24px, 안내와 새로고침은 한 줄에 나란히, 고양이 105px, 위 영문 라벨은 숨김 */
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .hero {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .hero .headerText {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 0;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .hero .heroTitle {
+  grid-column: 1 / -1;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .hero .heroTitle > .mono {
+  display: none;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .hero h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .hero h1 br {
+  display: none;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .hero .lede {
+  max-width: none;
+}
+
+.shell[data-ops-theme="editorial"][data-ops-color="2"] .heroFigure .heroCat {
+  width: 105px !important;
+  height: 105px !important;
 }

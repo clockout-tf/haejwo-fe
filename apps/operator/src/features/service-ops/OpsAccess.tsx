@@ -13,6 +13,7 @@ import {
 import { ApiError, onOpsAccessDenied } from '@/shared/api/client';
 import type { User } from '@/shared/api/generated/types';
 import { formatErrorOwner } from '@/shared/ui/errorOwner';
+import { OpsCat } from './OpsBrand';
 import { clearOperatorCache } from './operator-cache';
 import styles from './service-ops.module.css';
 
@@ -34,6 +35,7 @@ function AccessDenied({
 }) {
   return (
     <main className={styles.denied}>
+      <OpsCat size={72} />
       <p className={styles.eyebrow}>서비스 운영</p>
       <h1>{revoked ? '서비스 운영 권한이 회수되었습니다.' : '접근 권한이 없습니다.'}</h1>
       <p>

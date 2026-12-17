@@ -28,7 +28,9 @@ test('회원과 운영자 앱의 브라우저 세션은 독립 로그아웃 후�
 
     const operatorPage = await operator.newPage();
     await operatorPage.goto('/');
-    await expect(operatorPage.locator('main h1').last()).toHaveText('서비스 운영');
+    await expect(operatorPage.locator('main h1').last()).toHaveText(
+      '오늘의 서비스를 차분하게 살펴봐요.',
+    );
 
     const memberMe = await member.request.get('/api/v1/me');
     const operatorMe = await operator.request.get('/api/v1/me');
@@ -97,7 +99,9 @@ test('하나의 브라우저에서 회원과 운영자 로그인·로그아웃 �
 
     const operatorPage = await context.newPage();
     await operatorPage.goto(operatorOrigin);
-    await expect(operatorPage.locator('main h1').last()).toHaveText('서비스 운영');
+    await expect(operatorPage.locator('main h1').last()).toHaveText(
+      '오늘의 서비스를 차분하게 살펴봐요.',
+    );
 
     const apiUrl = (origin: string, path: string) => new URL(path, origin).toString();
     const memberMe = await context.request.get(apiUrl(memberOrigin, '/api/v1/me'));
