@@ -733,6 +733,9 @@ export function RunPanel({
   const inputs = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
   const jobs = useApi('listRunJobs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
+  const [inputSelectionRefreshing, setInputSelectionRefreshing] = useState(false);
+  const [inputSelectionNotice, setInputSelectionNotice] = useState('');
+  const [inputSelectionRefreshError, setInputSelectionRefreshError] = useState<Error | null>(null);
   const [chosen, setChosen] = useState<StartInput['input_modes']>(
     initialModes.length ? initialModes : ['direct'],
   );
@@ -776,6 +779,44 @@ export function RunPanel({
   const availableRoles = calculationRoles?.filter((role) => !assignedRoles.has(role.id));
   const requiredRoles = availableRoles?.filter((role) => role.required) ?? [];
   const selectedModes: StartInput['input_modes'] = directOnly ? ['direct'] : chosen;
+  async function closeInputSelection() {
+    setInputSelectionRefreshing(true);
+    setInputSelectionNotice('');
+    setInputSelectionRefreshError(null);
+    try {
+      const accepted = await action.run(
+        () =>
+          call('completeInputSelection', {
+            path: { run_id: runId },
+            body: { input_modes: selectedModes },
+          }),
+        '',
+        { invalidateQueries: false },
+      );
+      if (!accepted) return;
+
+      await Promise.all([
+        q.refetch({ throwOnError: true }),
+        workflow.refetch({ throwOnError: true }),
+        inputs.refetch({ throwOnError: true }),
+        jobs.refetch({ throwOnError: true }),
+      ]);
+      setInputSelectionNotice(
+        '선택 종료를 요청했습니다. 전체 선택 입력이 유효해지면 서버가 자동 생성합니다.',
+      );
+    } catch (error) {
+      setInputSelectionRefreshError(
+        new Error(
+          '입력 종료 요청은 접수됐지만 최신 상태를 다시 불러오지 못했습니다. 다시 조회하세요.',
+          {
+            cause: error,
+          },
+        ),
+      );
+    } finally {
+      setInputSelectionRefreshing(false);
+    }
+  }
   function handleRecordingChange(active: boolean) {
     setRecording(active);
     onRecordingChange(active);
@@ -886,18 +927,13 @@ export function RunPanel({
                 <button
                   type="submit"
                   disabled={
-                    recording || action.busy || !selectedModes.length || requiredRoles.length > 0
+                    recording ||
+                    action.busy ||
+                    inputSelectionRefreshing ||
+                    !selectedModes.length ||
+                    requiredRoles.length > 0
                   }
-                  onClick={() =>
-                    void action.run(
-                      () =>
-                        call('completeInputSelection', {
-                          path: { run_id: runId },
-                          body: { input_modes: selectedModes },
-                        }),
-                      '선택 종료를 요청했습니다. 전체 선택 입력이 유효해지면 서버가 자동 생성합니다.',
-                    )
-                  }
+                  onClick={() => void closeInputSelection()}
                 >
                   입력 선택 종료
                 </button>
@@ -965,7 +1001,13 @@ export function RunPanel({
           </>
         )}
       </QueryState>
-      <Result error={action.error} notice={action.notice} />
+      {inputSelectionRefreshing && (
+        <p role="status">입력 종료 요청을 접수하고 최신 상태를 확인하고 있습니다.</p>
+      )}
+      <Result
+        error={inputSelectionRefreshError || action.error}
+        notice={inputSelectionNotice || action.notice}
+      />
     </Panel>
   );
 }
