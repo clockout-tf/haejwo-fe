@@ -292,11 +292,25 @@ test.describe('실제 통합 환경 · 작성자', () => {
       await recipientPage.getByRole('link', { name: '받은 보고서·증빙' }).click();
       const receivedResponse = await receivedResponsePromise;
       expect(receivedResponse.status()).toBe(200);
-      const receivedData = (await receivedResponse.json()).data as {
-        items: Array<{ title: string }>;
-      };
-      expect(receivedData.items.some((report) => report.title === title)).toBe(true);
+      await expect
+        .poll(
+          async () => {
+            const response = await recipientContext.request.get(
+              new URL('/api/v1/received-reports', baseURL).toString(),
+            );
+            if (!response.ok()) return false;
+            const data = (await response.json()).data as { items: Array<{ title: string }> };
+            return data.items.some((report) => report.title === title);
+          },
+          {
+            timeout: 60_000,
+            intervals: [250, 500, 1_000, 2_000],
+            message: '승인된 보고서가 수신자 서버 목록에 반영될 때까지 확인해야 합니다.',
+          },
+        )
+        .toBe(true);
 
+      await recipientPage.reload();
       const received = recipientPage.locator('ul[aria-label="받은 보고서 목록"]');
       await expect(received).toHaveCount(1);
       await expect(received.getByRole('button', { name: title })).toBeVisible({ timeout: 30_000 });
