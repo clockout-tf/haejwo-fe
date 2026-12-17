@@ -78,6 +78,16 @@ async function openSourceDefaults(page: Page, denyUpdate: boolean) {
     if (path === '/integrations' || path === '/channels')
       return route.fulfill(envelope({ items: [], next_cursor: null }));
 
+    if (path === '/me/nickname') return route.fulfill(envelope({ nickname: null }));
+
+    if (path === '/devices/heartbeat' && request.method() === 'POST') {
+      const body = request.postDataJSON() as { device_id: string };
+      return route.fulfill(envelope({ id: body.device_id, last_seen_at: '2026-12-17T00:00:00Z' }));
+    }
+
+    if (/^\/devices\/[^/]+\/commands$/.test(path))
+      return route.fulfill(envelope({ items: [], next_cursor: null }));
+
     if (path === '/settings')
       return route.fulfill(
         envelope({
@@ -89,12 +99,12 @@ async function openSourceDefaults(page: Page, denyUpdate: boolean) {
             output_source_ids: [],
             input_modes: ['direct'],
           },
-          alarm_interval_min: 0,
+          alarm_interval_min: 5,
           sound_enabled: false,
           all_alerts_excluded: false,
           deletion_default: 'ask',
           version_display: 'numeric',
-          guide_progress: { step: 0, completed: false, skipped: false },
+          guide_progress: { step: 1, completed: false, skipped: false },
         }),
       );
 
@@ -162,6 +172,35 @@ async function openSourceDefaults(page: Page, denyUpdate: boolean) {
         }),
       );
     }
+
+    if (path === '/dashboard')
+      return route.fulfill(
+        envelope({
+          active_run: null,
+          checklist: [],
+          review_pending: [],
+          defaults: {
+            recipients: [],
+            input_source_ids: [],
+            output_source_ids: [],
+            input_modes: ['direct'],
+          },
+          templates: [],
+          company_contexts: [],
+        }),
+      );
+
+    if (path === '/sync')
+      return route.fulfill(
+        envelope({
+          state_version: 1,
+          server_time: '2026-12-17T00:00:00Z',
+          active_run: null,
+          requests: [],
+          review_pending: [],
+          pending_pc_commands: [],
+        }),
+      );
 
     return route.fulfill(envelope({ items: [], next_cursor: null }));
   });
