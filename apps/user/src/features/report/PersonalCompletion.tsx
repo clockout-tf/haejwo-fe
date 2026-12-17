@@ -38,16 +38,19 @@ export function PersonalCompletion({
   );
   const action = useAction();
   const canFinalize = canFinalizeActiveRun(activeRun.data, activeRunId);
-  const pdfPolicyMessage =
-    report.classification.effective_classification === 'L3'
-      ? 'L3 기밀 보고서는 개인 PDF를 만들거나 다운로드할 수 없습니다.'
-      : report.classification.confirmation_state !== 'confirmed'
-        ? '등급 확인이 완료되기 전에는 개인 PDF를 만들거나 다운로드할 수 없습니다.'
+  const pdfPreparationMessage =
+    report.classification.confirmation_state !== 'confirmed'
+      ? '등급 확인이 끝날 때까지 개인 PDF 출력이 제한됩니다.'
+      : report.classification.effective_classification === 'L3'
+        ? 'L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.'
         : null;
-  const pdfDownloadMessage =
-    report.classification.effective_classification === 'L2'
-      ? 'L2 내부용은 개인 PDF를 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.'
-      : null;
+  const pdfDownloadMessage = !canDownloadPdf
+    ? report.classification.confirmation_state !== 'confirmed'
+      ? '등급 확인이 끝날 때까지 개인 PDF 다운로드가 제한됩니다.'
+      : report.classification.effective_classification === 'L3'
+        ? 'L3 기밀 보고서의 개인 PDF 다운로드는 제한됩니다.'
+        : 'L2 내부용 보고서의 개인 PDF 다운로드는 제한됩니다.'
+    : null;
   return (
     <section className="panel" aria-label="개인 보고서 완료">
       <h3>개인 보고서 완료</h3>
@@ -71,8 +74,8 @@ export function PersonalCompletion({
             >
               개인 PDF 만들기
             </button>
-            {pdfPolicyMessage && <p role="status">{pdfPolicyMessage}</p>}
-            {!canDownloadPdf && pdfDownloadMessage && <p role="status">{pdfDownloadMessage}</p>}
+            {pdfPreparationMessage && <p role="status">{pdfPreparationMessage}</p>}
+            {pdfDownloadMessage && <p role="status">{pdfDownloadMessage}</p>}
             {canDownloadPdf && (
               <>
                 <QueryState query={outputs}>

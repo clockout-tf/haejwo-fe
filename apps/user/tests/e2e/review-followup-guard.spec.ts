@@ -796,9 +796,8 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
     const personalPdf = page.getByRole('button', { name: '개인 PDF 만들기', exact: true });
     await expect(personalPdf).toBeDisabled();
-    await expect(
-      page.getByText('L3 기밀 보고서는 개인 PDF를 만들거나 다운로드할 수 없습니다.'),
-    ).toBeVisible();
+    await expect(page.getByText('L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
+    await expect(page.getByText('L3 기밀 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
     await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
     expect(api.outputPrepareAttempts).toBe(0);
   });
@@ -836,7 +835,10 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
     await expect(page.getByRole('button', { name: '개인 PDF 만들기', exact: true })).toBeDisabled();
     await expect(
-      page.getByText('등급 확인이 완료되기 전에는 개인 PDF를 만들거나 다운로드할 수 없습니다.'),
+      page.getByText('등급 확인이 끝날 때까지 개인 PDF 출력이 제한됩니다.'),
+    ).toBeVisible();
+    await expect(
+      page.getByText('등급 확인이 끝날 때까지 개인 PDF 다운로드가 제한됩니다.'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
     expect(api.outputReads).toBe(0);
@@ -875,7 +877,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await expect.poll(() => api.personalFinalized).toBe(true);
     await expect(page.getByRole('button', { name: '개인 PDF 만들기', exact: true })).toBeEnabled();
     await expect(
-      page.getByText('L2 내부용은 개인 PDF를 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.'),
+      page.getByText('L2 내부용 보고서의 개인 PDF 다운로드는 제한됩니다.'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
     expect(api.outputReads).toBe(0);

@@ -18,6 +18,6 @@ export function canFinalizeActiveRun(
 
 export function canPreparePersonalPdf(
   classification: Pick<ClassificationSummary, 'effective_classification' | 'confirmation_state'>,
-) {
+): boolean {
   return canPrepareInternalOutput(classification);
 }

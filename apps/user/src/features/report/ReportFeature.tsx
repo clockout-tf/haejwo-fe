@@ -305,7 +305,12 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
           signal,
         )) {
           if (version.id === source.version_id)
-            return { title: doc.title, version, latestVersionId: doc.latest_version_id };
+            return {
+              title: doc.title,
+              version,
+              latestVersionId: doc.latest_version_id,
+              classification: doc.classification,
+            };
         }
       }
       throw new ApiError('근거 버전이 만료되었거나 조회 권한이 없습니다.');
@@ -323,16 +328,30 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
               <p>
                 {query.data.title} · v{query.data.version.version_no} · {source.locator}
               </p>
+              <ClassificationBadge classification={query.data.classification} />
+              <ClassificationNotice classification={query.data.classification} />
               {query.data.latestVersionId &&
                 query.data.latestVersionId !== query.data.version.id && (
                   <p className="notice">
                     원본의 새 버전이 있습니다. 이 보고서의 근거는 기존 버전으로 유지됩니다.
                   </p>
                 )}
-              <FileButton file={query.data.version.file} />
-              <p className="muted">
-                원본 다운로드로 읽기 전용 근거를 확인하세요. 자동 위치 이동은 지원하지 않습니다.
-              </p>
+              {!canDownloadClassifiedFile(query.data.classification) ? (
+                <p className="muted" role="status">
+                  {query.data.classification.confirmation_state === 'unconfirmed'
+                    ? '등급 확인이 끝날 때까지 원문 근거 파일 다운로드가 제한됩니다.'
+                    : query.data.classification.effective_classification === 'L3'
+                      ? 'L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.'
+                      : 'L2 내부용 원본의 파일 다운로드는 제한됩니다.'}
+                </p>
+              ) : (
+                <>
+                  <FileButton file={query.data.version.file} />
+                  <p className="muted">
+                    원본 다운로드로 읽기 전용 근거를 확인하세요. 자동 위치 이동은 지원하지 않습니다.
+                  </p>
+                </>
+              )}
             </div>
           )}
         </QueryState>
@@ -2107,10 +2126,13 @@ function ReviewPreparation({
       : currentReport.classification.confirmation_state !== 'confirmed'
         ? '등급 확인이 완료되기 전에는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'
         : '서버 출력 정책을 확인하지 못해 검토용 PDF를 준비할 수 없습니다.';
-  const outputDownloadMessage =
-    currentReport.classification.effective_classification === 'L2'
-      ? 'L2 내부용 PDF는 검토용으로 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.'
-      : null;
+  const outputDownloadMessage = !canDownloadOutput
+    ? currentReport.classification.confirmation_state !== 'confirmed'
+      ? '등급 확인이 끝날 때까지 기존 PDF 다운로드가 제한됩니다.'
+      : currentReport.classification.effective_classification === 'L3'
+        ? 'L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.'
+        : 'L2 내부용 PDF는 검토용으로 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.'
+    : null;
   const outputsReady =
     outputPolicyAllows && reviewOutputs.length > 0 && reviewOutputs.every((output) => output.file);
   const reviewFollowups =
@@ -2361,23 +2383,25 @@ function ReviewPreparation({
               id="flow-practice-pdf-output"
               aria-label="준비된 PDF 목록"
             >
+              {!canDownloadOutput && outputDownloadMessage && (
+                <p role="status">{outputDownloadMessage}</p>
+              )}
               <QueryState query={outputs}>
-                {reviewOutputs.length
-                  ? canDownloadOutput
-                    ? reviewOutputs.map((output) => (
-                        <div className="review-preparation-output" key={output.id}>
-                          <span className="review-preparation-audience">
-                            대상 {output.audience_key}
-                          </span>
-                          {output.file ? (
-                            <FileButton file={output.file} />
-                          ) : (
-                            <span className="muted">PDF 준비 필요</span>
-                          )}
-                        </div>
-                      ))
-                    : outputDownloadMessage && <p role="status">{outputDownloadMessage}</p>
-                  : outputPolicyAllows && <p className="muted">아직 준비된 PDF가 없습니다.</p>}
+                {reviewOutputs.length && canDownloadOutput
+                  ? reviewOutputs.map((output) => (
+                      <div className="review-preparation-output" key={output.id}>
+                        <span className="review-preparation-audience">
+                          대상 {output.audience_key}
+                        </span>
+                        {output.file ? (
+                          <FileButton file={output.file} />
+                        ) : (
+                          <span className="muted">PDF 준비 필요</span>
+                        )}
+                      </div>
+                    ))
+                  : outputPolicyAllows &&
+                    canDownloadOutput && <p className="muted">아직 준비된 PDF가 없습니다.</p>}
               </QueryState>
             </section>
           </div>
