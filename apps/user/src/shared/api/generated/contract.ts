@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.17.0 (commit 693adfc0b0423df88f529f26041d735f19737e9d). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.18.0 (commit 4c2aff52922fade20a927d4c558263351a32feb8). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -21544,6 +21544,11 @@ export const contract: Contract<OperationId> = {
             "owner_confirmed"
           ]
         },
+        "can_decide": {
+          "type": "boolean",
+          "readOnly": true,
+          "description": "현재 인증된 호출자가 이 요청을 결정할 수 있는지 서버가 계산한다. true는 pending 독립 승인 요청에 대해 활성 독립 승인자, 현재 관리 범위·열람 권한·독립성을 모두 확인했고 요청자 본인이 아님을 뜻한다. 나머지 상태·요청자 본인·권한 회수·범위 불일치·정책 충돌이면 false다. UI 표시용이며 결정 API가 실제 권한을 다시 검사한다."
+        },
         "policy_version": {
           "type": "integer",
           "format": "int64"
@@ -21580,6 +21585,7 @@ export const contract: Contract<OperationId> = {
         "current_classification",
         "effective_classification",
         "status",
+        "can_decide",
         "policy_version",
         "decision_due_at",
         "effective_at"
