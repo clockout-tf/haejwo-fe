@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { runActionAndRefresh } from '@/shared/api/hooks';
+import { runActionAndRefresh, runActionWithBackgroundRefresh } from '@/shared/api/hooks';
 
 test('요청 실패 시 재조회하지 않고 기존 화면 상태를 유지한다', async () => {
   const actionError = new Error('저장 요청 실패');
@@ -35,4 +35,31 @@ test('읽기 전용 요청은 성공해도 캐시 무효화 경로를 건너뛴�
   const outcome = await runActionAndRefresh(() => Promise.resolve('미리 보기'), undefined);
 
   expect(outcome).toEqual({ value: '미리 보기', refresh: { status: 'skipped' } });
+});
+
+test('느린 관련 없는 재조회가 진행 중이어도 기본 요청 결과를 먼저 반환한다', async () => {
+  let finishRefresh: (() => void) | undefined;
+  const refresh = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finishRefresh = resolve;
+      }),
+  );
+  const action = vi.fn().mockResolvedValue('저장됨');
+
+  await expect(runActionWithBackgroundRefresh(action, refresh)).resolves.toBe('저장됨');
+  expect(action).toHaveBeenCalledExactlyOnceWith();
+  expect(refresh).toHaveBeenCalledExactlyOnceWith();
+  expect(finishRefresh).toBeTypeOf('function');
+  finishRefresh?.();
+});
+
+test('기본 요청이 실패해도 원래 오류를 보존하고 재조회를 시작한다', async () => {
+  const actionError = new Error('저장 요청 실패');
+  const refresh = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+  await expect(
+    runActionWithBackgroundRefresh(() => Promise.reject(actionError), refresh),
+  ).rejects.toBe(actionError);
+  expect(refresh).toHaveBeenCalledExactlyOnceWith();
 });

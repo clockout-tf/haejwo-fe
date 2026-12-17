@@ -92,7 +92,7 @@ function ClassificationRequestDecision({
             decision === 'approve'
               ? '등급 변경 요청을 승인했습니다.'
               : '등급 변경 요청을 반려했습니다.';
-          void action.run(decide, message).then((result) => {
+          void action.run(decide, message, { awaitInvalidation: true }).then((result) => {
             if (result) onDecided(message);
           });
         }}
