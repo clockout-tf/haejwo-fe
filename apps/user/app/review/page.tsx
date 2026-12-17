@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useMemo } from 'react';
-import { useFlowPracticeNavigation, useSession } from '@/features/auth';
-import { FlowPracticeGuide } from '@/features/auth/FlowPracticeGuide';
+import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { ClassificationRequestsPanel } from '@/features/classification';
 import { ReviewDetail } from '@/features/review';
 import { useApi } from '@/shared/api/hooks';
