@@ -1,0 +1,20 @@
+/* Minimal alternate preset, not one of the three commissioned designs. */
+:root[data-theme="preview"] {
+  --ink: #182f53;
+  --muted: #536783;
+  --brand: #345a97;
+  --brandDark: #254578;
+  --background: #f0f4fa;
+  --border: #cbd7e7;
+  --radius: 8px;
+  --gap: 12px;
+  --shadow: none;
+  --font-body: system-ui, sans-serif;
+  --layout-max: 1080px;
+  --button-radius: 6px;
+  --motion-duration: 0ms;
+}
+:root[data-theme="preview"] {
+  --selection-bg: #e7eefb;
+  --action-dark: #243858;
+}

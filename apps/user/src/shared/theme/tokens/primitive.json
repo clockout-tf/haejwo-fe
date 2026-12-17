@@ -1,0 +1,22 @@
+{
+  "ink": "#231e31",
+  "muted": "#6e687a",
+  "brand": "#7245c6",
+  "brandDark": "#5630a1",
+  "paper": "#ffffff",
+  "background": "#f6f5f8",
+  "border": "#e4e0e9",
+  "danger": "#a12727",
+  "warning": "#fff4da",
+  "radius": "14px",
+  "gap": "16px",
+  "shadow": "0 3px 18px #30204a08",
+  "font-body": "'Pretendard',system-ui,-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif",
+  "layout-max": "1240px",
+  "button-radius": "9px",
+  "motion-duration": "120ms",
+  "overlay-bg": "#251b3b80",
+  "button-text": "#ffffff",
+  "selection-bg": "#f2edfc",
+  "action-dark": "#211c2b"
+}

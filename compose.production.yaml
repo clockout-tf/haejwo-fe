@@ -3,7 +3,7 @@ services:
   frontend: &frontend
     image: ${HAEJWO_FRONTEND_IMAGE:?Set HAEJWO_FRONTEND_IMAGE}
     build:
-      context: .
+      context: ./apps/user
       target: runner
       args:
         NEXT_PUBLIC_LOCAL_TEST_LOGIN: "false"
@@ -20,7 +20,7 @@ services:
     image: node:26.13.1-bookworm-slim
     user: node
     command: [node, /app/gateway.mjs]
-    volumes: ["./scripts/gateway.mjs:/app/gateway.mjs:ro"]
+    volumes: ["./apps/user/scripts/gateway.mjs:/app/gateway.mjs:ro"]
     environment:
       BACKEND_URL: http://haejwo-api:8000
       FRONTEND_URL: http://frontend:3000
@@ -38,14 +38,18 @@ services:
   operator-frontend:
     <<: *frontend
     image: ${HAEJWO_OPERATOR_FRONTEND_IMAGE:?Set the internal frontend image}
-    build: { context: ., target: operator-runner }
+    build:
+      context: ./apps/operator
+      target: runner
+      args:
+        NEXT_PUBLIC_LOCAL_TEST_LOGIN: "false"
     networks: [operator_application]
   operator-gateway:
     <<: *gateway
+    volumes: ["./apps/operator/scripts/gateway.mjs:/app/gateway.mjs:ro"]
     environment:
       BACKEND_URL: http://haejwo-operator-api:8000
       FRONTEND_URL: http://operator-frontend:3000
-      APP_SURFACE: operator
       ENABLE_TEST_LOGIN: "false"
       EXTERNAL_PROTO: https
     ports: ["127.0.0.1:${HAEJWO_OPERATOR_FRONTEND_PORT:-3150}:3000"]

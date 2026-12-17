@@ -5,9 +5,11 @@ cd "$(dirname "$0")/.."
 [ "${1:-}" = --isolated ] || { echo '실행하려면 --isolated를 명시하세요.' >&2; exit 2; }
 case "${2:-}" in
   '') suite_mode=standard ;;
+  --user-core) suite_mode=user-core ;;
+  --operator-same-browser) suite_mode=operator-same-browser ;;
   --template-registration) suite_mode=registration ;;
   --company-copy) suite_mode=company-copy ;;
-  *) echo '지원 옵션은 --template-registration, --company-copy입니다.' >&2; exit 2 ;;
+  *) echo '지원 옵션은 --user-core, --operator-same-browser, --template-registration, --company-copy입니다.' >&2; exit 2 ;;
 esac
 command -v docker >/dev/null || { echo 'Docker Engine 및 Compose 필요' >&2; exit 1; }
 command -v node >/dev/null || { echo 'Node 26.13.1 필요' >&2; exit 1; }
@@ -45,13 +47,22 @@ if docker network inspect "$HAEJWO_NETWORK" >/dev/null 2>&1; then exit 2; fi
 mkdir -p .e2e
 printf '%s\n' "격리 실행: $run (자동 삭제 없음)" "테스트 종료 후 docker compose -p $HAEJWO_BACKEND_PROJECT stop / docker compose -p $HAEJWO_FRONTEND_PROJECT stop"
 sh scripts/run_integrated.sh
-node scripts/verify-dependencies.mjs --locked
-npm ci --include=dev --no-audit --no-fund
+(cd apps/user && node scripts/verify-dependencies.mjs --locked && npm ci --include=dev --no-audit --no-fund)
+(cd apps/operator && node scripts/verify-dependencies.mjs --locked && npm ci --include=dev --no-audit --no-fund)
 # Browser installation is an explicit prerequisite, not silently mocked.
 case "$suite_mode" in
   standard)
     node scripts/prepare-e2e.mjs --run
     node scripts/run_ops_e2e.mjs
+    ;;
+  user-core)
+    node scripts/prepare-e2e.mjs --run-core
+    node scripts/run_ops_e2e.mjs --session-independence-only
+    node scripts/run_ops_e2e.mjs
+    ;;
+  operator-same-browser)
+    node scripts/prepare-e2e.mjs
+    node scripts/run_ops_e2e.mjs --same-browser-session-only
     ;;
   registration)
     node scripts/prepare-e2e.mjs --run-template-registration

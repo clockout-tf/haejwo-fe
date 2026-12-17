@@ -1,0 +1,423 @@
+/* 개요 화면 테마 버튼(OpsThemePicker.tsx): 부채 · 다이얼.
+   전역 button 규칙(app/globals.css: 바탕색 · 40px 높이 · 안쪽 여백 · hover 바탕)이 섞이지 않게
+   버튼마다 크기 · 바탕 · 여백을 직접 정하고 hover도 따로 적는다. */
+
+.chip,
+.orb,
+.layoutButton {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 500;
+  letter-spacing: normal;
+  cursor: pointer;
+  animation: none;
+}
+
+/* ───── 공용: 미리보기 카드(화면 그림 + 이름 + 설명) ───── */
+
+.p2 {
+  background-image: url("./assets/theme-previews/2.webp");
+}
+
+.p3 {
+  background-image: url("./assets/theme-previews/3.webp");
+}
+
+.p6 {
+  background-image: url("./assets/theme-previews/6.webp");
+}
+
+.p5_2 {
+  background-image: url("./assets/theme-previews/5-2.webp");
+}
+
+.p5_3 {
+  background-image: url("./assets/theme-previews/5-3.webp");
+}
+
+.p5_7 {
+  background-image: url("./assets/theme-previews/5-7.webp");
+}
+
+.p10 {
+  background-image: url("./assets/theme-previews/10.webp");
+}
+
+.p11 {
+  background-image: url("./assets/theme-previews/11.webp");
+}
+
+.p12 {
+  background-image: url("./assets/theme-previews/12.webp");
+}
+
+.p13 {
+  background-image: url("./assets/theme-previews/13.webp");
+}
+
+.preview {
+  position: absolute;
+  z-index: 45;
+  display: block;
+  width: 92px;
+  padding: 4px 4px 6px;
+  border-radius: 8px;
+  background: #141414;
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55);
+  color: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.18s,
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.previewShot {
+  display: block;
+  width: 84px;
+  height: 52px;
+  border-radius: 4px;
+  background-color: #2a2a2a;
+  background-position: left top;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.previewName {
+  display: block;
+  margin: 5px 1px 0;
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+.previewNote {
+  display: block;
+  margin: 0 2px;
+  color: rgb(255 255 255 / 0.62);
+  font-size: 8.5px;
+  line-height: 1.35;
+}
+
+/* ───── 부채(흑백 카드 · THEMA) ───── */
+
+.fan {
+  position: fixed;
+  /* 벽(화면 오른쪽 끝)에 바짝 */
+  right: 6px;
+  bottom: 20px;
+  z-index: 55;
+  width: 26px;
+  height: 112px;
+}
+
+.chip,
+.chip:hover {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  width: 26px;
+  height: 112px;
+  padding-top: 8px;
+  border-radius: 7px;
+  background: var(--g);
+  box-shadow:
+    0 2px 10px rgb(0 0 0 / 0.16),
+    inset 0 0 0 1px rgb(0 0 0 / 0.14);
+  color: var(--gi);
+  z-index: var(--z);
+  transform: rotate(calc(var(--k) * -1.1deg));
+  transform-origin: 50% calc(100% - 11px);
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--k) * 12ms);
+}
+
+.chipWord {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  writing-mode: vertical-rl;
+}
+
+.chip::after {
+  content: "";
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: currentcolor;
+  opacity: 0.5;
+}
+
+.chip[aria-pressed="true"] {
+  box-shadow:
+    0 2px 10px rgb(0 0 0 / 0.25),
+    0 0 0 2px #191919;
+}
+
+.fan:is(:hover, :focus-within) .chip {
+  /* 펼치면 순서대로 겹친다(앞 카드가 위). 접혀 있을 땐 지금 테마 카드가 맨 위(--z) */
+  z-index: calc(20 - var(--i));
+  transform: rotate(calc(var(--i) * -7deg));
+  transition-delay: calc(var(--i) * 14ms);
+}
+
+.fan:is(:hover, :focus-within) .chip:is(:hover, :focus-visible) {
+  transform: rotate(calc(var(--i) * -7deg)) translateY(-10px);
+  transition-delay: 0s;
+}
+
+.fanCard {
+  right: -2px;
+  bottom: calc(100% + 10px);
+  /* 부채 카드는 이전 크기(폭 156px)로 크게. 다이얼 카드는 작은 크기(92px) 그대로 */
+  width: 156px;
+  padding: 6px 6px 8px;
+  border-radius: 10px;
+  transform: translateY(6px);
+}
+
+.fanCard .previewShot {
+  width: 144px;
+  height: 90px;
+  border-radius: 6px;
+}
+
+.fanCard .previewName {
+  margin: 7px 2px 1px;
+  font-size: 12px;
+}
+
+.fanCard .previewNote {
+  margin: 0 2px;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+/* 카드와 부채 사이 틈에서 마우스가 빠져도 닫히지 않게 잇는 투명 다리 */
+.fanCard::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -12px;
+  left: 0;
+  height: 12px;
+}
+
+.fan:is(:hover, :focus-within) .fanCard {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* 모노톤 카드 안의 배치(A·B·D) 아이콘 */
+.cardLayouts {
+  display: flex;
+  gap: 3px;
+  margin: 6px 1px 0;
+}
+
+.layoutButton,
+.layoutButton:hover {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 26px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255 / 0.8);
+}
+
+.layoutButton:hover {
+  background: rgb(255 255 255 / 0.16);
+  color: #ffffff;
+}
+
+.layoutButton[aria-pressed="true"] {
+  background: #ffffff;
+  color: #141414;
+}
+
+.layoutButton svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ───── 다이얼(흑백 손잡이 T · 작은 컬러 구슬) ───── */
+
+.dial {
+  position: fixed;
+  top: 50%;
+  /* 벽(화면 오른쪽 끝)에 바짝. 구슬은 왼쪽 반원으로만 펼친다 */
+  right: 8px;
+  z-index: 55;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  /* 둥둥 떠 있는 움직임: 위아래로 5px씩 천천히. 마우스를 올리거나 키보드로 들어가면 멈춘다 */
+  animation: dialFloat 3.2s ease-in-out infinite;
+}
+
+.dial:is(:hover, :focus-within) {
+  animation-play-state: paused;
+}
+
+@keyframes dialFloat {
+  0%,
+  100% {
+    transform: translateY(-50%);
+  }
+
+  50% {
+    transform: translateY(calc(-50% - 5px));
+  }
+}
+
+/* 펼친 동안 구슬 사이 빈 곳에서도 닫히지 않게 하는 투명 범위(닫혀 있을 땐 화면을 막지 않음) */
+.dial::before {
+  content: "";
+  position: absolute;
+  top: -36px;
+  left: -36px;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.dial:is(:hover, :focus-within)::before {
+  pointer-events: auto;
+}
+
+.knob {
+  position: relative;
+  /* 닫혀 있을 때 작은 원들이 T 한가운데에 겹쳐 있으므로 T를 그 위에 둔다(T에 마우스를 올려도 원에 닿지 않게) */
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--wheel);
+  box-shadow:
+    0 8px 22px -6px rgb(0 0 0 / 0.45),
+    inset 0 0 0 1px rgb(0 0 0 / 0.2);
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.knob::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: #141414;
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+
+.knobLetter {
+  position: relative;
+  z-index: 1;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dial:is(:hover, :focus-within) .knob {
+  transform: rotate(var(--turn));
+}
+
+/* 손잡이가 돌아도 T는 바로 서 있게 */
+.dial:is(:hover, :focus-within) .knobLetter {
+  transform: rotate(calc(var(--turn) * -1));
+}
+
+.orb,
+.orb:hover {
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  z-index: 3;
+  /* 구슬은 작게(6px) · 테마 대표 색 한 가지로 전체를 칠한다 */
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.25),
+    inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  opacity: 0;
+  transform: scale(0.3);
+  transition:
+    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.3s;
+  transition-delay: calc(var(--i) * 18ms);
+}
+
+.orb[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 1.5px #ffffff,
+    0 0 0 2.5px #141414;
+}
+
+.dial:is(:hover, :focus-within) .orb {
+  opacity: 1;
+  transform: translate(var(--x), var(--y)) scale(1);
+}
+
+.dial:is(:hover, :focus-within) .orb:is(:hover, :focus-visible) {
+  transform: translate(var(--x), var(--y)) scale(1.7);
+  transition-delay: 0s;
+}
+
+.dialCard {
+  top: 50%;
+  right: 62px;
+  transform: translate(8px, -50%);
+}
+
+.dial:is(:hover, :focus-within) .dialCard {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(0, -50%);
+}
+
+/* 다이얼 카드(작은 92px) 안의 배치 아이콘은 작게 */
+.dialCard .cardLayouts {
+  gap: 2px;
+  margin-top: 5px;
+}
+
+.dialCard .layoutButton {
+  height: 20px;
+  border-radius: 5px;
+}
+
+.dialCard .layoutButton svg {
+  width: 12px;
+  height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dial {
+    animation: none;
+  }
+
+  .chip,
+  .knob,
+  .knobLetter,
+  .orb,
+  .preview {
+    transition: none;
+  }
+}

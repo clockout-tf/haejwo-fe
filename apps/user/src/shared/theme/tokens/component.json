@@ -1,0 +1,6 @@
+{
+  "button-bg": "{primary}",
+  "card-bg": "{surface}",
+  "card-radius": "{rounded}",
+  "card-shadow": "{elevation}"
+}

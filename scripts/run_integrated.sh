@@ -16,7 +16,8 @@ export BACKEND_URL="http://haejwo-api:8000"
 backend_project="${HAEJWO_BACKEND_PROJECT:-haejwo-local}"
 frontend_project="${HAEJWO_FRONTEND_PROJECT:-haejwo-web-local}"
 (cd "$back" && sh scripts/resolve_dependencies.sh)
-(cd "$front" && sh scripts/resolve_dependencies.sh)
+(cd "$front/apps/user" && sh scripts/resolve_dependencies.sh)
+(cd "$front/apps/operator" && sh scripts/resolve_dependencies.sh)
 docker network inspect "$HAEJWO_NETWORK" >/dev/null 2>&1 || docker network create "$HAEJWO_NETWORK" >/dev/null
 (cd "$back" && docker compose -p "$backend_project" up --build -d --wait)
 (cd "$front" && docker compose -p "$frontend_project" up --build -d --wait)
