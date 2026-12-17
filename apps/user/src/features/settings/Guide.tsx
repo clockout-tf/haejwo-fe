@@ -6,29 +6,29 @@ import { Panel, Result } from '@/shared/ui';
 
 const steps = [
   {
-    title: '작업 공간',
-    text: '오늘의 일정과 알림을 확인하고, 새 업무를 시작하거나 진행 중인 업무를 이어갑니다.',
+    title: '시작',
+    text: '업무 데스크에서 새 업무를 시작하거나 진행 중인 업무를 이어갑니다. 안내를 보는 동안 업무는 변경되지 않습니다.',
     target: '.workspace-heading',
   },
   {
-    title: '받은 업무',
-    text: '목록에서 업무를 선택해 상태와 기한을 확인하고, 필요한 업무를 바로 엽니다.',
-    target: '.request-list-inbox',
-  },
-  {
-    title: '새 업무',
-    text: '양식을 고른 뒤 실제 입력 방식과 자료를 선택합니다. 선택이 끝난 자료만 서버가 처리합니다.',
+    title: '입력',
+    text: '양식과 입력 방식을 고르고 처리할 자료를 선택합니다. 선택한 자료만 업무 입력으로 전달됩니다.',
     target: '[data-card="work"]',
   },
   {
-    title: '내 체크리스트',
-    text: '확인 요청과 후속 업무를 확인합니다. 알림을 닫는 것과 업무를 완료하는 것은 다릅니다.',
-    target: '[data-card="checklist"]',
+    title: '생성·검수',
+    text: '입력 자료를 바탕으로 초안을 만들고, 원문 근거와 검수 후보를 확인해 필요한 내용을 직접 고칩니다.',
+    target: '.flow-overview',
   },
   {
-    title: '검토와 내 설정',
-    text: '검토 대기함은 업무 메뉴에서, 기본 양식과 자료 설정은 마이페이지에서 관리합니다.',
-    target: '.workspace-navigation',
+    title: '버전·승인',
+    text: '정식 버전을 확인해 독립 검토를 요청합니다. 배정된 검토자가 검토 후 승인하거나 반려합니다.',
+    target: '[data-card="reviews"]',
+  },
+  {
+    title: '정기 보고·알림',
+    text: '정기 보고는 새 업무 카드의 설정에서 예약합니다. 알림은 업무 화면에서 확인하고, 확인만으로 업무가 완료되지는 않습니다.',
+    target: '.desk-start-links',
   },
 ];
 
@@ -46,11 +46,25 @@ export function Guide({ initial = 1, mode = 'overview', onClose, onStart }: Guid
 
   useEffect(() => {
     if (mode !== 'tour') return;
-    const target = document.querySelector<HTMLElement>(current.target);
-    if (!target) return;
-    target.classList.add('guide-tour-target');
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    return () => target.classList.remove('guide-tour-target');
+    let target: HTMLElement | null = null;
+    let observer: MutationObserver | null = null;
+    const highlightTarget = () => {
+      if (target) return;
+      target = document.querySelector<HTMLElement>(current.target);
+      if (!target) return;
+      target.classList.add('guide-tour-target');
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      observer?.disconnect();
+    };
+
+    observer = new MutationObserver(highlightTarget);
+    highlightTarget();
+    if (!target) observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      observer?.disconnect();
+      target?.classList.remove('guide-tour-target');
+    };
   }, [current, mode]);
 
   async function save(next: number, completed = false, skipped = false) {
