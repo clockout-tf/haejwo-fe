@@ -27,6 +27,7 @@ const confirmedFollowup: Followup = {
 
 const readyForReview = {
   hasBody: true,
+  outputPolicyAllows: true,
   reviewerReady: true,
   outputsReady: true,
   requestPending: false,
@@ -80,5 +81,17 @@ describe('독립 검토 요청의 후속 업무 조건', () => {
     expect(prepared.errors).toEqual([]);
     expect(result.bodyReady).toBe(true);
     expect(result.canRequestReview).toBe(true);
+  });
+
+  it('L3 출력 정책이 허용되지 않으면 PDF가 준비되어도 검토 요청을 차단한다', () => {
+    const prepared = prepareConfirmedFollowups([confirmedFollowup]);
+    const result = reviewRequestPreparation({
+      ...readyForReview,
+      outputPolicyAllows: false,
+      followups: prepared.followups,
+    });
+
+    expect(result.bodyReady).toBe(true);
+    expect(result.canRequestReview).toBe(false);
   });
 });

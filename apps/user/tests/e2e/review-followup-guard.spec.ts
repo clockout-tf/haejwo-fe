@@ -114,11 +114,16 @@ class ReviewFlowApi {
   session: EditSession;
   outputs: Output[] = [];
   reportReads = 0;
+  outputReads = 0;
+  recheckRequests = 0;
   requestReviewBodies: Array<{ expected_revision_id: string; output_ids: string[] }> = [];
   confirmedDraft?: EditDraft;
   failStartEdit = false;
   failReportReadAfterCommit = false;
   failNextReportRead = false;
+  holdDashboardRefresh = false;
+  private releaseDashboardRefresh?: () => void;
+  private dashboardRefreshHeld?: Promise<void>;
   private stateVersion = 1;
 
   constructor(private readonly persona: Persona) {
@@ -186,6 +191,12 @@ class ReviewFlowApi {
     };
   }
 
+  releaseHeldDashboardRefresh() {
+    this.releaseDashboardRefresh?.();
+    this.releaseDashboardRefresh = undefined;
+    this.dashboardRefreshHeld = undefined;
+  }
+
   async handle(route: Route) {
     const request = route.request();
     const url = new URL(request.url());
@@ -228,6 +239,13 @@ class ReviewFlowApi {
       return reply(settings);
     }
     if (path === '/api/v1/dashboard' && method === 'GET') {
+      if (this.holdDashboardRefresh) {
+        this.holdDashboardRefresh = false;
+        this.dashboardRefreshHeld = new Promise((resolve) => {
+          this.releaseDashboardRefresh = resolve;
+        });
+        await this.dashboardRefreshHeld;
+      }
       const dashboard: Dashboard = {
         active_run: this.run,
         checklist: [],
@@ -324,6 +342,7 @@ class ReviewFlowApi {
       path.endsWith('/outputs') &&
       method === 'GET'
     ) {
+      this.outputReads += 1;
       return reply({ items: this.outputs, next_cursor: null });
     }
     if (
@@ -332,6 +351,19 @@ class ReviewFlowApi {
       method === 'GET'
     ) {
       return reply({ items: [], next_cursor: null });
+    }
+    if (path === `/api/v1/reports/${reportId}/rechecks` && method === 'POST') {
+      this.recheckRequests += 1;
+      return route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: { job_id: jobId, status: 'pending' },
+          request_id: '00000000-0000-4000-8000-000000000001',
+          server_time: now,
+          state_version: this.stateVersion,
+        }),
+      });
     }
     if (path === `/api/v1/reports/${reportId}/reviewer` && method === 'PUT') {
       const body = request.postDataJSON() as { reviewer_id: string; expected_revision_id: string };
@@ -364,7 +396,16 @@ class ReviewFlowApi {
         },
       ];
       this.stateVersion += 1;
-      return reply({ job_id: jobId, status: 'succeeded' });
+      return route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: { job_id: jobId, status: 'pending' },
+          request_id: '00000000-0000-4000-8000-000000000001',
+          server_time: now,
+          state_version: this.stateVersion,
+        }),
+      });
     }
     if (path === `/api/v1/reports/${reportId}/review-requests` && method === 'POST') {
       const body = request.postDataJSON() as {
@@ -503,6 +544,100 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       ]);
     });
   }
+
+  test('L3 기밀 보고서는 PDF 준비와 검토 요청을 모두 차단한다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.report.classification = {
+      ...api.report.classification,
+      current_classification: 'L3',
+      effective_classification: 'L3',
+    };
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'EventSource', {
+        configurable: true,
+        value: class extends EventTarget {
+          static readonly CONNECTING = 0;
+          static readonly OPEN = 1;
+          static readonly CLOSED = 2;
+          readonly readyState = 1;
+          close() {}
+        },
+      });
+    });
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: '검토 요청 보내기', exact: true }),
+    ).toBeDisabled();
+    const policyGuidance = page.getByText(
+      'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.',
+      { exact: true },
+    );
+    await expect(policyGuidance).toHaveCount(2);
+    await expect(policyGuidance.first()).toBeVisible();
+    expect(api.requestReviewBodies).toHaveLength(0);
+  });
+
+  test('PDF 준비 202 응답은 대시보드 재조회와 분리하고 출력 목록을 갱신한다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'EventSource', {
+        configurable: true,
+        value: class extends EventTarget {
+          static readonly CONNECTING = 0;
+          static readonly OPEN = 1;
+          static readonly CLOSED = 2;
+          readonly readyState = 1;
+          close() {}
+        },
+      });
+    });
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toBeEnabled();
+    const initialOutputReads = api.outputReads;
+    api.holdDashboardRefresh = true;
+
+    await page.getByRole('button', { name: '전달용 PDF 준비', exact: true }).click();
+
+    await expect(
+      page.getByText('PDF 준비 작업을 접수했습니다. 준비된 파일을 확인하세요.'),
+    ).toBeVisible();
+    await expect.poll(() => api.outputReads).toBeGreaterThan(initialOutputReads);
+    await expect(page.getByText('검토용 보고서.pdf')).toBeVisible();
+    api.releaseHeldDashboardRefresh();
+  });
+
+  test('재검수 요청 202 응답은 대시보드 재조회를 기다리지 않고 접수 상태를 보여준다', async ({
+    page,
+  }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'EventSource', {
+        configurable: true,
+        value: class extends EventTarget {
+          static readonly CONNECTING = 0;
+          static readonly OPEN = 1;
+          static readonly CLOSED = 2;
+          readonly readyState = 1;
+          close() {}
+        },
+      });
+    });
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+    await page.getByRole('button', { name: '후속 업무 수정하기', exact: true }).click();
+    await page.getByLabel('보고서 제목', { exact: true }).fill('재검수 접수 확인');
+    api.holdDashboardRefresh = true;
+
+    await page.getByRole('button', { name: '임시본 재검수', exact: true }).click();
+
+    await expect(page.getByText('저장된 임시본 재검수 요청을 접수했습니다.')).toBeVisible();
+    expect(api.recheckRequests).toBe(1);
+    api.releaseHeldDashboardRefresh();
+  });
 
   test('편집 시작 요청이 실패하면 보고서 화면과 기존 조회 상태를 유지한다', async ({ page }) => {
     const api = new ReviewFlowApi(personas[0]);

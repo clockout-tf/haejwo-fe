@@ -1853,21 +1853,25 @@ export function ReportEditor({
               className="secondary"
               disabled={disabled || action.busy}
               onClick={() =>
-                void action.run(async () => {
-                  if (!(await flush()))
-                    throw new ApiError('임시 저장 또는 충돌 해결이 필요합니다.');
-                  const version = state.current.draft_version;
-                  const job = await call('requestRecheck', {
-                    path: { report_id: revision.report_id },
-                    body: {
-                      revision_id: state.current.base_revision_id,
-                      edit_session_id: session.id,
-                      expected_draft_version: version,
-                      section_ids: editedItems.map((s) => s.id),
-                    },
-                  });
-                  setCheck({ id: job.job_id, version });
-                }, '저장된 임시본 재검수 요청을 접수했습니다.')
+                void action.run(
+                  async () => {
+                    if (!(await flush()))
+                      throw new ApiError('임시 저장 또는 충돌 해결이 필요합니다.');
+                    const version = state.current.draft_version;
+                    const job = await call('requestRecheck', {
+                      path: { report_id: revision.report_id },
+                      body: {
+                        revision_id: state.current.base_revision_id,
+                        edit_session_id: session.id,
+                        expected_draft_version: version,
+                        section_ids: editedItems.map((s) => s.id),
+                      },
+                    });
+                    setCheck({ id: job.job_id, version });
+                  },
+                  '저장된 임시본 재검수 요청을 접수했습니다.',
+                  { invalidateQueries: false },
+                )
               }
             >
               임시본 재검수
@@ -1982,7 +1986,9 @@ function ReviewPreparation({
   const assignedReviewerId = assignment?.reviewer_id || '';
   const reviewRequestPending = Boolean(assignment?.pending_review_id);
   const reviewOutputs = outputs.data?.items || [];
-  const outputsReady = reviewOutputs.length > 0 && reviewOutputs.every((output) => output.file);
+  const outputPolicyAllows = currentReport.classification.effective_classification !== 'L3';
+  const outputsReady =
+    outputPolicyAllows && reviewOutputs.length > 0 && reviewOutputs.every((output) => output.file);
   const reviewFollowups =
     revision.body && 'followups' in revision.body ? revision.body.followups : [];
   const reviewerReady = Boolean(assignedReviewerId && reviewer === assignedReviewerId);
@@ -2002,6 +2008,7 @@ function ReviewPreparation({
   } = reviewRequestPreparation({
     hasBody: Boolean(revision.body),
     followups: reviewFollowups,
+    outputPolicyAllows,
     reviewerReady,
     outputsReady,
     requestPending: reviewRequestPending,
@@ -2114,6 +2121,8 @@ function ReviewPreparation({
   } else if (workCannotBeReviewed) {
     requestStatus =
       '이 업무는 이미 승인되었거나 종료되었습니다. 진행 중인 업무의 보고서를 열어 주세요.';
+  } else if (!outputPolicyAllows) {
+    requestStatus = 'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.';
   } else if (!reviewBodyReady) {
     requestStatus =
       unresolvedFollowupCount > 0
@@ -2201,23 +2210,32 @@ function ReviewPreparation({
               id="flow-practice-pdf-prepare"
               type="button"
               className="secondary"
-              disabled={action.busy}
+              disabled={action.busy || !outputPolicyAllows}
               onClick={() =>
                 void action.run(
-                  () =>
-                    call('prepareOutputs', {
+                  async () => {
+                    const job = await call('prepareOutputs', {
                       path: { revision_id: revision.id },
                       body: {
                         expected_revision_id: revision.id,
                         ...(revision.document ? { purpose: 'review' } : {}),
                       },
-                    }),
+                    });
+                    void outputs.refetch();
+                    return job;
+                  },
                   'PDF 준비 작업을 접수했습니다. 준비된 파일을 확인하세요.',
+                  { invalidateQueries: false },
                 )
               }
             >
               {companyOwned ? '내부 검토용 PDF 준비' : '전달용 PDF 준비'}
             </button>
+            {!outputPolicyAllows && (
+              <p role="status">
+                L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.
+              </p>
+            )}
             <section
               className="review-preparation-outputs"
               id="flow-practice-pdf-output"
@@ -2285,7 +2303,7 @@ function ReviewPreparation({
             <button
               id="flow-practice-review-request"
               type="button"
-              disabled={action.busy || !canRequestReview}
+              disabled={action.busy || !outputPolicyAllows || !canRequestReview}
               onClick={() =>
                 void action.run(async () => {
                   const result = await call('requestReview', {

@@ -7,6 +7,7 @@ export type ReportEditorSection = 'body' | 'followups' | 'delivery';
 type ReviewPreparationInput = {
   hasBody: boolean;
   followups: readonly Followup[];
+  outputPolicyAllows: boolean;
   reviewerReady: boolean;
   outputsReady: boolean;
   requestPending: boolean;
@@ -48,6 +49,7 @@ export function reviewRequestPreparation(input: ReviewPreparationInput) {
     unresolvedFollowupCount: validation.unresolvedCount,
     canRequestReview:
       bodyReady &&
+      input.outputPolicyAllows &&
       input.reviewerReady &&
       input.outputsReady &&
       !input.requestPending &&
