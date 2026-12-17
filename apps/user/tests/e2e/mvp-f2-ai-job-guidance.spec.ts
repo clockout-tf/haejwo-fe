@@ -537,6 +537,7 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
           '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.',
         ),
       ).toBeVisible();
+      await expect(title).toHaveValue('다시 차단되는 입력');
       const conflictHeartbeatAttempts = heartbeatAttempts;
       await page.waitForTimeout(10_500);
       expect(heartbeatAttempts).toBe(conflictHeartbeatAttempts);
