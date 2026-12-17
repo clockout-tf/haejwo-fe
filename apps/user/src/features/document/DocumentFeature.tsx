@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import {
   ClassificationBadge,
   ClassificationChangePanel,
@@ -345,8 +346,25 @@ export function TranscriptView({ id }: { id: string }) {
 }
 export function Documents({ onReport }: { onReport?: (id: string) => void } = {}) {
   const [text, setText] = useState('');
-  const [selected, setSelected] = useState<Document>();
+  const [selectedId, setSelectedId] = useState<string>();
   const q = usePagedApi('listDocuments', { query: { q: text, limit: 100 } });
+  const queryClient = useQueryClient();
+  const selectedDocument =
+    selectedId && !q.error && !q.isRefetching
+      ? q.data?.items.find((document) => document.id === selectedId)
+      : undefined;
+  const selectionUnavailable =
+    !!selectedId && (!!q.error || q.isPending || q.isRefetching || !selectedDocument);
+
+  useEffect(() => {
+    if (!selectedId || !selectionUnavailable) return;
+
+    queryClient.removeQueries({
+      queryKey: ['listDocumentVersions', { document_id: selectedId }],
+    });
+    setSelectedId(undefined);
+  }, [queryClient, selectedId, selectionUnavailable]);
+
   return (
     <Panel title="원본 자료 및 변경 추적">
       <label>
@@ -356,7 +374,7 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
       <QueryState query={q}>
         {q.data?.items.map((d) => (
           <div className="item" key={d.id}>
-            <button type="submit" className="secondary" onClick={() => setSelected(d)}>
+            <button type="submit" className="secondary" onClick={() => setSelectedId(d.id)}>
               {d.title}
             </button>{' '}
             <ClassificationBadge classification={d.classification} />
@@ -370,12 +388,8 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
         {!q.data?.items.length && <Empty />}
         <PageMore query={q} />
       </QueryState>
-      {selected && (
-        <DocumentDetail
-          key={selected.id}
-          doc={q.data?.items.find((d) => d.id === selected.id) || selected}
-          onReport={onReport}
-        />
+      {selectedDocument && !selectionUnavailable && (
+        <DocumentDetail key={selectedDocument.id} doc={selectedDocument} onReport={onReport} />
       )}
     </Panel>
   );
