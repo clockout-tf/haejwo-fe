@@ -92,6 +92,7 @@ const labels: Record<string, string> = {
   completed: '완료',
   closed: '종료',
   accepted: '발송 접수',
+  partial: '일부 완료',
   waiting_slot: '슬롯 대기',
   awaiting_choice: '작성자 선택 대기',
   satisfied: '충족',

@@ -372,16 +372,16 @@
   margin: 0;
 }
 
-.flow-report-paper .flow-paper-footer .flow-block {
+.flow-document.flow-report-paper :where(.flow-paper-footer .flow-block) {
   display: inline;
 }
 
-:where(.flow-report-paper .flow-paper-footer) .flow-block > :is(h3, p) {
+.flow-document.flow-report-paper :where(.flow-paper-footer .flow-block) > :is(h3, p) {
   display: inline;
   margin: 0;
 }
 
-:where(.flow-report-paper .flow-paper-footer) .flow-block textarea {
+.flow-document.flow-report-paper :where(.flow-paper-footer .flow-block) textarea {
   display: inline-block;
   width: auto;
   min-width: 4ch;
@@ -390,7 +390,7 @@
   vertical-align: baseline;
 }
 
-.flow-print-region[data-flow="inline"] > .flow-block {
+.flow-document.flow-report-paper :where(.flow-print-region[data-flow="inline"] > .flow-block) {
   display: inline;
 }
 
@@ -399,7 +399,9 @@
   margin: 0;
 }
 
-:where(.flow-print-region[data-flow="inline"]) > .flow-block textarea {
+.flow-document.flow-report-paper
+  :where(.flow-print-region[data-flow="inline"] > .flow-block)
+  textarea {
   display: inline-block;
   width: auto;
   min-width: 4ch;
@@ -408,6 +410,29 @@
   vertical-align: baseline;
 }
 
+.flow-document.flow-report-paper
+  :where(
+    .flow-print-region[data-flow="inline"]:has(> .flow-block:first-of-type textarea):has(
+      > .flow-block ~ .flow-block textarea
+    )
+  ) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25em;
+
+  & > :where(.flow-block:first-of-type) {
+    flex: 0 1 auto;
+    max-width: 50%;
+  }
+
+  & > :where(.flow-block:not(:first-of-type):has(textarea)) {
+    flex: 1 1 0;
+  }
+
+  & > :where(.flow-block:not(:first-of-type):has(textarea)) textarea {
+    width: 100%;
+  }
+}
 .flow-repeat-inline > .flow-block textarea {
   display: inline-block;
   width: auto;
@@ -448,6 +473,10 @@
   font-size: 1em;
   line-height: inherit;
   break-after: avoid;
+}
+
+.flow-block:has(> h3 + .flow-chart) > h3 {
+  padding-inline-end: 9rem;
 }
 
 .flow-report-paper :is(h3.flow-text, textarea.flow-heading-input) {
@@ -1084,8 +1113,26 @@
     padding: 1rem 0.8rem;
   }
 
+  .flow-report-paper .flow-paper-header[data-has-right="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .flow-report-paper .flow-paper-header-right {
+    text-align: start;
+  }
+
   .flow-print-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flow-print-row-header-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .flow-print-row-header-pair-right {
+    text-align: start;
   }
 
   .flow-print-row[data-connector]::before,
@@ -1158,8 +1205,14 @@
     position: sticky;
     inset-block-end: 0;
     z-index: 2;
+    flex-wrap: wrap;
     padding: 0.6rem 0.85rem;
     background: #fff;
+  }
+
+  .flow-table-editor-dialog-footer button {
+    flex: 1 1 6rem;
+    min-width: 0;
   }
 
   .flow-table-inline-panel .flow-table-editor-dialog-header {

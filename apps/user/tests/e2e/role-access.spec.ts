@@ -17,7 +17,7 @@ async function openMain(page: Page) {
 async function openReceived(page: Page) {
   await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
   const panel = page
-    .getByRole('heading', { name: '수신 보고서', exact: true })
+    .getByRole('heading', { name: '받은 보고서', exact: true })
     .locator('..')
     .locator('..');
   await expect(panel.getByRole('status')).toHaveCount(0);
@@ -43,7 +43,10 @@ test.describe('팀 밖 사용자', () => {
     await openMain(page);
     await expect(page.getByText('배정된 검토 업무가 없습니다.')).toBeVisible();
     const received = await openReceived(page);
-    await expect(received.getByText('항목이 없습니다.')).toBeVisible();
+    await expect(received.getByText('받은 보고서가 없습니다.', { exact: true })).toBeVisible();
+    await expect(
+      received.getByRole('list', { name: '받은 보고서 목록' }).getByRole('listitem'),
+    ).toHaveCount(0);
     await page.goto('/review');
     await expect(page.getByRole('heading', { name: '내게 배정된 검토' })).toBeVisible();
     await expect(page.getByText('현재 배정된 검토가 없습니다.')).toBeVisible();
@@ -149,7 +152,10 @@ test.describe('수신자', () => {
     await openMain(page);
     await expect(page.getByText('배정된 검토 업무가 없습니다.')).toBeVisible();
     const received = await openReceived(page);
-    const first = received.locator('.item').first();
+    const first = received
+      .getByRole('list', { name: '받은 보고서 목록' })
+      .getByRole('listitem')
+      .first();
     await expect(first).toBeVisible();
     await expect(first).toContainText(/확인 필요|수신 확인 완료/);
   });

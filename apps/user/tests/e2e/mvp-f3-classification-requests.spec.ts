@@ -239,7 +239,7 @@ async function mockReportClassification(
 
 async function openReportClassification(page: Page) {
   await page.goto('/?view=history');
-  await page.getByRole('button', { name: '보고서', exact: true }).click();
+  await page.getByRole('button', { name: '보고서 열기' }).click();
   await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
 }
 
@@ -328,6 +328,11 @@ test('can_decide 누락 계약 응답은 결정 UI를 렌더링하지 않는다'
 
 test('분류 승인 요청은 한 번 결정하고 성공 후 대기 목록을 갱신한다', async ({ page }) => {
   let listReads = 0;
+  let dashboardReads = 0;
+  let releaseDashboardRefresh = () => {};
+  const dashboardRefresh = new Promise<void>((resolve) => {
+    releaseDashboardRefresh = resolve;
+  });
   let decisionCalls = 0;
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -354,7 +359,9 @@ test('분류 승인 요청은 한 번 결정하고 성공 후 대기 목록을 �
         },
         { 'x-csrf-token': 'test-csrf' },
       );
-    if (path === '/dashboard')
+    if (path === '/dashboard') {
+      dashboardReads += 1;
+      if (dashboardReads > 1) await dashboardRefresh;
       return envelope({
         active_run: null,
         checklist: [],
@@ -367,6 +374,7 @@ test('분류 승인 요청은 한 번 결정하고 성공 후 대기 목록을 �
         },
         templates: [],
       });
+    }
     if (path === '/classification-requests') {
       listReads += 1;
       return envelope({
@@ -410,14 +418,131 @@ test('분류 승인 요청은 한 번 결정하고 성공 후 대기 목록을 �
     return envelope({ items: [], next_cursor: null });
   });
 
+  try {
+    await page.goto('/review');
+    await expect(page.getByRole('heading', { name: '기밀 등급 승인 대기' })).toBeVisible();
+    await page.getByLabel('결정 사유').fill('정책 검토 완료');
+    await page.getByRole('button', { name: '결정 저장' }).click();
+    await expect(page.getByText('등급 변경 요청을 승인했습니다.')).toBeVisible({ timeout: 2_000 });
+    await expect(page.getByText('승인 대기 요청이 없습니다.')).toBeVisible();
+    expect(decisionCalls).toBe(1);
+    expect(listReads).toBeGreaterThanOrEqual(2);
+    expect(dashboardReads).toBe(1);
+  } finally {
+    releaseDashboardRefresh();
+  }
+});
+
+test('분류 결정 저장 성공과 대기 목록 갱신 실패를 구분하고 중복 결정을 막는다', async ({
+  page,
+}) => {
+  let listReads = 0;
+  let decisionCalls = 0;
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/api\/v1/, '');
+    const envelope = (data: unknown, headers?: Record<string, string>) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers,
+        body: JSON.stringify({ data, request_id: requestId, server_time: '2026-12-17T00:00:00Z' }),
+      });
+    if (path === '/me')
+      return envelope(
+        {
+          id: requestId,
+          display_name: '검토자',
+          email: 'review@example.test',
+          timezone: 'Asia/Seoul',
+          status: 'active',
+          is_org_admin: false,
+          state_version: 1,
+          admin_org_ids: [],
+          is_service_admin: false,
+        },
+        { 'x-csrf-token': 'test-csrf' },
+      );
+    if (path === '/dashboard')
+      return envelope({
+        active_run: null,
+        checklist: [],
+        review_pending: [],
+        defaults: {
+          recipients: [],
+          input_source_ids: [],
+          output_source_ids: [],
+          input_modes: ['direct'],
+        },
+        templates: [],
+      });
+    if (path === '/classification-requests') {
+      listReads += 1;
+      if (listReads > 1)
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: {
+              code: 'SENSITIVE_CHECK_UNAVAILABLE',
+              message: '최신 목록을 확인할 수 없습니다.',
+              request_id: requestId,
+              retryable: false,
+              origin: 'backend',
+              resolution_owner: 'operator',
+              stage: 'settings',
+              external_result: 'not_applicable',
+            },
+            request_id: requestId,
+            server_time: '2026-12-17T00:00:00Z',
+          }),
+        });
+      return envelope({
+        items: [
+          {
+            id: requestId,
+            resource_type: 'document',
+            resource_id: requestId,
+            current_classification: 'L1',
+            requested_classification: 'L2',
+            effective_classification: 'L1',
+            status: 'pending',
+            can_decide: true,
+            policy_version: 7,
+            decision_due_at: null,
+            effective_at: null,
+          },
+        ],
+        next_cursor: null,
+      });
+    }
+    if (path === `/classification-requests/${requestId}/decision`) {
+      decisionCalls += 1;
+      return envelope({
+        id: requestId,
+        resource_type: 'document',
+        resource_id: requestId,
+        current_classification: 'L2',
+        requested_classification: 'L2',
+        effective_classification: 'L2',
+        status: 'approved',
+        can_decide: false,
+        policy_version: 8,
+        decision_due_at: null,
+        effective_at: '2026-12-17T00:00:00Z',
+      });
+    }
+    return envelope({ items: [], next_cursor: null });
+  });
+
   await page.goto('/review');
-  await expect(page.getByRole('heading', { name: '기밀 등급 승인 대기' })).toBeVisible();
   await page.getByLabel('결정 사유').fill('정책 검토 완료');
   await page.getByRole('button', { name: '결정 저장' }).click();
   await expect(page.getByText('등급 변경 요청을 승인했습니다.')).toBeVisible();
-  await expect(page.getByText('승인 대기 요청이 없습니다.')).toBeVisible();
+  await expect(page.getByText(/결정은 저장됐지만 대기 목록을 갱신하지 못했습니다/)).toBeVisible();
+  await expect(page.getByRole('button', { name: '결정 저장' })).toHaveCount(0);
   expect(decisionCalls).toBe(1);
-  expect(listReads).toBeGreaterThanOrEqual(2);
+  expect(listReads).toBe(2);
 });
 
 test('분류 결정의 409 충돌은 재요청 없이 오류로 표시한다', async ({ page }) => {
@@ -712,7 +837,7 @@ test('보고서 등급 변경 409는 미리보기를 폐기하고 최신 보고�
     return envelope({ items: [], next_cursor: null });
   });
   await page.goto('/?view=history');
-  await page.getByRole('button', { name: '보고서', exact: true }).click();
+  await page.getByRole('button', { name: '보고서 열기' }).click();
   await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
   await page.getByLabel('변경할 등급').selectOption('L1');
   await page.getByRole('button', { name: '영향 미리보기' }).click();

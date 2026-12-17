@@ -1,4 +1,5 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
+import type { Run } from '@/shared/api/generated/types';
 
 const userId = '11111111-1111-4111-8111-111111111111';
 const successorId = '22222222-2222-4222-8222-222222222222';
@@ -11,14 +12,21 @@ type ResumeUiOptions = {
   signedInAs?: string;
   companyStatus?: 'active' | 'admin_vacant';
   membershipActive?: boolean;
-  runStatus?: 'blocked' | 'waiting_slot';
+  runStatus?: 'blocked' | 'waiting_slot' | 'collecting';
   conflictOnResume?: boolean;
+  holdDashboardRefresh?: boolean;
 };
 
 async function openResumeUi(page: Page, options: ResumeUiOptions = {}) {
   const signedInAs = options.signedInAs ?? successorId;
   let run = makeRun(options.runStatus ?? 'blocked');
   let runReads = 0;
+  let dashboardReads = 0;
+  let dashboardRefreshHeld = false;
+  let releaseDashboardRefresh = () => {};
+  const dashboardRefreshGate = new Promise<void>((resolve) => {
+    releaseDashboardRefresh = resolve;
+  });
   let resumeHeaders: Record<string, string> | undefined;
 
   const defaults = {
@@ -66,6 +74,11 @@ async function openResumeUi(page: Page, options: ResumeUiOptions = {}) {
       setResumeHeaders: (headers) => {
         resumeHeaders = headers;
       },
+      countDashboardRead: () => ++dashboardReads,
+      holdDashboardRefresh: async () => {
+        dashboardRefreshHeld = true;
+        await dashboardRefreshGate;
+      },
     });
     await route.fulfill(response);
   });
@@ -74,6 +87,9 @@ async function openResumeUi(page: Page, options: ResumeUiOptions = {}) {
   await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
   return {
     getRunReads: () => runReads,
+    getDashboardReads: () => dashboardReads,
+    isDashboardRefreshHeld: () => dashboardRefreshHeld,
+    releaseDashboardRefresh,
     getResumeHeaders: () => resumeHeaders,
   };
 }
@@ -85,9 +101,11 @@ async function apiResponse(
     companyContext: object;
     defaults: object;
     options: ResumeUiOptions;
-    getRun: () => ReturnType<typeof makeRun>;
-    setRun: (run: ReturnType<typeof makeRun>) => void;
+    getRun: () => Run;
+    setRun: (run: Run) => void;
     setResumeHeaders: (headers: Record<string, string>) => void;
+    countDashboardRead: () => number;
+    holdDashboardRefresh: () => Promise<void>;
   },
 ) {
   const request = route.request();
@@ -113,7 +131,9 @@ async function apiResponse(
       admin_org_ids: [],
       is_service_admin: false,
     });
-  if (path === '/dashboard')
+  if (path === '/dashboard') {
+    if (state.countDashboardRead() > 1 && state.options.holdDashboardRefresh)
+      await state.holdDashboardRefresh();
     return envelope({
       active_run: null,
       checklist: [],
@@ -122,6 +142,7 @@ async function apiResponse(
       templates: [],
       company_contexts: [state.companyContext],
     });
+  }
   if (path === '/settings')
     return envelope({
       settings_version: 1,
@@ -154,7 +175,7 @@ async function apiResponse(
         status: 'waiting_slot',
         blocked_stage: undefined,
         state_version: state.getRun().state_version + 1,
-      } as ReturnType<typeof makeRun>);
+      } as Run);
       return {
         status: 409,
         contentType: 'application/json',
@@ -176,14 +197,25 @@ async function apiResponse(
       ...state.getRun(),
       status: 'waiting_slot',
       blocked_stage: undefined,
-    } as ReturnType<typeof makeRun>;
+    } as Run;
     state.setRun(resumed);
     return envelope(resumed);
+  }
+  if (path === `/runs/${runId}/input-selection/complete` && request.method() === 'POST') {
+    const closed = {
+      ...state.getRun(),
+      status: 'checking' as const,
+      input_selection_closed_at: '2026-12-17T00:00:00Z',
+      input_ready: true,
+      state_version: state.getRun().state_version + 1,
+    };
+    state.setRun(closed);
+    return envelope(closed);
   }
   return envelope({});
 }
 
-function makeRun(status: 'blocked' | 'waiting_slot') {
+function makeRun(status: 'blocked' | 'waiting_slot' | 'collecting' | 'checking'): Run {
   return {
     id: runId,
     workflow_id: workflowId,
@@ -256,4 +288,34 @@ test('상태 버전 충돌 뒤 최신 회사 업무 상태를 다시 조회한�
     'x-csrf-token': 'test-csrf',
   });
   expect(ui.getResumeHeaders()).toHaveProperty('idempotency-key');
+});
+
+test('입력 종료 알림은 관련 없는 대시보드 조회를 기다리지 않고 상태 조회 후 표시한다', async ({
+  page,
+}) => {
+  const ui = await openResumeUi(page, {
+    runStatus: 'collecting',
+    holdDashboardRefresh: true,
+  });
+  await expect.poll(ui.getDashboardReads).toBeGreaterThan(0);
+  await expect.poll(ui.isDashboardRefreshHeld).toBe(true);
+  const dashboardReadsBeforeClose = ui.getDashboardReads();
+  const runReadsBeforeClose = ui.getRunReads();
+  const completion = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/api/v1/runs/${runId}/input-selection/complete` &&
+      response.request().method() === 'POST',
+  );
+
+  try {
+    await page.getByRole('button', { name: '입력 선택 종료', exact: true }).click();
+    expect((await completion).status()).toBe(200);
+    await expect(page.getByText(/선택 종료를 요청했습니다/)).toBeVisible();
+    await expect(page.getByRole('button', { name: '입력 선택 종료', exact: true })).toHaveCount(0);
+    expect(ui.getRunReads()).toBeGreaterThan(runReadsBeforeClose);
+    expect(ui.getDashboardReads()).toBe(dashboardReadsBeforeClose);
+    expect(ui.isDashboardRefreshHeld()).toBe(true);
+  } finally {
+    ui.releaseDashboardRefresh();
+  }
 });

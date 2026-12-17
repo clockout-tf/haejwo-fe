@@ -36,9 +36,11 @@
 
 .admin-workdesk > .panel {
   width: 100%;
-  margin-bottom: 16px;
-  padding: 24px 28px;
-  border-radius: 20px;
+  margin-bottom: 28px;
+  padding: 22px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 
@@ -74,15 +76,12 @@
 
 .team-admin-row-icon {
   display: grid;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--primary) 14%, var(--line));
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--selection-bg) 72%, var(--card-bg));
   color: var(--primary);
-  font-size: 19px;
+  font-size: 16px;
 }
 
 .team-admin-row-copy {
@@ -187,7 +186,7 @@
   }
 
   .admin-workdesk > .panel {
-    padding: 18px 16px;
+    padding: 18px 0;
   }
 
   .admin-workdesk .panel-head {
@@ -210,5 +209,16 @@
 
   .team-admin-row details {
     margin-left: 50px;
+  }
+
+  .team-admin-row details[open] {
+    flex: 0 1 calc(100% - 50px);
+    min-width: 0;
+    max-width: calc(100% - 50px);
+  }
+
+  .team-admin-row details[open] :where(form, fieldset, input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
   }
 }

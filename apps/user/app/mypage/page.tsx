@@ -5,7 +5,15 @@ import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
 import { Preferences } from '@/features/personalization';
 import { ReminderSoundSettings } from '@/features/reminder';
-import { Absences, AccountSettings, Confirmations, Integrations } from '@/features/settings';
+import {
+  Absences,
+  AccountSettings,
+  Confirmations,
+  Integrations,
+  type MyPageSection,
+  myPageSections,
+  resolveMyPageSection,
+} from '@/features/settings';
 import { NicknameSettings } from '@/features/settings/NicknameSettings';
 import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
 import { Schedules } from '@/features/workflow';
@@ -13,28 +21,14 @@ import { useApi } from '@/shared/api/hooks';
 import { Panel, QueryState } from '@/shared/ui';
 import { MemberSessionGate } from '../member-session-gate';
 
-const sections = [
-  { id: 'account', label: '계정 및 연동', description: '프로필과 Google 연결' },
-  { id: 'sources', label: '자료 입력', description: 'Drive 및 PC 폴더' },
-  { id: 'report', label: '보고서 및 정기 일정', description: '양식·검토자·수신자' },
-  { id: 'notifications', label: '음성 및 알림', description: '알림 설정과 확인 기록' },
-  { id: 'channels', label: '외부 알림 연동', description: 'Slack · Discord' },
-  { id: 'retention', label: '부재·데이터 관리', description: '보존·백업·탈퇴' },
-  { id: 'appearance', label: '화면 꾸미기', description: '마스코트와 카드 배치' },
-] as const;
-type Section = (typeof sections)[number]['id'];
-function isSection(value: string | null): value is Section {
-  return sections.some((s) => s.id === value);
-}
 function MyPage() {
   const user = useSession();
   const settings = useApi('getSettings');
-  const [active, setActive] = useState<Section>('account');
+  const [active, setActive] = useState<MyPageSection>('profile');
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const section = q.get('section');
-    if (q.has('code') && q.has('state')) setActive('channels');
-    else if (isSection(section)) setActive(section);
+    if (q.has('code') && q.has('state')) setActive('connections');
+    else setActive(resolveMyPageSection(q.get('section')));
   }, []);
   useEffect(() => {
     if (active !== 'report') return;
@@ -48,20 +42,21 @@ function MyPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [active]);
-  function select(section: Section) {
+  function select(section: MyPageSection) {
     setActive(section);
     const url = new URL(window.location.href);
     url.searchParams.set('section', section);
     window.history.replaceState(null, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate'));
   }
-  const current = sections.find((s) => s.id === active);
+  const current = myPageSections.find((s) => s.id === active);
   return (
-    <main className="workspace">
+    <main className="workspace mypage-workspace">
       <div className="workspace-heading">
         <div>
-          <p className="eyebrow">내 설정</p>
+          <p className="eyebrow">내 공간</p>
           <h1>마이페이지</h1>
-          <p className="muted">다음 업무에 적용할 기본값과 연결을 관리합니다.</p>
+          <p className="muted">내 프로필과 다음 업무에 적용할 설정을 관리합니다.</p>
         </div>
       </div>
       <GoogleOAuthCancellationNotice screen="mypage" />
@@ -77,7 +72,7 @@ function MyPage() {
               <small>{user?.email}</small>
             </div>
           </div>
-          {sections.map((s) => (
+          {myPageSections.map((s) => (
             <button
               type="submit"
               key={s.id}
@@ -94,17 +89,52 @@ function MyPage() {
             <h2>{current?.label}</h2>
             <p className="muted">{current?.description}</p>
           </div>
-          {active === 'account' && (
+          {active === 'profile' && (
             <>
-              <Panel title="내 계정">
+              <Panel title="내 프로필">
                 <p>
                   <strong>{user?.display_name}</strong>
                 </p>
                 <p className="muted">{user?.email}</p>
               </Panel>
               <NicknameSettings />
+            </>
+          )}
+          {active === 'report' && (
+            <>
+              <AccountSettings section="report" />
+              <PersonalTemplates />
+              <QueryState query={settings}>
+                {settings.data && user && (
+                  <Schedules defaults={settings.data.defaults} timezone={settings.data.timezone} />
+                )}
+              </QueryState>
+            </>
+          )}
+          {active === 'environment' && (
+            <>
               <AccountSettings section="account" />
-              <Integrations section="account" />
+              <Panel title="알림음 사용">
+                <ReminderSoundSettings />
+              </Panel>
+              <AccountSettings section="notifications" />
+              <Panel title="화면과 마스코트">{user && <Preferences userId={user.id} />}</Panel>
+              <details className="settings-disclosure">
+                <summary>확인 기록과 부재 기간</summary>
+                <Confirmations />
+                <Absences />
+              </details>
+            </>
+          )}
+          {active === 'connections' && (
+            <>
+              <Integrations />
+              <Documents />
+              <details className="settings-disclosure">
+                <summary>보존·백업·데이터 삭제 및 탈퇴</summary>
+                <AccountSettings section="retention" />
+                <Lifecycle />
+              </details>
               <Panel title="정책 및 문의">
                 <nav aria-label="정책 및 문의">
                   <a href="/privacy">개인정보처리방침</a>
@@ -115,43 +145,6 @@ function MyPage() {
                 </nav>
               </Panel>
             </>
-          )}
-          {active === 'sources' && (
-            <>
-              <Integrations section="sources" />
-              <Documents />
-            </>
-          )}
-          {active === 'report' && (
-            <>
-              <PersonalTemplates />
-              <AccountSettings section="report" />
-              <QueryState query={settings}>
-                {settings.data && user && (
-                  <Schedules defaults={settings.data.defaults} timezone={settings.data.timezone} />
-                )}
-              </QueryState>
-            </>
-          )}
-          {active === 'notifications' && (
-            <>
-              <Panel title="알림음 사용">
-                <ReminderSoundSettings />
-              </Panel>
-              <AccountSettings section="notifications" />
-              <Confirmations />
-            </>
-          )}
-          {active === 'channels' && <Integrations section="channels" />}
-          {active === 'retention' && (
-            <>
-              <Absences />
-              <AccountSettings section="retention" />
-              <Lifecycle />
-            </>
-          )}
-          {active === 'appearance' && (
-            <Panel title="마스코트와 카드 배치">{user && <Preferences userId={user.id} />}</Panel>
           )}
         </div>
       </div>
