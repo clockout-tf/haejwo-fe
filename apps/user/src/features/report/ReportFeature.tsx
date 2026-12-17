@@ -15,6 +15,7 @@ import {
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { TranscriptView } from '@/features/document';
 import { ApiError, call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   EditableBodyV2,
   EditDraft,
@@ -32,6 +33,7 @@ import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { walkPages } from '@/shared/api/pagination';
 import { validate } from '@/shared/api/schema';
 import {
+  AiErrorGuidance,
   Empty,
   ErrorState,
   FileButton,
@@ -281,6 +283,7 @@ const findingKindLabels: Record<Finding['kind'], string> = {
   uncertain: '원문 확인',
   link_warning: '외부 링크 확인',
   instruction_warning: 'AI 지시 인용',
+  sensitive_warning: '보호 정보 확인 필요',
 };
 
 function DocumentEvidence({ source }: { source: SourceRef }) {
@@ -1464,7 +1467,11 @@ export function ReportEditor({
   const saved = useRef(JSON.stringify(draft));
   const busy = useRef<Promise<boolean> | null>(null);
   const blocked = useRef(false);
-  const [note, setNote] = useState('변경 사항은 임시 저장됩니다.');
+  const policyHold = useRef(false);
+  const conflictRef = useRef(false);
+  const failedSnapshot = useRef('');
+  const [saveHold, setSaveHold] = useState<'sensitive' | 'unavailable' | null>(null);
+  const [note, setNote] = useState('정식 버전과 임시 저장을 분리합니다.');
   const [error, setError] = useState<unknown>();
   const [conflict, setConflict] = useState(false);
   const [check, setCheck] = useState<{ id: string; version: number }>();
@@ -1481,7 +1488,7 @@ export function ReportEditor({
       if (!(await busy.current)) return false;
       return flush();
     }
-    if (blocked.current || state.current.status !== 'editing') return false;
+    if (blocked.current || conflictRef.current || state.current.status !== 'editing') return false;
     const snapshot = current.current;
     const serialized = JSON.stringify(snapshot);
     if (serialized === saved.current) return true;
@@ -1502,13 +1509,27 @@ export function ReportEditor({
         });
         update(s);
         saved.current = serialized;
+        policyHold.current = false;
+        setSaveHold(null);
+        setError(null);
         setNote(`임시 저장 확인 · ${new Date().toLocaleTimeString('ko-KR')}`);
         return true;
       } catch (e) {
         setError(e);
         blocked.current = true;
-        setConflict(true);
-        void q.refetch();
+        if (
+          e instanceof ApiError &&
+          (e.info?.code === 'SENSITIVE_DATA_BLOCKED' ||
+            e.info?.code === 'SENSITIVE_CHECK_UNAVAILABLE')
+        ) {
+          policyHold.current = true;
+          failedSnapshot.current = serialized;
+          setSaveHold(e.info.code === 'SENSITIVE_DATA_BLOCKED' ? 'sensitive' : 'unavailable');
+        } else {
+          conflictRef.current = true;
+          setConflict(true);
+          void q.refetch();
+        }
         return false;
       }
     })();
@@ -1530,15 +1551,23 @@ export function ReportEditor({
     } else if (s && state.current.status === 'waiting_slot' && s.status === 'editing') {
       state.current = s;
       blocked.current = false;
+      conflictRef.current = false;
       setConflict(false);
     } else if (s && s.draft_version > state.current.draft_version && !busy.current) {
       blocked.current = true;
+      conflictRef.current = true;
       setConflict(true);
     }
   }, [q.data]);
   const autoSave = useEffectEvent(() => void flush());
   const heartbeat = useEffectEvent(() => {
-    if (busy.current || blocked.current || state.current.status !== 'editing') return;
+    if (
+      busy.current ||
+      conflictRef.current ||
+      (blocked.current && !policyHold.current) ||
+      state.current.status !== 'editing'
+    )
+      return;
     const beating = call('heartbeatEdit', {
       path: { edit_id: session.id },
       body: {
@@ -1553,6 +1582,7 @@ export function ReportEditor({
       .catch((e) => {
         setError(e);
         blocked.current = true;
+        conflictRef.current = true;
         setConflict(true);
         void q.refetch();
         return false;
@@ -1583,6 +1613,21 @@ export function ReportEditor({
   const legacySections = 'sections' in draft.body ? draft.body.sections : [];
   const disclosureItems = bound?.groups ?? legacySections;
   const editedItems = bound?.blocks ?? legacySections;
+  useEffect(() => {
+    if (
+      saveHold !== 'sensitive' ||
+      !policyHold.current ||
+      conflictRef.current ||
+      JSON.stringify(draft) !== saved.current
+    )
+      return;
+    policyHold.current = false;
+    blocked.current = false;
+    failedSnapshot.current = '';
+    setSaveHold(null);
+    setError(undefined);
+    setNote('마지막으로 저장된 내용으로 복원했습니다. 자동 저장을 다시 시작합니다.');
+  }, [draft, saveHold]);
   const showDeliverySection =
     revision.completion_policy !== 'private_finalize' ||
     Boolean(flow && canSelectCompanyPcOutput(revision, userId));
@@ -1679,6 +1724,32 @@ export function ReportEditor({
           </span>
         </div>
       </header>
+      {saveHold === 'sensitive' && (
+        <p role="status">
+          민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.
+        </p>
+      )}
+      {saveHold === 'unavailable' && (
+        <p role="status">
+          민감정보 검사 서비스가 응답하지 않아 자동 저장을 중지했습니다. 검사 복구 후 다시
+          저장하세요.
+        </p>
+      )}
+      {saveHold && !conflict && (
+        <button
+          type="button"
+          disabled={
+            action.busy ||
+            (saveHold === 'sensitive' && JSON.stringify(draft) === failedSnapshot.current)
+          }
+          onClick={() => {
+            blocked.current = false;
+            void flush();
+          }}
+        >
+          {saveHold === 'sensitive' ? '수정한 내용 다시 저장' : '검사 복구 후 다시 저장'}
+        </button>
+      )}
       <ErrorState error={error} />
       {status === 'awaiting_choice' && (
         <div className="error">
@@ -1700,6 +1771,7 @@ export function ReportEditor({
                     });
                     update(s);
                     blocked.current = s.status !== 'editing';
+                    conflictRef.current = false;
                     setConflict(false);
                     if (choice === 'stop') onFinish();
                   })
@@ -1728,6 +1800,7 @@ export function ReportEditor({
                 }
                 update(s);
                 blocked.current = false;
+                conflictRef.current = false;
                 setConflict(false);
                 setError(null);
               })
@@ -1946,6 +2019,14 @@ export function ReportEditor({
                   임시본 v{check.version} 재검수: <Status value={checkJob.data.status} />{' '}
                   {checkJob.data.error_code}
                 </p>
+                {checkJob.data.error && (
+                  <>
+                    <p>
+                      {getSafeErrorMessage(checkJob.data.error.code, checkJob.data.error.message)}
+                    </p>
+                    <AiErrorGuidance code={checkJob.data.error.code} />
+                  </>
+                )}
                 {checkJob.data.status === 'succeeded' && (
                   <Checks
                     id={state.current.base_revision_id}

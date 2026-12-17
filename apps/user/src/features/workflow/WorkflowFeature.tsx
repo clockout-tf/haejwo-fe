@@ -5,6 +5,7 @@ import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/feat
 import { DirectUpload, InputList } from '@/features/document';
 import { RecordingPanel } from '@/features/recording';
 import { call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   Dashboard,
   Run,
@@ -14,7 +15,7 @@ import type {
   Workflow,
 } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
-import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { AiErrorGuidance, Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
 import { sourceClassificationLabel } from './source-classification';
@@ -844,7 +845,7 @@ export function RunPanel({
             </p>
             {q.data.error && (
               <div className="error">
-                {q.data.error.message} · {q.data.error.code}
+                {getSafeErrorMessage(q.data.error.code, q.data.error.message)} · {q.data.error.code}
               </div>
             )}
             {canResumeCompanyRun && (
@@ -966,7 +967,12 @@ export function RunPanel({
                   <div className="row">
                     {j.kind} <Status value={j.status} />
                   </div>
-                  {j.error && <p>{j.error.message}</p>}
+                  {j.error && (
+                    <>
+                      <p>{getSafeErrorMessage(j.error.code, j.error.message)}</p>
+                      <AiErrorGuidance code={j.error.code} />
+                    </>
+                  )}
                   {j.error?.retryable && j.status !== 'unknown' && j.status !== 'succeeded' && (
                     <button
                       type="submit"

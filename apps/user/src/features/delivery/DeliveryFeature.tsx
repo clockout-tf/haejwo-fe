@@ -4,6 +4,7 @@ import type { DriveStep } from 'driver.js';
 import { useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { ApiError, call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, FileButton, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
@@ -66,7 +67,8 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
       {job.data?.error && (
         <div role={failed ? 'alert' : undefined}>
           <p>
-            서버 오류 ({job.data.error.code}): {job.data.error.message}
+            서버 오류 ({job.data.error.code}):{' '}
+            {getSafeErrorMessage(job.data.error.code, job.data.error.message)}
           </p>
           {failed && (
             <p>
