@@ -172,9 +172,38 @@ test.describe
       await dismissReminders(other);
       try {
         await openOwnReport(other);
+        const initialEditRead = other.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === 'GET' && /^\/api\/v1\/edits\/[^/]+$/.test(url.pathname)
+          );
+        });
         await other.getByRole('button', { name: '보고서 수정', exact: true }).click();
+        const initialEditResponse = await initialEditRead;
+        expect(initialEditResponse.status()).toBe(200);
         const late = editor(other).getByRole('textbox').nth(1);
         await expect(late).toHaveValue('첫 번째 수정 내용');
+        const editId = new URL(initialEditResponse.url()).pathname.split('/').at(-1);
+        expect(editId).toBeTruthy();
+        if (!editId) throw new Error('두 번째 탭에서 편집 세션을 읽지 못했습니다.');
+
+        let allowEditRefresh = false;
+        let releaseEditRefresh!: () => void;
+        const editRefreshGate = new Promise<void>((resolve) => {
+          releaseEditRefresh = resolve;
+        });
+        await other.route('**/api/v1/edits/**', async (route) => {
+          const request = route.request();
+          const url = new URL(request.url());
+          if (
+            !allowEditRefresh &&
+            request.method() === 'GET' &&
+            url.pathname === `/api/v1/edits/${editId}`
+          ) {
+            await editRefreshGate;
+          }
+          await route.continue();
+        });
 
         const firstSaveResponsePromise = page.waitForResponse((response) => {
           const url = new URL(response.url());
@@ -208,6 +237,8 @@ test.describe
         await late.fill('늦게 저장한 탭의 내용');
         await other.clock.runFor(5_000);
         const lateSaveResponse = await lateSaveResponsePromise;
+        allowEditRefresh = true;
+        releaseEditRefresh();
         expect(lateSaveResponse.status()).toBe(409);
         const conflictRefreshResponse = await conflictRefreshResponsePromise;
         expect(conflictRefreshResponse.status()).toBe(200);
