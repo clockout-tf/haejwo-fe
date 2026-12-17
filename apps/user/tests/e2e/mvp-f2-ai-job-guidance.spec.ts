@@ -34,14 +34,14 @@ const blockedJobs = [
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab',
     kind: 'generate_report',
     code: 'SENSITIVE_DATA_BLOCKED',
-    message: '보호가 필요한 정보가 감지되었습니다.',
+    message: '보호값-시험문자열-차단',
     resolutionOwner: 'user',
   },
   {
     id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc',
     kind: 'generate_report',
     code: 'SENSITIVE_CHECK_UNAVAILABLE',
-    message: '민감정보 검사 모듈을 사용할 수 없습니다.',
+    message: '보호값-시험문자열-검사불가',
     resolutionOwner: 'operator',
   },
 ] as const;
@@ -189,9 +189,11 @@ test('비동기 예산·정책 차단 작업은 실제 오류와 안내를 표�
   await page.getByRole('button', { name: '진행 중인 업무 열기' }).click();
   const runPanel = page.getByRole('heading', { name: '서버 작업 진행 및 오류' }).locator('..');
 
-  for (const job of blockedJobs) {
+  for (const job of blockedJobs.slice(0, 3)) {
     await expect(runPanel.getByText(job.message)).toBeVisible();
   }
+  await expect(page.getByText('보호값-시험문자열-차단')).toHaveCount(0);
+  await expect(page.getByText('보호값-시험문자열-검사불가')).toHaveCount(0);
   for (const text of guidance) await expect(runPanel.getByText(text)).toBeVisible();
   await expect(runPanel.getByRole('button', { name: '실패 단계 복구' })).toHaveCount(0);
   await expect(runPanel.getByText('성공', { exact: true })).toHaveCount(0);

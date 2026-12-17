@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ApiError, download, StaleResponseError } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { getAiErrorGuidance } from './ai-error-guidance';
@@ -18,11 +19,13 @@ export function ErrorState({ error }: { error: unknown }) {
     <div className="error" role="alert">
       <ThemeMascot />
       <strong>
-        {error instanceof Error
-          ? error.message
-          : typeof error === 'string'
-            ? error
-            : '오류가 발생했습니다.'}
+        {info
+          ? getSafeErrorMessage(info.code, info.message)
+          : error instanceof Error
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : '오류가 발생했습니다.'}
       </strong>
       {info && <AiErrorGuidance code={info.code} />}
       {info && (

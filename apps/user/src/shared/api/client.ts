@@ -2,6 +2,7 @@ import axios from 'axios';
 import { contract } from '@/shared/api/generated/contract';
 import type { Error as ErrorInfo, OperationId, Operations } from '@/shared/api/generated/types';
 import type { OperationMeta } from './contract-types';
+import { getSafeErrorMessage } from './error-message';
 import { isRecord, validate } from './schema';
 
 type Meta = OperationMeta;
@@ -12,7 +13,7 @@ export class ApiError extends Error {
     public info?: ErrorInfo,
     public status?: number,
   ) {
-    super(message);
+    super(info ? getSafeErrorMessage(info.code, message) : message);
     this.name = 'ApiError';
   }
 }

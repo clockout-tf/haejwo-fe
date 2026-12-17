@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'rea
 import { useSession } from '@/features/auth';
 import { TranscriptView } from '@/features/document';
 import { ApiError, call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   EditableBodyV2,
   EditDraft,
@@ -985,7 +986,9 @@ export function ReportEditor({
                 </p>
                 {checkJob.data.error && (
                   <>
-                    <p>{checkJob.data.error.message}</p>
+                    <p>
+                      {getSafeErrorMessage(checkJob.data.error.code, checkJob.data.error.message)}
+                    </p>
                     <AiErrorGuidance code={checkJob.data.error.code} />
                   </>
                 )}

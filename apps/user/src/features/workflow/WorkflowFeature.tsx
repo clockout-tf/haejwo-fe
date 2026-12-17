@@ -5,6 +5,7 @@ import { useSession } from '@/features/auth';
 import { DirectUpload, InputList } from '@/features/document';
 import { RecordingPanel } from '@/features/recording';
 import { call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   Dashboard,
   Run,
@@ -669,7 +670,7 @@ export function RunPanel({
             </p>
             {q.data.error && (
               <div className="error">
-                {q.data.error.message} · {q.data.error.code}
+                {getSafeErrorMessage(q.data.error.code, q.data.error.message)} · {q.data.error.code}
               </div>
             )}
             {canResumeCompanyRun && (
@@ -797,7 +798,7 @@ export function RunPanel({
                   </div>
                   {j.error && (
                     <>
-                      <p>{j.error.message}</p>
+                      <p>{getSafeErrorMessage(j.error.code, j.error.message)}</p>
                       <AiErrorGuidance code={j.error.code} />
                     </>
                   )}
