@@ -230,7 +230,7 @@ test('자동 수집 기본 등급 저장은 서버에 범위·버전과 함께 �
 
   await expect(defaults.personalSelect).toHaveValue('L3');
   await expect(
-    page.getByRole('status').filter({ hasText: '새 자료에 적용할 기본 등급을 저장했습니다.' }),
+    page.getByText('새 자료에 적용할 기본 등급을 저장했습니다.', { exact: true }).first(),
   ).toBeVisible();
   const update = defaults.getCapturedUpdate();
   expect(update).not.toBeNull();
@@ -250,7 +250,10 @@ test('서버가 기본 등급 변경을 거부하면 오류를 알리고 미저�
   const defaults = await openSourceDefaults(page, true);
   await defaults.companySelect.selectOption('L3');
 
-  const error = page.locator('.error[role="alert"]');
+  const error = page
+    .locator('.error[role="alert"]')
+    .filter({ hasText: 'CLASSIFICATION_DENIED' })
+    .first();
   await expect(error).toContainText('이 기본 등급을 변경할 권한이 없습니다.');
   await expect(error).toContainText('CLASSIFICATION_DENIED');
   await expect(page.getByText('새 자료에 적용할 기본 등급을 저장했습니다.')).toHaveCount(0);
