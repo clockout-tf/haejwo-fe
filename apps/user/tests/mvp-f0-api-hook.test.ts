@@ -1,0 +1,41 @@
+import { expect, test, vi } from 'vitest';
+import { runActionAndRefresh, runActionWithBackgroundRefresh } from '@/shared/api/hooks';
+
+test('기본 요청은 느린 재조회 완료를 기다리지 않고 결과를 반환한다', async () => {
+  let finishRefresh: (() => void) | undefined;
+  const refresh = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finishRefresh = resolve;
+      }),
+  );
+  const action = vi.fn().mockResolvedValue('저장됨');
+
+  await expect(runActionWithBackgroundRefresh(action, refresh)).resolves.toBe('저장됨');
+  expect(action).toHaveBeenCalledExactlyOnceWith();
+  expect(refresh).toHaveBeenCalledExactlyOnceWith();
+  finishRefresh?.();
+});
+
+test('기본 요청 실패도 원래 오류를 보존하고 재조회를 시작한다', async () => {
+  const actionError = new Error('저장 요청 실패');
+  const refresh = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+
+  await expect(
+    runActionWithBackgroundRefresh(() => Promise.reject(actionError), refresh),
+  ).rejects.toBe(actionError);
+  expect(refresh).toHaveBeenCalledExactlyOnceWith();
+});
+
+test('대기 요청은 저장 성공과 재조회 실패를 분리해 반환한다', async () => {
+  const saved = { revisionId: 'revision-1' };
+  const refreshError = new Error('재조회 실패');
+
+  const outcome = await runActionAndRefresh(
+    () => Promise.resolve(saved),
+    () => Promise.reject(refreshError),
+  );
+
+  expect(outcome.value).toBe(saved);
+  expect(outcome.refresh).toEqual({ status: 'failed', error: refreshError });
+});
