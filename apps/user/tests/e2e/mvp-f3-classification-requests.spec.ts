@@ -215,6 +215,7 @@ async function mockReportClassification(
           current_classification: 'L2',
           effective_classification: 'L1',
           status: mode === 'owner_confirmation' ? 'owner_confirmed' : 'pending',
+          can_decide: false,
           policy_version: 2,
           decision_due_at: null,
           effective_at: mode === 'owner_confirmation' ? '2026-12-17T00:00:00Z' : null,
@@ -241,6 +242,89 @@ async function openReportClassification(page: Page) {
   await page.getByRole('button', { name: '보고서', exact: true }).click();
   await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
 }
+
+async function mockClassificationDecisionPermission(page: Page, canDecide?: boolean) {
+  let decisionCalls = 0;
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
+    const data =
+      path === '/me'
+        ? {
+            id: requestId,
+            display_name: '사용자',
+            email: 'user@example.test',
+            timezone: 'Asia/Seoul',
+            status: 'active',
+            is_org_admin: false,
+            state_version: 1,
+            admin_org_ids: [],
+            is_service_admin: false,
+          }
+        : path === '/dashboard'
+          ? {
+              active_run: null,
+              checklist: [],
+              review_pending: [],
+              defaults: {
+                recipients: [],
+                input_source_ids: [],
+                output_source_ids: [],
+                input_modes: ['direct'],
+              },
+              templates: [],
+            }
+          : path === '/classification-requests'
+            ? {
+                items: [
+                  {
+                    id: requestId,
+                    resource_type: 'document',
+                    resource_id: requestId,
+                    current_classification: 'L1',
+                    requested_classification: 'L2',
+                    effective_classification: 'L1',
+                    status: 'pending',
+                    ...(canDecide === undefined ? {} : { can_decide: canDecide }),
+                    policy_version: 7,
+                    decision_due_at: null,
+                    effective_at: null,
+                  },
+                ],
+                next_cursor: null,
+              }
+            : {};
+    if (path.endsWith('/decision')) decisionCalls += 1;
+    return route.fulfill({
+      status: 200,
+      headers: path === '/me' ? { 'x-csrf-token': 'test-csrf' } : undefined,
+      contentType: 'application/json',
+      body: JSON.stringify({ data, request_id: requestId, server_time: '2026-12-17T00:00:00Z' }),
+    });
+  });
+  return { getDecisionCalls: () => decisionCalls };
+}
+
+test('서버가 결정 불가로 응답한 요청은 읽기 전용으로 표시한다', async ({ page }) => {
+  const mock = await mockClassificationDecisionPermission(page, false);
+  await page.goto('/review');
+
+  await expect(
+    page.getByText('현재 계정에는 이 요청의 결정 권한이 없어 읽기 전용으로 표시합니다.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: '결정 저장' })).toHaveCount(0);
+  expect(mock.getDecisionCalls()).toBe(0);
+});
+
+test('can_decide 누락 계약 응답은 결정 UI를 렌더링하지 않는다', async ({ page }) => {
+  const mock = await mockClassificationDecisionPermission(page);
+  await page.goto('/review');
+
+  await expect(
+    page.getByText('서버 데이터 형식이 계약과 다릅니다.', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: '결정 저장' })).toHaveCount(0);
+  expect(mock.getDecisionCalls()).toBe(0);
+});
 
 test('분류 승인 요청은 한 번 결정하고 성공 후 대기 목록을 갱신한다', async ({ page }) => {
   let listReads = 0;
@@ -297,6 +381,7 @@ test('분류 승인 요청은 한 번 결정하고 성공 후 대기 목록을 �
                   requested_classification: 'L2',
                   effective_classification: 'L1',
                   status: 'pending',
+                  can_decide: true,
                   policy_version: 7,
                   decision_due_at: null,
                   effective_at: null,
@@ -316,6 +401,7 @@ test('분류 승인 요청은 한 번 결정하고 성공 후 대기 목록을 �
         requested_classification: 'L2',
         effective_classification: 'L2',
         status: 'approved',
+        can_decide: false,
         policy_version: 8,
         decision_due_at: null,
         effective_at: '2026-12-17T00:00:00Z',
@@ -400,6 +486,7 @@ test('분류 결정의 409 충돌은 재요청 없이 오류로 표시한다', a
                       requested_classification: 'L2',
                       effective_classification: 'L1',
                       status: 'pending',
+                      can_decide: true,
                       policy_version: 7,
                       decision_due_at: null,
                       effective_at: null,
