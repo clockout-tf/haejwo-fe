@@ -1,8 +1,7 @@
 'use client';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { useFlowPracticeNavigation, useSession } from '@/features/auth';
-import { FlowPracticeGuide } from '@/features/auth/FlowPracticeGuide';
+import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { DirectUpload, InputList } from '@/features/document';
 import { RecordingPanel } from '@/features/recording';
 import { call } from '@/shared/api/client';

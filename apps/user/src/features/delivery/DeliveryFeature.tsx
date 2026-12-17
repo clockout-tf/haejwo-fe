@@ -2,8 +2,7 @@
 
 import type { DriveStep } from 'driver.js';
 import { useState } from 'react';
-import { useFlowPracticeNavigation, useSession } from '@/features/auth';
-import { FlowPracticeGuide } from '@/features/auth/FlowPracticeGuide';
+import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { ApiError, call } from '@/shared/api/client';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, FileButton, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';

@@ -1,8 +1,7 @@
 'use client';
 import type { DriveStep } from 'driver.js';
 import { useState } from 'react';
-import { useFlowPracticeNavigation, useSession } from '@/features/auth';
-import { FlowPracticeGuide } from '@/features/auth/FlowPracticeGuide';
+import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { call } from '@/shared/api/client';
 import type { EvidenceCondition, EvidenceSubmit, EvidenceTask } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';

@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useFlowPracticeNavigation } from '@/features/auth';
-import { FlowPracticeGuide } from '@/features/auth/FlowPracticeGuide';
+import { FlowPracticeGuide, useFlowPracticeNavigation } from '@/features/auth';
 import { EvidenceRefs, RevisionView, revisionItems } from '@/features/report';
 import { ApiError, call } from '@/shared/api/client';
 import type { VersionDiff } from '@/shared/api/generated/types';

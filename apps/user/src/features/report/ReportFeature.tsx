@@ -12,8 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useFlowPracticeNavigation, useSession } from '@/features/auth';
-import { FlowPracticeGuide } from '@/features/auth/FlowPracticeGuide';
+import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { TranscriptView } from '@/features/document';
 import { ApiError, call } from '@/shared/api/client';
 import type {
