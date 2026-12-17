@@ -6,6 +6,7 @@ import type {
   Output,
   Report,
   ReportDefaults,
+  ReviewDetail,
   ReviewSummary,
   Revision,
   Run,
@@ -116,6 +117,11 @@ class ReviewFlowApi {
   reportReads = 0;
   outputReads = 0;
   recheckRequests = 0;
+  reviewReads = 0;
+  approveAttempts = 0;
+  outputPrepareAttempts = 0;
+  personalFinalized = false;
+  reviewDetail: ReviewDetail;
   requestReviewBodies: Array<{ expected_revision_id: string; output_ids: string[] }> = [];
   confirmedDraft?: EditDraft;
   failStartEdit = false;
@@ -143,6 +149,42 @@ class ReviewFlowApi {
         sole_viewer_user_id: null,
         policy_version: 1,
       },
+    };
+    this.reviewDetail = {
+      review: {
+        id: reviewId,
+        workflow_id: workflowId,
+        report_id: reportId,
+        revision_id: revisionId,
+        title: '주간 운영 보고서',
+        reviewer_id: this.persona.userId,
+        editing: false,
+        requested_at: now,
+        status: 'pending',
+        config_digest: 'c'.repeat(64),
+        output_ids: [outputId],
+        decision_reason: null,
+        rejected_section_ids: [],
+        decided_by: null,
+        decided_at: null,
+      },
+      revision: this.report.current_revision as Revision,
+      findings: [],
+      permitted_attachments: [],
+      outputs: [
+        {
+          id: outputId,
+          revision_id: revisionId,
+          audience_key: 'default',
+          config_digest: 'c'.repeat(64),
+          file: pdf,
+          author_name: '작성자',
+          purpose: 'review',
+        },
+      ],
+      can_approve: true,
+      can_reject: true,
+      blocking_codes: [],
     };
     this.run = {
       id: runId,
@@ -267,17 +309,49 @@ class ReviewFlowApi {
       }
       return reply(this.report);
     }
+    if (path === `/api/v1/review-requests/${reviewId}` && method === 'GET') {
+      this.reviewReads += 1;
+      return reply({ ...this.reviewDetail, can_approve: this.reviewReads === 1 });
+    }
+    if (path === `/api/v1/review-requests/${reviewId}/approve` && method === 'POST') {
+      this.approveAttempts += 1;
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: '검토 상태가 변경되었습니다.' }),
+      });
+    }
     if (path === `/api/v1/workflows/${workflowId}` && method === 'GET') {
       const workflow: Workflow = {
         id: workflowId,
         owner_id: this.persona.userId,
-        active_run_id: runId,
+        active_run_id: this.personalFinalized ? null : runId,
         latest_report_id: reportId,
         created_at: now,
       };
       return reply(workflow);
     }
+    if (path === `/api/v1/workflows/${workflowId}/runs` && method === 'GET') {
+      return reply({
+        items: this.personalFinalized
+          ? [{ ...this.run, status: 'finalized', slot_held: false }]
+          : [],
+        next_cursor: null,
+      });
+    }
     if (path === `/api/v1/runs/${runId}` && method === 'GET') return reply(this.run);
+    if (path === `/api/v1/reports/${reportId}/finalize` && method === 'POST') {
+      this.personalFinalized = true;
+      this.run = { ...this.run, status: 'finalized', slot_held: false };
+      return reply({
+        id: reviewId,
+        run_id: runId,
+        revision_id: revisionId,
+        finalized_by: this.persona.userId,
+        finalized_at: now,
+        snapshot_sha256: 'd'.repeat(64),
+      });
+    }
     if (path === '/api/v1/me/nickname' && method === 'GET') {
       return reply({ nickname: this.persona.label });
     }
@@ -384,6 +458,7 @@ class ReviewFlowApi {
       path.endsWith('/outputs') &&
       method === 'POST'
     ) {
+      this.outputPrepareAttempts += 1;
       this.outputs = [
         {
           id: outputId,
@@ -462,6 +537,60 @@ class ReviewFlowApi {
 }
 
 test.describe('후속 업무 확정 화면 흐름', () => {
+  test('검토 결정 409는 승인·반려를 막고 명시적 최신 조회 뒤 서버 상태를 반영한다', async ({
+    page,
+  }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/review?id=${reviewId}`);
+    await expect(page.getByRole('heading', { name: '주간 운영 보고서' })).toBeVisible();
+
+    page.once('dialog', (dialog) => dialog.accept());
+    const approve = page.getByRole('button', { name: '내부 승인', exact: true });
+    await approve.click();
+
+    await expect(page.locator('.review-detail > [role="status"]')).toContainText(
+      '검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단하세요.',
+    );
+    await expect(approve).toBeDisabled();
+    await expect(page.getByRole('button', { name: '반려', exact: true })).toBeDisabled();
+    await expect(approve).toHaveAttribute('id', 'flow-practice-review-approve');
+    await expect(page.locator('.error[role="alert"]')).toContainText('서비스 응답 오류 (409)');
+    expect(api.approveAttempts).toBe(1);
+    expect(api.reviewReads).toBe(1);
+
+    await page.getByRole('button', { name: '최신 검토 상태 다시 조회' }).click();
+    await expect.poll(() => api.reviewReads).toBe(2);
+    await expect(page.locator('.review-detail > [role="status"]')).toHaveCount(0);
+    await expect(approve).toBeDisabled();
+    expect(api.approveAttempts).toBe(1);
+  });
+
+  test('L3 개인 보고서는 완료할 수 있지만 개인 PDF 출력은 차단한다', async ({ page }) => {
+    const api = new ReviewFlowApi(personas[0]);
+    api.report.classification = {
+      ...api.report.classification,
+      current_classification: 'L3',
+      effective_classification: 'L3',
+    };
+    const revision = api.report.current_revision;
+    if (!revision) throw new Error('개인 완료 회귀 시험에 보고서 버전이 없습니다.');
+    api.report.current_revision = { ...revision, completion_policy: 'private_finalize' };
+    api.run = { ...api.run, completion_policy: 'private_finalize' };
+    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
+
+    const finalize = page.getByRole('button', { name: '개인 보고서 확정', exact: true });
+    await expect(finalize).toBeEnabled();
+    await finalize.click();
+    await expect.poll(() => api.personalFinalized).toBe(true);
+    await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
+    const personalPdf = page.getByRole('button', { name: '개인 PDF 만들기', exact: true });
+    await expect(personalPdf).toBeDisabled();
+    await expect(page.getByText('L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
+    expect(api.outputPrepareAttempts).toBe(0);
+  });
+
   for (const persona of personas) {
     test(`${persona.label}에서 미확정 차단부터 검토 요청까지 동일하게 동작한다`, async ({
       page,

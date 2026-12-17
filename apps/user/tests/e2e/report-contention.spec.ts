@@ -46,7 +46,7 @@ async function dismissReminders(page: Page) {
 }
 
 function editor(page: Page) {
-  return page.getByRole('heading', { name: '보고서 직접 편집' }).locator('..');
+  return page.getByRole('region', { name: '보고서 수정' });
 }
 
 async function startEditing(page: Page) {
@@ -92,9 +92,15 @@ test.describe
       if (!authorState || !reviewerState) return;
       author = await actor(authorState, 'admin');
       reviewer = await actor(reviewerState, 'reviewer');
-      const fixture = await createPendingReview(author, reviewer.id, title, (runId) => {
-        createdRunId = runId;
-      });
+      const fixture = await createPendingReview(
+        author,
+        reviewer.id,
+        title,
+        (runId) => {
+          createdRunId = runId;
+        },
+        'weekly_report',
+      );
       reportId = fixture.reportId;
       revisionId = fixture.revisionId;
       authorContext = await browser.newContext({ storageState: authorState });
@@ -461,7 +467,7 @@ test.describe
       const outputResponse = await outputResponsePromise;
       expect(outputResponse.status()).toBe(202);
       await expect(page.getByText('PDF 준비 작업을 접수했습니다.', { exact: false })).toBeVisible();
-      const request = page.getByRole('button', { name: '독립 검토 요청' });
+      const request = page.getByRole('button', { name: '검토 요청 보내기', exact: true });
       const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:3000';
       await expect
         .poll(

@@ -9,6 +9,7 @@ import type {
   ReviewSummary,
   Revision,
   Run,
+  StartInput,
   StartResult,
   User,
   Workflow,
@@ -29,14 +30,15 @@ export async function actor(storageState: string, expectedRole: ActorRole): Prom
 }
 
 export async function isolatedActor(storageState: string, expectedEmail: string): Promise<Actor> {
-  const base = await verifyIsolatedServer(
-    process.env.E2E_BASE_URL || 'http://localhost:3000',
-    process.env.HAEJWO_E2E_RUN_ID,
-  );
+  const apiBaseUrl =
+    process.env.E2E_API_BASE_URL || process.env.E2E_BASE_URL || 'http://localhost:3000';
+  const base = await verifyIsolatedServer(apiBaseUrl, process.env.HAEJWO_E2E_RUN_ID);
   const api = await request.newContext({
     baseURL: base,
     storageState,
-    extraHTTPHeaders: { Origin: new URL(base).origin },
+    extraHTTPHeaders: {
+      Origin: new URL(process.env.E2E_BASE_URL || base).origin,
+    },
   });
   const me = await api.get('/api/v1/me');
   const csrf = me.headers()['x-csrf-token'];
@@ -105,24 +107,39 @@ export async function createPendingReview(
   reviewerId: string,
   title: string,
   onRunCreated?: (runId: string) => void,
+  preferredTemplateKey?: string,
 ) {
   const dashboard = await author.call<Dashboard>('GET', '/dashboard');
   if (dashboard.active_run) throw new Error('작성자 활성 업무가 비어 있어야 합니다.');
   const requestedTemplateId = process.env.E2E_TEMPLATE_ID;
   const template = requestedTemplateId
     ? dashboard.templates.find((candidate) => candidate.id === requestedTemplateId)
-    : dashboard.templates[0];
+    : preferredTemplateKey
+      ? dashboard.templates.find((candidate) => candidate.template_key === preferredTemplateKey)
+      : dashboard.templates[0];
   if (!template) {
     throw new Error(
       requestedTemplateId
         ? 'E2E_TEMPLATE_ID가 작성자에게 활성화된 양식 UUID와 일치하지 않습니다.'
-        : '작성자에게 사용할 수 있는 양식이 없습니다.',
+        : preferredTemplateKey
+          ? '시험에 사용할 명시된 양식 키가 작성자에게 활성화되어 있지 않습니다.'
+          : '작성자에게 사용할 수 있는 양식이 없습니다.',
     );
   }
   const started = await author.call<StartResult>(
     'POST',
     '/workflows',
-    { template_id: template.id, source_ids: [], input_modes: ['direct'] },
+    {
+      template_id: template.id,
+      source_ids: [],
+      input_modes: ['direct'],
+      ...(template.definition_format === 'flow_v2'
+        ? {
+            work_context: { kind: 'personal' },
+            completion_policy: 'independent_review',
+          }
+        : {}),
+    } satisfies StartInput,
     201,
   );
   const run = started.run.id;
@@ -149,7 +166,12 @@ export async function createPendingReview(
     201,
   );
   await author.call('PUT', `/uploads/${upload.id}/content`, bytes);
-  await author.call('POST', `/inputs/${item.id}/upload`, { upload_id: upload.id }, 202);
+  await author.call(
+    'POST',
+    `/inputs/${item.id}/upload`,
+    { upload_id: upload.id, initial_classification: 'L1' },
+    202,
+  );
   await author.call('POST', `/runs/${run}/input-selection/complete`, { input_modes: ['direct'] });
   const reportId = await until(async () => {
     const state = await author.call<Run>('GET', `/runs/${run}`);

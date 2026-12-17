@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useFlowPracticeNavigation } from '@/features/auth';
 import { FlowPracticeGuide } from '@/features/auth/FlowPracticeGuide';
 import { EvidenceRefs, RevisionView, revisionItems } from '@/features/report';
-import { call } from '@/shared/api/client';
+import { ApiError, call } from '@/shared/api/client';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, FileButton, Panel, QueryState, Result, Status, VersionChanges } from '@/shared/ui';
@@ -18,6 +18,8 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
   const [sections, setSections] = useState<string[]>([]);
   const [diff, setDiff] = useState<VersionDiff>();
   const [rejecting, setRejecting] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
   const d = q.data;
   const items = d ? revisionItems(d.revision) : [];
   const disclosure = d?.revision.document?.groups ?? items;
@@ -36,6 +38,28 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
       : '내부 승인';
   return (
     <section className="review-detail" aria-label="검토 상세">
+      {conflict && (
+        <div className="error" role="status">
+          검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단하세요.
+          <button
+            type="button"
+            className="secondary"
+            disabled={q.isFetching}
+            onClick={() => {
+              setRefreshError(false);
+              void q.refetch({ throwOnError: true }).then(
+                () => setConflict(false),
+                () => setRefreshError(true),
+              );
+            }}
+          >
+            {q.isFetching ? '최신 상태 확인 중' : '최신 검토 상태 다시 조회'}
+          </button>
+          {refreshError && (
+            <p role="alert">최신 검토 상태를 확인하지 못했습니다. 다시 조회해 주세요.</p>
+          )}
+        </div>
+      )}
       {!d && (
         <button type="submit" className="text-button" onClick={onDone}>
           ← 검토 목록으로
@@ -214,18 +238,25 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   <button
                     type="submit"
                     className="danger"
-                    disabled={!d.can_reject || !sections.length || !reason.trim() || action.busy}
+                    disabled={
+                      conflict || !d.can_reject || !sections.length || !reason.trim() || action.busy
+                    }
                     onClick={() =>
                       void action.run(async () => {
-                        await call('rejectReport', {
-                          path: { review_id: id },
-                          body: {
-                            expected_revision_id: d.revision.id,
-                            section_ids: sections,
-                            reason: reason.trim(),
-                          },
-                        });
-                        onDone();
+                        try {
+                          await call('rejectReport', {
+                            path: { review_id: id },
+                            body: {
+                              expected_revision_id: d.revision.id,
+                              section_ids: sections,
+                              reason: reason.trim(),
+                            },
+                          });
+                          onDone();
+                        } catch (error) {
+                          if (error instanceof ApiError && error.status === 409) setConflict(true);
+                          throw error;
+                        }
                       })
                     }
                   >
@@ -242,7 +273,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 <button
                   type="submit"
                   className="secondary"
-                  disabled={!d.can_reject || action.busy}
+                  disabled={conflict || !d.can_reject || action.busy}
                   onClick={() => setRejecting((v) => !v)}
                 >
                   반려
@@ -251,7 +282,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   id="flow-practice-review-approve"
                   type="submit"
                   className="dark-button"
-                  disabled={!d.can_approve || action.busy}
+                  disabled={conflict || !d.can_approve || action.busy}
                   onClick={() => {
                     if (
                       confirm(
@@ -263,17 +294,22 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                       )
                     )
                       void action.run(async () => {
-                        await call('approveReport', {
-                          path: { review_id: id },
-                          body: {
-                            expected_revision_id: d.revision.id,
-                            expected_config_digest: d.review.config_digest,
-                          },
-                        });
-                        if (practice?.role === 'reviewer') {
-                          await practice.switchRole('recipient');
-                        } else {
-                          onDone();
+                        try {
+                          await call('approveReport', {
+                            path: { review_id: id },
+                            body: {
+                              expected_revision_id: d.revision.id,
+                              expected_config_digest: d.review.config_digest,
+                            },
+                          });
+                          if (practice?.role === 'reviewer') {
+                            await practice.switchRole('recipient');
+                          } else {
+                            onDone();
+                          }
+                        } catch (error) {
+                          if (error instanceof ApiError && error.status === 409) setConflict(true);
+                          throw error;
                         }
                       });
                   }}

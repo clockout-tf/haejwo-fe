@@ -100,12 +100,19 @@ async function prepareAssignedReview(
   author,
   { templateId, reviewerId, outputSourceIds, followups },
 ) {
-  const started = await author(
-    'POST',
-    '/workflows',
-    { template_id: templateId, source_ids: [], input_modes: ['direct'] },
-    201,
+  const selectedTemplate = (await author('GET', '/dashboard')).templates.find(
+    (template) => template.id === templateId,
   );
+  if (!selectedTemplate) throw new Error('격리 보고서 양식을 찾을 수 없습니다.');
+  const workflowInput = {
+    template_id: templateId,
+    source_ids: [],
+    input_modes: ['direct'],
+    ...(selectedTemplate.definition_format === 'flow_v2'
+      ? { work_context: { kind: 'personal' }, completion_policy: 'independent_review' }
+      : {}),
+  };
+  const started = await author('POST', '/workflows', workflowInput, 201);
   const run = started.run.id;
   const bytes = Buffer.from('격리 인수 시험: 주간 업무 보고서');
   const item = await author(
@@ -129,7 +136,12 @@ async function prepareAssignedReview(
     201,
   );
   await author('PUT', `/uploads/${upload.id}/content`, bytes);
-  await author('POST', `/inputs/${item.id}/upload`, { upload_id: upload.id }, 202);
+  await author(
+    'POST',
+    `/inputs/${item.id}/upload`,
+    { upload_id: upload.id, initial_classification: 'L1' },
+    202,
+  );
   await author('POST', `/runs/${run}/input-selection/complete`, { input_modes: ['direct'] });
   const reportId = await until(async () => {
     const runState = await author('GET', `/runs/${run}`);
