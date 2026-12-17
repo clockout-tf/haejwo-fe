@@ -233,6 +233,8 @@ export function ReportPanel({
   const q = useApi('getReport', { path: { report_id: reportId } });
   const action = useAction();
   const [editing, setEditing] = useState<EditSession>();
+  const [classificationNotice, setClassificationNotice] = useState('');
+  const [classificationRefreshError, setClassificationRefreshError] = useState('');
   const r = q.data;
   const rev = r?.current_revision;
   const isPrivate = rev?.completion_policy === 'private_finalize';
@@ -251,6 +253,16 @@ export function ReportPanel({
 
   return (
     <div className={`report-workspace report-workspace-${stage}`}>
+      {classificationNotice && (
+        <p className="notice" role="status">
+          {classificationNotice}
+        </p>
+      )}
+      {classificationRefreshError && (
+        <p className="error" role="alert">
+          {classificationRefreshError}
+        </p>
+      )}
       <QueryState query={q}>
         {r && (
           <>
@@ -262,6 +274,12 @@ export function ReportPanel({
                   resourceType="report"
                   resourceId={r.id}
                   classification={r.classification}
+                  onRequestStart={() => {
+                    setClassificationNotice('');
+                    setClassificationRefreshError('');
+                  }}
+                  onRequestAccepted={setClassificationNotice}
+                  onRefreshFailure={setClassificationRefreshError}
                 />
               </section>
             )}

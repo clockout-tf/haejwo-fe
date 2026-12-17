@@ -8,9 +8,20 @@ async function mockReportClassification(
   page: Page,
   mode: 'owner_confirmation' | 'independent_review' | 'unavailable',
   requestStatus = 201,
+  options: { holdUnrelatedRefresh?: boolean; failTargetRefresh?: boolean } = {},
 ) {
   let requestBody: unknown;
   let requestCalls = 0;
+  let settingsReads = 0;
+  let reportReads = 0;
+  let releaseSettingsRefresh: () => void = () => {};
+  let notifySettingsRefresh: () => void = () => {};
+  const heldSettingsRefresh = new Promise<void>((resolve) => {
+    releaseSettingsRefresh = resolve;
+  });
+  const settingsRefreshStarted = new Promise<void>((resolve) => {
+    notifySettingsRefresh = resolve;
+  });
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
     const envelope = (data: unknown, status = 200) =>
@@ -64,7 +75,12 @@ async function mockReportClassification(
       });
     if (path === '/devices/heartbeat')
       return envelope({ id: requestId, last_seen_at: '2026-12-17T00:00:00Z' });
-    if (path === '/settings')
+    if (path === '/settings') {
+      settingsReads += 1;
+      if (options.holdUnrelatedRefresh && requestCalls > 0 && settingsReads > 1) {
+        notifySettingsRefresh();
+        await heldSettingsRefresh;
+      }
       return envelope({
         settings_version: 1,
         timezone: 'Asia/Seoul',
@@ -81,6 +97,7 @@ async function mockReportClassification(
         version_display: 'numeric',
         guide_progress: { step: 1, completed: true, skipped: false },
       });
+    }
     if (path === '/workflows')
       return envelope({
         items: [
@@ -102,7 +119,27 @@ async function mockReportClassification(
         latest_report_id: reportId,
         created_at: '2026-12-17T00:00:00Z',
       });
-    if (path === `/reports/${reportId}`)
+    if (path === `/reports/${reportId}`) {
+      reportReads += 1;
+      if (options.failTargetRefresh && requestCalls > 0 && reportReads > 1)
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: {
+              code: 'temporary_unavailable',
+              message: '최신 보고서를 불러오지 못했습니다.',
+              request_id: requestId,
+              retryable: false,
+              origin: 'backend',
+              resolution_owner: 'backend',
+              stage: 'review',
+              external_result: 'not_applicable',
+            },
+            request_id: requestId,
+            server_time: '2026-12-17T00:00:00Z',
+          }),
+        });
       return envelope({
         id: reportId,
         workflow_id: requestId,
@@ -134,6 +171,7 @@ async function mockReportClassification(
           policy_version: 2,
         },
       });
+    }
     if (path === `/reports/${reportId}/classification/preview`)
       return envelope({
         change_mode: mode,
@@ -189,6 +227,12 @@ async function mockReportClassification(
   return {
     getRequestBody: () => requestBody,
     getRequestCalls: () => requestCalls,
+    waitForSettingsRefresh: async (timeout = 750) =>
+      Promise.race([
+        settingsRefreshStarted.then(() => true),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), timeout)),
+      ]),
+    releaseSettingsRefresh,
   };
 }
 
@@ -668,4 +712,50 @@ test('독립 검토 모드는 기존 요청 동작을 사용하고 owner 확인 
   });
   expect(mock.getRequestBody()).not.toHaveProperty('owner_confirmation');
   expect(mock.getRequestCalls()).toBe(1);
+});
+
+test('등급 요청 성공 안내는 무관한 조회 완료를 기다리지 않고 대상 갱신 실패를 별도로 알린다', async ({
+  page,
+}) => {
+  const mock = await mockReportClassification(page, 'independent_review', 201, {
+    holdUnrelatedRefresh: true,
+  });
+  try {
+    await openReportClassification(page);
+    await page.getByLabel('변경할 등급').selectOption('L1');
+    await page.getByRole('button', { name: '영향 미리보기' }).click();
+    await page.getByLabel('변경 사유').fill('독립 검토 요청');
+    const requestResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname.endsWith(`/reports/${reportId}/classification/requests`),
+    );
+    await page.getByRole('button', { name: '독립 등급 변경 요청' }).click();
+    expect((await requestResponse).status()).toBe(201);
+    await expect(
+      page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
+    ).toBeVisible();
+    expect(await mock.waitForSettingsRefresh()).toBe(false);
+    expect(mock.getRequestCalls()).toBe(1);
+  } finally {
+    mock.releaseSettingsRefresh();
+  }
+
+  const failedRefreshMock = await mockReportClassification(page, 'independent_review', 201, {
+    failTargetRefresh: true,
+  });
+  await openReportClassification(page);
+  await page.getByLabel('변경할 등급').selectOption('L1');
+  await page.getByRole('button', { name: '영향 미리보기' }).click();
+  await page.getByLabel('변경 사유').fill('독립 검토 요청');
+  await page.getByRole('button', { name: '독립 등급 변경 요청' }).click();
+  await expect(
+    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      '등급 변경 요청은 저장됐습니다. 최신 상태를 불러오지 못했습니다. 목록에서 적용 상태를 확인하세요.',
+    ),
+  ).toBeVisible();
+  expect(failedRefreshMock.getRequestCalls()).toBe(1);
 });

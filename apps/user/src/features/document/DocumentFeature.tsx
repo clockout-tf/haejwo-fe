@@ -470,6 +470,8 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
   const [diff, setDiff] = useState<VersionDiff>();
+  const [classificationNotice, setClassificationNotice] = useState('');
+  const [classificationRefreshError, setClassificationRefreshError] = useState('');
   const compareVersions = (leftId: string, rightId: string) => {
     setLeft(leftId);
     setRight(rightId);
@@ -486,6 +488,16 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   return (
     <div className="subtle">
       <h3>{doc.title}</h3>
+      {classificationNotice && (
+        <p className="notice" role="status">
+          {classificationNotice}
+        </p>
+      )}
+      {classificationRefreshError && (
+        <p className="error" role="alert">
+          {classificationRefreshError}
+        </p>
+      )}
       <section aria-label="문서 기밀 등급">
         <ClassificationBadge classification={doc.classification} />
         <ClassificationNotice classification={doc.classification} />
@@ -493,6 +505,12 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
           resourceType="document"
           resourceId={doc.id}
           classification={doc.classification}
+          onRequestStart={() => {
+            setClassificationNotice('');
+            setClassificationRefreshError('');
+          }}
+          onRequestAccepted={setClassificationNotice}
+          onRefreshFailure={setClassificationRefreshError}
         />
       </section>
       <ChangeImpacts

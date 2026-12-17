@@ -19,11 +19,12 @@ async function refreshClassificationSource(
   resourceType: ResourceType,
   resourceId: string,
   clearPreview: () => void,
+  throwOnError = false,
 ) {
   clearPreview();
   const queryKey =
     resourceType === 'report' ? ['getReport', { report_id: resourceId }] : ['listDocuments'];
-  await queryClient.invalidateQueries({ queryKey });
+  await queryClient.invalidateQueries({ queryKey }, { throwOnError });
 }
 
 function previewClassification(
@@ -82,10 +83,16 @@ export function ClassificationChangePanel({
   resourceType,
   resourceId,
   classification,
+  onRequestStart,
+  onRequestAccepted,
+  onRefreshFailure,
 }: {
   resourceType: ResourceType;
   resourceId: string;
   classification: ClassificationSummary;
+  onRequestStart?: () => void;
+  onRequestAccepted?: (message: string) => void;
+  onRefreshFailure?: (message: string) => void;
 }) {
   const action = useAction();
   const queryClient = useQueryClient();
@@ -94,6 +101,7 @@ export function ClassificationChangePanel({
   const [preview, setPreview] = useState<ModeAwarePreview>();
   const [previewTarget, setPreviewTarget] =
     useState<ClassificationSummary['current_classification']>();
+  const [refreshError, setRefreshError] = useState('');
   const changeMode = preview?.change_mode;
 
   async function previewChange() {
@@ -132,36 +140,61 @@ export function ClassificationChangePanel({
     if (classification.policy_version !== preview.policy_version)
       throw new ApiError('등급 정책이 변경되었습니다. 최신 영향 미리보기를 다시 확인하세요.');
     let requestError: unknown;
-    const accepted = await action.run(async () => {
-      try {
-        return await requestClassificationChange(
-          resourceType,
-          resourceId,
-          target,
-          {
-            ...classification,
-            owner_only_read: preview.owner_only_read,
-            sole_viewer_user_id: preview.sole_viewer_user_id,
-            policy_version: preview.policy_version,
-          },
-          reason.trim(),
-          ownerConfirmation,
-        );
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 409) {
-          await refreshClassificationSource(queryClient, resourceType, resourceId, () => {
-            setPreview(undefined);
-            setPreviewTarget(undefined);
-          });
+    setRefreshError('');
+    onRequestStart?.();
+    const accepted = await action.run(
+      async () => {
+        try {
+          return await requestClassificationChange(
+            resourceType,
+            resourceId,
+            target,
+            {
+              ...classification,
+              owner_only_read: preview.owner_only_read,
+              sole_viewer_user_id: preview.sole_viewer_user_id,
+              policy_version: preview.policy_version,
+            },
+            reason.trim(),
+            ownerConfirmation,
+          );
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409) {
+            await refreshClassificationSource(queryClient, resourceType, resourceId, () => {
+              setPreview(undefined);
+              setPreviewTarget(undefined);
+            });
+          }
+          requestError = error;
+          throw error;
         }
-        requestError = error;
-        throw error;
-      }
-    }, '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.');
+      },
+      '',
+      {
+        invalidateQueries: false,
+      },
+    );
     if (!accepted) throw requestError ?? new ApiError('요청에 실패했습니다.');
-    setPreview(undefined);
-    setPreviewTarget(undefined);
+    const acceptedMessage = '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.';
+    onRequestAccepted?.(acceptedMessage);
     setReason('');
+    try {
+      await refreshClassificationSource(
+        queryClient,
+        resourceType,
+        resourceId,
+        () => {
+          setPreview(undefined);
+          setPreviewTarget(undefined);
+        },
+        true,
+      );
+    } catch {
+      const message =
+        '등급 변경 요청은 저장됐습니다. 최신 상태를 불러오지 못했습니다. 목록에서 적용 상태를 확인하세요.';
+      if (onRefreshFailure) onRefreshFailure(message);
+      else setRefreshError(message);
+    }
   }
 
   return (
@@ -179,6 +212,7 @@ export function ClassificationChangePanel({
           setTarget(value);
           setPreview(undefined);
           setPreviewTarget(undefined);
+          setRefreshError('');
         }}
       />
       <button
@@ -215,7 +249,10 @@ export function ClassificationChangePanel({
           onChange={(event) => setReason(event.target.value)}
         />
       </label>
-      <Result error={changeMode ? undefined : action.error} notice={action.notice} />
+      <Result
+        error={refreshError || (changeMode ? undefined : action.error)}
+        notice={action.notice}
+      />
       {preview && previewTarget === target && changeMode && (
         <ClassificationChangeModeDecision
           key={`${resourceType}:${resourceId}:${target}:${preview.policy_version}:${changeMode}`}
