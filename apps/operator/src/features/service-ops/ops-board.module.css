@@ -333,7 +333,6 @@
 .whoText small {
   color: var(--n-muted);
   font-size: 12px;
-  font-size: 12px;
 }
 
 .rb {
@@ -667,7 +666,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 42px;
   margin-top: auto;
   padding: 0 16px;
   border: 0;

@@ -150,7 +150,7 @@ function Win98Taskbar({ children }: { children: ReactNode }) {
       {children}
       <span className={styles.w98Clock}>
         <span className={styles.w98ClockLed} aria-hidden="true" />
-        OPS ·<time aria-label="현재 UTC 시각">{clock ? `UTC ${clock}` : 'UTC —'}</time>
+        OPS ·<time>{clock ? `UTC ${clock}` : 'UTC —'}</time>
       </span>
     </footer>
   );
@@ -688,6 +688,7 @@ function Win98Window({
       onPointerDownCapture={onFocus}
       onFocusCapture={onFocus}
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: 제목줄 끌기는 마우스 보조 기능이고, 같은 동작을 창 단추로도 할 수 있다 */}
       <div
         className={`${styles.w98Title} ${styles.w98TitleDrag}`}
         title="제목줄을 끌어 창을 옮길 수 있어요. 두 번 누르면 처음 자리·크기로 돌아가요."
@@ -830,6 +831,7 @@ function Win98ViewMenu({
         보기(V)
       </button>
       {open && (
+        // biome-ignore lint/a11y/useSemanticElements: 메뉴 펼침 묶음이라 fieldset이 아니라 role=group으로 묶는다
         <span
           id="w98-view-menu"
           className={styles.w98MenuPanel}
@@ -1189,6 +1191,7 @@ export function OpsWin98Shell({
         )}
       </div>
       <Win98Taskbar>
+        {/* biome-ignore lint/a11y/useSemanticElements: 작업 표시줄 단추 묶음이라 fieldset이 아니라 role=group으로 묶는다 */}
         <span className={styles.w98Tasks} role="group" aria-label="열린 창">
           {win.windows.map((state) => {
             const label = labelOf(state.tab);

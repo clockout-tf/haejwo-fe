@@ -63,6 +63,7 @@ function QuickRow({
   children: ReactNode;
 }) {
   return (
+    // biome-ignore lint/a11y/useSemanticElements: 펼침 메뉴 묶음이라 fieldset이 아니라 role=group으로 묶는다
     <div className={styles.quickRow} role="group" aria-label={name}>
       <div className={styles.quickFlyout}>{children}</div>
       <span className={styles.quickHandle} aria-hidden="true">

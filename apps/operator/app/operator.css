@@ -326,12 +326,23 @@ body.ops-mono {
   text-align: right;
 }
 
-.ops-mono #operator-main [data-ops-theme="nb"] [aria-label="팀과 소속 관리"] > div > .panel:first-child .panel-head {
+.ops-mono
+  #operator-main
+  [data-ops-theme="nb"]
+  [aria-label="팀과 소속 관리"]
+  > div
+  > .panel:first-child
+  .panel-head {
   background: var(--n-acc);
   color: var(--n-acc-text);
 }
 
-.ops-mono #operator-main [data-ops-theme="nb"] [aria-label="팀과 소속 관리"] > .panel:nth-child(2) .panel-head {
+.ops-mono
+  #operator-main
+  [data-ops-theme="nb"]
+  [aria-label="팀과 소속 관리"]
+  > .panel:nth-child(2)
+  .panel-head {
   background: var(--n-pale);
   color: var(--n-ink);
 }
@@ -370,7 +381,14 @@ body:has([data-ops-theme="pulse"]) {
 }
 
 /* 시안 12 팀 등록 카드(남보라 그라데이션, 팀 관리 첫 칸)의 제목 옆 안내는 흰 글씨 */
-.ops-mono #operator-main [data-ops-theme="pulse"] [aria-label="팀과 소속 관리"] > div > .panel:first-child .panel-head :is(h2, small) {
+.ops-mono
+  #operator-main
+  [data-ops-theme="pulse"]
+  [aria-label="팀과 소속 관리"]
+  > div
+  > .panel:first-child
+  .panel-head
+  :is(h2, small) {
   color: rgb(255 255 255 / 0.88);
 }
 
@@ -478,14 +496,82 @@ body:has([data-ops-theme="cream"]) {
   line-height: 1.45;
 }
 
-.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > div > .panel:nth-child(1) .panel-head h2::before { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><rect x="10" y="8" width="44" height="46"/><path d="M54 20h12M60 14v12"/><path d="M18 22h28M18 32h28M18 42h16"/></svg>'); }
-.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > div > .panel:nth-child(1) .panel-head h2::after { content: "Register"; }
-.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > div > .panel:nth-child(2) .panel-head h2::before { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><path d="M8 12h60M8 26h60M8 40h60M8 54h60"/><circle cx="16" cy="19" r="3"/></svg>'); }
-.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > div > .panel:nth-child(2) .panel-head h2::after { content: "Teams"; }
-.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > .panel:nth-child(2) .panel-head h2::before { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><circle cx="38" cy="31" r="24"/><path d="M38 13v18l12 8"/></svg>'); }
-.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > .panel:nth-child(2) .panel-head h2::after { content: "Status"; }
-.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > .panel:nth-child(3) .panel-head h2::before { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><circle cx="26" cy="22" r="10"/><circle cx="50" cy="22" r="10"/><path d="M8 56c2-12 9-18 18-18s16 6 18 18M32 56c2-12 9-18 18-18s16 6 18 18"/></svg>'); }
-.ops-mono #operator-main [data-ops-theme="cream"] [aria-label="팀과 소속 관리"] > .panel:nth-child(3) .panel-head h2::after { content: "Members"; }
+.ops-mono
+  #operator-main
+  [data-ops-theme="cream"]
+  [aria-label="팀과 소속 관리"]
+  > div
+  > .panel:nth-child(1)
+  .panel-head
+  h2::before {
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><rect x="10" y="8" width="44" height="46"/><path d="M54 20h12M60 14v12"/><path d="M18 22h28M18 32h28M18 42h16"/></svg>');
+}
+.ops-mono
+  #operator-main
+  [data-ops-theme="cream"]
+  [aria-label="팀과 소속 관리"]
+  > div
+  > .panel:nth-child(1)
+  .panel-head
+  h2::after {
+  content: "Register";
+}
+.ops-mono
+  #operator-main
+  [data-ops-theme="cream"]
+  [aria-label="팀과 소속 관리"]
+  > div
+  > .panel:nth-child(2)
+  .panel-head
+  h2::before {
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><path d="M8 12h60M8 26h60M8 40h60M8 54h60"/><circle cx="16" cy="19" r="3"/></svg>');
+}
+.ops-mono
+  #operator-main
+  [data-ops-theme="cream"]
+  [aria-label="팀과 소속 관리"]
+  > div
+  > .panel:nth-child(2)
+  .panel-head
+  h2::after {
+  content: "Teams";
+}
+.ops-mono
+  #operator-main
+  [data-ops-theme="cream"]
+  [aria-label="팀과 소속 관리"]
+  > .panel:nth-child(2)
+  .panel-head
+  h2::before {
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><circle cx="38" cy="31" r="24"/><path d="M38 13v18l12 8"/></svg>');
+}
+.ops-mono
+  #operator-main
+  [data-ops-theme="cream"]
+  [aria-label="팀과 소속 관리"]
+  > .panel:nth-child(2)
+  .panel-head
+  h2::after {
+  content: "Status";
+}
+.ops-mono
+  #operator-main
+  [data-ops-theme="cream"]
+  [aria-label="팀과 소속 관리"]
+  > .panel:nth-child(3)
+  .panel-head
+  h2::before {
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 62" fill="none" stroke="%23191919" stroke-width="1.1"><circle cx="26" cy="22" r="10"/><circle cx="50" cy="22" r="10"/><path d="M8 56c2-12 9-18 18-18s16 6 18 18M32 56c2-12 9-18 18-18s16 6 18 18"/></svg>');
+}
+.ops-mono
+  #operator-main
+  [data-ops-theme="cream"]
+  [aria-label="팀과 소속 관리"]
+  > .panel:nth-child(3)
+  .panel-head
+  h2::after {
+  content: "Members";
+}
 
 /* 시안 3(웜 대시보드): 구역(패널)은 연회색(#f7f8fa) 둥근 16px, 그림자 없음, 제목 15px 굵게 */
 html:has([data-ops-theme="pulse"][data-ops-color="3"]),
@@ -508,11 +594,25 @@ body:has([data-ops-theme="pulse"][data-ops-color="3"]) {
 }
 
 /* 시안 3: 팀 등록 칸은 흰 글씨 그라데이션 카드가 아니라 연회색 패널이라 제목·안내도 진한 글씨 */
-.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="3"] [aria-label="팀과 소속 관리"] > div > .panel:first-child .panel-head h2 {
+.ops-mono
+  #operator-main
+  [data-ops-theme="pulse"][data-ops-color="3"]
+  [aria-label="팀과 소속 관리"]
+  > div
+  > .panel:first-child
+  .panel-head
+  h2 {
   color: #2b2622;
 }
 
-.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="3"] [aria-label="팀과 소속 관리"] > div > .panel:first-child .panel-head small,
+.ops-mono
+  #operator-main
+  [data-ops-theme="pulse"][data-ops-color="3"]
+  [aria-label="팀과 소속 관리"]
+  > div
+  > .panel:first-child
+  .panel-head
+  small,
 .ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="3"] .panel-head small {
   color: #6b6762;
 }
@@ -528,7 +628,12 @@ body:has([data-ops-theme="pulse"][data-ops-color="13"]) {
   border: 1px solid rgb(255 255 255 / 0.16);
   border-top-color: rgb(255 255 255 / 0.3);
   background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.075) 0%, rgb(255 255 255 / 0.02) 26%, transparent 60%),
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.075) 0%,
+      rgb(255 255 255 / 0.02) 26%,
+      transparent 60%
+    ),
     rgb(16 17 21 / 0.72);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.12),
@@ -538,11 +643,17 @@ body:has([data-ops-theme="pulse"][data-ops-color="13"]) {
   color: #f2f2f5;
 }
 
-.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="13"] :is(.panel-no, .panel-head small) {
+.ops-mono
+  #operator-main
+  [data-ops-theme="pulse"][data-ops-color="13"]
+  :is(.panel-no, .panel-head small) {
   color: #8f8f9a;
 }
 
-.ops-mono #operator-main [data-ops-theme="pulse"][data-ops-color="13"] :is(input, textarea, select):is(:focus, :hover) {
+.ops-mono
+  #operator-main
+  [data-ops-theme="pulse"][data-ops-color="13"]
+  :is(input, textarea, select):is(:focus, :hover) {
   background:
     linear-gradient(rgb(10 11 16 / 0.9), rgb(10 11 16 / 0.9)) padding-box,
     linear-gradient(120deg, #6a4cf5, #9b5cf0 50%, #b06bff) border-box;
@@ -590,7 +701,9 @@ body:has([data-ops-theme="pulse"][data-ops-color="13"]) {
   border: 1px solid #808080;
   border-radius: 0;
   background: transparent;
-  box-shadow: 1px 1px #fff, inset 1px 1px #fff;
+  box-shadow:
+    1px 1px #fff,
+    inset 1px 1px #fff;
   counter-increment: w98box;
 }
 
@@ -633,7 +746,9 @@ body:has([data-ops-theme="pulse"][data-ops-color="13"]) {
   border-color: #fff #404040 #404040 #fff;
   border-radius: 0;
   background: #d4d0c8;
-  box-shadow: inset -1px -1px #808080, inset 1px 1px #ece9e2;
+  box-shadow:
+    inset -1px -1px #808080,
+    inset 1px 1px #ece9e2;
   color: #000;
   font-family: "Noto Sans KR", system-ui, sans-serif;
   font-size: 12px;

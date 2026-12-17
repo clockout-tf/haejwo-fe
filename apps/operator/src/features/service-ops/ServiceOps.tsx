@@ -5,6 +5,7 @@ import type { User } from '@/shared/api/generated/types';
 import { OpsAccessBoundary } from './OpsAccess';
 import { BoardAi, BoardOverview, BoardShell, BoardStorage, BoardSupport } from './OpsBoard';
 import { OpsCat } from './OpsBrand';
+import { OpsCompanyManagement } from './OpsCompanyManagement';
 import {
   CreamAi,
   CreamOverview,
@@ -15,7 +16,6 @@ import {
   CreamTheme,
 } from './OpsCream';
 import { useOpsLayout } from './OpsLayout';
-import { OpsCompanyManagement } from './OpsCompanyManagement';
 import { OpsOverview } from './OpsOverview';
 import { OpsPulseShell, PulseAi, PulseOverview, PulseStorage, PulseSupport } from './OpsPulse';
 import { OpsRail } from './OpsRail';

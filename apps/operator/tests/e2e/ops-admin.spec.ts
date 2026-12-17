@@ -307,7 +307,7 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     await expect(page.getByText('물리 저장량', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: '팀 관리' }).click();
 
-    await page.getByLabel('팀 이름').fill(teamName);
+    await page.getByLabel('팀 이름', { exact: true }).fill(teamName);
     await page.getByLabel('초기 팀 관리자 이메일').fill(operator ?? '');
     const adminLookupForm = page.getByLabel('초기 팀 관리자 이메일').locator('xpath=../..');
     await adminLookupForm.getByRole('button', { name: '정확히 조회' }).click();

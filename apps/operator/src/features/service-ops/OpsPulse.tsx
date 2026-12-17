@@ -212,7 +212,10 @@ export const PAGE_TEXT: Record<Exclude<OpsMenuTab, 'overview'>, [string, string]
     '팀 관리',
     '팀을 등록하고, 팀 상태와 소속을 바꿔요. 모든 변경은 서버가 확인한 뒤에 성공으로 표시돼요.',
   ],
-  companies: ['회사', '회사 기록을 조회하고 정리해요. 모든 변경은 서버가 확인한 뒤에 성공으로 표시돼요.'],
+  companies: [
+    '회사',
+    '회사 기록을 조회하고 정리해요. 모든 변경은 서버가 확인한 뒤에 성공으로 표시돼요.',
+  ],
   ai: [
     '개인 AI 사용량',
     '한 사람씩, UTC 기간으로 조회해요. 대상이나 기간을 바꿔도 자동으로 조회하지 않아요.',
@@ -238,12 +241,9 @@ function DateStrip() {
   });
   return (
     <>
-      <span className={p.pill} aria-label={`기준 연도 ${today.getUTCFullYear()}년`}>
-        {today.getUTCFullYear()}
-      </span>
-      <span className={p.pill} aria-label={`기준 월 ${today.getUTCMonth() + 1}월`}>
-        {today.getUTCMonth() + 1}월
-      </span>
+      <span className={p.pill}>{today.getUTCFullYear()}</span>
+      <span className={p.pill}>{today.getUTCMonth() + 1}월</span>
+      {/* biome-ignore lint/a11y/useSemanticElements: 날짜 칸 묶음이라 fieldset이 아니라 role=group으로 묶는다 */}
       <div className={p.dateStrip} role="group" aria-label="기준 날짜 (UTC)">
         {days.map(({ offset, day }) => (
           <span
@@ -828,6 +828,9 @@ const ELEVEN_COLORS: Record<string, string[]> = {
   noAdmin: ['#ff19c2', '#ff2a9c', '#ff3575'],
 };
 
+/** 막대 하나에 쌓는 장식 점 12개의 고정 이름(React key) */
+const BAR_DOTS = Array.from({ length: 12 }, (_, n) => `dot-${n}`);
+
 function ElevenTeamBars({
   active,
   retired,
@@ -860,9 +863,9 @@ function ElevenTeamBars({
     <div className={p.elBars} aria-hidden="true">
       {columns.map(({ key, color, on }) => (
         <span key={key}>
-          {Array.from({ length: on > 0 ? 12 : 1 }, (_, dot) => (
+          {BAR_DOTS.slice(0, on > 0 ? 12 : 1).map((id, dot) => (
             <i
-              key={dot}
+              key={id}
               style={dot < on ? { background: color, opacity: 1 - dot * 0.05 } : undefined}
             />
           ))}

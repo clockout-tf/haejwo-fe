@@ -106,6 +106,7 @@ function MonoLayouts({
   onLayout: (layout: OpsLayout) => void;
 }) {
   return (
+    // biome-ignore lint/a11y/useSemanticElements: 배치 버튼 묶음이라 fieldset이 아니라 role=group으로 묶는다
     <span className={s.cardLayouts} role="group" aria-label="모노톤 배치">
       {QUICK_LAYOUTS.map(([value, , name, line]) => (
         <button

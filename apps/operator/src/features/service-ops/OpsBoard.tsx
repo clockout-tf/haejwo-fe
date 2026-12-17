@@ -488,6 +488,7 @@ export function BoardOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
 
   return (
     <section className={b.page} aria-label="서비스 운영 개요">
+      {/* biome-ignore lint/a11y/useSemanticElements: 숫자 카드 묶음이라 fieldset이 아니라 role=group으로 묶는다 */}
       <div className={b.stats} aria-label="팀 현황 숫자" role="group">
         {stats.map(([label, , tone, icon, value, foot]) => (
           <article key={label} className={`${b.nb} ${b.stat}`}>
@@ -695,6 +696,7 @@ export function BoardAi() {
         <article className={`${b.nb} ${b.col}`}>
           <Bar tone="acc" title="조회 대상" />
           <div className={b.pad}>
+            {/* biome-ignore lint/a11y/useSemanticElements: 버튼 묶음이라 fieldset의 기본 테두리·여백 없이 role=group으로 묶는다 */}
             <div className={b.seg} role="group" aria-label="조회 방법">
               {(
                 [
@@ -946,6 +948,7 @@ export function BoardStorage() {
   return (
     <section className={b.page} aria-label="저장량 조회">
       <div className={b.toolbar}>
+        {/* biome-ignore lint/a11y/useSemanticElements: 버튼 묶음이라 fieldset의 기본 테두리·여백 없이 role=group으로 묶는다 */}
         <div className={b.seg} role="group" aria-label="저장량 범위">
           {(
             [
@@ -1273,6 +1276,7 @@ export function BoardSupport() {
           {tickets.hasNextPage ? '+' : ''}건
         </Bar>
         <div className={b.segWrap}>
+          {/* biome-ignore lint/a11y/useSemanticElements: 버튼 묶음이라 fieldset의 기본 테두리·여백 없이 role=group으로 묶는다 */}
           <div className={b.seg} role="group" aria-label="문의 종류">
             <button className={b.segBtn} type="button" aria-pressed="true">
               고객 문의

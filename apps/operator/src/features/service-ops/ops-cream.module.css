@@ -1081,11 +1081,16 @@ textarea.fld {
   transform: translateY(110%);
 }
 
-:is(.btn, .btnLine, .tag, .linkBtn, .nav button):is(:hover, :focus-visible):not(:disabled) .roll > span:first-child {
+:is(.btn, .btnLine, .tag, .linkBtn, .nav button):is(:hover, :focus-visible):not(:disabled)
+  .roll
+  > span:first-child {
   transform: translateY(-110%);
 }
 
-:is(.btn, .btnLine, .tag, .linkBtn, .nav button):is(:hover, :focus-visible):not(:disabled) .roll > span + span {
+:is(.btn, .btnLine, .tag, .linkBtn, .nav button):is(:hover, :focus-visible):not(:disabled)
+  .roll
+  > span
+  + span {
   transform: translateY(0);
 }
 

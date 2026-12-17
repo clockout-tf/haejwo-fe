@@ -382,7 +382,6 @@ export function CreamShell({
             <div className={c.barRight}>
               <span
                 className={c.asOf}
-                tabIndex={0}
                 role="img"
                 aria-label={`기준 시각 ${asOf}`}
                 data-tip={`기준 ${asOf}`}

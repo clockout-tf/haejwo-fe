@@ -146,9 +146,7 @@ function TeamOperations({
           <div>
             <dt>상태</dt>
             <dd>
-              <span
-                className={team.status === 'active' ? styles.activeState : styles.retiredState}
-              >
+              <span className={team.status === 'active' ? styles.activeState : styles.retiredState}>
                 {team.status === 'active' ? '활성 팀' : '삭제 대기'}
               </span>
             </dd>

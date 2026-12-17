@@ -25,7 +25,11 @@ export function GradLight({ second = false }: { second?: boolean }) {
   return (
     <span className={p.gradLight} aria-hidden="true" data-second={second ? '' : undefined}>
       {RINGS.map(({ t, w, a, b }) => (
-        <span key={`${t}-${w}`} className={p.gradSoft} style={{ '--b': scaled(b, 'px') } as CSSProperties}>
+        <span
+          key={`${t}-${w}`}
+          className={p.gradSoft}
+          style={{ '--b': scaled(b, 'px') } as CSSProperties}
+        >
           <span
             className={p.gradRing}
             style={{ '--t': scaled(t, 'px'), '--w': scaled(w, 'deg'), '--a': a } as CSSProperties}

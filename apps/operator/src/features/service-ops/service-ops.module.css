@@ -7604,7 +7604,6 @@
 
 .shell[data-ops-theme="cream"] .retireList {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 22px;
   gap: 0 22px;
   padding: 0;
   list-style: none;
@@ -8105,7 +8104,7 @@
   display: contents;
 }
 
-.shell[data-ops-theme="nb"] .teamsLayout :global(.panel) {
+.shell[data-ops-theme="nb"] .teamsLayout [class~="panel"] {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -8119,7 +8118,7 @@
   padding: 14px 16px;
 }
 
-.shell[data-ops-theme="nb"] .teamsLayout :global(.panel) > .muted {
+.shell[data-ops-theme="nb"] .teamsLayout [class~="panel"] > .muted {
   margin: auto 0 0;
   padding: 10px 16px;
   color: var(--n-muted);
@@ -8275,16 +8274,16 @@
 
 .shell[data-ops-theme="nb"]
   .teamsLayout
-  > :global(.panel)
+  > [class~="panel"]
   > :is(.muted, .success, .error, .error-box),
-.shell[data-ops-theme="nb"] .teamsLayout > :global(.panel) > p {
+.shell[data-ops-theme="nb"] .teamsLayout > [class~="panel"] > p {
   margin: 12px 16px 0;
   color: var(--n-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
-.shell[data-ops-theme="nb"] .teamsLayout > :global(.panel) > :last-child {
+.shell[data-ops-theme="nb"] .teamsLayout > [class~="panel"] > :last-child {
   margin-bottom: 14px;
 }
 
