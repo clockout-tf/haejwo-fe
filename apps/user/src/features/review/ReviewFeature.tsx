@@ -14,6 +14,8 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
   const practice = useFlowPracticeNavigation();
   const q = useApi('getReview', { path: { review_id: id } });
   const action = useAction();
+  const runDecision = (callback: () => Promise<void>) =>
+    action.run(callback, undefined, { invalidateOnFailure: false });
   const [reason, setReason] = useState('');
   const [sections, setSections] = useState<string[]>([]);
   const [diff, setDiff] = useState<VersionDiff>();
@@ -254,7 +256,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                       conflict || !d.can_reject || !sections.length || !reason.trim() || action.busy
                     }
                     onClick={() =>
-                      void action.run(async () => {
+                      void runDecision(async () => {
                         try {
                           await call('rejectReport', {
                             path: { review_id: id },
@@ -305,7 +307,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                             : '정식 버전과 고정 PDF를 내부 승인하시겠습니까?',
                       )
                     )
-                      void action.run(async () => {
+                      void runDecision(async () => {
                         try {
                           await call('approveReport', {
                             path: { review_id: id },

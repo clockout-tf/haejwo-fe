@@ -984,6 +984,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await page.goto(`/?panel=report&id=${reportId}&stage=draft`);
 
     await expect(page.getByRole('button', { name: '보고서 수정', exact: true })).toBeVisible();
+    await page.waitForLoadState('networkidle');
     const reportReadsBeforeEdit = api.reportReads;
     await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
 
