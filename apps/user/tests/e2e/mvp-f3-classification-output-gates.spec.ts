@@ -544,7 +544,7 @@ test('미확정 L2 보고서는 검토 PDF 준비와 기존 PDF 다운로드를 
   await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
 
   await expect(
-    page.getByText('등급 확인이 끝날 때까지 PDF 준비, 검토 요청과 기존 PDF 다운로드가 제한됩니다.'),
+    page.getByText('등급 확인이 완료되기 전에는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toBeDisabled();
   await expect(
@@ -561,7 +561,11 @@ test('확인된 L2 보고서는 내부 PDF 준비를 허용하고 기존 PDF 다
   await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
 
   await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toBeEnabled();
-  await expect(page.getByText('L2 내부용 보고서의 기존 PDF 다운로드는 제한됩니다.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'L2 내부용 PDF는 검토용으로 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.',
+    ),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });
 
@@ -869,6 +873,7 @@ async function mockDocumentLibrary(page: Page) {
             current_classification: 'L1',
             effective_classification: 'L1',
             status: changeMode === 'owner_confirmation' ? 'owner_confirmed' : 'pending',
+            can_decide: false,
             policy_version: 3,
             decision_due_at: null,
             effective_at: null,

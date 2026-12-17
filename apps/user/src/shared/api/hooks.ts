@@ -23,6 +23,22 @@ export async function runActionAndRefresh<T>(
   }
 }
 
+export async function runActionWithBackgroundRefresh<T>(
+  action: () => Promise<T>,
+  refresh?: () => Promise<void>,
+  options: { invalidateOnFailure?: boolean } = {},
+): Promise<T> {
+  let succeeded = false;
+  try {
+    const value = await action();
+    succeeded = true;
+    return value;
+  } finally {
+    if (refresh && (succeeded || options.invalidateOnFailure !== false))
+      void refresh().catch(() => undefined);
+  }
+}
+
 export function useApi<K extends OperationId>(op: K, opts: TypedOptions<K> = {}, enabled = true) {
   return useQuery({
     queryKey: [op, opts.path || {}, opts.query || {}],
@@ -63,7 +79,11 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState('');
-  type RunOptions = { invalidateQueries?: boolean };
+  type RunOptions = {
+    awaitInvalidation?: boolean;
+    invalidateQueries?: boolean;
+    invalidateOnFailure?: boolean;
+  };
   async function run<T>(
     fn: () => Promise<T>,
     message = '서버 응답을 받았습니다. 최신 상태를 확인하세요.',
@@ -75,11 +95,21 @@ export function useAction() {
     setError(null);
     setNotice('');
     try {
-      const refresh =
-        options.invalidateQueries === false
-          ? undefined
-          : () => client.invalidateQueries({}, { throwOnError: true });
-      const outcome = await runActionAndRefresh(fn, refresh);
+      const shouldInvalidate = options.invalidateQueries !== false;
+      if (!options.awaitInvalidation) {
+        const value = await runActionWithBackgroundRefresh(
+          fn,
+          shouldInvalidate ? () => client.invalidateQueries() : undefined,
+          { invalidateOnFailure: options.invalidateOnFailure },
+        );
+        setNotice(message);
+        return value;
+      }
+
+      const outcome = await runActionAndRefresh(
+        fn,
+        shouldInvalidate ? () => client.invalidateQueries({}, { throwOnError: true }) : undefined,
+      );
       if (outcome.refresh.status === 'failed') {
         setError(
           new Error('변경은 저장됐지만 최신 상태를 다시 불러오지 못했습니다. 다시 조회하세요.', {

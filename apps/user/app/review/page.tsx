@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
-import { useSession } from '@/features/auth';
+import { Suspense, useMemo } from 'react';
+import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { ClassificationRequestsPanel } from '@/features/classification';
 import { ReviewDetail } from '@/features/review';
 import { useApi } from '@/shared/api/hooks';
@@ -14,21 +14,79 @@ import { MemberSessionGate } from '../member-session-gate';
 function AssignedReviews() {
   const dashboard = useApi('getDashboard');
   const user = useSession();
+  const practice = useFlowPracticeNavigation();
+  const hasReviews = (dashboard.data?.review_pending.length || 0) > 0;
+  const reviewSteps = useMemo(
+    () =>
+      hasReviews
+        ? [
+            {
+              element: '#flow-practice-review-queue',
+              popover: {
+                title: '검토 요청이 도착했습니다',
+                description:
+                  '목록의 보고서 제목을 열어 본문, 원문 근거, 변경 내용과 전달 조건을 확인하세요.',
+                side: 'bottom' as const,
+              },
+            },
+            {
+              element: '#flow-practice-review-open',
+              advanceOn: 'click',
+              popover: {
+                title: '검토 화면 열기',
+                description: '검토 상세에서 보고서를 읽고 승인 또는 반려를 선택합니다.',
+                side: 'bottom' as const,
+              },
+            },
+          ]
+        : [
+            {
+              element: '#flow-practice-review-empty',
+              popover: {
+                title: '검토함이 비어 있는 이유',
+                description:
+                  '작성 화면에서 검토자를 지정하고 PDF를 준비한 뒤 요청을 보내야 이 목록에 실제 업무가 나타납니다.',
+                side: 'bottom' as const,
+              },
+            },
+            {
+              element: '#flow-practice-continue-author',
+              waitForElement: 3000,
+              popover: {
+                title: practice?.reviewerReady
+                  ? '작성으로 돌아가 요청을 만드세요'
+                  : '검토 계정을 준비하고 있습니다',
+                description: practice?.reviewerReady
+                  ? '작성 역할로 돌아가 진행 중인 보고서를 엽니다. 검토 준비를 마치면 이 화면으로 다시 이어집니다.'
+                  : '가상 검토자 검색 이름을 준비하는 중입니다. 버튼이 활성화되면 작성 역할로 돌아가 실제 요청을 만드세요.',
+                side: 'top' as const,
+              },
+            },
+          ],
+    [hasReviews, practice?.reviewerReady],
+  );
   return (
     <>
       <div className="workspace-heading">
-        <h1>검토 대기 업무</h1>
+        <div>
+          <p className="eyebrow">내가 맡은 검토</p>
+          <h1>검토 대기함</h1>
+          <p className="muted">요청 근거를 확인하고 승인 또는 수정 의견을 남깁니다.</p>
+        </div>
       </div>
       <Panel
         title="내게 배정된 검토"
         sub={dashboard.data && `${dashboard.data.review_pending.length}건`}
       >
         <QueryState query={dashboard}>
-          <ul className="review-queue">
-            {dashboard.data?.review_pending.map((review) => (
+          <ul className="review-queue" id="flow-practice-review-queue">
+            {dashboard.data?.review_pending.map((review, index) => (
               <li key={review.id}>
                 <div>
-                  <Link href={{ pathname: '/review', query: { id: review.id } }}>
+                  <Link
+                    id={index === 0 ? 'flow-practice-review-open' : undefined}
+                    href={{ pathname: '/review', query: { id: review.id } }}
+                  >
                     {review.title}
                   </Link>
                   <small>
@@ -39,7 +97,41 @@ function AssignedReviews() {
               </li>
             ))}
           </ul>
-          {!dashboard.data?.review_pending.length && <Empty text="현재 배정된 검토가 없습니다." />}
+          {!dashboard.data?.review_pending.length &&
+            (practice?.role === 'reviewer' ? (
+              <section className="flow-practice-review-empty" id="flow-practice-review-empty">
+                <h3>검토 요청이 아직 없습니다</h3>
+                <p>
+                  이 목록은 작성자가 검토자를 지정하고 PDF와 함께 요청을 보낸 뒤 채워집니다. 지금은
+                  대기 요청이 없어 작성 단계에서 실제 검토 요청을 만들어야 합니다.
+                </p>
+                <button
+                  id="flow-practice-continue-author"
+                  type="button"
+                  disabled={!practice.reviewerReady}
+                  aria-busy={!practice.reviewerReady}
+                  onClick={() => void practice.switchRole('flow')}
+                >
+                  {practice.reviewerReady ? '작성으로 돌아가기 →' : '검토 계정 준비 중…'}
+                </button>
+              </section>
+            ) : (
+              <Empty text="현재 배정된 검토가 없습니다." />
+            ))}
+          {practice?.role === 'reviewer' && (
+            <FlowPracticeGuide
+              enabled
+              tourId={
+                hasReviews
+                  ? 'review-queue'
+                  : practice.reviewerReady
+                    ? 'review-empty'
+                    : 'review-empty-setup'
+              }
+              steps={reviewSteps}
+              label="검토 실습 안내 다시 보기"
+            />
+          )}
         </QueryState>
       </Panel>
       <ClassificationRequestsPanel />
@@ -51,7 +143,7 @@ function Reviews() {
   const reviewId = useSearchParams().get('id');
   const router = useRouter();
   return (
-    <main className="workspace">
+    <main className="workspace review-workspace">
       {reviewId ? (
         <ReviewDetail key={reviewId} id={reviewId} onDone={() => router.replace('/review')} />
       ) : (

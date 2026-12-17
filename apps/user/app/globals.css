@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "driver.js/dist/driver.css";
 @import "../src/shared/theme/generated/tokens.css";
 @import "../src/shared/theme/presets/default.css";
 @import "../src/shared/theme/presets/preview.css";
@@ -51,24 +52,12 @@ header {
   object-fit: contain;
   border-radius: 10px;
 }
-a {
-  color: var(--primary-hover);
-  font-weight: 600;
-}
-summary {
-  cursor: pointer;
-  color: var(--primary-hover);
-}
 nav {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
   margin-left: auto;
   align-items: center;
-}
-nav a {
-  color: var(--text);
-  text-decoration: none;
 }
 main {
   max-width: var(--layout-max);
@@ -170,25 +159,6 @@ button,
   text-decoration: none;
   min-height: 40px;
 }
-button,
-.button,
-input,
-select,
-textarea {
-  font-size: 14px;
-}
-button,
-.button {
-  gap: 8px;
-}
-button:hover,
-.button:hover {
-  background: var(--primary-hover);
-}
-button:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
-}
 .secondary {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -238,6 +208,14 @@ textarea {
 :focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 3px;
+}
+a {
+  color: var(--primary-hover);
+  font-weight: 600;
+}
+nav a {
+  color: var(--text);
+  text-decoration: none;
 }
 .error {
   color: var(--text);
@@ -352,7 +330,8 @@ textarea {
   margin-inline-end: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
-  body {
+  :root[data-theme],
+  :root:not([data-theme]) {
     --motion-duration: 0ms;
   }
 }
@@ -361,9 +340,28 @@ textarea {
 body {
   letter-spacing: -0.015em;
 }
+button,
+.button,
+input,
+select,
+textarea {
+  font-size: 14px;
+}
+button,
+.button {
+  gap: 8px;
+}
 button:disabled,
 .button:disabled {
   opacity: 0.48;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+button:hover,
+.button:hover {
+  background: var(--primary-hover);
 }
 button.quiet,
 .text-button {
@@ -371,8 +369,6 @@ button.quiet,
   border-color: transparent;
   color: var(--primary);
   box-shadow: none;
-}
-.text-button {
   padding: 6px 8px;
   min-height: 34px;
   font-size: 13px;
@@ -448,16 +444,6 @@ button.quiet:hover,
   align-items: stretch;
   gap: 24px;
 }
-.app-header nav a {
-  display: flex;
-  align-items: center;
-  padding: 0 5px;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--secondary-text);
-  border-bottom: 2px solid transparent;
-}
 .app-header nav a[aria-current="page"] {
   border-bottom-color: var(--primary);
   color: var(--primary);
@@ -486,10 +472,6 @@ button.quiet:hover,
   width: 34px;
   height: 34px;
   font-weight: 800;
-}
-.account-name > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .account-menu .quiet {
   font-size: 12px;
@@ -531,11 +513,6 @@ button.quiet:hover,
   letter-spacing: -0.055em;
   font-weight: 850;
 }
-.login-copy > p:not(.eyebrow) {
-  color: var(--secondary-text);
-  font-size: 15px;
-  line-height: 1.8;
-}
 .login-illustration .theme-mascot {
   width: min(100%, 360px);
   height: 270px;
@@ -553,12 +530,6 @@ button.quiet:hover,
   color: var(--primary);
   font-weight: 700;
 }
-.login-flow span:nth-child(odd) {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  padding: 6px 10px;
-  border-radius: 999px;
-}
 .login-form {
   display: flex;
   flex-direction: column;
@@ -571,8 +542,13 @@ button.quiet:hover,
   font-size: 28px;
   letter-spacing: -0.045em;
 }
-.login-form .login-form-top p {
+.login-form-top p {
   font-size: 14px;
+}
+.login-copy > p:not(.eyebrow) {
+  color: var(--secondary-text);
+  font-size: 15px;
+  line-height: 1.8;
 }
 .google-button {
   background: var(--surface);
@@ -592,13 +568,6 @@ button.quiet:hover,
   border: 1px solid var(--line);
   padding: 11px 14px;
   border-radius: 10px;
-}
-.login-permissions summary,
-.test-account summary {
-  font-weight: 650;
-  font-size: 13px;
-  color: var(--secondary-text);
-  cursor: pointer;
 }
 .login-policy {
   color: var(--secondary-text);
@@ -683,14 +652,6 @@ button.quiet:hover,
   align-items: center;
   gap: 5px;
 }
-:where(.dashboard-grid) .panel-head h2 {
-  font-size: 19px;
-  letter-spacing: -0.04em;
-}
-:where(.dashboard-grid) .panel-head > small {
-  color: var(--primary);
-  font-weight: 750;
-}
 .template-fieldset,
 .mode-fieldset {
   border: 0;
@@ -745,8 +706,8 @@ label.mode-option {
   display: block;
   font-size: 15px;
 }
-.workdesk .template-option small,
-.workdesk .mode-option small {
+.template-option small,
+.mode-option small {
   display: block;
   font-size: 12px;
   margin-top: 2px;
@@ -788,7 +749,7 @@ label.mode-option {
   display: block;
   line-height: 1.4;
 }
-.workdesk .checklist-content small {
+.checklist-content small {
   display: block;
   margin-top: 4px;
   font-size: 11px;
@@ -885,7 +846,7 @@ label.mode-option {
   gap: 10px;
   margin-bottom: 16px;
 }
-.flow-dialog .dialog-heading h2 {
+.dialog-heading h2 {
   font-size: 23px;
 }
 .dialog-heading .quiet {
@@ -951,10 +912,6 @@ label.mode-option {
   border-top: 1px solid var(--line);
   padding: 13px 0;
 }
-.review-check > summary {
-  font-weight: 750;
-  font-size: 14px;
-}
 .review-evidence {
   font-size: 13px;
   margin: 9px 0;
@@ -992,7 +949,7 @@ label.mode-option {
 .settings-profile div {
   min-width: 0;
 }
-.workspace .settings-profile small {
+.settings-profile small {
   display: block;
   overflow-wrap: anywhere;
   font-size: 11px;
@@ -1017,14 +974,17 @@ button.settings-link.selected {
   background: var(--selection-bg);
 }
 button.settings-link.selected {
-  border-left: 3px solid var(--primary);
   font-weight: 800;
 }
 .settings-section-heading {
   margin-bottom: 12px;
 }
-.workspace .settings-section-heading h2 {
+.settings-section-heading h2 {
   font-size: 22px;
+}
+.dashboard-grid .panel-head h2 {
+  font-size: 19px;
+  letter-spacing: -0.04em;
 }
 .settings-content {
   min-width: 0;
@@ -1056,7 +1016,7 @@ button.settings-link.selected {
   border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
 }
-.admin-metrics .metric small {
+.metric small {
   color: var(--secondary-text);
   font-weight: 650;
   display: block;
@@ -1069,10 +1029,20 @@ button.settings-link.selected {
   line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
-.admin-metrics .metric span {
+.metric span {
   color: var(--secondary-text);
   font-size: 11px;
   display: block;
+}
+.login-flow span:nth-child(odd) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+.account-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .metric-accent strong {
   color: var(--primary);
@@ -1107,6 +1077,10 @@ button.settings-link.selected {
 .report-table th {
   background: var(--canvas);
   font-weight: 750;
+}
+.admin-table :where(td) small {
+  display: block;
+  font-size: 11px;
 }
 .status[data-state="approved"],
 .status[data-state="completed"],
@@ -1158,6 +1132,21 @@ button.settings-link.selected {
   to {
     transform: rotate(360deg);
   }
+}
+summary {
+  cursor: pointer;
+  color: var(--primary-hover);
+}
+.review-check > summary {
+  font-weight: 750;
+  font-size: 14px;
+}
+.login-permissions summary,
+.test-account summary {
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--secondary-text);
+  cursor: pointer;
 }
 .diagnostic-details {
   color: var(--secondary-text);
@@ -1339,6 +1328,13 @@ button.settings-link.selected {
   .flow-dialog {
     padding: 18px;
   }
+  .dialog-actions {
+    flex-wrap: wrap;
+    justify-content: stretch;
+  }
+  .dialog-actions > button {
+    flex: 1 1 8rem;
+  }
   .mode-grid {
     grid-template-columns: 1fr;
   }
@@ -1353,6 +1349,9 @@ button.settings-link.selected {
   .checklist-entry > button {
     grid-column: 2;
     justify-self: start;
+  }
+  .flow-dialog .dialog-actions button:last-child {
+    min-width: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1374,15 +1373,38 @@ button.settings-link.selected {
   border-top: 1px solid var(--line);
   padding-block: 0.9rem;
 }
-.workspace .review-queue a {
+.review-queue a {
   display: inline-block;
   padding-block: 0.25rem;
   color: var(--text);
   overflow-wrap: anywhere;
   text-underline-offset: 0.2em;
 }
-.workspace .review-queue small {
+.app-header nav a {
+  display: flex;
+  align-items: center;
+  padding: 0 5px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--secondary-text);
+  border-bottom: 2px solid transparent;
+}
+.review-queue small {
   display: block;
+}
+.review-check > summary small {
+  float: right;
+  color: var(--primary);
+}
+.template-fieldset legend small {
+  color: var(--secondary-text);
+  margin-left: 6px;
+  font-weight: 500;
+}
+.dashboard-grid .panel-head > small {
+  color: var(--primary);
+  font-weight: 750;
 }
 .review-queue .status {
   flex-shrink: 0;
@@ -1416,20 +1438,4 @@ button.settings-link.selected {
 }
 .receipt-record dt {
   color: var(--secondary-text);
-}
-
-.workdesk .template-fieldset legend small {
-  color: var(--secondary-text);
-  margin-left: 6px;
-  font-weight: 500;
-}
-
-.workspace .review-check > summary small {
-  float: right;
-  color: var(--primary);
-}
-
-.admin-workdesk .admin-table td small {
-  display: block;
-  font-size: 11px;
 }

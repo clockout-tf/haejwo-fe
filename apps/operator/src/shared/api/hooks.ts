@@ -46,6 +46,7 @@ export function useAction() {
   async function run<T>(
     fn: () => Promise<T>,
     message = '서버 응답을 받았습니다. 최신 상태를 확인하세요.',
+    options: { invalidateQueries?: boolean } = {},
   ): Promise<T | undefined> {
     if (running.current) return;
     running.current = true;
@@ -62,7 +63,7 @@ export function useAction() {
     } finally {
       running.current = false;
       setBusy(false);
-      void client.invalidateQueries();
+      if (options.invalidateQueries !== false) void client.invalidateQueries();
     }
   }
   return { run, busy, error, notice };

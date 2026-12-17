@@ -1,5 +1,5 @@
-import { canPrepareInternalOutput } from '@/features/classification';
 import type { ClassificationSummary, Run } from '@/shared/api/generated/types';
+import { canPrepareInternalOutput } from './classification-output-policy';
 
 type FinalizationRun = Pick<Run, 'id' | 'status' | 'slot_held' | 'completion_policy'>;
 

@@ -8,6 +8,7 @@ import {
   canDownloadClassifiedFile,
 } from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   ClassificationSummary,
   Document,
@@ -217,7 +218,7 @@ export function InputList({
             </div>
             {item.error && (
               <p className="error">
-                {item.error.message} · {item.error.code}
+                {getSafeErrorMessage(item.error.code, item.error.message)} · {item.error.code}
               </p>
             )}
             {item.transcript_id && <TranscriptView id={item.transcript_id} />}
@@ -329,6 +330,7 @@ export function TranscriptView({ id }: { id: string }) {
           <>
             <Status value={q.data.status} />
             <ClassificationBadge classification={q.data.classification} />
+            <ClassificationNotice classification={q.data.classification} />
             <h3>전사 원문</h3>
             <p className="section-text">{q.data.raw_text}</p>
             <h3>자동 보정</h3>
