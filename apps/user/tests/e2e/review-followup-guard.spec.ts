@@ -127,6 +127,7 @@ class ReviewFlowApi {
   denyApprovalByClassification = false;
   outputPrepareAttempts = 0;
   personalFinalized = false;
+  commitAttempts = 0;
   reviewDetail: ReviewDetail;
   requestReviewBodies: Array<{ expected_revision_id: string; output_ids: string[] }> = [];
   confirmedDraft?: EditDraft;
@@ -463,6 +464,7 @@ class ReviewFlowApi {
       return reply(this.session);
     }
     if (path === `/api/v1/edits/${editId}/commit` && method === 'POST') {
+      this.commitAttempts += 1;
       if (!this.confirmedDraft) throw new Error('임시본 저장 없이 정식 확정을 요청했습니다.');
       const confirmedBody = this.confirmedDraft.body;
       if (!('sections' in confirmedBody)) throw new Error('예상하지 않은 문서 형식입니다.');
@@ -825,6 +827,16 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       );
       // 편집 시작 응답의 세션으로 편집기를 열고, 보고서 조회 캐시는 다시 요청하지 않습니다.
       expect(api.reportReads).toBe(reportReadsBeforeEdit);
+      await page.getByRole('button', { name: '정식 버전 확정', exact: true }).click();
+      await expect(
+        page.getByText(
+          '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인하세요.',
+        ),
+      ).toBeVisible();
+      await expect(page.getByText('서버 응답을 받았습니다. 최신 상태를 확인하세요.')).toHaveCount(
+        0,
+      );
+      expect(api.commitAttempts).toBe(0);
       await page.getByLabel('보고서 제목', { exact: true }).fill('후속 업무 확정 보고서');
       await page.getByLabel('담당자 가입 ID', { exact: true }).fill(assignedUserId);
       await page.getByRole('button', { name: '증빙 조건 추가', exact: true }).click();

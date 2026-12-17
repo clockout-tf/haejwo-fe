@@ -1907,12 +1907,9 @@ export function ReportEditor({
                   prepareConfirmedFollowups(current.current.body.followups);
                 if (followupErrors.length) {
                   setActiveSection('followups');
-                  setError(
-                    new ApiError(
-                      '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인하세요.',
-                    ),
+                  throw new ApiError(
+                    '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인하세요.',
                   );
-                  return;
                 }
                 const finalizedDraft = {
                   ...current.current,
