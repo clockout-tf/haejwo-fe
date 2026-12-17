@@ -656,14 +656,39 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await expect(approve).toBeEnabled();
     page.once('dialog', (dialog) => dialog.accept());
     await approve.click();
-    await expect(page.locator('.review-detail p[role="alert"]')).toContainText(
-      '서버가 보고서 기밀 분류에 따라 승인을 차단했습니다.',
-    );
+    await expect(
+      page
+        .locator('.review-detail [role="alert"]')
+        .filter({ hasText: '승인 권한이 없습니다.' })
+        .first(),
+    ).toContainText('승인 권한이 없습니다.');
     await expect(approve).toBeDisabled();
     await expect(page.getByRole('button', { name: '반려', exact: true })).toBeEnabled();
     expect(api.approveAttempts).toBe(1);
     expect(api.rejectAttempts).toBe(0);
     await expect(page.getByText('승인 및 전달이 완료되었습니다.')).toHaveCount(0);
+
+    api.reviewPermissions = { can_approve: false, can_reject: true };
+    await page.getByRole('button', { name: '최신 승인 권한 다시 확인' }).click();
+    await expect.poll(() => api.reviewReads).toBe(2);
+    await expect(approve).toBeDisabled();
+    await expect(
+      page
+        .locator('.review-detail [role="alert"]')
+        .filter({ hasText: '현재 승인 권한이 확인되지 않았습니다.' }),
+    ).toContainText('현재 승인 권한이 확인되지 않았습니다.');
+    expect(api.approveAttempts).toBe(1);
+
+    api.reviewPermissions = { can_approve: true, can_reject: true };
+    await page.getByRole('button', { name: '최신 승인 권한 다시 확인' }).click();
+    await expect.poll(() => api.reviewReads).toBe(3);
+    await expect(
+      page
+        .locator('.review-detail [role="alert"]')
+        .filter({ hasText: '현재 승인 권한이 확인되지 않았습니다.' }),
+    ).toHaveCount(0);
+    await expect(approve).toBeEnabled();
+    expect(api.approveAttempts).toBe(1);
   });
 
   test('검토 결정 409는 승인·반려를 막고 명시적 최신 조회 뒤 서버 상태를 반영한다', async ({

@@ -3,6 +3,7 @@
 import type { DriveStep } from 'driver.js';
 import { useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
+import { ClassificationBadge, ClassificationNotice } from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
@@ -12,6 +13,7 @@ import { reconciliationState } from './reconciliation';
 
 export function DeliveryHistory({ reportId }: { reportId: string }) {
   const timezone = useSession()?.timezone;
+  const report = useApi('getReport', { path: { report_id: reportId } });
   const query = usePagedApi('listApprovals', { path: { report_id: reportId } });
   return (
     <section className="delivery-history" aria-labelledby={`delivery-history-title-${reportId}`}>
@@ -22,6 +24,15 @@ export function DeliveryHistory({ reportId }: { reportId: string }) {
         </div>
         <p className="muted">승인, 이메일 접수, 수신 확인을 각각 확인합니다.</p>
       </div>
+      <QueryState query={report}>
+        {report.data && (
+          <div className="item">
+            <p>현재 보고서 기밀 등급</p>
+            <ClassificationBadge classification={report.data.classification} />
+            <ClassificationNotice classification={report.data.classification} />
+          </div>
+        )}
+      </QueryState>
       <QueryState query={query}>
         {query.data?.items.map((approval) => (
           <article className="delivery-history-entry" key={approval.id}>

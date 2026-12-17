@@ -13,6 +13,11 @@ import {
   useState,
 } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
+import {
+  ClassificationBadge,
+  ClassificationChangePanel,
+  ClassificationNotice,
+} from '@/features/classification';
 import { TranscriptView } from '@/features/document';
 import { ApiError, call } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
@@ -576,6 +581,8 @@ export function ReportPanel({
   const q = useApi('getReport', { path: { report_id: reportId } });
   const action = useAction();
   const [editing, setEditing] = useState<EditSession>();
+  const [classificationNotice, setClassificationNotice] = useState('');
+  const [classificationRefreshError, setClassificationRefreshError] = useState('');
   const [editorInitialSection, setEditorInitialSection] = useState<ReportEditorSection>('body');
   const [draftRailOpen, setDraftRailOpen] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -677,9 +684,36 @@ export function ReportPanel({
 
   return (
     <div className={`report-workspace report-workspace-${stage}`}>
+      {classificationNotice && (
+        <p className="notice" role="status">
+          {classificationNotice}
+        </p>
+      )}
+      {classificationRefreshError && (
+        <p className="error" role="alert">
+          {classificationRefreshError}
+        </p>
+      )}
       <QueryState query={q}>
         {r && (
           <>
+            {!readOnly && (
+              <section aria-label="보고서 기밀 등급">
+                <ClassificationBadge classification={r.classification} />
+                <ClassificationNotice classification={r.classification} />
+                <ClassificationChangePanel
+                  resourceType="report"
+                  resourceId={r.id}
+                  classification={r.classification}
+                  onRequestStart={() => {
+                    setClassificationNotice('');
+                    setClassificationRefreshError('');
+                  }}
+                  onRequestAccepted={setClassificationNotice}
+                  onRefreshFailure={setClassificationRefreshError}
+                />
+              </section>
+            )}
             {rev && stage === 'draft' && (
               <>
                 {!readOnly && (

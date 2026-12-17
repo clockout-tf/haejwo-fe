@@ -1,5 +1,10 @@
 'use client';
 import { useState } from 'react';
+import {
+  ClassificationBadge,
+  ClassificationChangePanel,
+  ClassificationNotice,
+} from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
@@ -468,6 +473,8 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
   const [diff, setDiff] = useState<VersionDiff>();
+  const [classificationNotice, setClassificationNotice] = useState('');
+  const [classificationRefreshError, setClassificationRefreshError] = useState('');
   const compareVersions = (leftId: string, rightId: string) => {
     setLeft(leftId);
     setRight(rightId);
@@ -484,6 +491,31 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   return (
     <div className="subtle">
       <h3>{doc.title}</h3>
+      {classificationNotice && (
+        <p className="notice" role="status">
+          {classificationNotice}
+        </p>
+      )}
+      {classificationRefreshError && (
+        <p className="error" role="alert">
+          {classificationRefreshError}
+        </p>
+      )}
+      <section aria-label="문서 기밀 등급">
+        <ClassificationBadge classification={doc.classification} />
+        <ClassificationNotice classification={doc.classification} />
+        <ClassificationChangePanel
+          resourceType="document"
+          resourceId={doc.id}
+          classification={doc.classification}
+          onRequestStart={() => {
+            setClassificationNotice('');
+            setClassificationRefreshError('');
+          }}
+          onRequestAccepted={setClassificationNotice}
+          onRefreshFailure={setClassificationRefreshError}
+        />
+      </section>
       <ChangeImpacts
         doc={doc}
         versions={versions.data?.items || []}

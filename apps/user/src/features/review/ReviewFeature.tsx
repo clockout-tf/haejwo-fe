@@ -21,7 +21,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
   const [rejecting, setRejecting] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
-  const [classificationDenied, setClassificationDenied] = useState(false);
+  const [classificationDeniedReason, setClassificationDeniedReason] = useState('');
   const d = q.data;
   const items = d ? revisionItems(d.revision) : [];
   const disclosure = d?.revision.document?.groups ?? items;
@@ -38,6 +38,19 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
     : hasDelivery
       ? '승인 및 전달'
       : '내부 승인';
+  function refreshEligibility() {
+    setRefreshError(false);
+    void q.refetch({ throwOnError: true }).then(
+      ({ data }) => {
+        if (data?.can_approve) setClassificationDeniedReason('');
+        else
+          setClassificationDeniedReason(
+            '최신 서버 조회에서도 현재 승인 권한이 확인되지 않았습니다. 승인 권한을 다시 확인한 뒤 진행하세요.',
+          );
+      },
+      () => setRefreshError(true),
+    );
+  }
   return (
     <section className="review-detail" aria-label="검토 상세">
       {conflict && (
@@ -215,11 +228,21 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 {d.blocking_codes.length > 0 && (
                   <p className="error">승인 제한: {d.blocking_codes.join(', ')}</p>
                 )}
-                {classificationDenied && (
-                  <p className="error" role="alert">
-                    서버가 보고서 기밀 분류에 따라 승인을 차단했습니다. 승인 권한이 있는 담당자에게
-                    문의하세요.
-                  </p>
+                {classificationDeniedReason && (
+                  <div className="error" role="alert">
+                    <p>{classificationDeniedReason}</p>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={q.isFetching}
+                      onClick={refreshEligibility}
+                    >
+                      {q.isFetching ? '최신 승인 권한 확인 중' : '최신 승인 권한 다시 확인'}
+                    </button>
+                    {refreshError && (
+                      <p role="alert">최신 승인 권한을 확인하지 못했습니다. 다시 조회해 주세요.</p>
+                    )}
+                  </div>
                 )}
               </Panel>
             </div>
@@ -295,7 +318,9 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   id="flow-practice-review-approve"
                   type="submit"
                   className="dark-button"
-                  disabled={conflict || classificationDenied || !d.can_approve || action.busy}
+                  disabled={
+                    conflict || Boolean(classificationDeniedReason) || !d.can_approve || action.busy
+                  }
                   onClick={() => {
                     if (
                       confirm(
@@ -326,7 +351,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                             error instanceof ApiError &&
                             error.info?.code === 'CLASSIFICATION_DENIED'
                           )
-                            setClassificationDenied(true);
+                            setClassificationDeniedReason(error.message);
                           throw error;
                         }
                       });
