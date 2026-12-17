@@ -7,6 +7,7 @@ const workflowId = '44444444-4444-4444-8444-444444444444';
 const revisionId = '55555555-5555-4555-8555-555555555555';
 const runId = '66666666-6666-4666-8666-666666666666';
 const fileId = '77777777-7777-4777-8777-777777777777';
+const transcriptId = '88888888-8888-4888-8888-888888888888';
 
 function envelope(data: unknown, status = 200) {
   return {
@@ -16,7 +17,12 @@ function envelope(data: unknown, status = 200) {
   };
 }
 
-async function mockL3ClassificationApi(page: Page, personal = false, evidence = false) {
+async function mockL3ClassificationApi(
+  page: Page,
+  personal = false,
+  evidence = false,
+  reviewer = false,
+) {
   const classification = {
     current_classification: 'L3',
     effective_classification: 'L3',
@@ -25,6 +31,20 @@ async function mockL3ClassificationApi(page: Page, personal = false, evidence = 
     sole_viewer_user_id: null,
     policy_version: 2,
   } as const;
+  const unconfirmedClassification = {
+    ...classification,
+    current_classification: 'L2',
+    effective_classification: 'L2',
+    confirmation_state: 'unconfirmed',
+  } as const;
+  const sourceRefs = evidence
+    ? [
+        { kind: 'document' as const, version_id: fileId, locator: '페이지 1' },
+        ...(reviewer
+          ? [{ kind: 'transcript' as const, version_id: transcriptId, locator: '00:01' }]
+          : []),
+      ]
+    : [];
   const revision = {
     id: revisionId,
     report_id: reportId,
@@ -39,14 +59,24 @@ async function mockL3ClassificationApi(page: Page, personal = false, evidence = 
               order: 0,
               title: '기밀 원문 근거',
               text: '합성 문서의 근거 설명',
-              source_refs: [{ kind: 'document', version_id: fileId, locator: '페이지 1' }],
+              source_refs: sourceRefs,
             },
           ]
         : [],
       followups: [],
     },
     delivery_config: {
-      recipients: [],
+      recipients: reviewer
+        ? [
+            {
+              email: 'recipient@example.test',
+              address_kind: 'to',
+              visible_section_ids: ['88888888-8888-4888-8888-888888888888'],
+              attachment_ref_ids: [],
+              recipient_role: 'recipient',
+            },
+          ]
+        : [],
       attachment_ref_ids: [],
       output_format: 'pdf',
       output_source_ids: [],
@@ -166,6 +196,64 @@ async function mockL3ClassificationApi(page: Page, personal = false, evidence = 
             },
           ],
           next_cursor: null,
+        }),
+      );
+    if (pathname === `/api/v1/transcripts/${transcriptId}`)
+      return route.fulfill(
+        envelope({
+          id: transcriptId,
+          classification: unconfirmedClassification,
+          status: 'ready',
+          raw_text: '합성 전사 원문',
+          corrected_text: '합성 보정 전사',
+          segments: [],
+          dictionary_version_id: null,
+        }),
+      );
+    if (pathname === `/api/v1/review-requests/${requestId}`)
+      return route.fulfill(
+        envelope({
+          review: {
+            id: requestId,
+            workflow_id: workflowId,
+            report_id: reportId,
+            revision_id: revisionId,
+            title: '기밀 보고서',
+            reviewer_id: requestId,
+            editing: false,
+            requested_at: '2026-12-17T00:00:00Z',
+            status: 'pending',
+            config_digest: 'c'.repeat(64),
+            output_ids: [fileId],
+            decision_reason: null,
+            rejected_section_ids: [],
+            decided_by: null,
+            decided_at: null,
+          },
+          revision,
+          findings: [],
+          permitted_attachments: [],
+          outputs: [
+            {
+              id: fileId,
+              revision_id: revisionId,
+              audience_key: 'recipient',
+              config_digest: 'c'.repeat(64),
+              file: {
+                id: fileId,
+                filename: '기밀 보고서.pdf',
+                size_bytes: 1024,
+                sha256: 'b'.repeat(64),
+                media_type: 'application/pdf',
+                expires_at: '2027-01-01T00:00:00Z',
+              },
+              author_name: '테스트 사용자',
+              purpose: 'review',
+            },
+          ],
+          can_approve: false,
+          can_reject: false,
+          blocking_codes: ['CLASSIFICATION_UNCONFIRMED'],
         }),
       );
     if (pathname === `/api/v1/reports/${reportId}`)
@@ -289,4 +377,20 @@ test('L3 원문 근거는 기존 파일 다운로드를 숨긴다', async ({ pag
     page.getByText('L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
+});
+
+test('외부 전달 검토자는 승인 전에 문서·전사 근거의 서버 분류와 확인 상태를 본다', async ({
+  page,
+}) => {
+  await mockL3ClassificationApi(page, false, true, true);
+  await page.goto(`/review?id=${requestId}`);
+
+  await expect(page.getByRole('heading', { name: '기밀 보고서' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '승인 및 전달' })).toBeDisabled();
+  await page.getByText('원문 근거 2개').last().click();
+  await page.getByRole('button', { name: '허용 원본 열기' }).first().click();
+  await expect(page.getByRole('status', { name: /자료 기밀 등급 L3/ })).toBeVisible();
+
+  await page.getByText('읽기 전용 전사 근거').last().click();
+  await expect(page.getByRole('status', { name: /자료 기밀 등급 L2.*미확정/ })).toBeVisible();
 });

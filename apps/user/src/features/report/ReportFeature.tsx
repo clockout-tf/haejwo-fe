@@ -93,6 +93,7 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
               <p>
                 {query.data.title} · v{query.data.version.version_no} · {source.locator}
               </p>
+              <ClassificationBadge classification={query.data.classification} />
               {query.data.latestVersionId &&
                 query.data.latestVersionId !== query.data.version.id && (
                   <p className="notice">

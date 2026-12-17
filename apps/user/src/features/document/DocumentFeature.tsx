@@ -326,6 +326,7 @@ export function TranscriptView({ id }: { id: string }) {
         {q.data && (
           <>
             <Status value={q.data.status} />
+            <ClassificationBadge classification={q.data.classification} />
             <h3>전사 원문</h3>
             <p className="section-text">{q.data.raw_text}</p>
             <h3>자동 보정</h3>
