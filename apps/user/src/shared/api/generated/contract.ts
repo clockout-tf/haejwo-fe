@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.0 (commit d91fe01246616f6d441eaecddd4c6cb361c6daeb). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.1 (commit 03567f519c20d1d92cc0e942c6a22f520ce79f63). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -15722,12 +15722,12 @@ export const contract: Contract<OperationId> = {
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "description": "사용자가 역할을 구분하기 위한 양식 작성자의 표시명"
+          "description": "양식 작성자가 지정한 입력 역할 표시명. 생략하면 안정 role id를 표시한다."
         },
         "guidance": {
           "type": "string",
           "maxLength": 2000,
-          "description": "역할에 연결할 자료와 입력 기준에 대한 양식 작성자의 안내"
+          "description": "역할에 연결할 자료와 입력 기준에 대한 양식 작성자의 안내. 생략하면 안내를 표시하지 않는다."
         },
         "formats": {
           "type": "array",
@@ -15792,8 +15792,6 @@ export const contract: Contract<OperationId> = {
       },
       "required": [
         "id",
-        "display_name",
-        "guidance",
         "formats",
         "columns",
         "key_columns",
@@ -15803,7 +15801,7 @@ export const contract: Contract<OperationId> = {
         "required"
       ],
       "additionalProperties": false,
-      "description": "양식 작성자가 버전마다 정의하는 입력 역할. required는 작성자만 설정하며 해당 역할이 계산 필수 의존성이면 true여야 한다."
+      "description": "양식 작성자가 버전마다 정의하는 입력 역할. display_name과 guidance는 선택 필드이며 생략 시 각각 role id 표시와 안내 숨김을 적용한다. required는 작성자만 설정하며 해당 역할이 계산 필수 의존성이면 true여야 한다."
     },
     "FieldRole": {
       "type": "object",

@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.0 (commit d91fe01246616f6d441eaecddd4c6cb361c6daeb). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.1 (commit 03567f519c20d1d92cc0e942c6a22f520ce79f63). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -211,7 +211,7 @@ export type TemplateDataV2 = { "body_format": "template_data_v2"; "data": FlowCo
 export type EditableBodyV2 = { "body_format": "template_data_v2"; "authored": Authored; "authored_evidence": AuthoredEvidence; "layout_patch": LayoutPatch; "followups": Array<Followup> };
 export type InputColumn = { "name": string; "type": "string" | "integer" | "decimal" | "boolean" | "datetime" | "date"; "nullable": boolean; "unit": string };
 export type InputRoleMapping = { "role_id": Key; "source_ids": Array<string>; "title_query": string };
-export type InputRole = { "id": Key; "display_name": string; "guidance": string; "formats": Array<"csv" | "json" | "jsonl" | "parquet" | "text_document">; "columns": Array<InputColumn>; "key_columns": Array<string>; "time_column": (string) | (null); "timezone": string; "duplicate_policy": "reject" | "dedupe_identical"; "required": boolean };
+export type InputRole = { "id": Key; "display_name"?: string; "guidance"?: string; "formats": Array<"csv" | "json" | "jsonl" | "parquet" | "text_document">; "columns": Array<InputColumn>; "key_columns": Array<string>; "time_column": (string) | (null); "timezone": string; "duplicate_policy": "reject" | "dedupe_identical"; "required": boolean };
 export type FieldRole = { "field_id": Key; "origin": "facts" | "authored"; "meaning": string; "value_type": "integer" | "decimal" | "text" | "boolean" | "date" | "datetime" | "rows"; "unit": string; "required_for_completion": boolean };
 export type Filter = { "column": string; "operator": "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in" | "is_null" | "not_null"; "value": ((string) | (number) | (boolean) | (null)) | (Array<(string) | (number) | (boolean) | (null)>) };
 export type RuleTest = { "case_id": Key; "inputs": Record<string, unknown>; "expected": Record<string, unknown> };
