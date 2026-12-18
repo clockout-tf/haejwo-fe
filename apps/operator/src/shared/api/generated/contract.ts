@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.20.0 (commit 718122120a092fd88a3d487178c3fd2a4fb79199). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.0 (commit d91fe01246616f6d441eaecddd4c6cb361c6daeb). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
