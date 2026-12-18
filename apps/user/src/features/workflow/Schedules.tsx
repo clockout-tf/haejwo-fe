@@ -7,6 +7,7 @@ import type { ReportDefaults, Schedule } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import { CompanyFlowScheduleStatus } from './CompanyFlowScheduleStatus';
 import { CompanyScheduleForm } from './CompanyScheduleForm';
 import { isCompanyScheduleTemplateSupported } from './company-schedule';
 import { scheduleTemplateChange } from './scheduleTemplate';
@@ -100,7 +101,7 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
                       {s.config.enabled ? '회사 일정 중지' : '회사 일정 재개'}
                     </button>
                   )}
-                  <OccurrenceList schedule={s} editable={editable} />
+                  <OccurrenceList schedule={s} editable={editable} companyScope={companyScope} />
                 </>
               )}
             </div>
@@ -113,15 +114,29 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
     </Panel>
   );
 }
-function OccurrenceList({ schedule, editable }: { schedule: Schedule; editable: boolean }) {
+function OccurrenceList({
+  schedule,
+  editable,
+  companyScope,
+}: {
+  schedule: Schedule;
+  editable: boolean;
+  companyScope: boolean;
+}) {
   const q = useApi('listOccurrences', { path: { schedule_id: schedule.id } });
   const action = useAction();
   const [choosingTemplate, setChoosingTemplate] = useState(false);
   return (
     <QueryState query={q}>
       {q.data?.items.map((o) => (
-        <div key={o.id} className="item">
-          {o.scheduled_at} <Status value={o.status} />
+        <div key={o.id} className={companyScope ? undefined : 'item'}>
+          {companyScope ? (
+            <CompanyFlowScheduleStatus occurrence={o} />
+          ) : (
+            <>
+              {o.scheduled_at} <Status value={o.status} />
+            </>
+          )}
           {o.template_action_required && (
             <div role="alert">
               <p>기존 양식을 사용할 수 없어 이 회차의 양식을 다시 선택해야 합니다.</p>
