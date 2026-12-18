@@ -1,8 +1,8 @@
 'use client';
 
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import type { OpsLayout } from './OpsLayout';
-import { LineIcon, QUICK_LAYOUTS, QUICK_THEMES } from './OpsQuickRail';
+import { QUICK_LAYOUTS, QUICK_THEMES } from './OpsQuickRail';
 import type { OpsTheme } from './OpsTheme';
 import s from './ops-theme-picker.module.css';
 
@@ -68,81 +68,44 @@ function grey(i: number): CSSProperties {
   } as CSSProperties;
 }
 
-/** 마우스를 올린(없으면 지금) 테마의 작은 화면 그림 + 이름 + 설명 */
-function PreviewCard({
-  item,
-  className,
-  children,
-}: {
-  item: ThemeRow;
-  className: string;
-  children?: ReactNode;
-}) {
+/** 모노톤 배치(A·B·D)마다 미리보기 그림과 한 줄 설명. 다이얼의 작은 구슬과 테마 페이지 카드가 함께 쓴다 */
+export const MONO_PREVIEW: Record<OpsLayout, readonly [string, string]> = {
+  a: [s.p2, '왼쪽 메뉴 · 본문 옆에 바로 가기 칸'],
+  b: [s.p2b, '위쪽 유리 메뉴 막대 · 본문을 넓게'],
+  d: [s.p2d, '왼쪽 메뉴 · 오른쪽에 달력과 바로 가기 패널'],
+};
+
+/** 미리보기 카드에 보일 내용: 화면 그림 클래스 · 이름 · 한 줄 설명 */
+type Preview = { shot: string; name: string; note: string };
+
+function themePreview(item: ThemeRow): Preview {
   const [shot, note] = PREVIEW[item[0]];
-  return (
-    <span className={`${s.preview} ${className}`}>
-      <span className={`${s.previewShot} ${shot}`} aria-hidden="true" />
-      <b className={s.previewName} aria-hidden="true">
-        {item[2]}
-      </b>
-      <span className={s.previewNote} aria-hidden="true">
-        {note}
-      </span>
-      {children}
-    </span>
-  );
+  return { shot, name: item[2], note };
 }
 
-/** 모노톤 카드가 보일 때 카드 안에 나오는 배치(A·B·D) 아이콘. 누르면 그 배치로 바꾸고, 다른 테마였으면 모노톤으로도 바꾼다 */
-function MonoLayouts({
-  theme,
-  onTheme,
-  layout,
-  onLayout,
-}: {
-  theme: OpsTheme;
-  onTheme: (theme: OpsTheme) => void;
-  layout: OpsLayout;
-  onLayout: (layout: OpsLayout) => void;
-}) {
+/** 마우스를 올린(없으면 지금) 테마의 작은 화면 그림 + 이름 + 설명 */
+function PreviewCard({ preview, className }: { preview: Preview; className: string }) {
   return (
-    // biome-ignore lint/a11y/useSemanticElements: 배치 버튼 묶음이라 fieldset이 아니라 role=group으로 묶는다
-    <span className={s.cardLayouts} role="group" aria-label="모노톤 배치">
-      {QUICK_LAYOUTS.map(([value, , name, line]) => (
-        <button
-          key={value}
-          type="button"
-          className={s.layoutButton}
-          aria-pressed={theme === '2' && layout === value}
-          aria-label={`모노톤 배치 · ${name}`}
-          title={name}
-          onClick={() => {
-            onLayout(value);
-            if (theme !== '2') onTheme('2');
-          }}
-        >
-          <LineIcon>
-            <rect x="4" y="5" width="16" height="14" rx="2" />
-            <path d={line} />
-          </LineIcon>
-        </button>
-      ))}
+    <span className={`${s.preview} ${className}`}>
+      <span className={`${s.previewShot} ${preview.shot}`} aria-hidden="true" />
+      <b className={s.previewName} aria-hidden="true">
+        {preview.name}
+      </b>
+      <span className={s.previewNote} aria-hidden="true">
+        {preview.note}
+      </span>
     </span>
   );
 }
 
 /* ───── 부채(남보라 → 진한 남보라 카드 · THEMA) ───── */
-function FanPicker({ theme, onTheme, layout, onLayout }: PickerProps) {
+function FanPicker({ theme, onTheme }: PickerProps) {
   const [hover, setHover] = useState<number | null>(null);
   const { index: selected } = current(theme);
   const shown = QUICK_THEMES[hover ?? selected];
   return (
     <nav className={s.fan} aria-label="화면 테마" onMouseLeave={() => setHover(null)}>
-      <PreviewCard item={shown} className={s.fanCard}>
-        {shown[0] === '2' && layout && onLayout && (
-          <MonoLayouts theme={theme} onTheme={onTheme} layout={layout} onLayout={onLayout} />
-        )}
-      </PreviewCard>
+      <PreviewCard preview={themePreview(shown)} className={s.fanCard} />
       {QUICK_THEMES.map((item, i) => {
         const stack = item[0] === theme ? 0 : Math.min(i < selected ? i + 1 : i, 3);
         return (
@@ -186,14 +149,63 @@ const DOT: Record<OpsTheme, string> = {
 /** 다이얼 구슬이 손잡이 가운데에서 떨어진 거리(px). 구슬(6px) 13개가 반원에 늘어서는 간격 */
 const RING = 36;
 
-/* ───── 다이얼(흑백 손잡이 T · 펼치면 작은 컬러 구슬) ───── */
+/** 다이얼 구슬 하나: 테마 하나, 또는 모노톤의 배치 하나(작은 구슬) */
+type DialItem = {
+  key: string;
+  label: string;
+  dot: string;
+  small: boolean;
+  selected: boolean;
+  preview: Preview;
+  pick: () => void;
+};
+
+/* ───── 다이얼(흑백 손잡이 T · 펼치면 작은 컬러 구슬) ─────
+   모노톤은 배치(A·B·D)마다 작은 구슬 3개로 나눈다(12-17). 테마 페이지의 모노톤 카드 3장과 같다 */
 function DialPicker({ theme, onTheme, layout, onLayout }: PickerProps) {
   const [hover, setHover] = useState<number | null>(null);
-  const { index: selected } = current(theme);
-  const count = QUICK_THEMES.length;
+  const { index: selectedTheme } = current(theme);
+  const themeCount = QUICK_THEMES.length;
   const wheel = QUICK_THEMES.map(
-    (_, i) => `hsl(0 0% ${96 - i * 6.5}%) ${(i / count) * 360}deg ${((i + 1) / count) * 360}deg`,
+    (_, i) =>
+      `hsl(0 0% ${96 - i * 6.5}%) ${(i / themeCount) * 360}deg ${((i + 1) / themeCount) * 360}deg`,
   ).join(',');
+  const items: DialItem[] = QUICK_THEMES.flatMap((item): DialItem[] => {
+    if (item[0] === '2' && layout && onLayout) {
+      return QUICK_LAYOUTS.map(([value, , name]) => {
+        const [shot, note] = MONO_PREVIEW[value];
+        const label = `${item[2]} · ${name}`;
+        return {
+          key: `2-${value}`,
+          label,
+          dot: DOT['2'],
+          small: true,
+          selected: theme === '2' && layout === value,
+          preview: { shot, name: label, note },
+          pick: () => {
+            onLayout(value);
+            if (theme !== '2') onTheme('2');
+          },
+        };
+      });
+    }
+    return [
+      {
+        key: item[0],
+        label: item[2],
+        dot: DOT[item[0]],
+        small: false,
+        selected: item[0] === theme,
+        preview: themePreview(item),
+        pick: () => onTheme(item[0]),
+      },
+    ];
+  });
+  const count = items.length;
+  const selected = Math.max(
+    0,
+    items.findIndex((item) => item.selected),
+  );
   return (
     <nav
       className={s.dial}
@@ -201,7 +213,7 @@ function DialPicker({ theme, onTheme, layout, onLayout }: PickerProps) {
       style={
         {
           '--wheel': `conic-gradient(${wheel})`,
-          '--turn': `${(-selected / count) * 360 - 90}deg`,
+          '--turn': `${(-selectedTheme / themeCount) * 360 - 90}deg`,
         } as CSSProperties
       }
       onMouseLeave={() => setHover(null)}
@@ -209,35 +221,31 @@ function DialPicker({ theme, onTheme, layout, onLayout }: PickerProps) {
       <span className={s.knob} aria-hidden="true">
         <span className={s.knobLetter}>T</span>
       </span>
-      {QUICK_THEMES.map((item, i) => {
+      {items.map((item, i) => {
         // T 손잡이 왼쪽에 바짝 붙은 반원(반지름 RING): 맨 위 → 왼쪽 → 맨 아래
         const angle = ((90 + (i * 180) / (count - 1)) * Math.PI) / 180;
         return (
           <button
-            key={item[0]}
+            key={item.key}
             type="button"
-            className={s.orb}
+            className={item.small ? `${s.orb} ${s.orbSmall}` : s.orb}
             style={
               {
                 '--i': i,
-                '--dot': DOT[item[0]],
+                '--dot': item.dot,
                 '--x': `${(Math.cos(angle) * RING).toFixed(1)}px`,
                 '--y': `${(-Math.sin(angle) * RING).toFixed(1)}px`,
               } as CSSProperties
             }
-            aria-pressed={item[0] === theme}
-            aria-label={item[2]}
+            aria-pressed={item.selected}
+            aria-label={item.label}
             onMouseEnter={() => setHover(i)}
             onFocus={() => setHover(i)}
-            onClick={() => onTheme(item[0])}
+            onClick={item.pick}
           />
         );
       })}
-      <PreviewCard item={QUICK_THEMES[hover ?? selected]} className={s.dialCard}>
-        {QUICK_THEMES[hover ?? selected][0] === '2' && layout && onLayout && (
-          <MonoLayouts theme={theme} onTheme={onTheme} layout={layout} onLayout={onLayout} />
-        )}
-      </PreviewCard>
+      <PreviewCard preview={items[hover ?? selected].preview} className={s.dialCard} />
     </nav>
   );
 }

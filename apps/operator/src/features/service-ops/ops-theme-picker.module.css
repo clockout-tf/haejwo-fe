@@ -3,8 +3,7 @@
    버튼마다 크기 · 바탕 · 여백을 직접 정하고 hover도 따로 적는다. */
 
 .chip,
-.orb,
-.layoutButton {
+.orb {
   min-width: 0;
   min-height: 0;
   margin: 0;
@@ -22,6 +21,15 @@
 
 .p2 {
   background-image: url("./assets/theme-previews/2.webp");
+}
+
+/* 모노톤 배치 B·D 미리보기(다이얼 작은 구슬) */
+.p2b {
+  background-image: url("./assets/theme-previews/2-b.webp");
+}
+
+.p2d {
+  background-image: url("./assets/theme-previews/2-d.webp");
 }
 
 .p3 {
@@ -220,39 +228,6 @@
   transform: none;
 }
 
-/* 모노톤 카드 안의 배치(A·B·D) 아이콘 */
-.cardLayouts {
-  display: flex;
-  gap: 3px;
-  margin: 6px 1px 0;
-}
-
-.layoutButton,
-.layoutButton:hover {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  height: 26px;
-  border-radius: 6px;
-  background: rgb(255 255 255 / 0.1);
-  color: rgb(255 255 255 / 0.8);
-}
-
-.layoutButton:hover {
-  background: rgb(255 255 255 / 0.16);
-  color: #ffffff;
-}
-
-.layoutButton[aria-pressed="true"] {
-  background: #ffffff;
-  color: #141414;
-}
-
-.layoutButton svg {
-  width: 15px;
-  height: 15px;
-}
-
 /* ───── 다이얼(흑백 손잡이 T · 작은 컬러 구슬) ───── */
 
 .dial {
@@ -364,6 +339,15 @@
   transition-delay: calc(var(--i) * 18ms);
 }
 
+/* 모노톤 배치 구슬: 한 단계 작게(4px), 가운데를 맞추려고 1px 안쪽에서 시작 */
+.orbSmall,
+.orbSmall:hover {
+  top: 12px;
+  left: 12px;
+  width: 4px;
+  height: 4px;
+}
+
 .orb[aria-pressed="true"] {
   box-shadow:
     0 0 0 1.5px #ffffff,
@@ -390,22 +374,6 @@
   opacity: 1;
   pointer-events: auto;
   transform: translate(0, -50%);
-}
-
-/* 다이얼 카드(작은 92px) 안의 배치 아이콘은 작게 */
-.dialCard .cardLayouts {
-  gap: 2px;
-  margin-top: 5px;
-}
-
-.dialCard .layoutButton {
-  height: 20px;
-  border-radius: 5px;
-}
-
-.dialCard .layoutButton svg {
-  width: 12px;
-  height: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
