@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.1 (commit 03567f519c20d1d92cc0e942c6a22f520ce79f63). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.2 (commit a0f6255ab1abac6ac26b750d3f99c9dc4f4b2f9c). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -47,6 +47,8 @@ export type Request = { "id": string; "kind": "review" | "revision" | "receipt" 
 export type ReviewSummary = { "id": string; "workflow_id": string; "report_id": string; "revision_id": string; "title": string; "reviewer_id": (string) | (null); "editing": boolean; "requested_at": string; "status": "pending" | "approved" | "rejected" | "superseded" | "cancelled"; "config_digest": string; "output_ids": Array<string>; "decision_reason": (string) | (null); "rejected_section_ids": Array<string>; "decided_by": (string) | (null); "decided_at": (string) | (null) };
 export type Dashboard = { "active_run": (Run) | (null); "checklist": Array<Request>; "review_pending": Array<ReviewSummary>; "defaults": ReportDefaults; "templates": Array<Template>; "company_contexts"?: Array<MyCompany> };
 export type InputSelection = { "source_kind": "drive" | "pc" | "direct" | "recording" | "company_library"; "source_id"?: string; "external_id"?: string; "upload_id"?: string; "recording_id"?: string; "client_filename"?: string; "company_document_version_id"?: string; "role_id"?: Key; "classification"?: ClassificationSummary };
+export type InputRoleSelection = { "role_id": Key; "input_ids": Array<string>; "expected_state_version": number };
+export type InputRoleSelectionResult = { "role_id": Key; "selected_input_ids": Array<string>; "changed_inputs": Array<InputItem> };
 export type InputItem = { "id": string; "run_id": string; "source_kind": "drive" | "pc" | "direct" | "recording" | "company_library"; "status": "selected" | "acquiring" | "valid" | "failed" | "excluded"; "classification": ClassificationSummary; "document_version_id": (string) | (null); "company_document_version_id": (string) | (null); "transcript_id": (string) | (null); "error_code": (string) | (null); "source_id": (string) | (null); "external_id": (string) | (null); "upload_id": (string) | (null); "recording_id": (string) | (null); "client_filename": (string) | (null); "excluded_at": (string) | (null); "excluded_by": (string) | (null); "error": (Error) | (null); "role_id"?: Key };
 export type InputAction = { "action": "retry" | "exclude" };
 export type SelectionClosed = { "input_modes": Array<"recording" | "automatic" | "direct"> };
@@ -347,6 +349,7 @@ export interface Operations {
   releaseUpload: { path: { "upload_id": string }; query: Record<string, never>; body: undefined; data: Empty };
   listInputs: { path: { "run_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: InputList };
   selectInput: { path: { "run_id": string }; query: Record<string, never>; body: InputSelection; data: InputItem };
+  replaceInputRoleSelection: { path: { "run_id": string }; query: Record<string, never>; body: InputRoleSelection; data: InputRoleSelectionResult };
   attachInputUpload: { path: { "input_id": string }; query: Record<string, never>; body: UploadLink; data: InputItem };
   resolveInput: { path: { "input_id": string }; query: Record<string, never>; body: InputAction; data: InputItem };
   completeInputSelection: { path: { "run_id": string }; query: Record<string, never>; body: SelectionClosed; data: Run };

@@ -18,6 +18,7 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { AiErrorGuidance, Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
+import { InputRoleAssignments } from './InputRoleAssignments';
 import { sourceClassificationLabel } from './source-classification';
 import {
   companyWorkIsWritable,
@@ -955,6 +956,22 @@ export function RunPanel({
               roles={calculationRoles}
               companyOwner={companyOwner}
             />
+            {calculationRoles && inputs.data && q.data && (
+              <InputRoleAssignments
+                runId={runId}
+                stateVersion={q.data.state_version}
+                roles={calculationRoles}
+                inputs={inputs.data.items}
+                readiness={q.data.input_ready}
+                editable={editable}
+                onRefresh={async () => {
+                  await Promise.all([
+                    q.refetch({ throwOnError: true }),
+                    inputs.refetch({ throwOnError: true }),
+                  ]);
+                }}
+              />
+            )}
             {workflow.data?.latest_report_id && (
               <button
                 id="flow-practice-open-report"
