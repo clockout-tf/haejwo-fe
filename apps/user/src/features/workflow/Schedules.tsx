@@ -3,7 +3,12 @@
 import { useRef, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { call } from '@/shared/api/client';
-import type { ReportDefaults, Schedule, ScopeValues } from '@/shared/api/generated/types';
+import type {
+  ReportDefaults,
+  Schedule,
+  SchedulePatch,
+  ScopeValues,
+} from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
@@ -12,8 +17,6 @@ import { CompanyScheduleForm, CompanyScheduleScopeFields } from './CompanySchedu
 import {
   companyScheduleTemplateSupportMessage,
   isCompanyScheduleTemplateSupported,
-  type ScheduleMutationIdentity,
-  scheduleMutationIdentity,
 } from './company-schedule';
 import { scheduleTemplateChange } from './scheduleTemplate';
 import {
@@ -136,6 +139,7 @@ function OccurrenceList({
   const q = useApi('listOccurrences', { path: { schedule_id: schedule.id } });
   const action = useAction();
   const [choosingTemplate, setChoosingTemplate] = useState(false);
+  const pendingTemplateChange = useRef<PendingScheduleTemplateChange | null>(null);
   return (
     <QueryState query={q}>
       {q.data?.items.map((o) => (
@@ -178,19 +182,31 @@ function OccurrenceList({
         </div>
       ))}
       {choosingTemplate && (
-        <ScheduleTemplateSelection schedule={schedule} onClose={() => setChoosingTemplate(false)} />
+        <ScheduleTemplateSelection
+          schedule={schedule}
+          onClose={() => setChoosingTemplate(false)}
+          pendingTemplateChange={pendingTemplateChange}
+        />
       )}
       <Result error={action.error} notice={action.notice} />
     </QueryState>
   );
 }
 
+type PendingScheduleTemplateChange = {
+  intent: string;
+  body: SchedulePatch;
+  key: string;
+};
+
 function ScheduleTemplateSelection({
   schedule,
   onClose,
+  pendingTemplateChange,
 }: {
   schedule: Schedule;
   onClose: () => void;
+  pendingTemplateChange: { current: PendingScheduleTemplateChange | null };
 }) {
   const dashboard = useApi('getDashboard');
   const action = useAction();
@@ -199,7 +215,6 @@ function ScheduleTemplateSelection({
   const [scopeValuesByTemplate, setScopeValuesByTemplate] = useState<Record<string, ScopeValues>>(
     {},
   );
-  const requestIdentity = useRef<ScheduleMutationIdentity | null>(null);
   const context = schedule.config.defaults.work_context ?? { kind: 'personal' };
   const personalCatalog = usePersonalTemplates(true);
   const availableTemplates = mergeEnabledPersonalTemplates(
@@ -249,22 +264,35 @@ function ScheduleTemplateSelection({
         : isCompanyFlow
           ? { companyFlowScopeValues: normalizedScopeValues ?? {} }
           : { clearCompanyScopeValues: true };
-    const body = scheduleTemplateChange(
-      schedule,
-      templateId,
-      scope === 'pending',
-      templateChangeOptions,
-    );
-    const request = scheduleMutationIdentity(body, requestIdentity.current);
-    requestIdentity.current = request;
+    const intent = JSON.stringify({
+      schedule_id: schedule.id,
+      template_id: templateId,
+      apply_to_pending: scope === 'pending',
+      options: templateChangeOptions,
+    });
+    const pending = pendingTemplateChange.current;
+    const request =
+      pending?.intent === intent
+        ? pending
+        : {
+            intent,
+            body: scheduleTemplateChange(
+              schedule,
+              templateId,
+              scope === 'pending',
+              templateChangeOptions,
+            ),
+            key: crypto.randomUUID(),
+          };
+    pendingTemplateChange.current = request;
     const result = await action.run(
       async () => {
         const updated = await call('updateSchedule', {
           path: { schedule_id: schedule.id },
-          body,
+          body: request.body,
           key: request.key,
         });
-        requestIdentity.current = null;
+        pendingTemplateChange.current = null;
         return updated;
       },
       scope === 'pending'

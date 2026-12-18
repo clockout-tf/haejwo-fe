@@ -5,6 +5,7 @@ import type {
   Occurrence,
   Schedule,
   ScheduleInput,
+  SchedulePatch,
   StartInput,
   SyncState,
   Template,
@@ -174,8 +175,12 @@ type MockState = {
   scheduleCreateAmbiguousFailuresRemaining: number;
   scheduleUpdates: unknown[];
   scheduleUpdateIdempotencyKeys: string[];
+  scheduleUpdateResults: Map<string, Schedule>;
+  scheduleUpdateApplications: number;
+  scheduleUpdateApplyAndLoseResponse: boolean;
   scheduleUpdateAmbiguousFailuresRemaining: number;
   scheduleUpdateConflict: boolean;
+  scheduleListReads: number;
   schedules: Schedule[];
   occurrences: Occurrence[];
   unhandled: string[];
@@ -189,8 +194,12 @@ function createMockState(schedules: Schedule[] = [], occurrences: Occurrence[] =
     scheduleCreateAmbiguousFailuresRemaining: 0,
     scheduleUpdates: [],
     scheduleUpdateIdempotencyKeys: [],
+    scheduleUpdateResults: new Map(),
+    scheduleUpdateApplications: 0,
+    scheduleUpdateApplyAndLoseResponse: false,
     scheduleUpdateAmbiguousFailuresRemaining: 0,
     scheduleUpdateConflict: false,
+    scheduleListReads: 0,
     schedules,
     occurrences,
     unhandled: [],
@@ -519,6 +528,7 @@ async function installApi(page: Page, state: MockState) {
     }
 
     if (path === '/schedules' && method === 'GET') {
+      state.scheduleListReads += 1;
       const data = { items: state.schedules, next_cursor: null };
       assertContract(contract.schemas.ScheduleList, data, 'ScheduleList');
       await route.fulfill(envelope(data));
@@ -555,12 +565,42 @@ async function installApi(page: Page, state: MockState) {
     }
 
     if (path === `/schedules/${scheduleId}` && method === 'PATCH') {
-      state.scheduleUpdates.push(request.postDataJSON());
-      state.scheduleUpdateIdempotencyKeys.push(request.headers()['idempotency-key'] ?? '');
+      const body = request.postDataJSON() as SchedulePatch;
+      const key = request.headers()['idempotency-key'] ?? '';
+      assertContract(contract.schemas.SchedulePatch, body, 'SchedulePatch');
+      state.scheduleUpdates.push(body);
+      state.scheduleUpdateIdempotencyKeys.push(key);
+      const priorResult = state.scheduleUpdateResults.get(key);
+      if (priorResult) {
+        await route.fulfill(envelope(priorResult));
+        return;
+      }
       if (state.scheduleUpdateConflict) {
         await route.fulfill(
           errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인하세요.', 409),
         );
+        return;
+      }
+      const scheduleIndex = state.schedules.findIndex((item) => item.id === scheduleId);
+      const current = state.schedules[scheduleIndex];
+      if (!current || body.expected_schedule_version !== current.schedule_version) {
+        await route.fulfill(
+          errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인하세요.', 409),
+        );
+        return;
+      }
+      const updated: Schedule = {
+        ...current,
+        schedule_version: current.schedule_version + 1,
+        config: body.config,
+      };
+      assertContract(contract.schemas.Schedule, updated, 'Schedule');
+      state.schedules[scheduleIndex] = updated;
+      state.scheduleUpdateApplications += 1;
+      state.scheduleUpdateResults.set(key, updated);
+      if (state.scheduleUpdateApplyAndLoseResponse) {
+        state.scheduleUpdateApplyAndLoseResponse = false;
+        await route.abort('failed');
         return;
       }
       if (state.scheduleUpdateAmbiguousFailuresRemaining > 0) {
@@ -568,7 +608,7 @@ async function installApi(page: Page, state: MockState) {
         await route.abort('failed');
         return;
       }
-      await route.fulfill(envelope(makeCompanySchedule()));
+      await route.fulfill(envelope(updated));
       return;
     }
 
@@ -912,6 +952,32 @@ test('양식 변경 입력이 바뀌면 새 멱등성 키로 요청한다', asyn
   expect(state.scheduleUpdates[1]).toMatchObject({
     config: { defaults: { scope_values: { report_date: '2026-12-19' } } },
   });
+  expect(state.unhandled).toEqual([]);
+});
+
+test('변경은 서버에서 적용됐지만 응답이 유실되면 새 버전을 읽고 같은 키로 결과를 재확인한다', async ({
+  page,
+}) => {
+  const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
+  state.scheduleUpdateApplyAndLoseResponse = true;
+  const { selection, changeButton } = await openCompanyScheduleTemplateChange(page, state);
+  const initialListReads = state.scheduleListReads;
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(1);
+  await expect(selection.locator('.error')).toContainText(
+    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+  );
+  await expect.poll(() => state.scheduleListReads).toBeGreaterThan(initialListReads);
+  expect(state.schedules[0].schedule_version).toBe(2);
+  expect(state.scheduleUpdateApplications).toBe(1);
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(2);
+  expect(state.scheduleUpdates[1]).toEqual(state.scheduleUpdates[0]);
+  expect(state.scheduleUpdateIdempotencyKeys[1]).toBe(state.scheduleUpdateIdempotencyKeys[0]);
+  expect(state.scheduleUpdateApplications).toBe(1);
+  expect(state.schedules[0].schedule_version).toBe(2);
   expect(state.unhandled).toEqual([]);
 });
 
