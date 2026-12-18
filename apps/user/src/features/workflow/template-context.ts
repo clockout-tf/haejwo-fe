@@ -17,14 +17,12 @@ export function templatesForWorkContext(
   return templates.filter((template) => {
     if (template.catalog_visibility === 'excluded') return false;
     if (context.kind !== 'company') return template.owner?.kind !== 'company';
+    if (template.owner?.kind === 'public') return true;
     if (template.definition_format === 'flow_v2') {
       return template.owner?.kind === 'company' && template.owner.company_id === context.company_id;
     }
     return (
-      template.owner?.kind === 'public' ||
-      (!template.owner &&
-        personalTemplateIds !== undefined &&
-        !personalTemplateIds.has(template.id))
+      !template.owner && personalTemplateIds !== undefined && !personalTemplateIds.has(template.id)
     );
   });
 }

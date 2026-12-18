@@ -19,10 +19,17 @@ const base: Template = {
   schema: {},
 };
 
-test('회사 업무는 공용 DOCX와 선택한 회사의 활성 등록 양식만 노출한다', () => {
+test('회사 업무는 공용 양식과 선택한 회사의 계산형 양식만 노출한다', () => {
   const templates: Template[] = [
     base,
     { ...base, id: 'public-flow', definition_format: 'flow_v2', owner: { kind: 'public' } },
+    {
+      ...base,
+      id: 'public-flow-excluded',
+      definition_format: 'flow_v2',
+      catalog_visibility: 'excluded',
+      owner: { kind: 'public' },
+    },
     {
       ...base,
       id: 'company-a',
@@ -36,6 +43,7 @@ test('회사 업무는 공용 DOCX와 선택한 회사의 활성 등록 양식�
       catalog_visibility: 'excluded',
       owner: { kind: 'company', company_id: 'a' },
     },
+    { ...base, id: 'company-a-docx', owner: { kind: 'company', company_id: 'a' } },
     {
       ...base,
       id: 'company-b',
@@ -51,7 +59,7 @@ test('회사 업무는 공용 DOCX와 선택한 회사의 활성 등록 양식�
     org_id: null,
   } as const;
   const selected = templatesForWorkContext(templates, context, new Set(['personal-docx']));
-  expect(selected.map((item) => item.id)).toEqual(['public', 'company-a']);
+  expect(selected.map((item) => item.id)).toEqual(['public', 'public-flow', 'company-a']);
   expect(workflowInputModes(context, base, ['recording', 'automatic'])).toEqual(['direct']);
   expect(workflowInputModes({ kind: 'personal' }, base, ['recording', 'automatic'])).toEqual([
     'recording',
