@@ -31,6 +31,7 @@ type State = {
   unavailableOnAck: boolean;
   forbiddenOnAck: boolean;
   failRefresh: boolean;
+  denyRefresh: boolean;
   unhandled: string[];
 };
 
@@ -170,6 +171,7 @@ function createState(options: Parameters<typeof makeDetail>[0] = {}): State {
     unavailableOnAck: false,
     forbiddenOnAck: false,
     failRefresh: false,
+    denyRefresh: false,
     unhandled: [],
   };
 }
@@ -253,6 +255,14 @@ async function installApi(page: Page, state: State) {
           status: 500,
           contentType: 'application/json',
           body: JSON.stringify({ error: mockError('INTERNAL_ERROR') }),
+        });
+        return;
+      }
+      if (state.denyRefresh && state.reviewReads > 1) {
+        await route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: mockError('FORBIDDEN') }),
         });
         return;
       }
@@ -518,6 +528,25 @@ test('409 조회 실패는 확인 완료로 표시하지 않고 수동 조회만
   await expect(panel).not.toContainText('확인됨');
   await expect(panel).not.toContainText('확인 기록됨');
   await expect(panel.getByRole('button', { name: '현재 버전의 경고 확인' })).toBeDisabled();
+  await page.waitForTimeout(400);
+  expect(state.acknowledgements).toHaveLength(1);
+  expect(state.reviewReads).toBe(2);
+});
+
+test('409 뒤 403이면 캐시된 보고서와 조작을 숨기고 확인을 반복하지 않는다', async ({ page }) => {
+  const state = createState();
+  state.staleOnAck = true;
+  state.denyRefresh = true;
+  await openReview(page, state);
+  await page
+    .getByRole('region', { name: '보호 정보 경고 확인' })
+    .getByRole('button', { name: '현재 버전의 경고 확인' })
+    .click();
+
+  await expect(page.locator('.review-detail [role="alert"]')).toContainText('조회할 권한이 없거나');
+  await expect(page.getByRole('heading', { name: '검토 대상 보고서' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '내부 승인' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '현재 버전의 경고 확인' })).toHaveCount(0);
   await page.waitForTimeout(400);
   expect(state.acknowledgements).toHaveLength(1);
   expect(state.reviewReads).toBe(2);
