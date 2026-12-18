@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.2 (commit a0f6255ab1abac6ac26b750d3f99c9dc4f4b2f9c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.2 (commit ccff5ecb2ea9af37f6bf8e78aa56801c63f7d374). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -5821,6 +5821,15 @@ export const contract: Contract<OperationId> = {
             "docx_v1",
             "flow_v2"
           ]
+        },
+        "calculation_mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "declarative",
+            "domain"
+          ],
+          "description": "flow_v2 양식의 서버 계산 방식. 속성이 없으면 구버전 양식이거나 계산 모드를 알 수 없는 상태이며, 이를 예약·실행 지원으로 추정하지 않는다."
         },
         "catalog_visibility": {
           "type": "string",

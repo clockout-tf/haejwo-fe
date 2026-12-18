@@ -196,6 +196,9 @@ function ScheduleTemplateSelection({
     context.kind === 'company' && !personalCatalog.templates
       ? []
       : templatesForWorkContext(availableTemplates, context, personalCatalog.ids);
+  const hasUnsupportedTemplates =
+    context.kind === 'company' &&
+    templates.some((template) => !isCompanyScheduleTemplateSupported(context, template));
   const selectedTemplate = templates.find((item) => item.id === templateId);
   const selectedTemplateSupported =
     !!selectedTemplate && isCompanyScheduleTemplateSupported(context, selectedTemplate);
@@ -222,25 +225,31 @@ function ScheduleTemplateSelection({
       <QueryState query={dashboard}>
         <label>
           사용할 양식
-          <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+          <select
+            value={templateId}
+            aria-describedby={
+              hasUnsupportedTemplates ? 'schedule-template-support-note' : undefined
+            }
+            onChange={(event) => setTemplateId(event.target.value)}
+          >
             <option value="">양식을 선택하세요</option>
             {templates.map((template) => {
               const supported = isCompanyScheduleTemplateSupported(context, template);
               return (
                 <option key={template.id} value={template.id} disabled={!supported}>
                   {template.title} · v{template.version}
-                  {supported ? '' : ' · 예약 미지원'}
+                  {supported ? '' : ' · 예약 API 미지원'}
                 </option>
               );
             })}
           </select>
         </label>
-        {context.kind === 'company' &&
-          templates.some((template) => !isCompanyScheduleTemplateSupported(context, template)) && (
-            <p role="note">
-              회사 계산형 양식은 목록에서 확인할 수 있지만 현재 정기 일정에서 사용할 수 없습니다.
-            </p>
-          )}
+        {hasUnsupportedTemplates && (
+          <p id="schedule-template-support-note" role="note">
+            회사 flow_v2 계산형 예약은 서버가 아직 지원하지 않아 선택과 저장을 차단합니다. 공용
+            DOCX를 선택할 수 있습니다.
+          </p>
+        )}
         {personalCatalog.isLoading && <p role="status">등록한 양식을 확인하고 있습니다.</p>}
         {templates.length === 0 && <p>사용 가능한 양식이 없습니다.</p>}
       </QueryState>
