@@ -8,6 +8,7 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, FileButton, Panel, QueryState, Result, Status, VersionChanges } from '@/shared/ui';
 import { keyed } from '@/shared/ui/keys';
 import { ReviewFindings } from './ReviewFindings';
+import { SensitiveWarningAcknowledgementPanel } from './SensitiveWarningAcknowledgementPanel';
 
 const CLASSIFICATION_DENIED_REASON =
   '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다. 최신 승인 권한을 확인한 뒤 다시 진행하세요.';
@@ -24,6 +25,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
   const [rejecting, setRejecting] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
+  const [approvalSavedForWarningAck, setApprovalSavedForWarningAck] = useState(false);
   const [classificationDeniedReason, setClassificationDeniedReason] = useState('');
   const d = q.data;
   const items = d ? revisionItems(d.revision) : [];
@@ -186,6 +188,17 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   {diff && <VersionChanges diff={diff} />}
                 </details>
                 <ReviewFindings findings={d.findings} />
+                <SensitiveWarningAcknowledgementPanel
+                  reviewId={id}
+                  acknowledgement={d.sensitive_warning_acknowledgement}
+                  refreshReview={() => q.refetch({ throwOnError: true })}
+                />
+                {approvalSavedForWarningAck && (
+                  <p className="notice" role="status">
+                    승인은 저장되었습니다. 현재 버전의 보호 경고 확인은 별도 절차입니다. 확인은
+                    승인·전송·재시도를 대신하거나 자동 실행하지 않습니다.
+                  </p>
+                )}
                 <details className="review-check" open>
                   <summary>전달 조건</summary>
                   <h3>수신 및 참조 범위</h3>
@@ -322,7 +335,11 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   type="submit"
                   className="dark-button"
                   disabled={
-                    conflict || Boolean(classificationDeniedReason) || !d.can_approve || action.busy
+                    conflict ||
+                    approvalSavedForWarningAck ||
+                    Boolean(classificationDeniedReason) ||
+                    !d.can_approve ||
+                    action.busy
                   }
                   onClick={() => {
                     if (
@@ -343,7 +360,15 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                               expected_config_digest: d.review.config_digest,
                             },
                           });
-                          if (practice?.role === 'reviewer') {
+                          if (
+                            d.sensitive_warning_acknowledgement.status === 'required' &&
+                            d.sensitive_warning_acknowledgement.can_acknowledge
+                          ) {
+                            setApprovalSavedForWarningAck(true);
+                            void q
+                              .refetch({ throwOnError: true })
+                              .catch(() => setRefreshError(true));
+                          } else if (practice?.role === 'reviewer') {
                             await practice.switchRole('recipient');
                           } else {
                             onDone();

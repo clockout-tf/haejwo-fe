@@ -353,6 +353,10 @@ class ReviewFlowApi {
             ...output,
             revision_id: nextRevisionId,
           })),
+          sensitive_warning_acknowledgement: {
+            ...this.reviewDetail.sensitive_warning_acknowledgement,
+            revision_id: nextRevisionId,
+          },
         };
       }
       return reply({

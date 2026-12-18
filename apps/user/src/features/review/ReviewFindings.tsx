@@ -15,13 +15,18 @@ export function ReviewFindings({ findings }: { findings: Finding[] }) {
           <h3>안전 경고</h3>
           {keyed(safetyWarnings).map(({ value: finding, key }) => {
             const warningLabel = safetyWarningLabel(finding.kind);
+            const sensitive = finding.kind === 'sensitive_warning';
             return (
               <div key={key} className="item">
                 <div className="notice" role="note" aria-label={warningLabel}>
                   <strong>안전 경고 · {warningLabel}</strong>
-                  <p>{finding.message}</p>
+                  <p>
+                    {sensitive
+                      ? '보호가 필요한 정보일 수 있어 세부 내용과 위치를 표시하지 않습니다.'
+                      : finding.message}
+                  </p>
                 </div>
-                <EvidenceRefs refs={finding.source_refs} />
+                {!sensitive && <EvidenceRefs refs={finding.source_refs} />}
               </div>
             );
           })}
