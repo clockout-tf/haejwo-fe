@@ -198,7 +198,7 @@ class ReviewFlowApi {
         revision_id: revisionId,
         warning_set_digest: null,
         warning_summary: [],
-        rule_version: 'v1',
+        rule_version: 'vul01-r3',
         acknowledged_by: null,
         acknowledged_at: null,
       },

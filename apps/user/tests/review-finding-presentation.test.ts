@@ -134,7 +134,7 @@ it('내부 검토는 서버가 승인 가능하다고 응답한 검토자에게 
       revision_id: 'revision',
       warning_set_digest: null,
       warning_summary: [],
-      rule_version: 'v1',
+      rule_version: 'vul01-r3',
       acknowledged_by: null,
       acknowledged_at: null,
     },

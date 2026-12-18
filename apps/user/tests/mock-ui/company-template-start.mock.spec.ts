@@ -282,6 +282,7 @@ function makeOccurrence(): Occurrence {
   return {
     id: occurrenceId,
     schedule_id: scheduleId,
+    schedule_version: 1,
     scheduled_at: '2026-12-20T00:00:00Z',
     period_start: '2026-12-19T00:00:00Z',
     period_end: '2026-12-20T00:00:00Z',

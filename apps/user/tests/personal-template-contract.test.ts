@@ -24,6 +24,7 @@ describe('개인 양식과 예약 회차 계약', () => {
     const occurrence = {
       id: 'd046ac81-3cba-4700-a99f-efef1df06207',
       schedule_id: null,
+      schedule_version: 1,
       scheduled_at: '2026-12-04T00:00:00Z',
       period_start: '2026-12-03T00:00:00Z',
       period_end: '2026-12-04T00:00:00Z',

@@ -913,7 +913,13 @@ export function RunPanel({
                     }
                   />
                 )}
-                {companyContext && <CompanyLibraryInput runId={runId} context={companyContext} />}
+                {companyContext && (
+                  <CompanyLibraryInput
+                    runId={runId}
+                    context={companyContext}
+                    roles={availableRoles}
+                  />
+                )}
                 {selectedModes.includes('automatic') && (
                   <p>
                     등록된 소스의 서버 수집 및 PC 명령 처리 상태를 아래에서 확인하세요. 검색 0건은
