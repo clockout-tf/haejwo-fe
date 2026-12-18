@@ -473,7 +473,7 @@ export function CreamOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
       <Head
         eyebrow={false}
         title="서비스 운영 개요"
-        desc="서버가 허용한 팀 관리와 집계만 조회합니다. 개인 업무 내용은 표시하지 않습니다. 숫자는 들어올 때와 새로고침할 때만 바뀌어요."
+        desc="숫자는 들어올 때와 새로고침할 때만 바뀌어요."
         bubble={
           <>
             오늘도 차분하게 점검해요. 숫자는 <strong>새로고침</strong>할 때만 바뀌어요.

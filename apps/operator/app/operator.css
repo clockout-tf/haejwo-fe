@@ -808,6 +808,101 @@ body:has([data-ops-theme="pulse"][data-ops-color="13"]) {
   color: #005a00;
 }
 
+/* 보드: '회사' 화면 패널 안쪽 여백(12-17). 패널 자체는 여백 0이라 머리 띠 아래 내용에 16px을 준다 */
+.ops-mono #operator-main [data-ops-theme="nb"] #ops-panel-companies .panel {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] #ops-panel-companies .panel > :not(.panel-head) {
+  margin: 0 16px;
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] #ops-panel-companies .panel > .panel-head + * {
+  margin-top: 4px;
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] #ops-panel-companies .panel label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ops-mono #operator-main [data-ops-theme="nb"] #ops-panel-companies .panel summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Win98: '회사' 화면(12-18). 팀 관리 화면과 같은 크기의 입력 칸 · 각진 그룹 상자 · 보통 폭 버튼 */
+.ops-mono #operator-main [data-ops-theme="win98"] #ops-panel-companies :is(.panel, form, details) {
+  display: grid;
+  gap: 10px;
+}
+
+/* 제목은 테두리 위에 떠 있어(절대 위치) 머리 줄은 빈 칸이다. 빈 칸 높이를 없앤다 */
+.ops-mono #operator-main [data-ops-theme="win98"] #ops-panel-companies .panel > .panel-head {
+  padding: 0;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] #ops-panel-companies summary {
+  color: #000;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] #ops-panel-companies label {
+  display: grid;
+  gap: 4px;
+  color: #000;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ops-mono
+  #operator-main
+  [data-ops-theme="win98"]
+  #ops-panel-companies
+  :is(input, select, textarea) {
+  min-height: 28px;
+  padding: 2px 7px;
+  border: 1px solid;
+  border-color: #404040 #fff #fff #404040;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #808080;
+  font-weight: 400;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] #ops-panel-companies fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #808080;
+  border-radius: 0;
+  background: transparent;
+  box-shadow:
+    1px 1px #fff,
+    inset 1px 1px #fff;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] #ops-panel-companies legend {
+  padding: 0 4px;
+  color: #000080;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ops-mono #operator-main [data-ops-theme="win98"] #ops-panel-companies form > button {
+  justify-self: start;
+  width: auto;
+  min-width: 96px;
+}
+
 /*
  * 선택 상자(select)를 눌렀을 때 열리는 목록(12-17)
  * 운영체제가 그리던 목록 대신 각 테마의 선택 상자와 같은 테두리·모서리·글꼴로 그린다.
@@ -908,5 +1003,77 @@ body:has([data-ops-theme="pulse"][data-ops-color="13"]) {
     border-color: rgb(255 255 255 / 0.14);
     background: #15161d;
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  }
+}
+
+/*
+ * Win98(12-18): 선택 상자를 눌렀을 때 열리는 목록도 Win98 드롭다운 모양으로.
+ * 흰 바탕 · 검정 1px 테두리 · 각진 모서리 · 고른 줄은 남색 바탕 흰 글자 · 닫힌 상자 오른쪽은 회색 ▼ 단추.
+ * appearance: base-select 미지원 브라우저는 기존 목록을 그대로 쓴다.
+ */
+@supports (appearance: base-select) {
+  .ops-mono #operator-main [data-ops-theme="win98"] select,
+  .ops-mono #operator-main [data-ops-theme="win98"] select::picker(select) {
+    appearance: base-select;
+  }
+
+  .ops-mono #operator-main [data-ops-theme="win98"] select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding-right: 0;
+    cursor: default;
+  }
+
+  .ops-mono #operator-main [data-ops-theme="win98"] select::picker-icon {
+    content: "▼";
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    width: 18px;
+    margin: 1px;
+    border: 1px solid;
+    border-color: #fff #404040 #404040 #fff;
+    background: #d4d0c8;
+    box-shadow: inset -1px -1px #808080;
+    color: #000;
+    font-size: 8px;
+  }
+
+  .ops-mono #operator-main [data-ops-theme="win98"] select:open::picker-icon {
+    border-color: #404040 #fff #fff #404040;
+    box-shadow: inset 1px 1px #808080;
+  }
+
+  .ops-mono #operator-main [data-ops-theme="win98"] select::picker(select) {
+    margin: 0;
+    padding: 0;
+    max-height: min(240px, 50vh);
+    overflow-y: auto;
+    border: 1px solid #000;
+    border-radius: 0;
+    background: #fff;
+    color: #000;
+    font: inherit;
+    box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35);
+  }
+
+  .ops-mono #operator-main [data-ops-theme="win98"] select option {
+    min-height: 0;
+    padding: 3px 6px;
+    border-radius: 0;
+    font-size: 13px;
+  }
+
+  .ops-mono #operator-main [data-ops-theme="win98"] select option::checkmark {
+    content: none;
+  }
+
+  .ops-mono #operator-main [data-ops-theme="win98"] select:open option:checked,
+  .ops-mono #operator-main [data-ops-theme="win98"] select option:is(:hover, :focus-visible) {
+    background: #000080;
+    color: #fff;
+    outline: none;
   }
 }
