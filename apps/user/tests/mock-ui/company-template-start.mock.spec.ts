@@ -174,6 +174,7 @@ type MockState = {
   scheduleCreateAmbiguousFailuresRemaining: number;
   scheduleUpdates: unknown[];
   scheduleUpdateIdempotencyKeys: string[];
+  scheduleUpdateAmbiguousFailuresRemaining: number;
   scheduleUpdateConflict: boolean;
   schedules: Schedule[];
   occurrences: Occurrence[];
@@ -188,6 +189,7 @@ function createMockState(schedules: Schedule[] = [], occurrences: Occurrence[] =
     scheduleCreateAmbiguousFailuresRemaining: 0,
     scheduleUpdates: [],
     scheduleUpdateIdempotencyKeys: [],
+    scheduleUpdateAmbiguousFailuresRemaining: 0,
     scheduleUpdateConflict: false,
     schedules,
     occurrences,
@@ -561,6 +563,11 @@ async function installApi(page: Page, state: MockState) {
         );
         return;
       }
+      if (state.scheduleUpdateAmbiguousFailuresRemaining > 0) {
+        state.scheduleUpdateAmbiguousFailuresRemaining -= 1;
+        await route.abort('failed');
+        return;
+      }
       await route.fulfill(envelope(makeCompanySchedule()));
       return;
     }
@@ -641,6 +648,23 @@ async function openCompanyScheduleRegistration(page: Page, state: MockState) {
     'company-schedule-template-support-note',
   );
   return templateSelect;
+}
+
+async function openCompanyScheduleTemplateChange(page: Page, state: MockState) {
+  await installApi(page, state);
+  await page.goto('/mypage?section=report');
+  const skipGuide = page.getByRole('button', { name: '건너뛰기' });
+  if (await skipGuide.isVisible()) await skipGuide.click();
+  await page.getByRole('button', { name: '회사 일정 회차' }).click();
+  await page.getByRole('button', { name: '양식 다시 선택' }).click();
+  const selection = page.getByRole('region', { name: '예약 양식 다시 선택' });
+  await selection.getByLabel('사용할 양식').selectOption(companyFlowId);
+  await selection.getByLabel('보고 기준일 (필수)').fill('2026-12-18');
+  await selection.getByLabel('앞으로 생성할 회차에만 적용').check();
+  return {
+    selection,
+    changeButton: selection.getByRole('button', { name: '양식 변경' }),
+  };
 }
 
 test('회사 업무에서 공용 계산형 양식으로 시작한다', async ({ page }) => {
@@ -846,6 +870,48 @@ test('회사 예약 수정은 declarative 범위와 독립 검토를 저장하�
     },
   });
   expect(state.scheduleUpdateIdempotencyKeys[0]).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('양식 변경 결과가 불명확하면 같은 입력 재시도에 같은 멱등성 키를 쓴다', async ({ page }) => {
+  const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
+  state.scheduleUpdateAmbiguousFailuresRemaining = 1;
+  const { selection, changeButton } = await openCompanyScheduleTemplateChange(page, state);
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(1);
+  await expect(selection.locator('.error')).toContainText(
+    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+  );
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(2);
+
+  expect(state.scheduleUpdateIdempotencyKeys[1]).toBe(state.scheduleUpdateIdempotencyKeys[0]);
+  expect(state.scheduleUpdates[1]).toEqual(state.scheduleUpdates[0]);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('양식 변경 입력이 바뀌면 새 멱등성 키로 요청한다', async ({ page }) => {
+  const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
+  state.scheduleUpdateAmbiguousFailuresRemaining = 1;
+  const { selection, changeButton } = await openCompanyScheduleTemplateChange(page, state);
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(1);
+  await expect(selection.locator('.error')).toContainText(
+    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+  );
+  await selection.getByLabel('보고 기준일 (필수)').fill('2026-12-19');
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(2);
+
+  expect(state.scheduleUpdateIdempotencyKeys[1]).not.toBe(state.scheduleUpdateIdempotencyKeys[0]);
+  expect(state.scheduleUpdates[0]).toMatchObject({
+    config: { defaults: { scope_values: { report_date: '2026-12-18' } } },
+  });
+  expect(state.scheduleUpdates[1]).toMatchObject({
+    config: { defaults: { scope_values: { report_date: '2026-12-19' } } },
+  });
   expect(state.unhandled).toEqual([]);
 });
 
