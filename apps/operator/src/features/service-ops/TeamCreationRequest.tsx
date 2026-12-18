@@ -9,9 +9,10 @@ import styles from './service-ops.module.css';
 import {
   classifyCreateFailure,
   clearPending,
-  loadPending,
   type PendingTeamCreation,
+  readPending,
   savePending,
+  teamCreationKey,
 } from './team-creation-state';
 
 /** 회원 문의하기의 문의 유형과 같은 글자. 이 유형의 문의에서만 작성자 계정을 조회한다. */
@@ -39,7 +40,8 @@ type Outcome =
   | { kind: 'created'; team: OpsTeam }
   | { kind: 'held' }
   | { kind: 'rejected'; message: string }
-  | { kind: 'unknown'; message: string };
+  | { kind: 'unknown'; message: string }
+  | { kind: 'conflict' };
 
 /** 테마별 화면이 자기 모양을 쓰고 싶을 때 바꿔 끼우는 이름표 */
 export type TeamCreationClasses = Partial<{
@@ -93,9 +95,13 @@ export function TeamCreationRequest({
   const [busy, setBusy] = useState(false);
   // 결과를 확인하지 못한 요청. 있으면 이름·키를 바꾸지 않고 같은 요청으로만 다시 보낸다.
   const [pending, setPending] = useState<PendingTeamCreation | null>(null);
+  // 브라우저 저장소 문제. 잠금 기록을 읽거나 남기지 못해도 고정 키 덕분에 서버가 중복 생성을 막는다.
+  const [storageIssue, setStorageIssue] = useState<'unreadable' | 'unsaved' | null>(null);
 
   useEffect(() => {
-    setPending(loadPending(ticketId));
+    const read = readPending(ticketId);
+    setPending(read.status === 'pending' ? read.pending : null);
+    setStorageIssue(read.status === 'unreadable' ? 'unreadable' : null);
   }, [ticketId]);
 
   async function lookupRequester() {
@@ -118,12 +124,12 @@ export function TeamCreationRequest({
 
   async function createTeam() {
     if (!requesterId) return;
-    // 결과 불명확 요청이 있으면 같은 키·같은 이름을 그대로 다시 보낸다(서버는 같은 결과를 돌려준다).
-    const request = pending ?? { key: crypto.randomUUID(), name: teamName.trim() };
+    // 키는 문의마다 고정이다. 결과 불명확 요청이 있으면 같은 이름까지 그대로 다시 보낸다.
+    const request = pending ?? { key: teamCreationKey(ticketId), name: teamName.trim() };
     setBusy(true);
     setOutcome(null);
     setPending(request);
-    savePending(ticketId, request);
+    if (!savePending(ticketId, request)) setStorageIssue('unsaved');
     try {
       const team = await call('createOpsTeam', {
         key: request.key,
@@ -145,7 +151,9 @@ export function TeamCreationRequest({
       }
       clearPending(ticketId);
       setPending(null);
-      if (failure === 'held') {
+      if (failure === 'conflict') {
+        setOutcome({ kind: 'conflict' });
+      } else if (failure === 'held') {
         setOutcome({ kind: 'held' });
       } else {
         setOutcome({
@@ -161,7 +169,8 @@ export function TeamCreationRequest({
     }
   }
 
-  const done = outcome?.kind === 'created' || outcome?.kind === 'held';
+  const done =
+    outcome?.kind === 'created' || outcome?.kind === 'held' || outcome?.kind === 'conflict';
 
   return (
     <section className={cls.root} aria-label="팀 생성 신청 처리">
@@ -202,6 +211,16 @@ export function TeamCreationRequest({
             </p>
           )}
         </div>
+      )}
+
+      {storageIssue && !done && (
+        <p className={cls.muted} role="status">
+          {storageIssue === 'unreadable'
+            ? '이 브라우저에 남긴 팀 등록 기록을 읽지 못했어요.'
+            : '이 브라우저에 팀 등록 기록을 남기지 못했어요.'}{' '}
+          같은 문의는 늘 같은 요청 키로 보내므로 서버가 팀을 두 번 만들지 않아요. 이전에 등록을
+          시도했다면 같은 이름으로 다시 등록해 결과를 확인하세요.
+        </p>
       )}
 
       {requesterId && !done && (
@@ -270,6 +289,12 @@ export function TeamCreationRequest({
             보류 안내 문구 넣기
           </button>
         </div>
+      )}
+      {outcome?.kind === 'conflict' && (
+        <p className={cls.error} role="alert">
+          ③ 이 문의로 이미 다른 이름의 팀이 등록됐어요. 새로 등록하지 말고 팀 관리에서 확인한 뒤
+          결과를 답변하세요.
+        </p>
       )}
       {(outcome?.kind === 'rejected' || outcome?.kind === 'unknown') && (
         <p className={cls.error} role="alert">
