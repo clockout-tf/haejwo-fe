@@ -5,6 +5,8 @@ import type { InputRole } from '@/shared/api/generated/types';
 const roles: InputRole[] = [
   {
     id: 'sales',
+    display_name: '매출 자료',
+    guidance: '매출 기록이 포함된 CSV 자료',
     formats: ['csv'],
     columns: [],
     key_columns: [],
@@ -15,6 +17,8 @@ const roles: InputRole[] = [
   },
   {
     id: 'finance',
+    display_name: '재무 자료',
+    guidance: '재무 기록이 포함된 CSV 자료',
     formats: ['csv'],
     columns: [],
     key_columns: [],

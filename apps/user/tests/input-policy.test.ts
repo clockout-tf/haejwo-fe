@@ -10,6 +10,8 @@ vi.mock('@/shared/api/client', async (importOriginal) => ({
 
 const csvRole: InputRole = {
   id: 'records',
+  display_name: '검증 자료',
+  guidance: '키·일시·상태 열을 포함한 CSV 자료',
   formats: ['csv', 'parquet'],
   columns: [],
   key_columns: [],
