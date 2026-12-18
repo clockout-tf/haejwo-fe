@@ -4,6 +4,7 @@ import type {
   InputItem,
   InputRole,
   InputRoleSelection,
+  SelectionClosed,
   Source,
   StartInput,
   Template,
@@ -79,8 +80,10 @@ function envelope(data: unknown, status = 200, headers?: Record<string, string>)
 test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요청으로 전송한다', async ({ page }) => {
   const started: StartInput[] = [];
   const roleSelections: InputRoleSelection[] = [];
+  const selectionClosures: SelectionClosed[] = [];
   const unhandled: string[] = [];
   let inputRoleId: string | null = null;
+  let inputSelectionClosed = false;
   let stateVersion = 1;
   const dashboard = {
     active_run: null,
@@ -232,9 +235,12 @@ test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요
         deadline_at: null,
         slot_held: true,
         state_version: stateVersion,
-        input_selection_closed_at: null,
-        selection_finalized_at: null,
-        input_ready: inputRoleId === 'ledger',
+        input_selection_closed_at: inputSelectionClosed ? '2026-12-18T00:00:00Z' : null,
+        selection_finalized_at: inputSelectionClosed ? '2026-12-18T00:00:00Z' : null,
+        input_ready: inputSelectionClosed && inputRoleId === 'ledger',
+        ...(inputSelectionClosed && inputRoleId !== 'ledger'
+          ? { status: 'blocked' as const, blocked_stage: 'input_collection' }
+          : {}),
         calculation_input_roles: roles,
       };
       assertContract(contract.schemas.Run, data, 'Run');
@@ -277,6 +283,35 @@ test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요
       };
       assertContract(contract.schemas.InputRoleSelectionResult, result, 'InputRoleSelectionResult');
       await route.fulfill(envelope(result));
+      return;
+    }
+    if (
+      path === '/runs/66666666-6666-4666-8666-666666666666/input-selection/complete' &&
+      method === 'POST'
+    ) {
+      const body = request.postDataJSON() as SelectionClosed;
+      assertContract(contract.schemas.SelectionClosed, body, 'SelectionClosed');
+      selectionClosures.push(body);
+      inputSelectionClosed = true;
+      const data = {
+        id: '66666666-6666-4666-8666-666666666666',
+        workflow_id: '55555555-5555-4555-8555-555555555555',
+        kind: 'initial',
+        status: 'blocked',
+        blocked_stage: 'input_collection',
+        input_modes: body.input_modes,
+        period_start: '2026-12-17T00:00:00Z',
+        period_end: '2026-12-18T00:00:00Z',
+        deadline_at: null,
+        slot_held: true,
+        state_version: stateVersion,
+        input_selection_closed_at: '2026-12-18T00:00:00Z',
+        selection_finalized_at: '2026-12-18T00:00:00Z',
+        input_ready: false,
+        calculation_input_roles: roles,
+      };
+      assertContract(contract.schemas.Run, data, 'completed Run');
+      await route.fulfill(envelope(data));
       return;
     }
     if (path === '/runs/66666666-6666-4666-8666-666666666666/jobs' && method === 'GET') {
@@ -334,6 +369,18 @@ test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요
     input_ids: [],
     expected_state_version: 2,
   });
+  const closeSelectionButton = page.getByRole('button', { name: '입력 선택 종료', exact: true });
+  await expect(closeSelectionButton).toBeEnabled();
+  await expect(page.getByText('아직 선택하지 않은 필수 자료 역할 ledger')).toBeVisible();
+  await closeSelectionButton.click();
+  await expect.poll(() => selectionClosures).toHaveLength(1);
+  expect(selectionClosures[0]).toEqual({ input_modes: ['direct'] });
+  await expect(
+    page.getByText('서버가 입력 준비 상태를 차단했습니다. 필수 역할과 입력 상태를 확인하세요.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('입력 선택: 종료 · 목록 확정: 완료 · 전체 준비: 아니오'),
+  ).toBeVisible();
   expect(unhandled).toEqual([]);
 });
 
