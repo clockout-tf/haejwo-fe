@@ -1,6 +1,7 @@
 .team-absence-workspace {
   display: grid;
-  grid-template-columns: minmax(240px, 0.75fr) minmax(0, 1.5fr);
+  min-width: 0;
+  grid-template-columns: minmax(min(240px, 35%), 0.75fr) minmax(0, 1.5fr);
   gap: 20px;
   align-items: start;
 }
@@ -15,14 +16,20 @@
 .team-absence-member-list ul,
 .team-absence-periods ul {
   display: grid;
+  min-width: 0;
   gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.team-absence-member-list li,
+.team-absence-periods li {
+  min-width: 0;
+}
 .team-absence-member {
   display: grid;
   width: 100%;
+  min-width: 0;
   gap: 5px;
   padding: 12px;
   border: 1px solid var(--line);
@@ -42,6 +49,7 @@
 }
 .team-absence-member-name {
   font-weight: 750;
+  overflow-wrap: anywhere;
 }
 .team-absence-member small {
   overflow-wrap: anywhere;
@@ -63,6 +71,7 @@
 }
 .team-absence-entry {
   display: grid;
+  min-width: 0;
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--line);
@@ -77,15 +86,24 @@
 }
 .team-absence-entry-heading p {
   margin: 5px 0 2px;
+  overflow-wrap: anywhere;
 }
 .team-absence-entry-heading small {
   color: var(--secondary-text);
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.team-absence-entry :where(input:not([type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 .team-absence-entry details > summary {
   color: var(--primary);
   font-weight: 700;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 .team-absence-entry details .stack {
   margin-top: 12px;
@@ -93,5 +111,6 @@
 @media (max-width: 760px) {
   .team-absence-workspace {
     grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
   }
 }

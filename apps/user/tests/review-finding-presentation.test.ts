@@ -46,6 +46,23 @@ describe('검토 Finding 표시', () => {
     expect(markup).toContain('AI 검수 후보 <small>0개</small>');
   });
 
+  it('test_보호_정보_경고를_원문_참조와_함께_기본_영역에_렌더한다', () => {
+    expect(safetyWarningLabel('sensitive_warning')).toBe('보호 정보 확인 필요');
+
+    const warning = finding('sensitive_warning', '보호 확인이 필요한 값이 있습니다.', '문서 · 2쪽');
+    const markup = renderFindings([warning]);
+
+    expect(markup).toContain('보호 정보 확인 필요');
+    expect(markup).toContain('보호 확인이 필요한 값이 있습니다.');
+    expect(markup).toContain('문서 · 2쪽');
+    expect(markup).toContain('document-version-sensitive-warning');
+    expect(markup).toContain('허용 원본 열기');
+    expect(markup.indexOf('보호 확인이 필요한 값이 있습니다.')).toBeLessThan(
+      markup.indexOf('<details class="review-check"><summary>AI 검수 후보'),
+    );
+    expect(markup).toContain('AI 검수 후보 <small>0개</small>');
+  });
+
   it('test_일반_AI_검수_후보는_안전_경고로_표시하지_않는다', () => {
     expect(safetyWarningLabel('duplicate')).toBeUndefined();
     expect(safetyWarningLabel('missing')).toBeUndefined();

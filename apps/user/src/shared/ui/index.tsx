@@ -1,9 +1,17 @@
 import type { ReactNode } from 'react';
 import { ApiError, download, StaleResponseError } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { ThemeMascot } from '@/shared/theme/ThemeProvider';
+import { getAiErrorGuidance } from './ai-error-guidance';
 import { formatErrorOwner } from './errorOwner';
 import { keyed } from './keys';
+
+export function AiErrorGuidance({ code }: { code: string }) {
+  const guidance = getAiErrorGuidance(code);
+  return guidance ? <p className="muted">{guidance}</p> : null;
+}
+
 export function ErrorState({ error }: { error: unknown }) {
   if (!error) return null;
   const info = error instanceof ApiError ? error.info : undefined;
@@ -11,12 +19,15 @@ export function ErrorState({ error }: { error: unknown }) {
     <div className="error" role="alert">
       <ThemeMascot />
       <strong>
-        {error instanceof Error
-          ? error.message
-          : typeof error === 'string'
-            ? error
-            : '오류가 발생했습니다.'}
+        {info
+          ? getSafeErrorMessage(info.code, info.message)
+          : error instanceof Error
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : '오류가 발생했습니다.'}
       </strong>
+      {info && <AiErrorGuidance code={info.code} />}
       {info && (
         <small>
           {info.code} · {info.stage} · 해결 담당: {formatErrorOwner(info.resolution_owner)}
@@ -81,6 +92,7 @@ const labels: Record<string, string> = {
   completed: '완료',
   closed: '종료',
   accepted: '발송 접수',
+  partial: '일부 완료',
   waiting_slot: '슬롯 대기',
   awaiting_choice: '작성자 선택 대기',
   satisfied: '충족',

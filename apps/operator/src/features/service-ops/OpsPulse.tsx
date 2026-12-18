@@ -311,8 +311,6 @@ export function OpsPulseShell({
 
   // 시안 11: 위 막대가 없고, 제목 아래는 모든 화면 같은 안내 문장(개요는 제목을 화면에서 숨김)
   const eleven = theme === '11';
-  // 시안 13(블랙, 12-16): '테마'는 메뉴 목록에서 빼고 왼쪽 아래 관리자 위 남보라 알약(붓 아이콘)으로 둔다
-  const black = theme === '13';
   const note = '서버가 허용한 팀 관리와 집계만 조회합니다. 개인 업무 내용은 표시하지 않습니다.';
 
   // '테마'(12-16)는 업무가 아닌 설정이라 메뉴 끝에서 가는 선 아래 연한 줄로 둔다(시안 1)
@@ -442,12 +440,8 @@ export function OpsPulseShell({
             <strong>해줘</strong>
             <small>운영 콘솔</small>
           </a>
-          {/* 시안 13(블랙)은 안내 문장 삭제(12-16). 자리는 남겨 오른쪽 계정 칸 위치를 유지 */}
-          <span className={p.topNote}>
-            {black
-              ? null
-              : '서버가 허용한 팀 관리와 집계만 조회합니다. 개인 업무 내용은 표시하지 않습니다.'}
-          </span>
+          {/* 안내 문장 삭제: 시안 13(블랙) 12-16, 시안 12(글래스) 12-17. 자리는 남겨 오른쪽 계정 칸 위치를 유지 */}
+          <span className={p.topNote} />
           <span className={p.who}>
             <span className={p.avatar} aria-hidden="true">
               {accountName.slice(0, 1)}

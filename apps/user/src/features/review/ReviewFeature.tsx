@@ -1,20 +1,30 @@
 'use client';
 import { useState } from 'react';
+import { FlowPracticeGuide, useFlowPracticeNavigation } from '@/features/auth';
 import { EvidenceRefs, RevisionView, revisionItems } from '@/features/report';
-import { call } from '@/shared/api/client';
+import { ApiError, call } from '@/shared/api/client';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, FileButton, Panel, QueryState, Result, Status, VersionChanges } from '@/shared/ui';
 import { keyed } from '@/shared/ui/keys';
 import { ReviewFindings } from './ReviewFindings';
 
+const CLASSIFICATION_DENIED_REASON =
+  '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다. 최신 승인 권한을 확인한 뒤 다시 진행하세요.';
+
 export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void }) {
+  const practice = useFlowPracticeNavigation();
   const q = useApi('getReview', { path: { review_id: id } });
   const action = useAction();
+  const runDecision = (callback: () => Promise<void>) =>
+    action.run(callback, undefined, { invalidateOnFailure: false });
   const [reason, setReason] = useState('');
   const [sections, setSections] = useState<string[]>([]);
   const [diff, setDiff] = useState<VersionDiff>();
   const [rejecting, setRejecting] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
+  const [classificationDeniedReason, setClassificationDeniedReason] = useState('');
   const d = q.data;
   const items = d ? revisionItems(d.revision) : [];
   const disclosure = d?.revision.document?.groups ?? items;
@@ -31,8 +41,48 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
     : hasDelivery
       ? '승인 및 전달'
       : '내부 승인';
+  function refreshEligibility() {
+    setRefreshError(false);
+    void q.refetch({ throwOnError: true }).then(
+      ({ data }) => {
+        if (data?.can_approve) setClassificationDeniedReason('');
+        else
+          setClassificationDeniedReason(
+            '최신 서버 조회에서도 현재 승인 권한이 확인되지 않았습니다. 승인 권한을 다시 확인한 뒤 진행하세요.',
+          );
+      },
+      () => setRefreshError(true),
+    );
+  }
   return (
     <section className="review-detail" aria-label="검토 상세">
+      {conflict && (
+        <div className="error" role="status">
+          검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단하세요.
+          <button
+            type="button"
+            className="secondary"
+            disabled={q.isFetching}
+            onClick={() => {
+              setRefreshError(false);
+              void q.refetch({ throwOnError: true }).then(
+                () => {
+                  setRejecting(false);
+                  setSections([]);
+                  setReason('');
+                  setConflict(false);
+                },
+                () => setRefreshError(true),
+              );
+            }}
+          >
+            {q.isFetching ? '최신 상태 확인 중' : '최신 검토 상태 다시 조회'}
+          </button>
+          {refreshError && (
+            <p role="alert">최신 검토 상태를 확인하지 못했습니다. 다시 조회해 주세요.</p>
+          )}
+        </div>
+      )}
       {!d && (
         <button type="submit" className="text-button" onClick={onDone}>
           ← 검토 목록으로
@@ -41,7 +91,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
       <QueryState query={q}>
         {d && (
           <>
-            <div className="review-heading">
+            <div className="review-heading" id="flow-practice-review-heading">
               <div>
                 <p className="eyebrow">검토 상세</p>
                 <h1>{d.revision.title}</h1>
@@ -51,6 +101,41 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 <strong>{d.revision.display_label || `v${d.revision.version_no}`}</strong>
               </div>
             </div>
+            <FlowPracticeGuide
+              enabled={practice?.role === 'reviewer'}
+              tourId={`review-detail-${id}`}
+              label="검토 실습 안내 다시 보기"
+              steps={[
+                {
+                  element: '#flow-practice-review-heading',
+                  popover: {
+                    title: '요청된 보고서를 확인하세요',
+                    description:
+                      '보고서 제목과 버전을 확인한 뒤 본문을 읽습니다. 수정 중 상태면 확정할 수 없습니다.',
+                    side: 'bottom',
+                  },
+                },
+                {
+                  element: '#flow-practice-review-content',
+                  popover: {
+                    title: '본문과 근거를 대조하세요',
+                    description:
+                      '원문 근거, 변경 사항, 검토 의견, 수신 범위와 고정 PDF를 확인합니다.',
+                    side: 'left',
+                  },
+                },
+                {
+                  element: '#flow-practice-review-approve',
+                  advanceOn: 'click',
+                  popover: {
+                    title: '검토 결과를 결정하세요',
+                    description:
+                      '전체 실습을 이어가려면 승인 버튼을 누르고 확인창에서 승인합니다. Flow 실습 계정은 승인 뒤 수신 화면으로 자동 이동합니다. 반려하면 보고서는 전달되지 않습니다.',
+                    side: 'top',
+                  },
+                },
+              ]}
+            />
             <div className={d.review.editing ? 'error' : 'review-banner'}>
               {d.review.editing
                 ? '작성자가 수정 중입니다. 미확정 변경은 승인할 수 없습니다.'
@@ -58,7 +143,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   ? '최신 정식 버전과 전달 범위를 확인하세요.'
                   : '최신 정식 버전과 고정 PDF를 확인하세요.'}
             </div>
-            <div className="review-grid">
+            <div className="review-grid" id="flow-practice-review-content">
               <Panel title="보고서 초안">
                 <RevisionView revision={d.revision} showHeading={false} />
               </Panel>
@@ -146,6 +231,22 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 {d.blocking_codes.length > 0 && (
                   <p className="error">승인 제한: {d.blocking_codes.join(', ')}</p>
                 )}
+                {classificationDeniedReason && (
+                  <div className="error" role="alert">
+                    <p>{classificationDeniedReason}</p>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={q.isFetching}
+                      onClick={refreshEligibility}
+                    >
+                      {q.isFetching ? '최신 승인 권한 확인 중' : '최신 승인 권한 다시 확인'}
+                    </button>
+                    {refreshError && (
+                      <p role="alert">최신 승인 권한을 확인하지 못했습니다. 다시 조회해 주세요.</p>
+                    )}
+                  </div>
+                )}
               </Panel>
             </div>
             {rejecting && (
@@ -176,18 +277,25 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   <button
                     type="submit"
                     className="danger"
-                    disabled={!d.can_reject || !sections.length || !reason.trim() || action.busy}
+                    disabled={
+                      conflict || !d.can_reject || !sections.length || !reason.trim() || action.busy
+                    }
                     onClick={() =>
-                      void action.run(async () => {
-                        await call('rejectReport', {
-                          path: { review_id: id },
-                          body: {
-                            expected_revision_id: d.revision.id,
-                            section_ids: sections,
-                            reason: reason.trim(),
-                          },
-                        });
-                        onDone();
+                      void runDecision(async () => {
+                        try {
+                          await call('rejectReport', {
+                            path: { review_id: id },
+                            body: {
+                              expected_revision_id: d.revision.id,
+                              section_ids: sections,
+                              reason: reason.trim(),
+                            },
+                          });
+                          onDone();
+                        } catch (error) {
+                          if (error instanceof ApiError && error.status === 409) setConflict(true);
+                          throw error;
+                        }
                       })
                     }
                   >
@@ -196,7 +304,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 </div>
               </Panel>
             )}
-            <div className="review-actions">
+            <div className="review-actions" id="flow-practice-review-actions">
               <button type="submit" className="text-button" onClick={onDone}>
                 ← 검토 목록으로
               </button>
@@ -204,15 +312,18 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 <button
                   type="submit"
                   className="secondary"
-                  disabled={!d.can_reject || action.busy}
+                  disabled={conflict || !d.can_reject || action.busy}
                   onClick={() => setRejecting((v) => !v)}
                 >
                   반려
                 </button>
                 <button
+                  id="flow-practice-review-approve"
                   type="submit"
                   className="dark-button"
-                  disabled={!d.can_approve || action.busy}
+                  disabled={
+                    conflict || Boolean(classificationDeniedReason) || !d.can_approve || action.busy
+                  }
                   onClick={() => {
                     if (
                       confirm(
@@ -223,15 +334,30 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                             : '정식 버전과 고정 PDF를 내부 승인하시겠습니까?',
                       )
                     )
-                      void action.run(async () => {
-                        await call('approveReport', {
-                          path: { review_id: id },
-                          body: {
-                            expected_revision_id: d.revision.id,
-                            expected_config_digest: d.review.config_digest,
-                          },
-                        });
-                        onDone();
+                      void runDecision(async () => {
+                        try {
+                          await call('approveReport', {
+                            path: { review_id: id },
+                            body: {
+                              expected_revision_id: d.revision.id,
+                              expected_config_digest: d.review.config_digest,
+                            },
+                          });
+                          if (practice?.role === 'reviewer') {
+                            await practice.switchRole('recipient');
+                          } else {
+                            onDone();
+                          }
+                        } catch (error) {
+                          if (error instanceof ApiError && error.status === 409) setConflict(true);
+                          if (
+                            error instanceof ApiError &&
+                            error.info?.code === 'CLASSIFICATION_DENIED'
+                          ) {
+                            setClassificationDeniedReason(CLASSIFICATION_DENIED_REASON);
+                          }
+                          throw error;
+                        }
                       });
                   }}
                 >

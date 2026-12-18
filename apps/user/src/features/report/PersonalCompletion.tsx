@@ -4,7 +4,8 @@ import { call } from '@/shared/api/client';
 import type { Report, Revision } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { FileButton, QueryState, Result } from '@/shared/ui';
-import { canFinalizeActiveRun } from './personal-completion-policy';
+import { canDownloadClassifiedFile } from './classification-output-policy';
+import { canFinalizeActiveRun, canPreparePersonalPdf } from './personal-completion-policy';
 
 export function PersonalCompletion({
   report,
@@ -28,9 +29,28 @@ export function PersonalCompletion({
     !activeRunId &&
     historyRun?.status === 'finalized' &&
     historyRun.completion_policy === 'private_finalize';
-  const outputs = useApi('listOutputs', { path: { revision_id: revision.id } }, finalized);
+  const canPreparePdf = canPreparePersonalPdf(report.classification);
+  const canDownloadPdf = canDownloadClassifiedFile(report.classification);
+  const outputs = useApi(
+    'listOutputs',
+    { path: { revision_id: revision.id } },
+    finalized && canDownloadPdf,
+  );
   const action = useAction();
   const canFinalize = canFinalizeActiveRun(activeRun.data, activeRunId);
+  const pdfPreparationMessage =
+    report.classification.confirmation_state !== 'confirmed'
+      ? '등급 확인이 끝날 때까지 개인 PDF 출력이 제한됩니다.'
+      : report.classification.effective_classification === 'L3'
+        ? 'L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.'
+        : null;
+  const pdfDownloadMessage = !canDownloadPdf
+    ? report.classification.confirmation_state !== 'confirmed'
+      ? '등급 확인이 끝날 때까지 개인 PDF 다운로드가 제한됩니다.'
+      : report.classification.effective_classification === 'L3'
+        ? 'L3 기밀 보고서의 개인 PDF 다운로드는 제한됩니다.'
+        : 'L2 내부용 보고서의 개인 PDF 다운로드는 제한됩니다.'
+    : null;
   return (
     <section className="panel" aria-label="개인 보고서 완료">
       <h3>개인 보고서 완료</h3>
@@ -40,7 +60,7 @@ export function PersonalCompletion({
             <p role="status">개인 보고서가 완료되었습니다.</p>
             <button
               type="button"
-              disabled={action.busy}
+              disabled={action.busy || !canPreparePdf}
               onClick={() =>
                 void action.run(
                   () =>
@@ -54,16 +74,22 @@ export function PersonalCompletion({
             >
               개인 PDF 만들기
             </button>
-            <QueryState query={outputs}>
-              {outputs.data?.items
-                .filter((output) => output.purpose === 'personal_export')
-                .map((output) => (
-                  <FileButton file={output.file} key={output.id} />
-                ))}
-            </QueryState>
-            <button type="button" className="secondary" onClick={() => void outputs.refetch()}>
-              PDF 목록 새로고침
-            </button>
+            {pdfPreparationMessage && <p role="status">{pdfPreparationMessage}</p>}
+            {pdfDownloadMessage && <p role="status">{pdfDownloadMessage}</p>}
+            {canDownloadPdf && (
+              <>
+                <QueryState query={outputs}>
+                  {outputs.data?.items
+                    .filter((output) => output.purpose === 'personal_export')
+                    .map((output) => (
+                      <FileButton file={output.file} key={output.id} />
+                    ))}
+                </QueryState>
+                <button type="button" className="secondary" onClick={() => void outputs.refetch()}>
+                  PDF 목록 새로고침
+                </button>
+              </>
+            )}
           </>
         ) : (
           <button
