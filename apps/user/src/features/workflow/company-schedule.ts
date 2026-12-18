@@ -3,8 +3,16 @@ import type {
   CompanyScheduleReassign,
   Schedule,
   ScheduleInput,
+  Template,
   WorkContext,
 } from '@/shared/api/generated/types';
+
+export function isCompanyScheduleTemplateSupported(
+  context: WorkContext,
+  template: Pick<Template, 'definition_format'>,
+): boolean {
+  return context.kind !== 'company' || template.definition_format !== 'flow_v2';
+}
 
 export function companyScheduleConfig(
   timing: Omit<ScheduleInput, 'defaults'>,

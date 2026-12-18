@@ -428,7 +428,9 @@ export function NewWorkflow({
               <p className="muted">
                 {selected?.title} ·{' '}
                 {companyWork
-                  ? '공용 DOCX 양식으로 작성합니다. 회사 라이브러리에서 자료를 선택하거나 직접 파일을 올릴 수 있습니다.'
+                  ? isFlow
+                    ? '계산형 양식은 업무 범위를 확인한 뒤 자료 입력으로 시작합니다.'
+                    : '공용 DOCX 양식으로 작성합니다. 회사 라이브러리에서 자료를 선택하거나 직접 파일을 올릴 수 있습니다.'
                   : directOnly
                     ? '이 양식의 자료를 직접 입력합니다.'
                     : '녹음과 자료를 함께 사용할 수 있어요.'}
