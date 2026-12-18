@@ -35,7 +35,7 @@ export function BackupSourcePicker({ revisionId }: { revisionId: string }) {
   const sources = usePagedApi('listSources', { query: { limit: pageLimit } });
   const action = useAction();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [selectedSources, setSelectedSources] = useState<Record<string, BackupSourceChoice>>({});
+  const [selectedLabels, setSelectedLabels] = useState<Record<string, string>>({});
   const available = eligibleBackupSources(sources.data?.items ?? []);
 
   async function submit() {
@@ -88,10 +88,14 @@ export function BackupSourcePicker({ revisionId }: { revisionId: string }) {
               onChange={(event) => {
                 if (event.target.checked) {
                   setSelectedIds((current) => uniqueBackupSourceIds([...current, source.id]));
-                  setSelectedSources((current) => ({ ...current, [source.id]: source }));
+                  const sourceIndex = available.findIndex(({ id }) => id === source.id);
+                  setSelectedLabels((current) => ({
+                    ...current,
+                    [source.id]: backupSourceLabel(source, sourceIndex),
+                  }));
                 } else {
                   setSelectedIds((current) => current.filter((id) => id !== source.id));
-                  setSelectedSources(({ [source.id]: _removed, ...current }) => current);
+                  setSelectedLabels(({ [source.id]: _removed, ...current }) => current);
                 }
               }}
             />{' '}
@@ -110,16 +114,14 @@ export function BackupSourcePicker({ revisionId }: { revisionId: string }) {
       )}
       {selectedIds.length > 0 && (
         <ul aria-label="선택한 저장 위치">
-          {selectedIds.map((id, index) => (
+          {selectedIds.map((id) => (
             <li key={id}>
-              {selectedSources[id]
-                ? backupSourceLabel(selectedSources[id], index)
-                : '사용할 수 없는 위치'}
+              {selectedLabels[id] ?? '사용할 수 없는 위치'}
               <button
                 type="button"
                 onClick={() => {
                   setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
-                  setSelectedSources(({ [id]: _removed, ...current }) => current);
+                  setSelectedLabels(({ [id]: _removed, ...current }) => current);
                 }}
               >
                 선택 해제

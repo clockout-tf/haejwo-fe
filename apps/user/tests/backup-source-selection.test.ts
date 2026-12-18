@@ -53,3 +53,17 @@ test('위치 종류와 안전한 이름을 보여 주고 원시 UUID를 숨긴�
     'PC 폴더 1',
   );
 });
+
+test('두 번째 위치만 선택하거나 역순으로 골라도 목록 순서의 안전한 이름을 유지한다', () => {
+  const labelsById = new Map(
+    eligibleBackupSources(sources).map((source, index) => [
+      source.id,
+      backupSourceLabel(source, index),
+    ]),
+  );
+  const selectedSecondOnly = ['source-output-drive'];
+  const selectedReverse = ['source-output-drive', 'source-output-pc'];
+
+  expect(selectedSecondOnly.map((id) => labelsById.get(id))).toEqual(['Google Drive 2']);
+  expect(selectedReverse.map((id) => labelsById.get(id))).toEqual(['Google Drive 2', 'PC 폴더 1']);
+});
