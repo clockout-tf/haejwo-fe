@@ -32,6 +32,13 @@ import { deliveryLabels } from './OpsSupport';
 import type { OpsTheme } from './OpsTheme';
 import b from './ops-board.module.css';
 import type { OpsMenuTab, OpsTab } from './ServiceOps';
+import {
+  filterTickets,
+  isTeamCreationTicket,
+  TEAM_CREATION_TYPE,
+  TeamCreationRequest,
+  type TicketKind,
+} from './TeamCreationRequest';
 import { usdMicros } from './UsageSummary';
 
 /* ───────── 아이콘(시안 선 그림) ───────── */
@@ -1167,6 +1174,16 @@ function BoardTicketDetail({ ticketId }: { ticketId: string }) {
                 <span>문의 종류</span>
               </div>
               <p className={b.ticketBody}>{ticket.body}</p>
+              {isTeamCreationTicket(ticket) && ticket.status === 'open' && (
+                <TeamCreationRequest
+                  ticketId={ticketId}
+                  classes={{ input: b.in, primary: b.btn, secondary: `${b.btn} ${b.btn2}` }}
+                  onDraft={(text) => {
+                    requestKey.current = null;
+                    setBody(text);
+                  }}
+                />
+              )}
             </div>
           </article>
 
@@ -1264,7 +1281,8 @@ function BoardTicketDetail({ ticketId }: { ticketId: string }) {
 export function BoardSupport() {
   const tickets = usePagedApi('listOpsSupportTickets');
   const [selected, setSelected] = useState('');
-  const items = tickets.data?.items ?? [];
+  const [kind, setKind] = useState<TicketKind>('all');
+  const items = filterTickets(tickets.data?.items ?? [], kind);
   useEffect(() => {
     if (!selected && items.length) setSelected(items[0].id);
   }, [items, selected]);
@@ -1278,17 +1296,27 @@ export function BoardSupport() {
         <div className={b.segWrap}>
           {/* biome-ignore lint/a11y/useSemanticElements: 버튼 묶음이라 fieldset의 기본 테두리·여백 없이 role=group으로 묶는다 */}
           <div className={b.seg} role="group" aria-label="문의 종류">
-            <button className={b.segBtn} type="button" aria-pressed="true">
+            <button
+              className={b.segBtn}
+              type="button"
+              aria-pressed={kind === 'all'}
+              onClick={() => {
+                setKind('all');
+                setSelected('');
+              }}
+            >
               고객 문의
             </button>
             <button
               className={b.segBtn}
               type="button"
-              aria-pressed="false"
-              disabled
-              title="API 준비 후 추가 예정"
+              aria-pressed={kind === 'team_creation'}
+              onClick={() => {
+                setKind('team_creation');
+                setSelected('');
+              }}
             >
-              팀 생성 신청 · 예정
+              {TEAM_CREATION_TYPE}
             </button>
           </div>
         </div>
@@ -1324,7 +1352,11 @@ export function BoardSupport() {
                 <OpsCat size={32} />
                 <span className={b.emptyText}>
                   <b>문의가 없을 때</b>
-                  <small>접수된 문의가 없습니다.</small>
+                  <small>
+                    {kind === 'all'
+                      ? '접수된 문의가 없습니다.'
+                      : '불러온 문의 중 팀 생성 신청이 없습니다.'}
+                  </small>
                 </span>
               </div>
             )}

@@ -7,6 +7,13 @@ import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, Result } from '@/shared/ui';
 import { OpsQueryState } from './OpsAccess';
 import styles from './service-ops.module.css';
+import {
+  filterTickets,
+  isTeamCreationTicket,
+  TEAM_CREATION_TYPE,
+  TeamCreationRequest,
+  type TicketKind,
+} from './TeamCreationRequest';
 
 /** 답변 이메일 발송 상태 글자(회원 화면 TicketContents와 같은 말) */
 export const deliveryLabels: Record<SupportReply['delivery_status'], string> = {
@@ -41,6 +48,15 @@ function TicketDetail({ ticketId }: { ticketId: string }) {
             <StatusBadge status={ticket.status} />
           </p>
           <p className={styles.ticketBody}>{ticket.body}</p>
+          {isTeamCreationTicket(ticket) && ticket.status === 'open' && (
+            <TeamCreationRequest
+              ticketId={ticketId}
+              onDraft={(text) => {
+                requestKey.current = null;
+                setBody(text);
+              }}
+            />
+          )}
 
           <h3 className={styles.ticketHeading}>운영팀 답변 및 이메일 발송 상태</h3>
           <div className={styles.ticketReplies}>
@@ -119,14 +135,43 @@ function TicketDetail({ ticketId }: { ticketId: string }) {
 export function OpsSupport() {
   const tickets = usePagedApi('listOpsSupportTickets');
   const [selected, setSelected] = useState('');
+  const [kind, setKind] = useState<TicketKind>('all');
+  const items = filterTickets(tickets.data?.items ?? [], kind);
   return (
     <section className={styles.supportLayout} aria-label="고객 문의 처리">
       <Panel title="문의 목록">
+        {/* biome-ignore lint/a11y/useSemanticElements: 버튼 두 개의 필터라 fieldset 기본 테두리 없이 role=group으로 묶는다 */}
+        <div className={styles.ticketKind} role="group" aria-label="문의 종류">
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            aria-pressed={kind === 'all'}
+            onClick={() => setKind('all')}
+          >
+            전체 문의
+          </button>
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            aria-pressed={kind === 'team_creation'}
+            onClick={() => setKind('team_creation')}
+          >
+            {TEAM_CREATION_TYPE}
+          </button>
+        </div>
         <OpsQueryState query={tickets}>
-          {tickets.data?.items.length === 0 && <Empty text="접수된 문의가 없습니다." />}
-          {Boolean(tickets.data?.items.length) && (
+          {tickets.data && items.length === 0 && (
+            <Empty
+              text={
+                kind === 'all'
+                  ? '접수된 문의가 없습니다.'
+                  : '불러온 문의 중 팀 생성 신청이 없습니다.'
+              }
+            />
+          )}
+          {items.length > 0 && (
             <div className={styles.ticketList}>
-              {tickets.data?.items.map((ticket) => (
+              {items.map((ticket) => (
                 <button
                   type="button"
                   className={styles.ticketRow}
