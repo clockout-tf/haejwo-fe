@@ -5,7 +5,18 @@ import { ApiError, call } from '@/shared/api/client';
 import type { SensitiveWarningAcknowledgement } from '@/shared/api/generated/types';
 
 const SAFE_WARNING_LABELS: Record<string, string> = {
-  sensitive_warning: '보호 정보 경고',
+  resident_id: '주민등록번호',
+  foreigner_id: '외국인등록번호',
+  passport: '여권번호',
+  driver_license: '운전면허번호',
+  card_number: '카드번호',
+  account_number: '계좌번호',
+  password: '비밀번호',
+  api_key: 'API 키',
+  scan_limit: '검사 한도 초과',
+  phone: '전화번호',
+  email: '이메일 주소',
+  address_detail: '상세 주소',
 };
 
 type Props = {
@@ -75,7 +86,6 @@ export function SensitiveWarningAcknowledgementPanel({
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
         setConflictIdentity(identity);
-        setSubmittedIdentity(identity);
         setError(
           '검토 버전 또는 경고 상태가 변경되었습니다. 최신 내용을 확인합니다. 전송은 시작되지 않았습니다.',
         );
@@ -84,7 +94,6 @@ export function SensitiveWarningAcknowledgementPanel({
           setNotice('최신 검토 상세를 불러왔습니다. 새 버전의 경고를 확인하세요.');
         }
       } else if (cause instanceof ApiError && cause.status === 403) {
-        setSubmittedIdentity(identity);
         setError(
           '현재 배정된 검토자에게만 경고 확인 권한이 있습니다. 확인 요청은 기록되지 않았습니다.',
         );
@@ -125,7 +134,7 @@ export function SensitiveWarningAcknowledgementPanel({
           <>
             <button
               type="button"
-              disabled={busy || submittedIdentity === identity}
+              disabled={busy || submittedIdentity === identity || conflict}
               onClick={acknowledge}
             >
               {busy

@@ -29,6 +29,8 @@ type State = {
   sideEffects: string[];
   staleOnAck: boolean;
   unavailableOnAck: boolean;
+  forbiddenOnAck: boolean;
+  failRefresh: boolean;
   unhandled: string[];
 };
 
@@ -57,7 +59,14 @@ function makeAcknowledgement(
     can_acknowledge: canAcknowledge,
     revision_id: revision,
     warning_set_digest: warningDigest,
-    warning_summary: status === 'not_required' ? [] : [{ kind: 'sensitive_warning', count: 2 }],
+    warning_summary:
+      status === 'not_required'
+        ? []
+        : [
+            { kind: 'resident_id', count: 1 },
+            { kind: 'card_number', count: 1 },
+            { kind: 'untrusted_private_code', count: 1 },
+          ],
     rule_version: 'safe-rules-v4',
     acknowledged_by: status === 'acknowledged' ? userId : null,
     acknowledged_at: status === 'acknowledged' ? now : null,
@@ -159,6 +168,8 @@ function createState(options: Parameters<typeof makeDetail>[0] = {}): State {
     sideEffects: [],
     staleOnAck: false,
     unavailableOnAck: false,
+    forbiddenOnAck: false,
+    failRefresh: false,
     unhandled: [],
   };
 }
@@ -237,6 +248,10 @@ async function installApi(page: Page, state: State) {
 
     if (path === `/api/v1/review-requests/${reviewId}` && method === 'GET') {
       state.reviewReads += 1;
+      if (state.failRefresh && state.reviewReads > 1) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        return;
+      }
       assertContract(contract.schemas.ReviewDetail, state.detail, 'ReviewDetail');
       await route.fulfill(envelope(state.detail));
       return;
@@ -253,6 +268,10 @@ async function installApi(page: Page, state: State) {
         'AcknowledgementInput',
       );
       state.acknowledgements.push({ body, key: request.headers()['idempotency-key'] ?? null });
+      if (state.forbiddenOnAck) {
+        await route.fulfill({ status: 403, contentType: 'application/json', body: '{}' });
+        return;
+      }
       if (state.staleOnAck) {
         state.staleOnAck = false;
         state.detail = makeDetail({ revision: nextRevisionId, warningDigest: nextDigest });
@@ -358,6 +377,10 @@ test('검토자는 안전 요약과 서버 권한에 따라 전체 경고를 한
 
   const panel = page.getByRole('region', { name: '보호 정보 경고 확인' });
   await expect(panel).toContainText('보호 정보 경고 2건');
+  await expect(panel).toContainText('주민등록번호 1건');
+  await expect(panel).toContainText('카드번호 1건');
+  await expect(panel).toContainText('보호 정보 경고 1건');
+  await expect(panel).not.toContainText('untrusted_private_code');
   await expect(panel).toContainText('safe-rules-v4');
   await expect(page.getByText(syntheticProtectedValue)).toHaveCount(0);
   await expect(page.getByText(syntheticSourceLocator)).toHaveCount(0);
@@ -448,6 +471,36 @@ test('경고 확인 409는 최신 버전만 조회하고 확인 요청을 자동
   expect(state.approvals).toBe(0);
   expect(state.sideEffects).toEqual([]);
   expect(state.unhandled).toEqual([]);
+});
+
+test('403은 확인 완료로 표시하지 않고 자동 재요청하지 않는다', async ({ page }) => {
+  const state = createState();
+  state.forbiddenOnAck = true;
+  await openReview(page, state);
+  const panel = page.getByRole('region', { name: '보호 정보 경고 확인' });
+  await panel.getByRole('button', { name: '현재 버전의 경고 확인' }).click();
+  await expect(panel).toContainText('확인 요청은 기록되지 않았습니다.');
+  await expect(panel).not.toContainText('확인됨');
+  await expect(panel).not.toContainText('확인 기록됨');
+  await page.waitForTimeout(400);
+  expect(state.acknowledgements).toHaveLength(1);
+  expect(state.reviewReads).toBe(1);
+});
+
+test('409 조회 실패는 확인 완료로 표시하지 않고 수동 조회만 제공한다', async ({ page }) => {
+  const state = createState();
+  state.staleOnAck = true;
+  state.failRefresh = true;
+  await openReview(page, state);
+  const panel = page.getByRole('region', { name: '보호 정보 경고 확인' });
+  await panel.getByRole('button', { name: '현재 버전의 경고 확인' }).click();
+  await expect(panel).toContainText('최신 확인 상태를 불러오지 못했습니다.');
+  await expect(panel).not.toContainText('확인됨');
+  await expect(panel).not.toContainText('확인 기록됨');
+  await expect(panel.getByRole('button', { name: '현재 버전의 경고 확인' })).toBeDisabled();
+  await page.waitForTimeout(400);
+  expect(state.acknowledgements).toHaveLength(1);
+  expect(state.reviewReads).toBe(2);
 });
 
 test('서버가 확인 불가라고 응답하면 확인 버튼을 제공하지 않는다', async ({ page }) => {
