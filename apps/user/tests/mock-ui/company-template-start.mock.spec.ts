@@ -639,3 +639,29 @@ test('회사 예약 수정은 계산형을 비활성화하고 저장 요청을 �
   expect(state.scheduleUpdates).toHaveLength(0);
   expect(state.unhandled).toEqual([]);
 });
+
+test('회사 예약 회차는 현재 일정이 아닌 서버 회차 버전과 상태를 표시한다', async ({ page }) => {
+  const schedule = { ...makeCompanySchedule(), schedule_version: 9 };
+  const occurrence = {
+    ...makeOccurrence(),
+    schedule_version: 4,
+    status: 'queued' as const,
+    template_action_required: false,
+  };
+  const state = createMockState([schedule], [occurrence]);
+  await installApi(page, state);
+  await page.goto('/mypage?section=report');
+  const skipGuide = page.getByRole('button', { name: '건너뛰기' });
+  if (await skipGuide.isVisible()) await skipGuide.click();
+
+  await page.getByRole('button', { name: '회사 일정 회차' }).click();
+
+  const occurrenceStatus = page.getByRole('region', { name: '예약 회차 상태' });
+  await expect(occurrenceStatus).toBeVisible();
+  await expect(occurrenceStatus).toContainText('대기 중');
+  await expect(occurrenceStatus).toContainText('v4');
+  await expect(occurrenceStatus).toContainText('2026-12-19T00:00:00Z – 2026-12-20T00:00:00Z');
+  await expect(occurrenceStatus).not.toContainText('v9');
+  await expect(occurrenceStatus).not.toContainText('계산 역할');
+  expect(state.unhandled).toEqual([]);
+});
