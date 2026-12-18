@@ -45,6 +45,10 @@ export function roleSelectionRequest(roleId: string, inputIds: string[], stateVe
   };
 }
 
+export function canEditRoleSelection(editable: boolean, isBusy: boolean): boolean {
+  return editable && !isBusy;
+}
+
 export function updateRoleAssignment(
   assignments: InputRoleAssignment[],
   roleId: string,
@@ -105,6 +109,7 @@ export function InputRoleAssignments({
   roles,
   inputs,
   readiness,
+  editable,
   onRefresh,
 }: {
   runId: string;
@@ -112,6 +117,7 @@ export function InputRoleAssignments({
   roles: ApiInputRole[];
   inputs: InputItem[];
   readiness: boolean;
+  editable: boolean;
   onRefresh: () => Promise<unknown>;
 }) {
   const action = useAction();
@@ -140,8 +146,9 @@ export function InputRoleAssignments({
                 multiple
                 aria-label={`${roleName} 자료`}
                 value={selected}
-                disabled={action.busy}
+                disabled={!canEditRoleSelection(editable, action.busy)}
                 onChange={(event) => {
+                  if (!editable || action.busy) return;
                   const inputIds = Array.from(
                     event.target.selectedOptions,
                     (option) => option.value,

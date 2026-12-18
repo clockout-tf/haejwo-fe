@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  canEditRoleSelection,
   type InputCandidate,
   type InputRole,
   inputRoleName,
@@ -83,6 +84,12 @@ describe('자료 역할 연결', () => {
         assignments: [{ roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '' }],
       }),
     ).toBe(false);
+  });
+
+  test('편집 권한과 실행 중 상태가 모두 유효할 때만 역할을 편집한다', () => {
+    expect(canEditRoleSelection(true, false)).toBe(true);
+    expect(canEditRoleSelection(false, false)).toBe(false);
+    expect(canEditRoleSelection(true, true)).toBe(false);
   });
 
   test('공식 PATCH 요청은 기존 입력 ID와 run 상태 버전만 전달한다', () => {

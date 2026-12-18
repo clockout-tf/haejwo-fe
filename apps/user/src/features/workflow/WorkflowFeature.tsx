@@ -963,6 +963,7 @@ export function RunPanel({
                 roles={calculationRoles}
                 inputs={inputs.data.items}
                 readiness={q.data.input_ready}
+                editable={editable}
                 onRefresh={async () => {
                   await Promise.all([
                     q.refetch({ throwOnError: true }),
