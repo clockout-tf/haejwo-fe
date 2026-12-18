@@ -1,4 +1,5 @@
 'use client';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation } from '@/features/auth';
 import { EvidenceRefs, RevisionView, revisionItems } from '@/features/report';
@@ -15,6 +16,7 @@ const CLASSIFICATION_DENIED_REASON =
 
 export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void }) {
   const practice = useFlowPracticeNavigation();
+  const queryClient = useQueryClient();
   const q = useApi('getReview', { path: { review_id: id } });
   const action = useAction();
   const runDecision = (callback: () => Promise<void>) =>
@@ -43,6 +45,10 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
     : hasDelivery
       ? '승인 및 전달'
       : '내부 승인';
+  const refreshReviewForWarningAck = async () => {
+    const latest = await call('getReview', { path: { review_id: id } });
+    queryClient.setQueryData(['getReview', { review_id: id }, {}], latest);
+  };
   function refreshEligibility() {
     setRefreshError(false);
     void q.refetch({ throwOnError: true }).then(
@@ -191,7 +197,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 <SensitiveWarningAcknowledgementPanel
                   reviewId={id}
                   acknowledgement={d.sensitive_warning_acknowledgement}
-                  refreshReview={() => q.refetch({ throwOnError: true })}
+                  refreshReview={refreshReviewForWarningAck}
                 />
                 {approvalSavedForWarningAck && (
                   <p className="notice" role="status">
