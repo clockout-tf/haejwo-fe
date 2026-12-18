@@ -400,9 +400,6 @@ test('검토자는 안전 요약과 서버 권한에 따라 전체 경고를 한
   await expect(panel).toContainText('주민등록번호 1건');
   await expect(panel).toContainText('카드번호 1건');
   await expect(panel).toContainText('보호 정보 경고 1건');
-  await expect(panel).toContainText('주민등록번호 1건');
-  await expect(panel).toContainText('카드번호 1건');
-  await expect(panel).toContainText('보호 정보 경고 1건');
   await expect(panel).not.toContainText('untrusted_private_code');
   await expect(panel).toContainText('safe-rules-v4');
   await expect(page.getByText(syntheticProtectedValue)).toHaveCount(0);
