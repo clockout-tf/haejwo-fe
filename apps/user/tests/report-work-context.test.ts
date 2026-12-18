@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { registrationActions, registrationMode } from '@/features/settings/registration-actions';
 import { publicTemplatesForDisplay } from '@/features/settings/templateSelection';
+import { isCompanyScheduleTemplateSupported } from '@/features/workflow/company-schedule';
 import {
   companyWorkIsWritable,
   scopeFields,
@@ -65,6 +66,17 @@ test('회사 업무는 공용 양식과 선택한 회사의 계산형 양식만 
     'recording',
     'automatic',
   ]);
+});
+
+test('회사 예약은 계산형 선택을 막고 DOCX 및 개인 예약 정책을 보존한다', () => {
+  const companyContext = { kind: 'company', company_id: 'a', org_id: null } as const;
+  const personalContext = { kind: 'personal' } as const;
+  const flow = { definition_format: 'flow_v2' } as const;
+  const docx = { definition_format: 'docx_v1' } as const;
+
+  expect(isCompanyScheduleTemplateSupported(companyContext, flow)).toBe(false);
+  expect(isCompanyScheduleTemplateSupported(companyContext, docx)).toBe(true);
+  expect(isCompanyScheduleTemplateSupported(personalContext, flow)).toBe(true);
 });
 
 test('D04-03은 개인 선택에만 제공하고 날짜와 기업 필수값, 선택 테마를 시작 요청에 직렬화한다', () => {

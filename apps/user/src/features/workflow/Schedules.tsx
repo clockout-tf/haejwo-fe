@@ -8,6 +8,7 @@ import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { CompanyScheduleForm } from './CompanyScheduleForm';
+import { isCompanyScheduleTemplateSupported } from './company-schedule';
 import { scheduleTemplateChange } from './scheduleTemplate';
 import { mergeEnabledPersonalTemplates, templatesForWorkContext } from './template-context';
 import { usePersonalTemplates } from './usePersonalTemplates';
@@ -180,9 +181,12 @@ function ScheduleTemplateSelection({
     context.kind === 'company' && !personalCatalog.templates
       ? []
       : templatesForWorkContext(availableTemplates, context, personalCatalog.ids);
+  const selectedTemplate = templates.find((item) => item.id === templateId);
+  const selectedTemplateSupported =
+    !!selectedTemplate && isCompanyScheduleTemplateSupported(context, selectedTemplate);
 
   async function save() {
-    if (!templates.some((item) => item.id === templateId) || !scope) return;
+    if (!selectedTemplateSupported || !scope) return;
     const result = await action.run(
       () =>
         call('updateSchedule', {
@@ -205,13 +209,23 @@ function ScheduleTemplateSelection({
           사용할 양식
           <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
             <option value="">양식을 선택하세요</option>
-            {templates.map((template) => (
-              <option key={template.id} value={template.id}>
-                {template.title} · v{template.version}
-              </option>
-            ))}
+            {templates.map((template) => {
+              const supported = isCompanyScheduleTemplateSupported(context, template);
+              return (
+                <option key={template.id} value={template.id} disabled={!supported}>
+                  {template.title} · v{template.version}
+                  {supported ? '' : ' · 예약 미지원'}
+                </option>
+              );
+            })}
           </select>
         </label>
+        {context.kind === 'company' &&
+          templates.some((template) => !isCompanyScheduleTemplateSupported(context, template)) && (
+            <p role="note">
+              회사 계산형 양식은 목록에서 확인할 수 있지만 현재 정기 일정에서 사용할 수 없습니다.
+            </p>
+          )}
         {personalCatalog.isLoading && <p role="status">등록한 양식을 확인하고 있습니다.</p>}
         {templates.length === 0 && <p>사용 가능한 양식이 없습니다.</p>}
       </QueryState>
@@ -242,7 +256,7 @@ function ScheduleTemplateSelection({
       <button
         type="button"
         className="primary"
-        disabled={!templateId || !scope || action.busy}
+        disabled={!selectedTemplateSupported || !scope || action.busy}
         onClick={() => void save()}
       >
         양식 변경
