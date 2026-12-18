@@ -98,39 +98,52 @@ describe('자료 역할 연결', () => {
     expect(canEditRoleSelection(true, true)).toBe(false);
   });
 
-  test('공식 PATCH 요청은 역할별 기존 입력 한 건만 전달하고 해제는 빈 목록으로 보낸다', () => {
-    expect(roleSelectionRequest('revenue', 'input-a', 7)).toEqual({
+  test('공식 PATCH 요청은 역할별 전체 입력 ID를 전달하고 해제는 빈 목록으로 보낸다', () => {
+    expect(roleSelectionRequest('revenue', ['input-a', 'input-b'], 7)).toEqual({
       role_id: 'revenue',
-      input_ids: ['input-a'],
+      input_ids: ['input-a', 'input-b'],
       expected_state_version: 7,
     });
-    expect(roleSelectionRequest('revenue', null, 7)).toEqual({
+    expect(roleSelectionRequest('revenue', [], 7)).toEqual({
       role_id: 'revenue',
       input_ids: [],
       expected_state_version: 7,
     });
   });
 
-  test('역할 선택 UI는 단일 입력만 허용하고 명시적 해제 항목을 제공한다', () => {
+  test('역할 선택 UI는 여러 기존 입력을 역할에 연결할 수 있다', () => {
     const markup = renderInputRoleAssignments([
       makeInput('input-a', 'summary'),
       makeInput('input-b', null),
     ]);
 
-    expect(markup).toContain('aria-label="요약 자료"');
-    expect(markup).toContain('역할 연결 해제');
-    expect(markup).not.toContain('multiple=""');
+    expect(markup).toContain('<legend>요약 자료 (필수)</legend>');
+    expect(markup).toContain('input-a.csv');
+    expect(markup).toContain('input-b.csv');
+    expect(markup).toContain('type="checkbox"');
+    expect(markup).toContain('이 역할의 입력 연결 해제');
   });
 
-  test('이미 여러 입력이 연결된 상태는 경고하고 명시적 전체 해제만 제공한다', () => {
+  test('역할에 이미 연결된 여러 입력을 모두 선택 상태로 표시한다', () => {
     const markup = renderInputRoleAssignments([
       makeInput('input-a', 'summary'),
       makeInput('input-b', 'summary'),
     ]);
 
-    expect(markup).toContain('다중 파일을 확정할 수 없습니다.');
-    expect(markup).toContain('이 역할의 기존 연결 모두 해제');
-    expect(markup).not.toContain('multiple=""');
+    expect(markup).toContain('2개 자료 연결');
+    expect(markup.match(/type="checkbox"[^>]*checked=""/g)).toHaveLength(2);
+    expect(markup).not.toContain('다중 파일을 확정할 수 없습니다.');
+  });
+
+  test('역할당 20개를 선택하면 추가 입력을 선택할 수 없다', () => {
+    const selected = Array.from({ length: 20 }, (_, index) =>
+      makeInput(`selected-${index}`, 'summary'),
+    );
+    const markup = renderInputRoleAssignments([...selected, makeInput('overflow', null)]);
+
+    expect(markup).toContain('20개 자료 연결');
+    expect(markup).toContain('역할마다 최대 20개 기존 입력을 연결할 수 있습니다.');
+    expect(markup).toMatch(/aria-label="요약 overflow\.csv"[^>]*disabled=""/);
   });
 
   test('409 stale 상태는 오류를 유지하고 갱신하지 않는다', async () => {
