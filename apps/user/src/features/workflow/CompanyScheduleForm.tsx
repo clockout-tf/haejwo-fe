@@ -1,12 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
-import type { Dashboard, ScheduleInput } from '@/shared/api/generated/types';
+import type { Dashboard, ScheduleInput, ScopeValues } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { Result } from '@/shared/ui';
-import { companyScheduleConfig, isCompanyScheduleTemplateSupported } from './company-schedule';
-import { companyWorkIsWritable, templatesForWorkContext } from './template-context';
+import {
+  companyScheduleConfig,
+  companyScheduleTemplateSupportMessage,
+  isCompanyScheduleTemplateSupported,
+  type ScheduleMutationIdentity,
+  scheduleMutationIdentity,
+} from './company-schedule';
+import {
+  companyWorkIsWritable,
+  scopeFields,
+  scopeValuesForStart,
+  templatesForWorkContext,
+} from './template-context';
 import { usePersonalTemplates } from './usePersonalTemplates';
 
 const companyFrequency = [
@@ -34,6 +45,10 @@ export function CompanyScheduleForm({
   const [localTime, setLocalTime] = useState('09:00');
   const [weekday, setWeekday] = useState(0);
   const [monthDay, setMonthDay] = useState(1);
+  const [scopeValuesByTemplate, setScopeValuesByTemplate] = useState<Record<string, ScopeValues>>(
+    {},
+  );
+  const requestIdentity = useRef<ScheduleMutationIdentity | null>(null);
   const action = useAction();
   const scope = companies.find(({ company }) => company.id === companyId);
   const teams = scope?.teams.filter((team) => team.status === 'active') ?? [];
@@ -44,6 +59,25 @@ export function CompanyScheduleForm({
     : [];
   const template = templates.find(({ id }) => id === templateId);
   const templateSupported = !!template && isCompanyScheduleTemplateSupported(context, template);
+  const isFlowTemplate = template?.definition_format === 'flow_v2';
+  const flowFields = isFlowTemplate ? scopeFields(template?.editor_definition?.scope_schema) : [];
+  const hasFlowScopeSchema =
+    isFlowTemplate && template?.editor_definition?.scope_schema !== undefined;
+  const scopeValues = template ? (scopeValuesByTemplate[template.id] ?? {}) : {};
+  const normalizedScopeValues = scopeValuesForStart(flowFields, scopeValues);
+  const scopeReady = !isFlowTemplate || (hasFlowScopeSchema && normalizedScopeValues !== undefined);
+  const supportMessage = template
+    ? companyScheduleTemplateSupportMessage(context, template)
+    : undefined;
+
+  function updateScopeValue(fieldId: string, value: ScopeValues[string]) {
+    if (!template) return;
+    setScopeValuesByTemplate((previous) => ({
+      ...previous,
+      [template.id]: { ...previous[template.id], [fieldId]: value },
+    }));
+  }
+
   if (!companies.length) return null;
   return (
     <details>
@@ -56,34 +90,37 @@ export function CompanyScheduleForm({
             !scope ||
             !templateSupported ||
             !template ||
+            !scopeReady ||
             !localTime ||
             (teamId && !teams.some(({ id }) => id === teamId))
           )
             return;
-          void action.run(
-            () =>
-              call('createSchedule', {
-                body: companyScheduleConfig(
-                  {
-                    frequency,
-                    timezone,
-                    local_time: localTime,
-                    ...(frequency === 'weekly' ? { weekday } : {}),
-                    ...(frequency === 'monthly' ? { month_day: monthDay } : {}),
-                    period_rule: {},
-                    enabled: true,
-                  },
-                  context,
-                  template.id,
-                ),
-              }),
-            '회사 정기 일정을 등록했습니다.',
+          const body = companyScheduleConfig(
+            {
+              frequency,
+              timezone,
+              local_time: localTime,
+              ...(frequency === 'weekly' ? { weekday } : {}),
+              ...(frequency === 'monthly' ? { month_day: monthDay } : {}),
+              period_rule: {},
+              enabled: true,
+            },
+            context,
+            template.id,
+            isFlowTemplate ? (normalizedScopeValues ?? {}) : undefined,
           );
+          const request = scheduleMutationIdentity(body, requestIdentity.current);
+          requestIdentity.current = request;
+          void action.run(async () => {
+            const created = await call('createSchedule', { body, key: request.key });
+            requestIdentity.current = null;
+            return created;
+          }, '회사 정기 일정을 등록했습니다.');
         }}
       >
-        <p id="company-schedule-template-support-note">
-          공용 DOCX만 회사 정기 일정으로 등록할 수 있습니다. 회사 flow_v2 계산형 예약은 서버가 아직
-          지원하지 않아 선택과 저장을 차단합니다.
+        <p id="company-schedule-template-support-note" role="note">
+          공용 DOCX와 서버가 none 또는 declarative로 표시한 flow_v2 직접 입력 양식만 예약할 수
+          있습니다. 계산 모드가 없거나 domain인 양식은 선택과 저장을 차단합니다.
         </p>
         <label>
           일정 소유 회사
@@ -131,12 +168,23 @@ export function CompanyScheduleForm({
                   return (
                     <option key={item.id} value={item.id} disabled={!supported}>
                       {item.title} · v{item.version}
-                      {supported ? '' : ' · 예약 API 미지원'}
+                      {supported ? '' : ' · 예약 지원 안 함'}
                     </option>
                   );
                 })}
               </select>
             </label>
+            {isFlowTemplate && hasFlowScopeSchema && (
+              <CompanyScheduleScopeFields
+                fields={flowFields}
+                values={scopeValues}
+                onChange={updateScopeValue}
+                idPrefix="company-schedule-scope"
+              />
+            )}
+            {isFlowTemplate && !hasFlowScopeSchema && (
+              <p role="status">양식의 업무 범위를 확인할 수 없어 예약을 차단했습니다.</p>
+            )}
           </>
         )}
         <label>
@@ -189,12 +237,80 @@ export function CompanyScheduleForm({
             onChange={(event) => setLocalTime(event.target.value)}
           />
         </label>
-        <button type="submit" disabled={!scope || !templateSupported || action.busy}>
+        <button type="submit" disabled={!scope || !templateSupported || !scopeReady || action.busy}>
           회사 정기 일정 저장
         </button>
+        {supportMessage && <p role="alert">{supportMessage}</p>}
         {personalCatalog.isLoading && <p role="status">회사 양식을 확인하고 있습니다.</p>}
         <Result error={action.error || personalCatalog.error} notice={action.notice} />
       </form>
     </details>
+  );
+}
+
+export function CompanyScheduleScopeFields({
+  fields,
+  values,
+  onChange,
+  idPrefix,
+}: {
+  fields: ReturnType<typeof scopeFields>;
+  values: ScopeValues;
+  onChange: (fieldId: string, value: ScopeValues[string]) => void;
+  idPrefix: string;
+}) {
+  return (
+    <fieldset>
+      <legend>업무 범위</legend>
+      {fields.map((field) => {
+        const id = `${idPrefix}-${field.id}`;
+        return (
+          <label key={field.id} htmlFor={id}>
+            {field.label} {field.required && '(필수)'}
+            {field.input === 'unsupported' ? (
+              <span id={id}>현재 화면에서 지원하지 않는 범위 형식입니다.</span>
+            ) : field.input === 'boolean' ? (
+              <select
+                id={id}
+                value={
+                  values[field.id] === undefined || values[field.id] === null
+                    ? ''
+                    : String(values[field.id])
+                }
+                onChange={(event) =>
+                  onChange(
+                    field.id,
+                    event.target.value === '' ? null : event.target.value === 'true',
+                  )
+                }
+              >
+                <option value="">선택하세요</option>
+                <option value="true">예</option>
+                <option value="false">아니오</option>
+              </select>
+            ) : (
+              <input
+                id={id}
+                required={field.required}
+                type={field.input === 'integer' ? 'number' : field.input}
+                value={String(values[field.id] ?? '')}
+                maxLength={field.maxLength}
+                onChange={(event) => {
+                  const input = event.target;
+                  onChange(
+                    field.id,
+                    input.value === ''
+                      ? null
+                      : field.input === 'integer'
+                        ? input.valueAsNumber
+                        : input.value,
+                  );
+                }}
+              />
+            )}
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }

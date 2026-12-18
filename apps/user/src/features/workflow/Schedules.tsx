@@ -1,17 +1,27 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { call } from '@/shared/api/client';
-import type { ReportDefaults, Schedule } from '@/shared/api/generated/types';
+import type { ReportDefaults, Schedule, ScopeValues } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { CompanyFlowScheduleStatus } from './CompanyFlowScheduleStatus';
-import { CompanyScheduleForm } from './CompanyScheduleForm';
-import { isCompanyScheduleTemplateSupported } from './company-schedule';
+import { CompanyScheduleForm, CompanyScheduleScopeFields } from './CompanyScheduleForm';
+import {
+  companyScheduleTemplateSupportMessage,
+  isCompanyScheduleTemplateSupported,
+  type ScheduleMutationIdentity,
+  scheduleMutationIdentity,
+} from './company-schedule';
 import { scheduleTemplateChange } from './scheduleTemplate';
-import { mergeEnabledPersonalTemplates, templatesForWorkContext } from './template-context';
+import {
+  mergeEnabledPersonalTemplates,
+  scopeFields,
+  scopeValuesForStart,
+  templatesForWorkContext,
+} from './template-context';
 import { usePersonalTemplates } from './usePersonalTemplates';
 
 export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; timezone: string }) {
@@ -186,6 +196,10 @@ function ScheduleTemplateSelection({
   const action = useAction();
   const [templateId, setTemplateId] = useState('');
   const [scope, setScope] = useState<'future' | 'pending' | ''>('');
+  const [scopeValuesByTemplate, setScopeValuesByTemplate] = useState<Record<string, ScopeValues>>(
+    {},
+  );
+  const requestIdentity = useRef<ScheduleMutationIdentity | null>(null);
   const context = schedule.config.defaults.work_context ?? { kind: 'personal' };
   const personalCatalog = usePersonalTemplates(true);
   const availableTemplates = mergeEnabledPersonalTemplates(
@@ -202,15 +216,57 @@ function ScheduleTemplateSelection({
   const selectedTemplate = templates.find((item) => item.id === templateId);
   const selectedTemplateSupported =
     !!selectedTemplate && isCompanyScheduleTemplateSupported(context, selectedTemplate);
+  const isCompanyFlow =
+    context.kind === 'company' && selectedTemplate?.definition_format === 'flow_v2';
+  const selectedScopeFields = isCompanyFlow
+    ? scopeFields(selectedTemplate?.editor_definition?.scope_schema)
+    : [];
+  const hasCompanyFlowScopeSchema =
+    isCompanyFlow && selectedTemplate?.editor_definition?.scope_schema !== undefined;
+  const selectedScopeValues = selectedTemplate
+    ? (scopeValuesByTemplate[selectedTemplate.id] ?? {})
+    : {};
+  const normalizedScopeValues = scopeValuesForStart(selectedScopeFields, selectedScopeValues);
+  const scopeReady =
+    !isCompanyFlow || (hasCompanyFlowScopeSchema && normalizedScopeValues !== undefined);
+  const supportMessage = selectedTemplate
+    ? companyScheduleTemplateSupportMessage(context, selectedTemplate)
+    : undefined;
+
+  function updateScopeValue(fieldId: string, value: ScopeValues[string]) {
+    if (!selectedTemplate) return;
+    setScopeValuesByTemplate((previous) => ({
+      ...previous,
+      [selectedTemplate.id]: { ...previous[selectedTemplate.id], [fieldId]: value },
+    }));
+  }
 
   async function save() {
-    if (!selectedTemplateSupported || !scope) return;
+    if (!selectedTemplateSupported || !scope || !scopeReady) return;
+    const templateChangeOptions =
+      context.kind !== 'company'
+        ? undefined
+        : isCompanyFlow
+          ? { companyFlowScopeValues: normalizedScopeValues ?? {} }
+          : { clearCompanyScopeValues: true };
+    const body = scheduleTemplateChange(
+      schedule,
+      templateId,
+      scope === 'pending',
+      templateChangeOptions,
+    );
+    const request = scheduleMutationIdentity(body, requestIdentity.current);
+    requestIdentity.current = request;
     const result = await action.run(
-      () =>
-        call('updateSchedule', {
+      async () => {
+        const updated = await call('updateSchedule', {
           path: { schedule_id: schedule.id },
-          body: scheduleTemplateChange(schedule, templateId, scope === 'pending'),
-        }),
+          body,
+          key: request.key,
+        });
+        requestIdentity.current = null;
+        return updated;
+      },
       scope === 'pending'
         ? '양식을 변경하고 미실행 회차에 적용했습니다.'
         : '앞으로 생성할 회차의 양식을 변경했습니다.',
@@ -238,7 +294,7 @@ function ScheduleTemplateSelection({
               return (
                 <option key={template.id} value={template.id} disabled={!supported}>
                   {template.title} · v{template.version}
-                  {supported ? '' : ' · 예약 API 미지원'}
+                  {supported ? '' : ' · 예약 지원 안 함'}
                 </option>
               );
             })}
@@ -246,10 +302,22 @@ function ScheduleTemplateSelection({
         </label>
         {hasUnsupportedTemplates && (
           <p id="schedule-template-support-note" role="note">
-            회사 flow_v2 계산형 예약은 서버가 아직 지원하지 않아 선택과 저장을 차단합니다. 공용
-            DOCX를 선택할 수 있습니다.
+            공용 DOCX와 서버가 none 또는 declarative로 표시한 flow_v2 직접 입력 양식만 예약할 수
+            있습니다. 계산 모드가 없거나 domain인 양식은 선택과 저장을 차단합니다.
           </p>
         )}
+        {isCompanyFlow && hasCompanyFlowScopeSchema && (
+          <CompanyScheduleScopeFields
+            fields={selectedScopeFields}
+            values={selectedScopeValues}
+            onChange={updateScopeValue}
+            idPrefix="schedule-scope"
+          />
+        )}
+        {isCompanyFlow && !hasCompanyFlowScopeSchema && (
+          <p role="status">양식의 업무 범위를 확인할 수 없어 저장을 차단했습니다.</p>
+        )}
+        {supportMessage && <p role="alert">{supportMessage}</p>}
         {personalCatalog.isLoading && <p role="status">등록한 양식을 확인하고 있습니다.</p>}
         {templates.length === 0 && <p>사용 가능한 양식이 없습니다.</p>}
       </QueryState>
@@ -280,7 +348,7 @@ function ScheduleTemplateSelection({
       <button
         type="button"
         className="primary"
-        disabled={!selectedTemplateSupported || !scope || action.busy}
+        disabled={!selectedTemplateSupported || !scope || !scopeReady || action.busy}
         onClick={() => void save()}
       >
         양식 변경
