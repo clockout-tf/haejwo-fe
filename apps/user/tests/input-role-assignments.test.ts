@@ -5,6 +5,7 @@ import {
   type InputRole,
   InputRoleAssignments,
   isRoleAssignmentReady,
+  missingRequiredRoles,
   resolveInitialRoleAssignments,
 } from '@/features/workflow/InputRoleAssignments';
 
@@ -51,10 +52,11 @@ describe('자료 역할 연결', () => {
     ]);
   });
 
-  test('필수 역할과 서버 준비 상태가 모두 충족돼야 준비된다', () => {
-    expect(isRoleAssignmentReady({ roles, candidates, readiness: 'ready', assignments: [] })).toBe(
-      false,
-    );
+  test('서버 준비 상태만 다음 단계의 게이트이고 누락 필수 역할은 수정 안내로 표시한다', () => {
+    const incomplete = { roles, candidates, readiness: 'ready' as const, assignments: [] };
+    expect(isRoleAssignmentReady(incomplete)).toBe(true);
+    expect(missingRequiredRoles(incomplete).map((role) => role.id)).toEqual(['summary']);
+    expect(missingRequiredRoles({ ...incomplete, roles: roles.slice(1) })).toEqual([]);
     expect(
       isRoleAssignmentReady({
         roles,
@@ -110,7 +112,7 @@ describe('자료 역할 연결', () => {
         readiness: 'ready',
         assignments: [{ roleId: 'summary', sourceIds: ['direct-1', 'direct-1'], titleQuery: '' }],
       }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isRoleAssignmentReady({
         roles,
@@ -121,6 +123,6 @@ describe('자료 역할 연결', () => {
           { roleId: 'summary', sourceIds: ['library-1'], titleQuery: '' },
         ],
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
 });

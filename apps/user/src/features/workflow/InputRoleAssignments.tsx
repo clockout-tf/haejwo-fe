@@ -44,14 +44,17 @@ export function resolveInitialRoleAssignments(
 }
 
 export function isRoleAssignmentReady(view: InputRoleViewModel): boolean {
-  if (view.readiness !== 'ready') return false;
+  return view.readiness === 'ready';
+}
+
+export function missingRequiredRoles(view: InputRoleViewModel): InputRole[] {
   const validSourceIds = new Set(
     view.candidates.filter((candidate) => candidate.valid).map((candidate) => candidate.id),
   );
   const roleIds = new Set<string>();
 
   for (const assignment of view.assignments) {
-    if (!view.roles.some((role) => role.id === assignment.roleId)) return false;
+    if (!view.roles.some((role) => role.id === assignment.roleId)) continue;
     if (
       assignment.sourceIds.length < 1 ||
       assignment.sourceIds.length > 20 ||
@@ -59,12 +62,12 @@ export function isRoleAssignmentReady(view: InputRoleViewModel): boolean {
       assignment.titleQuery.length > 200 ||
       assignment.sourceIds.some((sourceId) => !validSourceIds.has(sourceId))
     )
-      return false;
-    if (roleIds.has(assignment.roleId)) return false;
+      continue;
+    if (roleIds.has(assignment.roleId)) continue;
     roleIds.add(assignment.roleId);
   }
 
-  return view.roles.every((role) => !role.required || roleIds.has(role.id));
+  return view.roles.filter((role) => role.required && !roleIds.has(role.id));
 }
 
 export function InputRoleAssignments({
@@ -141,10 +144,15 @@ export function InputRoleAssignments({
       })}
       {!ready && (
         <p role="alert">
-          필수 자료 연결과 서버 준비 상태를 확인해야 다음 단계로 진행할 수 있습니다.
+          서버가 입력 준비 상태를 차단했습니다. 필수 역할의 누락 자료를 확인하고 다시 시도하세요.
         </p>
       )}
-      {ready && <p role="status">필수 자료 연결이 완료되었습니다.</p>}
+      {missingRequiredRoles(view).map((role) => (
+        <p role="status" key={role.id}>
+          필수 역할 {role.display_name || role.id}에 유효 자료가 연결되지 않았습니다.
+        </p>
+      ))}
+      {ready && <p role="status">서버가 입력 준비 상태를 확인했습니다.</p>}
     </section>
   );
 }
