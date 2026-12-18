@@ -496,11 +496,12 @@ export function ServiceOps({
               <header className={styles.header}>
                 <div className={styles.headerText}>
                   <h1>{label}</h1>
-                  <p className={styles.lede}>
-                    {tab === 'theme'
-                      ? '운영 화면의 모양을 고릅니다. 고른 테마와 배치는 이 브라우저에만 저장됩니다.'
-                      : '서버가 허용한 팀 관리와 집계만 조회합니다. 개인 업무 내용은 표시하지 않습니다.'}
-                  </p>
+                  {/* 업무 메뉴의 안내 문장은 지웠다(12-17). '테마'만 설명을 보인다 */}
+                  {tab === 'theme' && (
+                    <p className={styles.lede}>
+                      운영 화면의 모양을 고릅니다. 고른 테마와 배치는 이 브라우저에만 저장됩니다.
+                    </p>
+                  )}
                 </div>
               </header>
             )}
