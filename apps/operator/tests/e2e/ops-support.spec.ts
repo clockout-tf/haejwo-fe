@@ -174,3 +174,145 @@ test('팀 생성 신청 문의에서 작성자를 첫 관리자로 팀을 등록
     await member.close();
   }
 });
+
+async function openTeamCreationTicket(
+  browser: import('@playwright/test').Browser,
+  teamName: string,
+) {
+  const member = await browser.newContext({
+    storageState: process.env.E2E_AUTHOR_STATE,
+    baseURL: process.env.E2E_MEMBER_ORIGIN,
+  });
+  const operator = await browser.newContext({
+    storageState: process.env.E2E_OPS_STATE,
+    baseURL: process.env.E2E_OPERATOR_BASE_URL,
+  });
+  const page = await member.newPage();
+  await page.goto('/support');
+  await page.getByLabel('문의 유형').selectOption('팀 생성 신청');
+  await page.getByLabel('문의 내용').fill(`희망 팀 이름: ${teamName}`);
+  await page.getByRole('button', { name: '문의 등록' }).click();
+  await expect(page.getByText('문의를 접수했습니다.')).toBeVisible();
+  const ops = await operator.newPage();
+  const openTicket = async () => {
+    await ops.goto('/');
+    await ops.getByRole('tab', { name: '고객 문의' }).click();
+    await ops.getByRole('button', { name: '팀 생성 신청', exact: true }).click();
+    await ops.getByRole('button', { name: new RegExp(teamName) }).click();
+  };
+  await openTicket();
+  return { member, operator, ops, openTicket };
+}
+
+function skipWithoutSessions() {
+  test.skip(
+    !process.env.E2E_OPS_STATE ||
+      !process.env.E2E_AUTHOR_STATE ||
+      !process.env.E2E_MEMBER_ORIGIN ||
+      process.env.E2E_OPS_ALLOW_MUTATIONS !== '1',
+    '격리 회원과 운영자 세션이 필요합니다.',
+  );
+}
+
+test('팀 등록 응답이 유실되면 이름·키를 잠그고 같은 키 재시도로 기존 팀을 복구한다', async ({
+  browser,
+}) => {
+  skipWithoutSessions();
+  const teamName = `E2E 유실팀 ${Date.now()}`;
+  const { member, operator, ops, openTicket } = await openTeamCreationTicket(browser, teamName);
+  try {
+    const keys: string[] = [];
+    let createdTeamId = '';
+    // 첫 요청은 서버까지 보내 팀을 실제로 만든 뒤, 브라우저에는 응답을 주지 않는다.
+    await ops.route('**/api/v1/ops/teams', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      keys.push(route.request().headers()['idempotency-key'] ?? '');
+      const response = await route.fetch();
+      expect(response.status()).toBe(201);
+      createdTeamId = (await response.json()).data.id;
+      await route.abort('connectionreset');
+    });
+    await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
+    await ops.getByLabel(/② 팀 이름/).fill(teamName);
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
+
+    await expect(ops.getByText(/결과 불명확/)).toBeVisible();
+    await expect(
+      ops.getByText(`“${teamName}” 팀 등록 결과를 아직 확인하지 못했어요`, { exact: false }),
+    ).toBeVisible();
+    await expect(ops.getByLabel(/② 팀 이름/)).toBeDisabled();
+    await expect(ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' })).toHaveCount(0);
+    expect(createdTeamId).not.toBe('');
+    await ops.unroute('**/api/v1/ops/teams');
+
+    // 새로고침해도 잠금이 남고, 작성자 확인 뒤 같은 키·같은 이름으로만 다시 보낸다.
+    await openTicket();
+    await expect(
+      ops.getByText(`“${teamName}” 팀 등록 결과를 아직 확인하지 못했어요`, { exact: false }),
+    ).toBeVisible();
+    await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
+    await expect(ops.getByLabel(/② 팀 이름/)).toHaveValue(teamName);
+    await expect(ops.getByLabel(/② 팀 이름/)).toBeDisabled();
+    const retry = ops.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/ops/teams',
+    );
+    await ops.getByRole('button', { name: '같은 요청으로 결과 확인' }).click();
+    const retried = await retry;
+    expect(retried.request().headers()['idempotency-key']).toBe(keys[0]);
+    expect((await retried.json()).data.id).toBe(createdTeamId);
+    await expect(
+      ops.getByText(`③ “${teamName}” 팀 등록을 서버에서 확인했어요`, { exact: false }),
+    ).toBeVisible();
+    await expect(
+      ops.getByText(`팀 ID ${createdTeamId.slice(0, 8)}`, { exact: false }),
+    ).toBeVisible();
+    expect(keys).toHaveLength(1);
+
+    // 확인이 끝나면 잠금 기록을 지워 새로고침 뒤 다시 잠기지 않는다.
+    await openTicket();
+    await expect(
+      ops.getByText('팀 등록 결과를 아직 확인하지 못했어요', { exact: false }),
+    ).toHaveCount(0);
+  } finally {
+    await operator.close();
+    await member.close();
+  }
+});
+
+test('작성자 계정을 확인할 수 없으면(404) 등록을 보류하고 보류 안내를 넣는다', async ({
+  browser,
+}) => {
+  skipWithoutSessions();
+  const teamName = `E2E 보류팀 ${Date.now()}`;
+  const { member, operator, ops } = await openTeamCreationTicket(browser, teamName);
+  try {
+    // 비활성 계정 픽스처가 없어 서버 404 응답 모양만 흉내 낸다.
+    await ops.route('**/api/v1/ops/teams', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: 404,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              error: { code: 'RESOURCE_NOT_FOUND', message: '대상을 찾을 수 없습니다.' },
+            }),
+          })
+        : route.fallback(),
+    );
+    await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
+    await ops.getByLabel(/② 팀 이름/).fill(teamName);
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
+    await expect(ops.getByText('③ 등록 보류', { exact: false })).toBeVisible();
+    await ops.getByRole('button', { name: '보류 안내 문구 넣기' }).click();
+    await expect(ops.getByLabel('답변 내용')).toHaveValue(/등록을 보류했습니다/);
+    await expect(
+      ops.getByText('팀 등록 결과를 아직 확인하지 못했어요', { exact: false }),
+    ).toHaveCount(0);
+  } finally {
+    await operator.close();
+    await member.close();
+  }
+});

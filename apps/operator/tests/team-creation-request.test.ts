@@ -6,6 +6,13 @@ import {
   TEAM_HELD_REPLY,
   teamCreatedReply,
 } from '../src/features/service-ops/TeamCreationRequest';
+import {
+  classifyCreateFailure,
+  clearPending,
+  loadPending,
+  savePending,
+} from '../src/features/service-ops/team-creation-state';
+import { ApiError } from '../src/shared/api/client';
 
 const tickets = [
   { id: '1', type: '이용 문의' },
@@ -40,5 +47,81 @@ describe('팀 생성 신청 답변 문구', () => {
   it('보류 문구는 팀을 만들었다고 말하지 않는다', () => {
     expect(TEAM_HELD_REPLY).toContain('보류');
     expect(TEAM_HELD_REPLY).not.toContain('만들었습니다');
+  });
+});
+
+function apiError(status: number | undefined, code?: string) {
+  return new ApiError(
+    'x',
+    code
+      ? ({ code, message: 'x' } as unknown as ConstructorParameters<typeof ApiError>[1])
+      : undefined,
+    status,
+  );
+}
+
+describe('팀 등록 실패 결과 구분', () => {
+  it('404는 등록 보류로 확정한다', () => {
+    expect(classifyCreateFailure(apiError(404, 'RESOURCE_NOT_FOUND'))).toBe('held');
+  });
+
+  it('서버가 거절한 요청은 확정 실패로 본다', () => {
+    expect(classifyCreateFailure(apiError(409, 'INVALID_STATE'))).toBe('rejected');
+    expect(classifyCreateFailure(apiError(422, 'VALIDATION_ERROR'))).toBe('rejected');
+    expect(classifyCreateFailure(apiError(400))).toBe('rejected');
+    expect(classifyCreateFailure(apiError(403, 'ACCESS_DENIED'))).toBe('rejected');
+  });
+
+  it('응답 유실·서버 오류·멱등 충돌은 결과 불명확으로 본다', () => {
+    expect(classifyCreateFailure(apiError(undefined))).toBe('unknown');
+    expect(classifyCreateFailure(new Error('Network Error'))).toBe('unknown');
+    expect(classifyCreateFailure(new TypeError('Failed to fetch'))).toBe('unknown');
+    expect(classifyCreateFailure(apiError(500, 'INTERNAL_ERROR'))).toBe('unknown');
+    expect(classifyCreateFailure(apiError(502))).toBe('unknown');
+    expect(classifyCreateFailure(apiError(408))).toBe('unknown');
+    expect(classifyCreateFailure(apiError(429))).toBe('unknown');
+    expect(classifyCreateFailure(apiError(409, 'IDEMPOTENCY_CONFLICT'))).toBe('unknown');
+  });
+});
+
+describe('결과 불명확 팀 등록 요청 보관', () => {
+  function memoryStorage(): Storage {
+    const map = new Map<string, string>();
+    return {
+      get length() {
+        return map.size;
+      },
+      clear: () => map.clear(),
+      getItem: (key) => map.get(key) ?? null,
+      key: (index) => [...map.keys()][index] ?? null,
+      removeItem: (key) => void map.delete(key),
+      setItem: (key, value) => void map.set(key, value),
+    };
+  }
+
+  it('같은 문의의 키와 이름을 그대로 되돌려 주고 작성자 UUID는 저장하지 않는다', () => {
+    const store = memoryStorage();
+    savePending('ticket-1', { key: 'key-1', name: '기획팀' }, store);
+    expect(loadPending('ticket-1', store)).toEqual({ key: 'key-1', name: '기획팀' });
+    expect(loadPending('ticket-2', store)).toBeNull();
+    expect(store.getItem('haejwo.ops.team-creation:ticket-1')).not.toMatch(
+      /initial_admin|requester/,
+    );
+  });
+
+  it('확인이 끝나면 지우고, 깨진 값은 없는 것으로 본다', () => {
+    const store = memoryStorage();
+    savePending('ticket-1', { key: 'key-1', name: '기획팀' }, store);
+    clearPending('ticket-1', store);
+    expect(loadPending('ticket-1', store)).toBeNull();
+    store.setItem('haejwo.ops.team-creation:ticket-3', '{broken');
+    expect(loadPending('ticket-3', store)).toBeNull();
+    store.setItem('haejwo.ops.team-creation:ticket-4', '{"key":1}');
+    expect(loadPending('ticket-4', store)).toBeNull();
+  });
+
+  it('저장소를 쓸 수 없어도 오류를 내지 않는다', () => {
+    expect(() => savePending('t', { key: 'k', name: 'n' }, null)).not.toThrow();
+    expect(loadPending('t', null)).toBeNull();
   });
 });

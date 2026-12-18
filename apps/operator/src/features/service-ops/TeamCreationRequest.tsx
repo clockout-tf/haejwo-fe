@@ -1,11 +1,18 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ApiError, call } from '@/shared/api/client';
 import type { OpsTeam } from '@/shared/api/generated/types';
 import { useOpsReportError } from './OpsAccess';
 import styles from './service-ops.module.css';
+import {
+  classifyCreateFailure,
+  clearPending,
+  loadPending,
+  type PendingTeamCreation,
+  savePending,
+} from './team-creation-state';
 
 /** 회원 문의하기의 문의 유형과 같은 글자. 이 유형의 문의에서만 작성자 계정을 조회한다. */
 export const TEAM_CREATION_TYPE = '팀 생성 신청';
@@ -31,7 +38,8 @@ export const TEAM_HELD_REPLY =
 type Outcome =
   | { kind: 'created'; team: OpsTeam }
   | { kind: 'held' }
-  | { kind: 'error'; message: string };
+  | { kind: 'rejected'; message: string }
+  | { kind: 'unknown'; message: string };
 
 /** 테마별 화면이 자기 모양을 쓰고 싶을 때 바꿔 끼우는 이름표 */
 export type TeamCreationClasses = Partial<{
@@ -83,7 +91,12 @@ export function TeamCreationRequest({
   const [checkedDuplicate, setCheckedDuplicate] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
-  const requestKey = useRef<string | null>(null);
+  // 결과를 확인하지 못한 요청. 있으면 이름·키를 바꾸지 않고 같은 요청으로만 다시 보낸다.
+  const [pending, setPending] = useState<PendingTeamCreation | null>(null);
+
+  useEffect(() => {
+    setPending(loadPending(ticketId));
+  }, [ticketId]);
 
   async function lookupRequester() {
     setBusy(true);
@@ -105,28 +118,43 @@ export function TeamCreationRequest({
 
   async function createTeam() {
     if (!requesterId) return;
+    // 결과 불명확 요청이 있으면 같은 키·같은 이름을 그대로 다시 보낸다(서버는 같은 결과를 돌려준다).
+    const request = pending ?? { key: crypto.randomUUID(), name: teamName.trim() };
     setBusy(true);
     setOutcome(null);
+    setPending(request);
+    savePending(ticketId, request);
     try {
-      requestKey.current ??= crypto.randomUUID();
       const team = await call('createOpsTeam', {
-        key: requestKey.current,
-        body: { name: teamName.trim(), initial_admin_user_id: requesterId },
+        key: request.key,
+        body: { name: request.name, initial_admin_user_id: requesterId },
       });
-      requestKey.current = null;
+      clearPending(ticketId);
+      setPending(null);
       setOutcome({ kind: 'created', team });
       await queryClient.invalidateQueries({ queryKey: ['listOpsTeams'] });
     } catch (error) {
       reportError(error);
-      if (error instanceof ApiError && error.status === 404) {
-        setOutcome({ kind: 'held' });
-      } else if (error instanceof ApiError && error.status === 409) {
+      const failure = classifyCreateFailure(error);
+      if (failure === 'unknown') {
         setOutcome({
-          kind: 'error',
-          message: '본인 계정은 첫 팀 관리자로 지정할 수 없습니다.',
+          kind: 'unknown',
+          message: messageOf(error, '서버 응답을 받지 못했습니다.'),
         });
+        return;
+      }
+      clearPending(ticketId);
+      setPending(null);
+      if (failure === 'held') {
+        setOutcome({ kind: 'held' });
       } else {
-        setOutcome({ kind: 'error', message: messageOf(error, '팀 등록을 완료하지 못했습니다.') });
+        setOutcome({
+          kind: 'rejected',
+          message:
+            error instanceof ApiError && error.status === 409
+              ? '본인 계정은 첫 팀 관리자로 지정할 수 없습니다.'
+              : messageOf(error, '팀 등록을 완료하지 못했습니다.'),
+        });
       }
     } finally {
       setBusy(false);
@@ -162,6 +190,20 @@ export function TeamCreationRequest({
         </p>
       )}
 
+      {pending && !busy && (
+        <div className={cls.field}>
+          <p className={cls.error} role="alert">
+            “{pending.name}” 팀 등록 결과를 아직 확인하지 못했어요. 팀이 이미 만들어졌을 수 있어요.
+            이름을 바꾸거나 새로 등록하지 말고 같은 요청으로 결과를 확인해 주세요.
+          </p>
+          {!requesterId && (
+            <p className={cls.muted}>
+              작성자 계정을 확인한 뒤 같은 요청으로 결과를 확인할 수 있어요.
+            </p>
+          )}
+        </div>
+      )}
+
       {requesterId && !done && (
         <form
           className={cls.field}
@@ -174,21 +216,18 @@ export function TeamCreationRequest({
             ② 팀 이름 <small>(문의에 적힌 희망 팀 이름)</small>
             <input
               className={cls.input}
-              value={teamName}
+              value={pending ? pending.name : teamName}
               maxLength={100}
               required
-              disabled={busy}
-              onChange={(event) => {
-                requestKey.current = null;
-                setTeamName(event.target.value);
-              }}
+              disabled={busy || Boolean(pending)}
+              onChange={(event) => setTeamName(event.target.value)}
             />
           </label>
           <label className={styles.teamCreationCheck}>
             <input
               type="checkbox"
-              checked={checkedDuplicate}
-              disabled={busy}
+              checked={checkedDuplicate || Boolean(pending)}
+              disabled={busy || Boolean(pending)}
               onChange={(event) => setCheckedDuplicate(event.target.checked)}
             />
             팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요
@@ -196,9 +235,13 @@ export function TeamCreationRequest({
           <button
             type="submit"
             className={cls.primary}
-            disabled={busy || !teamName.trim() || !checkedDuplicate}
+            disabled={busy || (!pending && (!teamName.trim() || !checkedDuplicate))}
           >
-            {busy ? '등록 중…' : '작성자를 첫 관리자로 팀 등록'}
+            {busy
+              ? '등록 중…'
+              : pending
+                ? '같은 요청으로 결과 확인'
+                : '작성자를 첫 관리자로 팀 등록'}
           </button>
         </form>
       )}
@@ -228,9 +271,9 @@ export function TeamCreationRequest({
           </button>
         </div>
       )}
-      {outcome?.kind === 'error' && (
+      {(outcome?.kind === 'rejected' || outcome?.kind === 'unknown') && (
         <p className={cls.error} role="alert">
-          {outcome.message}
+          {outcome.kind === 'unknown' ? `결과 불명확: ${outcome.message}` : outcome.message}
         </p>
       )}
 
