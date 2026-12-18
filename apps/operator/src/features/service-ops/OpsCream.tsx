@@ -31,6 +31,13 @@ import { deliveryLabels } from './OpsSupport';
 import { OpsTeamManagement } from './OpsTeamManagement';
 import c from './ops-cream.module.css';
 import type { OpsMenuTab, OpsTab } from './ServiceOps';
+import {
+  filterTickets,
+  isTeamCreationTicket,
+  TEAM_CREATION_TYPE,
+  TeamCreationRequest,
+  type TicketKind,
+} from './TeamCreationRequest';
 import { usdMicros } from './UsageSummary';
 
 /* ───────── 선 그림(보드의 76×62 선 아이콘) ───────── */
@@ -466,7 +473,7 @@ export function CreamOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
       <Head
         eyebrow={false}
         title="서비스 운영 개요"
-        desc="서버가 허용한 팀 관리와 집계만 조회합니다. 개인 업무 내용은 표시하지 않습니다. 숫자는 들어올 때와 새로고침할 때만 바뀌어요."
+        desc="숫자는 들어올 때와 새로고침할 때만 바뀌어요."
         bubble={
           <>
             오늘도 차분하게 점검해요. 숫자는 <strong>새로고침</strong>할 때만 바뀌어요.
@@ -1156,6 +1163,16 @@ function CreamTicketDetail({ ticketId }: { ticketId: string }) {
             </span>
           </div>
           <div className={c.ticketBody}>{ticket.body}</div>
+          {isTeamCreationTicket(ticket) && ticket.status === 'open' && (
+            <TeamCreationRequest
+              ticketId={ticketId}
+              classes={{ primary: c.btn, secondary: c.btn }}
+              onDraft={(text) => {
+                requestKey.current = null;
+                setBody(text);
+              }}
+            />
+          )}
 
           {ticket.status === 'open' && (
             <form
@@ -1223,7 +1240,8 @@ function CreamTicketDetail({ ticketId }: { ticketId: string }) {
 export function CreamSupport() {
   const tickets = usePagedApi('listOpsSupportTickets');
   const [selected, setSelected] = useState('');
-  const items = tickets.data?.items ?? [];
+  const [kind, setKind] = useState<TicketKind>('all');
+  const items = filterTickets(tickets.data?.items ?? [], kind);
   useEffect(() => {
     if (!selected && items.length) setSelected(items[0].id);
   }, [items, selected]);
@@ -1234,7 +1252,7 @@ export function CreamSupport() {
       <Head
         title="고객 문의"
         desc={
-          '접수된 문의를 보고, "접수됨" 문의에 답변을 등록해요. 팀 생성 신청은 다음 단계에 추가돼요.'
+          '접수된 문의를 보고, "접수됨" 문의에 답변을 등록해요. 팀 생성 신청은 작성자 확인 → 팀 등록 → 결과 답변 순서로 처리해요.'
         }
         bubble={
           <>
@@ -1262,17 +1280,27 @@ export function CreamSupport() {
           }
         >
           <div className={c.seg} role="tablist" aria-label="문의 종류">
-            <button type="button" role="tab" aria-selected="true">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={kind === 'all'}
+              onClick={() => {
+                setKind('all');
+                setSelected('');
+              }}
+            >
               고객 문의
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected="false"
-              disabled
-              title="API 준비 후 추가 예정"
+              aria-selected={kind === 'team_creation'}
+              onClick={() => {
+                setKind('team_creation');
+                setSelected('');
+              }}
             >
-              팀 생성 신청 · 추가 예정
+              {TEAM_CREATION_TYPE}
             </button>
           </div>
           <OpsQueryState query={tickets}>

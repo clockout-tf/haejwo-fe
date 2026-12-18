@@ -7,7 +7,9 @@ import type { ReportDefaults, Schedule } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import { CompanyFlowScheduleStatus } from './CompanyFlowScheduleStatus';
 import { CompanyScheduleForm } from './CompanyScheduleForm';
+import { isCompanyScheduleTemplateSupported } from './company-schedule';
 import { scheduleTemplateChange } from './scheduleTemplate';
 import { mergeEnabledPersonalTemplates, templatesForWorkContext } from './template-context';
 import { usePersonalTemplates } from './usePersonalTemplates';
@@ -99,7 +101,7 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
                       {s.config.enabled ? '회사 일정 중지' : '회사 일정 재개'}
                     </button>
                   )}
-                  <OccurrenceList schedule={s} editable={editable} />
+                  <OccurrenceList schedule={s} editable={editable} companyScope={companyScope} />
                 </>
               )}
             </div>
@@ -112,15 +114,29 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
     </Panel>
   );
 }
-function OccurrenceList({ schedule, editable }: { schedule: Schedule; editable: boolean }) {
+function OccurrenceList({
+  schedule,
+  editable,
+  companyScope,
+}: {
+  schedule: Schedule;
+  editable: boolean;
+  companyScope: boolean;
+}) {
   const q = useApi('listOccurrences', { path: { schedule_id: schedule.id } });
   const action = useAction();
   const [choosingTemplate, setChoosingTemplate] = useState(false);
   return (
     <QueryState query={q}>
       {q.data?.items.map((o) => (
-        <div key={o.id} className="item">
-          {o.scheduled_at} <Status value={o.status} />
+        <div key={o.id} className={companyScope ? undefined : 'item'}>
+          {companyScope ? (
+            <CompanyFlowScheduleStatus occurrence={o} />
+          ) : (
+            <>
+              {o.scheduled_at} <Status value={o.status} />
+            </>
+          )}
           {o.template_action_required && (
             <div role="alert">
               <p>기존 양식을 사용할 수 없어 이 회차의 양식을 다시 선택해야 합니다.</p>
@@ -180,9 +196,15 @@ function ScheduleTemplateSelection({
     context.kind === 'company' && !personalCatalog.templates
       ? []
       : templatesForWorkContext(availableTemplates, context, personalCatalog.ids);
+  const hasUnsupportedTemplates =
+    context.kind === 'company' &&
+    templates.some((template) => !isCompanyScheduleTemplateSupported(context, template));
+  const selectedTemplate = templates.find((item) => item.id === templateId);
+  const selectedTemplateSupported =
+    !!selectedTemplate && isCompanyScheduleTemplateSupported(context, selectedTemplate);
 
   async function save() {
-    if (!templates.some((item) => item.id === templateId) || !scope) return;
+    if (!selectedTemplateSupported || !scope) return;
     const result = await action.run(
       () =>
         call('updateSchedule', {
@@ -203,15 +225,31 @@ function ScheduleTemplateSelection({
       <QueryState query={dashboard}>
         <label>
           사용할 양식
-          <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+          <select
+            value={templateId}
+            aria-describedby={
+              hasUnsupportedTemplates ? 'schedule-template-support-note' : undefined
+            }
+            onChange={(event) => setTemplateId(event.target.value)}
+          >
             <option value="">양식을 선택하세요</option>
-            {templates.map((template) => (
-              <option key={template.id} value={template.id}>
-                {template.title} · v{template.version}
-              </option>
-            ))}
+            {templates.map((template) => {
+              const supported = isCompanyScheduleTemplateSupported(context, template);
+              return (
+                <option key={template.id} value={template.id} disabled={!supported}>
+                  {template.title} · v{template.version}
+                  {supported ? '' : ' · 예약 API 미지원'}
+                </option>
+              );
+            })}
           </select>
         </label>
+        {hasUnsupportedTemplates && (
+          <p id="schedule-template-support-note" role="note">
+            회사 flow_v2 계산형 예약은 서버가 아직 지원하지 않아 선택과 저장을 차단합니다. 공용
+            DOCX를 선택할 수 있습니다.
+          </p>
+        )}
         {personalCatalog.isLoading && <p role="status">등록한 양식을 확인하고 있습니다.</p>}
         {templates.length === 0 && <p>사용 가능한 양식이 없습니다.</p>}
       </QueryState>
@@ -242,7 +280,7 @@ function ScheduleTemplateSelection({
       <button
         type="button"
         className="primary"
-        disabled={!templateId || !scope || action.busy}
+        disabled={!selectedTemplateSupported || !scope || action.busy}
         onClick={() => void save()}
       >
         양식 변경

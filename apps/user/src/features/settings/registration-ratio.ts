@@ -114,6 +114,8 @@ function updatedRatioPlan(
     input_roles: [
       {
         id: 'records',
+        display_name: '검증 자료',
+        guidance: '키·일시·상태 열을 포함한 CSV 자료를 선택하세요.',
         formats: ['csv'],
         columns: [
           { name: key, type: 'string', nullable: false, unit: 'none' },

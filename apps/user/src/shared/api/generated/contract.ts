@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.20.0 (commit 718122120a092fd88a3d487178c3fd2a4fb79199). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.2 (commit ccff5ecb2ea9af37f6bf8e78aa56801c63f7d374). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -1232,6 +1232,26 @@ export const contract: Contract<OperationId> = {
       },
       "uiErrorAction": "자료의 선택 범위·출처·허용 접근을 확인한다."
     },
+    "replaceInputRoleSelection": {
+      "method": "PATCH",
+      "path": "/runs/{run_id}/inputs/role-selection",
+      "summary": "기존 입력의 역할 선택 교체",
+      "pathParams": [
+        "run_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/InputRoleSelection"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/InputRoleSelectionResult"
+      },
+      "uiErrorAction": "최신 입력·역할 선택과 현재 자료 권한을 다시 확인한다."
+    },
     "attachInputUpload": {
       "method": "POST",
       "path": "/inputs/{input_id}/upload",
@@ -1290,7 +1310,7 @@ export const contract: Contract<OperationId> = {
       "responseSchema": {
         "$ref": "#/components/schemas/Run"
       },
-      "uiErrorAction": "선택 종료 여부 및 모든 선택 자료·전사 준비 상태를 표시한다."
+      "uiErrorAction": "선택 종료·각 입력 역할의 준비/누락·전사 상태를 구분해 표시한다."
     },
     "listDocuments": {
       "method": "GET",
@@ -2227,6 +2247,26 @@ export const contract: Contract<OperationId> = {
         "$ref": "#/components/schemas/ReviewDetail"
       },
       "uiErrorAction": "현재 검토 결정 및 고정 출력 상태를 다시 조회한다."
+    },
+    "acknowledgeSensitiveWarnings": {
+      "method": "POST",
+      "path": "/review-requests/{review_id}/sensitive-warning-acknowledgements",
+      "summary": "현재 Revision의 민감 WARN 확인",
+      "pathParams": [
+        "review_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/SensitiveWarningAcknowledgementInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/SensitiveWarningAcknowledgement"
+      },
+      "uiErrorAction": "Revision·경고 집합 충돌은 검토 상세를 다시 조회하고 검사 장애는 확인·전달을 보류한다."
     },
     "approveReport": {
       "method": "POST",
@@ -4712,7 +4752,7 @@ export const contract: Contract<OperationId> = {
       "properties": {
         "metadata": {
           "type": "string",
-          "description": "제목, JSON Schema와 DOCX 매핑을 포함하는 JSON"
+          "description": "제목·JSON Schema·DOCX 매핑·버전별 input_roles를 포함하는 JSON. input_roles는 InputRole 구조를 따르며 필수 여부는 양식 작성자만 정한다."
         },
         "markdown": {
           "type": "string",
@@ -5345,6 +5385,14 @@ export const contract: Contract<OperationId> = {
           },
           "description": "자동 수집에 사용하는 입력 위치 식별자 목록"
         },
+        "role_mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputRoleMapping"
+          },
+          "maxItems": 16,
+          "description": "일정 버전의 입력 역할별 자동 수집 출처와 검색 조건. 반복 회차마다 이 설정을 고정한다."
+        },
         "output_source_ids": {
           "type": "array",
           "items": {
@@ -5385,7 +5433,7 @@ export const contract: Contract<OperationId> = {
         "output_source_ids",
         "input_modes"
       ],
-      "description": "보고서 작성 기본 설정"
+      "description": "보고서 작성 기본 설정. input_modes에 automatic이 있으면 자동 수집 역할마다 role_mappings를 지정한다."
     },
     "Settings": {
       "type": "object",
@@ -5759,12 +5807,29 @@ export const contract: Contract<OperationId> = {
           "additionalProperties": true,
           "description": "양식 항목·형식 정의"
         },
+        "input_roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputRole"
+          },
+          "maxItems": 16,
+          "description": "이 양식 버전의 입력 역할 정의. 존재하면 작성자의 원본 정의를 반환한다."
+        },
         "definition_format": {
           "type": "string",
           "enum": [
             "docx_v1",
             "flow_v2"
           ]
+        },
+        "calculation_mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "declarative",
+            "domain"
+          ],
+          "description": "flow_v2 양식의 서버 계산 방식. 속성이 없으면 구버전 양식이거나 계산 모드를 알 수 없는 상태이며, 이를 예약·실행 지원으로 추정하지 않는다."
         },
         "catalog_visibility": {
           "type": "string",
@@ -5807,7 +5872,7 @@ export const contract: Contract<OperationId> = {
         "title",
         "schema"
       ],
-      "description": "보고서 양식. schema는 공개 항목·형식 및 검증 규칙을 반환한다. 비공개 DOCX 매핑과 S3 객체 정보는 노출하지 않는다. 필수 입력 파일 정의 없음."
+      "description": "보고서 양식. schema와 input_roles는 해당 버전의 공개 항목·입력 역할 계약을 반환한다. 비공개 DOCX 매핑과 S3 객체 정보는 노출하지 않는다."
     },
     "PersonalTemplate": {
       "type": "object",
@@ -5834,6 +5899,14 @@ export const contract: Contract<OperationId> = {
           "type": "object",
           "additionalProperties": true,
           "description": "양식 항목·형식 정의"
+        },
+        "input_roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputRole"
+          },
+          "maxItems": 16,
+          "description": "이 개인 양식 버전의 입력 역할 정의. 존재하면 작성자의 원본 정의를 반환한다."
         },
         "enabled": {
           "type": "boolean",
@@ -5878,7 +5951,7 @@ export const contract: Contract<OperationId> = {
         "schema",
         "enabled"
       ],
-      "description": "보고서 양식. schema는 공개 항목·형식 및 검증 규칙을 반환한다. 비공개 DOCX 매핑과 S3 객체 정보는 노출하지 않는다. 필수 입력 파일 정의 없음."
+      "description": "보고서 양식. schema와 input_roles는 해당 버전의 공개 항목·입력 역할 계약을 반환한다. 비공개 DOCX 매핑과 S3 객체 정보는 노출하지 않는다."
     },
     "DeviceInput": {
       "type": "object",
@@ -6055,7 +6128,7 @@ export const contract: Contract<OperationId> = {
         },
         "blocked_stage": {
           "type": "string",
-          "description": "해결이 필요한 처리 단계"
+          "description": "해결이 필요한 처리 단계. 필수 역할 누락 또는 모호한 자동 후보로 입력 보완이 필요하면 input_collection."
         },
         "error_code": {
           "type": "string",
@@ -6104,7 +6177,7 @@ export const contract: Contract<OperationId> = {
         },
         "input_ready": {
           "type": "boolean",
-          "description": "선택 종료·탐색 확정·전체 비제외 입력 유효·유효 입력 1개 이상 및 선택 방식별 0건 해결 여부를 DB에서 계산"
+          "description": "공통 준비 게이트 결과. 역할 정의 양식은 모든 필수 역할의 유효 입력과 전체 유효 입력 1개 이상을 요구한다. 자동 후보가 모호하거나 다중 파일 schema/key 검증이 끝나지 않으면 false다. 선택 역할의 누락·실패·제외는 차단하지 않는다. 역할 정의가 없는 기존 양식은 비제외 전체 선택 입력 준비 규칙을 유지한다. 입력 수집 완료·권한 확인 후 계산되며 생성 snapshot/job 등록 직전에 같은 Run 잠금 아래 다시 계산한다."
         },
         "error": {
           "anyOf": [
@@ -6125,6 +6198,14 @@ export const contract: Contract<OperationId> = {
         },
         "scope_values": {
           "$ref": "#/components/schemas/ScopeValues"
+        },
+        "role_mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputRoleMapping"
+          },
+          "maxItems": 16,
+          "description": "업무 실행에 고정된 자동 수집 입력 역할별 출처와 검색 조건."
         },
         "calculation_input_roles": {
           "type": "array",
@@ -6151,7 +6232,7 @@ export const contract: Contract<OperationId> = {
         "selection_finalized_at",
         "input_ready"
       ],
-      "description": "업무 작성 실행 상태"
+      "description": "업무 작성 실행 상태. 필수 역할은 모두 준비되어야 input_ready=true이며 선택 역할 누락은 표시하되 준비를 차단하지 않는다."
     },
     "StartInput": {
       "type": "object",
@@ -6212,6 +6293,14 @@ export const contract: Contract<OperationId> = {
         },
         "scope_values": {
           "$ref": "#/components/schemas/ScopeValues"
+        },
+        "role_mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputRoleMapping"
+          },
+          "maxItems": 16,
+          "description": "선택 양식의 자동 수집 역할별 출처와 검색 조건. 각 source_ids는 이 요청의 source_ids에 포함되어야 한다."
         }
       },
       "additionalProperties": false,
@@ -6220,7 +6309,7 @@ export const contract: Contract<OperationId> = {
         "input_modes",
         "source_ids"
       ],
-      "description": "새 업무 시작 요청"
+      "description": "새 업무 시작 요청. role_mappings는 자동 수집 조건을 역할별로 고정하며 직접/라이브러리 입력의 역할 연결은 실제 InputSelection.role_id로 지정한다."
     },
     "StartResult": {
       "type": "object",
@@ -6367,6 +6456,11 @@ export const contract: Contract<OperationId> = {
     "Occurrence": {
       "type": "object",
       "properties": {
+        "schedule_version": {
+          "type": "integer",
+          "format": "int64",
+          "description": "회차 생성 시 고정한 정기 일정 버전"
+        },
         "template_action_required": {
           "type": "boolean",
           "description": "원본 만료·권한 회수 등으로 양식 재선택이 필요한 미실행 회차"
@@ -6430,6 +6524,7 @@ export const contract: Contract<OperationId> = {
       "additionalProperties": false,
       "required": [
         "id",
+        "schedule_version",
         "schedule_id",
         "scheduled_at",
         "period_start",
@@ -6787,7 +6882,7 @@ export const contract: Contract<OperationId> = {
             "recording",
             "company_library"
           ],
-          "description": "실제 입력 자료의 출처 종류. 값: drive=Google Drive; pc=브라우저 PC; direct=직접 입력; recording=녹음"
+          "description": "실제 입력 자료의 출처 종류. 값: drive=Google Drive; pc=브라우저 PC; direct=직접 입력; recording=녹음; company_library=권한 있는 회사 라이브러리 버전"
         },
         "source_id": {
           "type": "string",
@@ -6819,10 +6914,12 @@ export const contract: Contract<OperationId> = {
         },
         "company_document_version_id": {
           "type": "string",
-          "format": "uuid"
+          "format": "uuid",
+          "description": "source_kind=company_library인 경우 명시 선택한 회사 문서 버전 ID"
         },
         "role_id": {
-          "$ref": "#/components/schemas/Key"
+          "$ref": "#/components/schemas/Key",
+          "description": "고정 양식 버전의 입력 역할 ID. 직접·라이브러리 선택 자료를 연결할 때 지정하며 서버가 역할과 허용 형식을 검증한다."
         },
         "classification": {
           "$ref": "#/components/schemas/ClassificationSummary"
@@ -6932,6 +7029,71 @@ export const contract: Contract<OperationId> = {
         }
       ]
     },
+    "InputRoleSelection": {
+      "type": "object",
+      "properties": {
+        "role_id": {
+          "$ref": "#/components/schemas/Key",
+          "description": "고정 양식 버전에 정의된 대상 입력 역할 ID"
+        },
+        "input_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "같은 Run에 이미 저장된 입력 ID의 전체 희망 집합. 빈 목록은 해당 역할 연결만 해제하며 입력 자료를 삭제하거나 제외하지 않는다."
+        },
+        "expected_state_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "요청자가 조회한 Run 상태 버전. 다른 입력 변경이 있으면 전체 교체를 거절한다."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "role_id",
+        "input_ids",
+        "expected_state_version"
+      ],
+      "description": "새 자료를 만들지 않고 한 역할의 기존 입력 멤버십 전체를 교체한다."
+    },
+    "InputRoleSelectionResult": {
+      "type": "object",
+      "properties": {
+        "role_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "selected_input_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "교체 후 해당 역할에 연결된 전체 입력 ID"
+        },
+        "changed_inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputItem"
+          },
+          "maxItems": 20,
+          "description": "role_id가 변경되거나 해제된 기존 입력 자료. no-op이면 빈 목록."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "role_id",
+        "selected_input_ids",
+        "changed_inputs"
+      ],
+      "description": "기존 입력 행에 적용한 역할 연결 교체 결과. 새 입력 행은 만들지 않는다."
+    },
     "InputItem": {
       "type": "object",
       "properties": {
@@ -6954,7 +7116,7 @@ export const contract: Contract<OperationId> = {
             "recording",
             "company_library"
           ],
-          "description": "실제 입력 자료의 출처 종류. 값: drive=Google Drive; pc=브라우저 PC; direct=직접 입력; recording=녹음"
+          "description": "실제 입력 자료의 출처 종류. 값: drive=Google Drive; pc=브라우저 PC; direct=직접 입력; recording=녹음; company_library=권한 있는 회사 라이브러리 버전"
         },
         "status": {
           "type": "string",
@@ -6981,6 +7143,19 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "원본 문서 버전 식별자"
+        },
+        "company_document_version_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "description": "사용자가 명시 선택한 회사 라이브러리 원본 버전."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "사용자가 명시 선택한 회사 라이브러리 원본 버전."
         },
         "transcript_id": {
           "anyOf": [
@@ -7106,7 +7281,8 @@ export const contract: Contract<OperationId> = {
           "description": "서버가 기록한 실제 확보 오류. error_code와 일치."
         },
         "role_id": {
-          "$ref": "#/components/schemas/Key"
+          "$ref": "#/components/schemas/Key",
+          "description": "고정 양식 버전에 대한 실제 입력 역할 ID. 검색 자동 연결 또는 사용자 선택으로 결정하며 AI가 임의 지정하지 않는다."
         }
       },
       "additionalProperties": false,
@@ -7116,6 +7292,7 @@ export const contract: Contract<OperationId> = {
         "source_kind",
         "status",
         "document_version_id",
+        "company_document_version_id",
         "transcript_id",
         "error_code",
         "source_id",
@@ -7171,7 +7348,7 @@ export const contract: Contract<OperationId> = {
       "required": [
         "input_modes"
       ],
-      "description": "선택 범위 종료. 자동 탐색이 끝나고 실제 대상 목록이 확정되어야 생성 가능. 선택 방식 0건은 범위 변경/자료 추가 안내. 생성 Job 등록 전 입력 변경은 잠금 아래 종료·확정을 무효화하고 다시 검증."
+      "description": "선택 범위 종료 또는 역할 보완 후 명시 완료. 자동 탐색이 끝나고 실제 대상 목록이 확정되어야 생성 가능. input_modes는 입력 방식을 선택하며 역할 정의 양식의 별도 필수 조건이 아니다. InputRole.required와 전체 유효 입력 최소 1개가 준비되면 자료가 없는 선택 방식 안내만으로 생성을 막지 않는다. 실제 선택된 녹음은 전사 완료가 필요하다. 선택 방식 0건은 범위 변경/자료 추가/방식 제외를 안내한다. 역할 없는 기존 양식은 비제외 전체 선택 입력 준비 조건을 유지한다. 역할 집합 PATCH가 선택 종료를 다시 열면 이 요청은 저장된 후보를 재사용하며, pending collection이 없으면 새 탐색을 예약하지 않는다. 생성 Job 등록 전 입력 변경은 잠금 아래 종료·확정을 무효화하고 다시 검증."
     },
     "Job": {
       "type": "object",
@@ -9453,6 +9630,10 @@ export const contract: Contract<OperationId> = {
             "type": "string"
           },
           "description": "승인을 막는 원인 코드 목록"
+        },
+        "sensitive_warning_acknowledgement": {
+          "$ref": "#/components/schemas/SensitiveWarningAcknowledgement",
+          "description": "현재 Revision의 안전한 WARN 요약, 확인 상태 및 호출자별 확인 가능 여부"
         }
       },
       "additionalProperties": false,
@@ -9464,9 +9645,133 @@ export const contract: Contract<OperationId> = {
         "outputs",
         "can_approve",
         "can_reject",
-        "blocking_codes"
+        "blocking_codes",
+        "sensitive_warning_acknowledgement"
       ],
-      "description": "배정된 검토 상세. findings의 서버 안전 경고는 현재 정식 버전을 기준으로 계산한다."
+      "description": "배정된 검토 상세. findings와 안전 WARN 요약은 현재 정식 버전을 기준으로 계산하며 원문 값·발췌·민감 문맥은 반환하지 않는다."
+    },
+    "SensitiveWarningAcknowledgement": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "not_required",
+            "required",
+            "acknowledged"
+          ],
+          "description": "현재 WARN 확인 상태. 값: not_required=현재 WARN 없음; required=현재 WARN 확인 필요·유효 확인 없음; acknowledged=현재 배정·Revision·경고 집합과 일치하는 확인 존재"
+        },
+        "can_acknowledge": {
+          "type": "boolean",
+          "description": "상태가 required이고 호출자가 활성 배정 검토자이며 현재 열람 권한·첫 전달 전 상태·BLOCK 부재가 유효할 때만 true인 서버 계산 권한. not_required·acknowledged에서는 false."
+        },
+        "revision_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "확인 대상 정식 Revision"
+        },
+        "warning_set_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "경고 종류·건수와 rule_version의 서버 계산 해시. WARN이 없으면 null."
+        },
+        "warning_summary": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SensitiveWarningCount"
+          },
+          "description": "사전 정의된 안전 경고 종류와 건수만 포함. 원문 값·발췌·메시지·source reference·민감 문맥 제외."
+        },
+        "rule_version": {
+          "type": "string",
+          "description": "현재 Revision의 안전 검사 규칙 버전"
+        },
+        "acknowledged_by": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "현재 유효한 확인을 기록한 배정 검토자. 유효 확인이 없으면 null."
+        },
+        "acknowledged_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "현재 유효한 확인 시각. 유효 확인이 없으면 null."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "can_acknowledge",
+        "revision_id",
+        "warning_set_digest",
+        "warning_summary",
+        "rule_version",
+        "acknowledged_by",
+        "acknowledged_at"
+      ],
+      "description": "현재 검토 요청·배정 검토자·Revision·경고 Digest가 모두 일치하는 확인 상태. 재배정·권한 회수·정책 변경 시 기존 기록은 유효하지 않다."
+    },
+    "SensitiveWarningCount": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "서버가 허용한 안전 경고 종류 코드"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "해당 종류의 경고 수"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "count"
+      ],
+      "description": "원문 값이나 민감 문맥 없이 표시하는 민감 경고 종류별 건수"
+    },
+    "SensitiveWarningAcknowledgementInput": {
+      "type": "object",
+      "properties": {
+        "expected_revision_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "요청자가 확인한 정식 Revision"
+        },
+        "expected_warning_set_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "현재 WARN 종류·건수·규칙 버전에 대해 서버가 계산한 SHA-256 Digest"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "expected_revision_id",
+        "expected_warning_set_digest"
+      ],
+      "description": "배정된 검토자가 전체 Revision의 현재 민감 WARN을 확인하는 요청"
     },
     "Output": {
       "type": "object",
@@ -9739,6 +10044,17 @@ export const contract: Contract<OperationId> = {
           ],
           "description": "외부 제공자가 발급한 메시지 식별자"
         },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "차단·실패한 메시지의 안전한 원인 코드. WARN 확인 대기는 SENSITIVE_WARNING_ACK_REQUIRED."
+        },
         "recipients": {
           "type": "array",
           "items": {
@@ -9754,6 +10070,7 @@ export const contract: Contract<OperationId> = {
         "status",
         "accepted_at",
         "provider_message_id",
+        "error_code",
         "recipients"
       ],
       "description": "개별 Gmail 발송 메시지"
@@ -9908,6 +10225,17 @@ export const contract: Contract<OperationId> = {
           ],
           "description": "목적지 식별자 연결이 삭제된 유효 이력에서만 null. 실행에 필요한 참조가 없으면 신규 동작 금지."
         },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "차단·실패한 작업의 안전한 원인 코드. WARN 확인 대기는 SENSITIVE_WARNING_ACK_REQUIRED."
+        },
         "items": {
           "type": "array",
           "items": {
@@ -9921,6 +10249,7 @@ export const contract: Contract<OperationId> = {
         "id",
         "status",
         "destination_id",
+        "error_code",
         "items"
       ],
       "description": "목적지별 외부 저장 작업"
@@ -15445,11 +15774,54 @@ export const contract: Contract<OperationId> = {
       ],
       "additionalProperties": false
     },
+    "InputRoleMapping": {
+      "type": "object",
+      "properties": {
+        "role_id": {
+          "$ref": "#/components/schemas/Key",
+          "description": "고정 양식 버전의 입력 역할 ID"
+        },
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "시작 요청 또는 일정 기본값에 등록된 자동 수집 출처 중 이 역할에 사용할 출처"
+        },
+        "title_query": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "역할별 제목 부분 일치 검색 조건. 대소문자를 구분하지 않으며 빈 문자열은 해당 출처 범위 전체를 뜻한다."
+        }
+      },
+      "required": [
+        "role_id",
+        "source_ids",
+        "title_query"
+      ],
+      "additionalProperties": false,
+      "description": "자동 수집 역할 매핑. 같은 role_id 중복은 거절하고, 검색 결과가 유효 후보 하나일 때만 자동 연결한다."
+    },
     "InputRole": {
       "type": "object",
       "properties": {
         "id": {
           "$ref": "#/components/schemas/Key"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "양식 작성자가 지정한 입력 역할 표시명. 생략하면 안정 role id를 표시한다."
+        },
+        "guidance": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "역할에 연결할 자료와 입력 기준에 대한 양식 작성자의 안내. 생략하면 안내를 표시하지 않는다."
         },
         "formats": {
           "type": "array",
@@ -15522,7 +15894,8 @@ export const contract: Contract<OperationId> = {
         "duplicate_policy",
         "required"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "양식 작성자가 버전마다 정의하는 입력 역할. display_name과 guidance는 선택 필드이며 생략 시 각각 role id 표시와 안내 숨김을 적용한다. required는 작성자만 설정하며 해당 역할이 계산 필수 의존성이면 true여야 한다."
     },
     "FieldRole": {
       "type": "object",

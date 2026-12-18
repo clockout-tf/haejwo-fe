@@ -12,7 +12,7 @@ import type {
 import { useAction, useApi } from '@/shared/api/hooks';
 import { purgeAccount } from '@/shared/browser/storage';
 import { FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
-import { SchemaForm } from '@/shared/ui/SchemaForm';
+import { BackupSourcePicker } from './BackupSourcePicker';
 import {
   createLatestRequest,
   type DeletePreview,
@@ -155,11 +155,7 @@ export function Backups({
         <>
           <details>
             <summary>외부 저장소 확인 요청</summary>
-            <SchemaForm
-              op="checkBackup"
-              initial={{ revision_id: revisionId, source_ids: [] }}
-              label="백업 확인"
-            />
+            <BackupSourcePicker revisionId={revisionId} />
           </details>
           <QueryState query={checks}>
             {checks.data?.items.map((c) => (

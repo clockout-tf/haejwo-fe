@@ -8,6 +8,7 @@ import { call } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   Dashboard,
+  InputRoleMapping,
   Run,
   ScopeValues,
   StartInput,
@@ -18,6 +19,8 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { AiErrorGuidance, Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
+import { InputRoleAssignments } from './InputRoleAssignments';
+import { InputRoleSourceMappings, inputRoleMappingsForStart } from './InputRoleSourceMappings';
 import { sourceClassificationLabel } from './source-classification';
 import {
   companyWorkIsWritable,
@@ -122,6 +125,9 @@ export function NewWorkflow({
   );
   const [ids, setIds] = useState(dashboard.defaults.input_source_ids);
   const [titleQuery, setTitleQuery] = useState(dashboard.defaults.title_query || '');
+  const [roleMappingsByTemplate, setRoleMappingsByTemplate] = useState<
+    Record<string, InputRoleMapping[]>
+  >({});
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -190,6 +196,7 @@ export function NewWorkflow({
   const available =
     sources.data?.items.filter((s) => s.purpose === 'input' && s.status === 'active') || [];
   const sourceIds = ids.filter((id) => available.some((s) => s.id === id));
+  const roleMappings = selected ? (roleMappingsByTemplate[selected.id] ?? []) : [];
   useEffect(() => {
     if (selecting && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [selecting]);
@@ -210,12 +217,16 @@ export function NewWorkflow({
   }
   async function startWorkflow() {
     if (!selected || !scopeReady || !scopeWritable) return;
+    const selectedRoleMappings = automatic
+      ? inputRoleMappingsForStart(selected.input_roles ?? [], sourceIds, roleMappings)
+      : [];
     const result = await call('startWorkflow', {
       body: {
         template_id: selected.id,
         input_modes: inputModes,
         source_ids: automatic ? sourceIds : [],
         ...(automatic ? { title_query: titleQuery } : {}),
+        ...(selectedRoleMappings.length > 0 ? { role_mappings: selectedRoleMappings } : {}),
         ...(start ? { period_start: new Date(start).toISOString() } : {}),
         ...(end ? { period_end: new Date(end).toISOString() } : {}),
         ...(deadline ? { deadline_at: new Date(deadline).toISOString() } : {}),
@@ -428,7 +439,9 @@ export function NewWorkflow({
               <p className="muted">
                 {selected?.title} ·{' '}
                 {companyWork
-                  ? '공용 DOCX 양식으로 작성합니다. 회사 라이브러리에서 자료를 선택하거나 직접 파일을 올릴 수 있습니다.'
+                  ? isFlow
+                    ? '계산형 양식은 업무 범위를 확인한 뒤 자료 입력으로 시작합니다.'
+                    : '공용 DOCX 양식으로 작성합니다. 회사 라이브러리에서 자료를 선택하거나 직접 파일을 올릴 수 있습니다.'
                   : directOnly
                     ? '이 양식의 자료를 직접 입력합니다.'
                     : '녹음과 자료를 함께 사용할 수 있어요.'}
@@ -537,6 +550,21 @@ export function NewWorkflow({
                     </label>
                   ))}
                   {!available.length && <Empty text="연결된 입력 폴더가 없습니다." />}
+                  {selected?.input_roles && selected.input_roles.length > 0 && (
+                    <InputRoleSourceMappings
+                      roles={selected.input_roles}
+                      sources={available}
+                      selectedSourceIds={sourceIds}
+                      value={roleMappings}
+                      onChange={(mappings) => {
+                        if (!selected) return;
+                        setRoleMappingsByTemplate((previous) => ({
+                          ...previous,
+                          [selected.id]: mappings,
+                        }));
+                      }}
+                    />
+                  )}
                   <a href="/mypage?section=sources">폴더 등록 및 권한 확인 →</a>
                 </div>
               </QueryState>
@@ -911,7 +939,13 @@ export function RunPanel({
                     }
                   />
                 )}
-                {companyContext && <CompanyLibraryInput runId={runId} context={companyContext} />}
+                {companyContext && (
+                  <CompanyLibraryInput
+                    runId={runId}
+                    context={companyContext}
+                    roles={availableRoles}
+                  />
+                )}
                 {selectedModes.includes('automatic') && (
                   <p>
                     등록된 소스의 서버 수집 및 PC 명령 처리 상태를 아래에서 확인하세요. 검색 0건은
@@ -947,6 +981,22 @@ export function RunPanel({
               roles={calculationRoles}
               companyOwner={companyOwner}
             />
+            {calculationRoles && inputs.data && q.data && (
+              <InputRoleAssignments
+                runId={runId}
+                stateVersion={q.data.state_version}
+                roles={calculationRoles}
+                inputs={inputs.data.items}
+                readiness={q.data.input_ready}
+                editable={editable}
+                onRefresh={async () => {
+                  await Promise.all([
+                    q.refetch({ throwOnError: true }),
+                    inputs.refetch({ throwOnError: true }),
+                  ]);
+                }}
+              />
+            )}
             {workflow.data?.latest_report_id && (
               <button
                 id="flow-practice-open-report"

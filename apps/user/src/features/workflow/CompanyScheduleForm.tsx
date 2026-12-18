@@ -5,7 +5,7 @@ import { call } from '@/shared/api/client';
 import type { Dashboard, ScheduleInput } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { Result } from '@/shared/ui';
-import { companyScheduleConfig } from './company-schedule';
+import { companyScheduleConfig, isCompanyScheduleTemplateSupported } from './company-schedule';
 import { companyWorkIsWritable, templatesForWorkContext } from './template-context';
 import { usePersonalTemplates } from './usePersonalTemplates';
 
@@ -43,6 +43,7 @@ export function CompanyScheduleForm({
     ? templatesForWorkContext(dashboard.templates, context, personalCatalog.ids)
     : [];
   const template = templates.find(({ id }) => id === templateId);
+  const templateSupported = !!template && isCompanyScheduleTemplateSupported(context, template);
   if (!companies.length) return null;
   return (
     <details>
@@ -53,6 +54,7 @@ export function CompanyScheduleForm({
           event.preventDefault();
           if (
             !scope ||
+            !templateSupported ||
             !template ||
             !localTime ||
             (teamId && !teams.some(({ id }) => id === teamId))
@@ -79,9 +81,9 @@ export function CompanyScheduleForm({
           );
         }}
       >
-        <p>
-          회사 공용 DOCX 양식을 사용합니다. 회차가 시작되면 담당자가 직접 자료를 추가하고 내부
-          검토를 요청합니다.
+        <p id="company-schedule-template-support-note">
+          공용 DOCX만 회사 정기 일정으로 등록할 수 있습니다. 회사 flow_v2 계산형 예약은 서버가 아직
+          지원하지 않아 선택과 저장을 차단합니다.
         </p>
         <label>
           일정 소유 회사
@@ -120,14 +122,19 @@ export function CompanyScheduleForm({
               <select
                 required
                 value={templateId}
+                aria-describedby="company-schedule-template-support-note"
                 onChange={(event) => setTemplateId(event.target.value)}
               >
                 <option value="">양식을 선택하세요</option>
-                {templates.map(({ id, title, version }) => (
-                  <option key={id} value={id}>
-                    {title} · v{version}
-                  </option>
-                ))}
+                {templates.map((item) => {
+                  const supported = isCompanyScheduleTemplateSupported(context, item);
+                  return (
+                    <option key={item.id} value={item.id} disabled={!supported}>
+                      {item.title} · v{item.version}
+                      {supported ? '' : ' · 예약 API 미지원'}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           </>
@@ -182,7 +189,7 @@ export function CompanyScheduleForm({
             onChange={(event) => setLocalTime(event.target.value)}
           />
         </label>
-        <button type="submit" disabled={!scope || !template || action.busy}>
+        <button type="submit" disabled={!scope || !templateSupported || action.busy}>
           회사 정기 일정 저장
         </button>
         {personalCatalog.isLoading && <p role="status">회사 양식을 확인하고 있습니다.</p>}

@@ -44,14 +44,23 @@ export function MemberSupport() {
               <option>이용 문의</option>
               <option>오류 신고</option>
               <option>개인정보 문의</option>
+              <option>팀 생성 신청</option>
               <option>기타</option>
             </select>
           </label>
+          {type === '팀 생성 신청' && (
+            <p className="muted" id="team-creation-help">
+              희망 팀 이름을 적어 주세요. 운영팀이 이 계정을 첫 팀 관리자로 팀을 만들고, 결과를
+              답변으로 알려 드려요.
+            </p>
+          )}
           <label>
             문의 내용
             <textarea
               required
               rows={5}
+              aria-describedby={type === '팀 생성 신청' ? 'team-creation-help' : undefined}
+              placeholder={type === '팀 생성 신청' ? '희망 팀 이름: ' : undefined}
               value={body}
               disabled={create.busy}
               onChange={(event) => {

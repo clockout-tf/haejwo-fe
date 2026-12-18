@@ -192,6 +192,16 @@ class ReviewFlowApi {
       can_approve: true,
       can_reject: true,
       blocking_codes: [],
+      sensitive_warning_acknowledgement: {
+        status: 'not_required',
+        can_acknowledge: false,
+        revision_id: revisionId,
+        warning_set_digest: null,
+        warning_summary: [],
+        rule_version: 'vul01-r3',
+        acknowledged_by: null,
+        acknowledged_at: null,
+      },
     };
     this.run = {
       id: runId,
@@ -343,6 +353,10 @@ class ReviewFlowApi {
             ...output,
             revision_id: nextRevisionId,
           })),
+          sensitive_warning_acknowledgement: {
+            ...this.reviewDetail.sensitive_warning_acknowledgement,
+            revision_id: nextRevisionId,
+          },
         };
       }
       return reply({

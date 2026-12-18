@@ -31,6 +31,13 @@ import { deliveryLabels } from './OpsSupport';
 import { type OpsTheme, useOpsThemeValue } from './OpsTheme';
 import p from './ops-pulse.module.css';
 import type { OpsMenuTab, OpsTab } from './ServiceOps';
+import {
+  filterTickets,
+  isTeamCreationTicket,
+  TEAM_CREATION_TYPE,
+  TeamCreationRequest,
+  type TicketKind,
+} from './TeamCreationRequest';
 import { usdMicros } from './UsageSummary';
 
 /* ───────── 작은 부품 ───────── */
@@ -311,7 +318,6 @@ export function OpsPulseShell({
 
   // 시안 11: 위 막대가 없고, 제목 아래는 모든 화면 같은 안내 문장(개요는 제목을 화면에서 숨김)
   const eleven = theme === '11';
-  const note = '서버가 허용한 팀 관리와 집계만 조회합니다. 개인 업무 내용은 표시하지 않습니다.';
 
   // '테마'(12-16)는 업무가 아닌 설정이라 메뉴 끝에서 가는 선 아래 연한 줄로 둔다(시안 1)
   const menu = (value: OpsMenuTab, name: string) => (
@@ -406,7 +412,7 @@ export function OpsPulseShell({
                 <div className={p.head}>
                   <div className={p.headText}>
                     <h1>{tab === 'overview' ? '개요' : PAGE_TEXT[tab][0]}</h1>
-                    {tab !== 'overview' && <p>{tab === 'theme' ? PAGE_TEXT.theme[1] : note}</p>}
+                    {tab === 'theme' && <p>{PAGE_TEXT.theme[1]}</p>}
                   </div>
                 </div>
                 <div
@@ -532,8 +538,8 @@ export function OpsPulseShell({
               <h1 className={theme === '13' && tab === 'overview' ? p.srOnly : undefined}>
                 {eleven ? (tab === 'overview' ? '개요' : PAGE_TEXT[tab][0]) : title}
               </h1>
-              {/* 시안 11 개요도 다른 메뉴처럼 제목 "개요" + 안내 문장을 보인다(12-16) */}
-              <p>{eleven && tab !== 'theme' ? note : sub}</p>
+              {/* 시안 11은 '테마' 외 메뉴의 안내 문장을 지웠다(12-17). 제목만 보인다 */}
+              {!(eleven && tab !== 'theme') && <p>{sub}</p>}
             </div>
             {eleven ? (
               <div className={p.headTools}>
@@ -2708,6 +2714,15 @@ function PulseTicketDetail({ ticketId }: { ticketId: string }) {
             </span>
             <h2 className={p.h2Big}>문의 상세</h2>
             <p className={p.ticketBody}>{ticket.body}</p>
+            {isTeamCreationTicket(ticket) && ticket.status === 'open' && (
+              <TeamCreationRequest
+                ticketId={ticketId}
+                onDraft={(text) => {
+                  requestKey.current = null;
+                  setBody(text);
+                }}
+              />
+            )}
           </article>
 
           {ticket.status === 'open' && (
@@ -2814,7 +2829,8 @@ export function PulseSupport() {
   const catSize = theme === '12' || theme === '13' ? 24 : 48;
   const tickets = usePagedApi('listOpsSupportTickets');
   const [selected, setSelected] = useState('');
-  const items = tickets.data?.items ?? [];
+  const [kind, setKind] = useState<TicketKind>('all');
+  const items = filterTickets(tickets.data?.items ?? [], kind);
   useEffect(() => {
     if (!selected && items.length) setSelected(items[0].id);
   }, [items, selected]);
@@ -2831,18 +2847,29 @@ export function PulseSupport() {
           </h2>
         </div>
         <div className={p.tabs} role="tablist" aria-label="문의 종류">
-          <button type="button" role="tab" aria-selected="true" className={p.tab}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={kind === 'all'}
+            className={p.tab}
+            onClick={() => {
+              setKind('all');
+              setSelected('');
+            }}
+          >
             고객 문의
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected="false"
+            aria-selected={kind === 'team_creation'}
             className={p.tab}
-            disabled
-            title="API 준비 후 추가 예정"
+            onClick={() => {
+              setKind('team_creation');
+              setSelected('');
+            }}
           >
-            팀 생성 신청 · 예정
+            {TEAM_CREATION_TYPE}
           </button>
         </div>
         <OpsQueryState query={tickets}>
@@ -2892,7 +2919,11 @@ export function PulseSupport() {
               <OpsCat size={catSize} />
               <span>
                 <b>문의가 없을 때</b>
-                <small>접수된 문의가 없습니다.</small>
+                <small>
+                  {kind === 'all'
+                    ? '접수된 문의가 없습니다.'
+                    : '불러온 문의 중 팀 생성 신청이 없습니다.'}
+                </small>
               </span>
             </div>
           )}
