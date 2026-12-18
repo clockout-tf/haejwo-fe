@@ -5,6 +5,7 @@ import { isCompanyScheduleTemplateSupported } from '@/features/workflow/company-
 import {
   companyWorkIsWritable,
   scopeFields,
+  scopeSchemaIsRepresentable,
   scopeValuesAreValid,
   scopeValuesForStart,
   templatesForWorkContext,
@@ -186,6 +187,127 @@ test('업무 범위 필드를 등록한 스키마에서 읽고 타입과 필수 
   expect(scopeValuesAreValid(fields, { report_date: '2026-02-30' })).toBe(false);
   expect(scopeValuesAreValid(fields, { report_date: '2026-02-28', clicks: '5' })).toBe(false);
   expect(scopeValuesAreValid(fields, { report_date: '2026-02-28', clicks: 5 })).toBe(true);
+});
+
+test('날짜 값은 ISO 날짜와 함께 pattern 및 길이 조건을 검증한다', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      report_date: {
+        type: 'string',
+        format: 'date',
+        pattern: '^2026-',
+        minLength: 10,
+        maxLength: 10,
+      },
+    },
+    required: ['report_date'],
+  };
+  const fields = scopeFields(schema);
+
+  expect(scopeSchemaIsRepresentable(schema)).toBe(true);
+  expect(scopeValuesForStart(fields, { report_date: '2026-02-28' })).toEqual({
+    report_date: '2026-02-28',
+  });
+  expect(scopeValuesForStart(fields, { report_date: '2027-02-28' })).toBeUndefined();
+  expect(scopeValuesForStart(fields, { report_date: '2026-02-30' })).toBeUndefined();
+  expect(
+    scopeValuesForStart(
+      scopeFields({
+        ...schema,
+        properties: { report_date: { ...schema.properties.report_date, minLength: 11 } },
+      }),
+      { report_date: '2026-02-28' },
+    ),
+  ).toBeUndefined();
+});
+
+test('빈 문자열도 enum에 있으면 pattern 및 길이 조건을 검증한다', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      label: { type: 'string', enum: [''], minLength: 1 },
+    },
+  };
+
+  expect(scopeSchemaIsRepresentable(schema)).toBe(true);
+  expect(scopeValuesForStart(scopeFields(schema), { label: '' })).toBeUndefined();
+});
+
+test('enum 문자열의 앞뒤 공백은 정규화하지 않고 그대로 보낸다', () => {
+  const fields = scopeFields({
+    type: 'object',
+    properties: { label: { type: 'string', enum: [' 반기 '] } },
+  });
+
+  expect(scopeValuesForStart(fields, { label: ' 반기 ' })).toEqual({ label: ' 반기 ' });
+  expect(scopeValuesForStart(fields, { label: '반기' })).toBeUndefined();
+});
+
+test('문자열 길이 제한은 UTF-16 코드 유닛이 아닌 유니코드 코드 포인트로 센다', () => {
+  const fields = scopeFields({
+    type: 'object',
+    properties: { label: { type: 'string', minLength: 1, maxLength: 1 } },
+  });
+
+  expect(scopeValuesForStart(fields, { label: '😀' })).toEqual({ label: '😀' });
+  expect(scopeValuesForStart(fields, { label: '😀a' })).toBeUndefined();
+});
+
+test('업무 범위는 enum·정수 범위와 32개 속성 제한을 검증한다', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      period: { type: 'string', enum: ['quarter', 'annual'] },
+      fiscal_year: { type: 'integer', minimum: 2020, maximum: 2030 },
+    },
+    required: ['period', 'fiscal_year'],
+  };
+  const fields = scopeFields(schema);
+
+  expect(scopeSchemaIsRepresentable(schema)).toBe(true);
+  expect(scopeValuesForStart(fields, { period: 'quarter', fiscal_year: 2025 })).toEqual({
+    period: 'quarter',
+    fiscal_year: 2025,
+  });
+  expect(scopeValuesForStart(fields, { period: 'monthly', fiscal_year: 2025 })).toBeUndefined();
+  expect(scopeValuesForStart(fields, { period: 'quarter', fiscal_year: 2019 })).toBeUndefined();
+  expect(scopeValuesForStart(fields, { period: 'quarter', fiscal_year: 2031 })).toBeUndefined();
+  expect(scopeValuesForStart(fields, { period: 'quarter', fiscal_year: 2025.5 })).toBeUndefined();
+
+  const tooManyProperties = {
+    type: 'object',
+    properties: Object.fromEntries(
+      Array.from({ length: 33 }, (_, index) => [`scope_${index}`, { type: 'string' }]),
+    ),
+  };
+  const tooManyFields = scopeFields(tooManyProperties);
+  const thirtyTwoValues = Object.fromEntries(
+    Array.from({ length: 32 }, (_, index) => [`scope_${index}`, `value-${index}`]),
+  );
+  expect(scopeSchemaIsRepresentable(tooManyProperties)).toBe(true);
+  expect(scopeValuesForStart(tooManyFields, thirtyTwoValues)).toEqual(thirtyTwoValues);
+  expect(
+    scopeValuesForStart(tooManyFields, { ...thirtyTwoValues, scope_32: 'value-32' }),
+  ).toBeUndefined();
+  expect(
+    scopeSchemaIsRepresentable({
+      ...tooManyProperties,
+      required: Array.from({ length: 33 }, (_, index) => `scope_${index}`),
+    }),
+  ).toBe(false);
+  expect(
+    scopeSchemaIsRepresentable({
+      type: 'object',
+      properties: { scope: { type: 'string', const: 'fixed' } },
+    }),
+  ).toBe(false);
+  expect(
+    scopeSchemaIsRepresentable({
+      type: 'object',
+      properties: { scope: { type: 'string', enum: ['value', null] } },
+    }),
+  ).toBe(false);
 });
 
 test('공식 공용 양식 목록에는 회사 양식과 양식 전용 항목을 표시하지 않는다', () => {

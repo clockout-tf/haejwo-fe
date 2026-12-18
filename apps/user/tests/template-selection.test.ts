@@ -45,6 +45,7 @@ describe('양식 선택', () => {
           input_source_ids: [],
           output_source_ids: [],
           input_modes: ['direct' as const],
+          scope_values: { report_date: '2026-12-17' },
         },
       },
     };
@@ -55,6 +56,54 @@ describe('양식 선택', () => {
       ...schedule.config,
       defaults: { ...schedule.config.defaults, template_id: 'public' },
     });
+    expect(change.config.defaults.scope_values).toEqual({ report_date: '2026-12-17' });
     expect(scheduleTemplateChange(schedule, 'public', false).apply_template_to_pending).toBe(false);
+  });
+
+  test('회사 flow_v2 양식 변경은 새 범위를 검증해 직접 입력 설정으로 보내고 이전 범위는 재사용하지 않는다', () => {
+    const schedule = {
+      id: 'company-schedule',
+      schedule_version: 7,
+      config: {
+        frequency: 'weekly' as const,
+        timezone: 'Asia/Seoul',
+        local_time: '09:00',
+        period_rule: {},
+        enabled: true,
+        defaults: {
+          template_id: 'old-flow',
+          recipients: [],
+          input_source_ids: [],
+          output_source_ids: [],
+          input_modes: ['direct' as const],
+          role_mappings: [],
+          work_context: { kind: 'company' as const, company_id: 'company-a', org_id: null },
+          completion_policy: 'independent_review' as const,
+          scope_values: { report_date: '2026-12-01' },
+        },
+      },
+    };
+    const changed = scheduleTemplateChange(schedule, 'new-flow', false, {
+      companyFlowScopeValues: { report_date: '2026-12-18' },
+    });
+    expect(changed.expected_schedule_version).toBe(7);
+    expect(changed.apply_template_to_pending).toBe(false);
+    expect(changed.config.defaults).toMatchObject({
+      template_id: 'new-flow',
+      work_context: { kind: 'company', company_id: 'company-a', org_id: null },
+      input_modes: ['direct'],
+      input_source_ids: [],
+      output_source_ids: [],
+      recipients: [],
+      role_mappings: [],
+      completion_policy: 'independent_review',
+      scope_values: { report_date: '2026-12-18' },
+    });
+    expect(changed.config.defaults.scope_values).not.toEqual(schedule.config.defaults.scope_values);
+
+    const changedToDocx = scheduleTemplateChange(schedule, 'docx-template', false, {
+      clearCompanyScopeValues: true,
+    });
+    expect(changedToDocx.config.defaults.scope_values).toBeUndefined();
   });
 });

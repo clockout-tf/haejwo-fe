@@ -5,6 +5,7 @@ import type {
   Occurrence,
   Schedule,
   ScheduleInput,
+  SchedulePatch,
   StartInput,
   SyncState,
   Template,
@@ -20,6 +21,12 @@ const companyFlowId = '55555555-5555-4555-8555-555555555555';
 const otherCompanyFlowId = '66666666-6666-4666-8666-666666666666';
 const excludedFlowId = '77777777-7777-4777-8777-777777777777';
 const personalFlowId = '88888888-8888-4888-8888-888888888888';
+const domainFlowId = '99999999-9999-4999-8999-999999999991';
+const missingModeFlowId = '99999999-9999-4999-8999-999999999992';
+const legacyTemplateId = '99999999-9999-4999-8999-999999999993';
+const constrainedFlowId = '99999999-9999-4999-8999-999999999994';
+const oversizedScopeFlowId = '99999999-9999-4999-8999-999999999995';
+const manyOptionalScopeFlowId = '99999999-9999-4999-8999-999999999996';
 const requestId = '99999999-9999-4999-8999-999999999999';
 const scheduleId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const occurrenceId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -63,7 +70,49 @@ const editorDefinition = {
     default_style: {},
   },
   scope_schema: scopeSchema,
-};
+} satisfies NonNullable<Template['editor_definition']>;
+
+const constrainedEditorDefinition = {
+  ...editorDefinition,
+  scope_schema: {
+    type: 'object',
+    properties: {
+      report_date: {
+        type: 'string',
+        format: 'date',
+        pattern: '^2026-',
+        minLength: 10,
+        maxLength: 10,
+        title: '보고 기준일',
+      },
+      fiscal_year: { type: 'integer', minimum: 2020, maximum: 2030, title: '회계연도' },
+      period: { type: 'string', enum: ['quarter', 'annual'], title: '보고 주기' },
+    },
+    required: ['report_date', 'fiscal_year', 'period'],
+    additionalProperties: false,
+  },
+} satisfies NonNullable<Template['editor_definition']>;
+
+const oversizedScopeEditorDefinition = {
+  ...editorDefinition,
+  scope_schema: {
+    type: 'object',
+    properties: Object.fromEntries(
+      Array.from({ length: 33 }, (_, index) => [`scope_${index}`, { type: 'string' }]),
+    ),
+    required: Array.from({ length: 33 }, (_, index) => `scope_${index}`),
+  },
+} satisfies NonNullable<Template['editor_definition']>;
+
+const manyOptionalScopeEditorDefinition = {
+  ...editorDefinition,
+  scope_schema: {
+    type: 'object',
+    properties: Object.fromEntries(
+      Array.from({ length: 33 }, (_, index) => [`scope_${index}`, { type: 'string' }]),
+    ),
+  },
+} satisfies NonNullable<Template['editor_definition']>;
 
 const templates: Template[] = [
   {
@@ -83,6 +132,8 @@ const templates: Template[] = [
     title: '공용 계산형 양식',
     schema: {},
     definition_format: 'flow_v2',
+    calculation_mode: 'none',
+    editor_definition: editorDefinition,
     catalog_visibility: 'official',
     owner: { kind: 'public' },
   },
@@ -93,6 +144,8 @@ const templates: Template[] = [
     title: '자사 계산형 양식',
     schema: {},
     definition_format: 'flow_v2',
+    calculation_mode: 'declarative',
+    editor_definition: editorDefinition,
     catalog_visibility: 'official',
     owner: { kind: 'company', company_id: companyId },
   },
@@ -103,6 +156,7 @@ const templates: Template[] = [
     title: '타사 계산형 양식',
     schema: {},
     definition_format: 'flow_v2',
+    calculation_mode: 'domain',
     catalog_visibility: 'official',
     owner: { kind: 'company', company_id: otherCompanyId },
   },
@@ -113,6 +167,7 @@ const templates: Template[] = [
     title: '제외 계산형 양식',
     schema: {},
     definition_format: 'flow_v2',
+    calculation_mode: 'domain',
     catalog_visibility: 'excluded',
     owner: { kind: 'public' },
   },
@@ -126,12 +181,87 @@ const templates: Template[] = [
     catalog_visibility: 'official',
     owner: { kind: 'user', user_id: userId },
   },
+  {
+    id: domainFlowId,
+    template_key: 'public-domain-flow',
+    version: 1,
+    title: '공용 domain 양식',
+    schema: {},
+    definition_format: 'flow_v2',
+    calculation_mode: 'domain',
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
+  {
+    id: missingModeFlowId,
+    template_key: 'public-missing-mode-flow',
+    version: 1,
+    title: '공용 모드 미확인 양식',
+    schema: {},
+    definition_format: 'flow_v2',
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
+  {
+    id: legacyTemplateId,
+    template_key: 'public-legacy',
+    version: 1,
+    title: '공용 구형 양식',
+    schema: {},
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
+  {
+    id: constrainedFlowId,
+    template_key: 'public-constrained-flow',
+    version: 1,
+    title: '범위 제한 계산형 양식',
+    schema: {},
+    definition_format: 'flow_v2',
+    calculation_mode: 'none',
+    editor_definition: constrainedEditorDefinition,
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
+  {
+    id: oversizedScopeFlowId,
+    template_key: 'public-oversized-scope-flow',
+    version: 1,
+    title: '속성 초과 계산형 양식',
+    schema: {},
+    definition_format: 'flow_v2',
+    calculation_mode: 'none',
+    editor_definition: oversizedScopeEditorDefinition,
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
+  {
+    id: manyOptionalScopeFlowId,
+    template_key: 'public-many-optional-scope-flow',
+    version: 1,
+    title: '선택 범위 항목이 많은 계산형 양식',
+    schema: {},
+    definition_format: 'flow_v2',
+    calculation_mode: 'none',
+    editor_definition: manyOptionalScopeEditorDefinition,
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
 ];
 
 type MockState = {
   started: StartInput[];
   scheduleCreates: ScheduleInput[];
-  scheduleUpdates: unknown[];
+  scheduleCreateIdempotencyKeys: string[];
+  scheduleCreateAmbiguousFailuresRemaining: number;
+  scheduleUpdates: SchedulePatch[];
+  scheduleUpdateIdempotencyKeys: string[];
+  scheduleUpdateResults: Map<string, Schedule>;
+  scheduleUpdateApplications: number;
+  scheduleUpdateApplyAndLoseResponse: boolean;
+  scheduleUpdateAmbiguousFailuresRemaining: number;
+  scheduleUpdateConflictOnce: boolean;
+  scheduleListReads: number;
   schedules: Schedule[];
   occurrences: Occurrence[];
   unhandled: string[];
@@ -141,7 +271,16 @@ function createMockState(schedules: Schedule[] = [], occurrences: Occurrence[] =
   return {
     started: [],
     scheduleCreates: [],
+    scheduleCreateIdempotencyKeys: [],
+    scheduleCreateAmbiguousFailuresRemaining: 0,
     scheduleUpdates: [],
+    scheduleUpdateIdempotencyKeys: [],
+    scheduleUpdateResults: new Map(),
+    scheduleUpdateApplications: 0,
+    scheduleUpdateApplyAndLoseResponse: false,
+    scheduleUpdateAmbiguousFailuresRemaining: 0,
+    scheduleUpdateConflictOnce: false,
+    scheduleListReads: 0,
     schedules,
     occurrences,
     unhandled: [],
@@ -159,6 +298,25 @@ function envelope(data: unknown, status = 200, headers?: Record<string, string>)
     contentType: 'application/json',
     headers,
     body: JSON.stringify({ data, request_id: requestId, server_time: '2026-12-18T00:00:00Z' }),
+  };
+}
+
+function errorResponse(code: string, message: string, status: number) {
+  return {
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      error: {
+        code,
+        message,
+        request_id: requestId,
+        retryable: false,
+        origin: 'backend',
+        resolution_owner: 'user',
+        stage: 'scheduling',
+        external_result: 'not_applicable',
+      },
+    }),
   };
 }
 
@@ -451,6 +609,7 @@ async function installApi(page: Page, state: MockState) {
     }
 
     if (path === '/schedules' && method === 'GET') {
+      state.scheduleListReads += 1;
       const data = { items: state.schedules, next_cursor: null };
       assertContract(contract.schemas.ScheduleList, data, 'ScheduleList');
       await route.fulfill(envelope(data));
@@ -461,6 +620,12 @@ async function installApi(page: Page, state: MockState) {
       const body = request.postDataJSON() as ScheduleInput;
       assertContract(contract.schemas.ScheduleInput, body, 'ScheduleInput');
       state.scheduleCreates.push(body);
+      state.scheduleCreateIdempotencyKeys.push(request.headers()['idempotency-key'] ?? '');
+      if (state.scheduleCreateAmbiguousFailuresRemaining > 0) {
+        state.scheduleCreateAmbiguousFailuresRemaining -= 1;
+        await route.abort('failed');
+        return;
+      }
       const created: Schedule = {
         id: scheduleId,
         schedule_version: 1,
@@ -481,8 +646,59 @@ async function installApi(page: Page, state: MockState) {
     }
 
     if (path === `/schedules/${scheduleId}` && method === 'PATCH') {
-      state.scheduleUpdates.push(request.postDataJSON());
-      await route.fulfill(envelope(makeCompanySchedule()));
+      const body = request.postDataJSON() as SchedulePatch;
+      const key = request.headers()['idempotency-key'] ?? '';
+      assertContract(contract.schemas.SchedulePatch, body, 'SchedulePatch');
+      state.scheduleUpdates.push(body);
+      state.scheduleUpdateIdempotencyKeys.push(key);
+      const priorResult = state.scheduleUpdateResults.get(key);
+      if (priorResult) {
+        await route.fulfill(envelope(priorResult));
+        return;
+      }
+      if (state.scheduleUpdateConflictOnce) {
+        state.scheduleUpdateConflictOnce = false;
+        const conflictIndex = state.schedules.findIndex((item) => item.id === scheduleId);
+        const conflictedSchedule = state.schedules[conflictIndex];
+        if (conflictedSchedule) {
+          state.schedules[conflictIndex] = {
+            ...conflictedSchedule,
+            schedule_version: conflictedSchedule.schedule_version + 1,
+          };
+        }
+        await route.fulfill(
+          errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인하세요.', 409),
+        );
+        return;
+      }
+      const scheduleIndex = state.schedules.findIndex((item) => item.id === scheduleId);
+      const current = state.schedules[scheduleIndex];
+      if (!current || body.expected_schedule_version !== current.schedule_version) {
+        await route.fulfill(
+          errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인하세요.', 409),
+        );
+        return;
+      }
+      const updated: Schedule = {
+        ...current,
+        schedule_version: current.schedule_version + 1,
+        config: body.config,
+      };
+      assertContract(contract.schemas.Schedule, updated, 'Schedule');
+      state.schedules[scheduleIndex] = updated;
+      state.scheduleUpdateApplications += 1;
+      state.scheduleUpdateResults.set(key, updated);
+      if (state.scheduleUpdateApplyAndLoseResponse) {
+        state.scheduleUpdateApplyAndLoseResponse = false;
+        await route.abort('failed');
+        return;
+      }
+      if (state.scheduleUpdateAmbiguousFailuresRemaining > 0) {
+        state.scheduleUpdateAmbiguousFailuresRemaining -= 1;
+        await route.abort('failed');
+        return;
+      }
+      await route.fulfill(envelope(updated));
       return;
     }
 
@@ -506,6 +722,9 @@ async function companyTemplateOptions(_page: Page, selector: import('@playwright
   await expect(selector.locator('option').filter({ hasText: '타사 계산형 양식' })).toHaveCount(0);
   await expect(selector.locator('option').filter({ hasText: '제외 계산형 양식' })).toHaveCount(0);
   await expect(selector.locator('option').filter({ hasText: '개인 계산형 양식' })).toHaveCount(0);
+  await expect(selector.locator(`option[value="${domainFlowId}"]`)).toHaveCount(1);
+  await expect(selector.locator(`option[value="${missingModeFlowId}"]`)).toHaveCount(1);
+  await expect(selector.locator(`option[value="${legacyTemplateId}"]`)).toHaveCount(1);
 }
 
 async function startCompanyFlow(page: Page, templateId: string) {
@@ -547,18 +766,35 @@ async function openCompanyScheduleRegistration(page: Page, state: MockState) {
   const templateSelect = page.getByLabel('일정 공용 양식');
   await companyTemplateOptions(page, templateSelect);
   await expect(templateSelect.locator(`option[value="${publicDocxId}"]`)).toBeEnabled();
-  await expect(templateSelect.locator(`option[value="${publicFlowId}"]`)).toBeDisabled();
-  await expect(templateSelect.locator(`option[value="${companyFlowId}"]`)).toBeDisabled();
-  const supportNote = page.getByText(
-    '공용 DOCX만 회사 정기 일정으로 등록할 수 있습니다. 회사 flow_v2 계산형 예약은 서버가 아직 지원하지 않아 선택과 저장을 차단합니다.',
-    { exact: true },
-  );
+  await expect(templateSelect.locator(`option[value="${publicFlowId}"]`)).toBeEnabled();
+  await expect(templateSelect.locator(`option[value="${companyFlowId}"]`)).toBeEnabled();
+  await expect(templateSelect.locator(`option[value="${domainFlowId}"]`)).toBeDisabled();
+  await expect(templateSelect.locator(`option[value="${missingModeFlowId}"]`)).toBeDisabled();
+  await expect(templateSelect.locator(`option[value="${legacyTemplateId}"]`)).toBeDisabled();
+  const supportNote = page.locator('#company-schedule-template-support-note');
   await expect(supportNote).toBeVisible();
   await expect(templateSelect).toHaveAttribute(
     'aria-describedby',
     'company-schedule-template-support-note',
   );
   return templateSelect;
+}
+
+async function openCompanyScheduleTemplateChange(page: Page, state: MockState) {
+  await installApi(page, state);
+  await page.goto('/mypage?section=report');
+  const skipGuide = page.getByRole('button', { name: '건너뛰기' });
+  if (await skipGuide.isVisible()) await skipGuide.click();
+  await page.getByRole('button', { name: '회사 일정 회차' }).click();
+  await page.getByRole('button', { name: '양식 다시 선택' }).click();
+  const selection = page.getByRole('region', { name: '예약 양식 다시 선택' });
+  await selection.getByLabel('사용할 양식').selectOption(companyFlowId);
+  await selection.getByLabel('보고 기준일 (필수)').fill('2026-12-18');
+  await selection.getByLabel('앞으로 생성할 회차에만 적용').check();
+  return {
+    selection,
+    changeButton: selection.getByRole('button', { name: '양식 변경' }),
+  };
 }
 
 test('회사 업무에서 공용 계산형 양식으로 시작한다', async ({ page }) => {
@@ -585,28 +821,213 @@ test('회사 업무에서 자사 계산형 양식으로 시작한다', async ({ 
   });
 });
 
-test('회사 예약 등록은 계산형을 비활성화하고 공용 DOCX 등록을 유지한다', async ({ page }) => {
+test('회사 예약 등록은 none 계산형에 직접 입력 범위를 보내고 DOCX 등록도 유지한다', async ({
+  page,
+}) => {
   const state = createMockState();
   const templateSelect = await openCompanyScheduleRegistration(page, state);
-  await templateSelect.evaluate((select, templateId) => {
-    const setValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
-    setValue?.call(select, templateId);
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  }, publicFlowId);
-  await expect(templateSelect).toHaveValue(publicFlowId);
-  await templateSelect.locator('xpath=ancestor::form').evaluate((form) => {
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await templateSelect.selectOption(publicFlowId);
+  const reportDate = page.getByLabel('보고 기준일 (필수)');
+  await expect(reportDate).toBeVisible();
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await expect(save).toBeDisabled();
+  await reportDate.fill('2026-12-18');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => state.scheduleCreates.length).toBe(1);
+  expect(state.scheduleCreates[0].defaults).toMatchObject({
+    template_id: publicFlowId,
+    input_modes: ['direct'],
+    input_source_ids: [],
+    output_source_ids: [],
+    role_mappings: [],
+    recipients: [],
+    work_context: { kind: 'company', company_id: companyId, org_id: null },
+    completion_policy: 'independent_review',
+    scope_values: { report_date: '2026-12-18' },
   });
-  expect(state.scheduleCreates).toHaveLength(0);
+  expect(state.scheduleCreateIdempotencyKeys[0]).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(state.unhandled).toEqual([]);
+});
 
+test('일정 생성 결과가 불명확하면 같은 입력 재시도에 같은 멱등성 키를 쓴다', async ({ page }) => {
+  const state = createMockState();
+  state.scheduleCreateAmbiguousFailuresRemaining = 1;
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(publicFlowId);
+  const reportDate = page.getByLabel('보고 기준일 (필수)');
+  await reportDate.fill('2026-12-18');
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+
+  await save.click();
+  await expect.poll(() => state.scheduleCreates.length).toBe(1);
+  await expect(page.locator('.error')).toContainText(
+    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+  );
+  await save.click();
+  await expect.poll(() => state.scheduleCreates.length).toBe(2);
+
+  expect(state.scheduleCreateIdempotencyKeys[1]).toBe(state.scheduleCreateIdempotencyKeys[0]);
+  expect(state.scheduleCreates[1]).toEqual(state.scheduleCreates[0]);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('일정 생성 입력이 바뀌면 새 멱등성 키로 요청한다', async ({ page }) => {
+  const state = createMockState();
+  state.scheduleCreateAmbiguousFailuresRemaining = 1;
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(publicFlowId);
+  const reportDate = page.getByLabel('보고 기준일 (필수)');
+  await reportDate.fill('2026-12-18');
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+
+  await save.click();
+  await expect.poll(() => state.scheduleCreates.length).toBe(1);
+  await expect(page.locator('.error')).toContainText(
+    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+  );
+  await reportDate.fill('2026-12-19');
+  await save.click();
+  await expect.poll(() => state.scheduleCreates.length).toBe(2);
+
+  expect(state.scheduleCreateIdempotencyKeys[1]).not.toBe(state.scheduleCreateIdempotencyKeys[0]);
+  expect(state.scheduleCreates[0].defaults.scope_values).toEqual({ report_date: '2026-12-18' });
+  expect(state.scheduleCreates[1].defaults.scope_values).toEqual({ report_date: '2026-12-19' });
+  expect(state.unhandled).toEqual([]);
+});
+
+test('회사 정기 일정은 기존 공용 DOCX 등록을 유지한다', async ({ page }) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
   await templateSelect.selectOption(publicDocxId);
   await page.getByRole('button', { name: '회사 정기 일정 저장' }).click();
   await expect.poll(() => state.scheduleCreates.length).toBe(1);
   expect(state.scheduleCreates[0].defaults.template_id).toBe(publicDocxId);
+  expect(state.scheduleCreates[0].defaults.scope_values).toBeUndefined();
   expect(state.unhandled).toEqual([]);
 });
 
-test('회사 예약 수정은 계산형을 비활성화하고 저장 요청을 보내지 않는다', async ({ page }) => {
+test('회사 일정 범위 enum과 정수 최소·최대 조건을 적용한다', async ({ page }) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(constrainedFlowId);
+
+  const reportDate = page.getByLabel('보고 기준일 (필수)');
+  const fiscalYear = page.getByLabel('회계연도 (필수)');
+  const period = page.getByLabel('보고 주기 (필수)');
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await reportDate.fill('2026-12-18');
+  await period.selectOption('0');
+  await expect(fiscalYear).toHaveAttribute('min', '2020');
+  await expect(fiscalYear).toHaveAttribute('max', '2030');
+  await expect(fiscalYear).toHaveAttribute('step', '1');
+  await expect(period.locator('option')).toHaveCount(3);
+  await fiscalYear.fill('2019');
+  await expect(save).toBeDisabled();
+  await fiscalYear.fill('2025');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => state.scheduleCreates.length).toBe(1);
+  expect(state.scheduleCreates[0].defaults.scope_values).toEqual({
+    report_date: '2026-12-18',
+    fiscal_year: 2025,
+    period: 'quarter',
+  });
+  expect(state.unhandled).toEqual([]);
+});
+
+test('날짜 입력이 ISO 형식이어도 pattern 조건에 어긋나면 예약 요청을 차단한다', async ({
+  page,
+}) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(constrainedFlowId);
+  await page.getByLabel('보고 기준일 (필수)').fill('2027-12-18');
+  await page.getByLabel('회계연도 (필수)').fill('2027');
+  await page.getByLabel('보고 주기 (필수)').selectOption('0');
+
+  await expect(
+    page.getByText(
+      '업무 범위 필수 조건을 충족하지 않거나 입력값이 32개 제한을 초과해 예약을 차단했습니다.',
+    ),
+  ).toBeVisible();
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await expect(save).toBeDisabled();
+  await templateSelect.locator('xpath=ancestor::form').evaluate((form) => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  expect(state.scheduleCreates).toHaveLength(0);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('필수 범위 값이 32개를 넘으면 안내하고 요청을 차단한다', async ({ page }) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(oversizedScopeFlowId);
+  await expect(
+    page.getByText('업무 범위 조건을 화면에서 검증할 수 없어 예약을 차단했습니다.'),
+  ).toBeVisible();
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await expect(save).toBeDisabled();
+  await templateSelect.locator('xpath=ancestor::form').evaluate((form) => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  expect(state.scheduleCreates).toHaveLength(0);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('선택 범위 값 33개는 사유를 표시하고 예약 요청을 차단한다', async ({ page }) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(manyOptionalScopeFlowId);
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await expect(save).toBeEnabled();
+  for (let index = 0; index < 33; index += 1) {
+    await page.getByLabel(`scope_${index}`, { exact: true }).fill(`value-${index}`);
+  }
+  await expect(
+    page.getByText(
+      '업무 범위 필수 조건을 충족하지 않거나 입력값이 32개 제한을 초과해 예약을 차단했습니다.',
+    ),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  await templateSelect.locator('xpath=ancestor::form').evaluate((form) => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  expect(state.scheduleCreates).toHaveLength(0);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('회사 예약 등록은 domain·모드 누락·구형 양식을 차단하고 요청을 보내지 않는다', async ({
+  page,
+}) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  const unsupportedTemplates = [
+    [domainFlowId, 'domain 계산 모드는 회사 정기 일정에서 지원하지 않습니다.'],
+    [missingModeFlowId, '서버가 계산 모드를 제공하지 않아 회사 정기 일정 등록을 차단했습니다.'],
+    [legacyTemplateId, '서버가 양식 형식을 제공하지 않아 회사 정기 일정 등록을 차단했습니다.'],
+  ] as const;
+  for (const [unsupportedTemplateId, message] of unsupportedTemplates) {
+    await templateSelect.evaluate((select, templateId) => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+      setValue?.call(select, templateId);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, unsupportedTemplateId);
+    await expect(templateSelect).toHaveValue(unsupportedTemplateId);
+    await expect(page.locator('p[role="alert"]')).toContainText(message);
+    await expect(page.getByRole('button', { name: '회사 정기 일정 저장' })).toBeDisabled();
+    await templateSelect.locator('xpath=ancestor::form').evaluate((form) => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  }
+  expect(state.scheduleCreates).toHaveLength(0);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('회사 예약 수정은 declarative 범위와 독립 검토를 저장하고 미지원 모드는 차단한다', async ({
+  page,
+}) => {
   const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
   await installApi(page, state);
   await page.goto('/mypage?section=report');
@@ -619,10 +1040,13 @@ test('회사 예약 수정은 계산형을 비활성화하고 저장 요청을 �
   const templateSelect = selection.getByLabel('사용할 양식');
   await companyTemplateOptions(page, templateSelect);
   await expect(templateSelect.locator(`option[value="${publicDocxId}"]`)).toBeEnabled();
-  await expect(templateSelect.locator(`option[value="${publicFlowId}"]`)).toBeDisabled();
-  await expect(templateSelect.locator(`option[value="${companyFlowId}"]`)).toBeDisabled();
-  const supportNote = page.getByText(
-    '회사 flow_v2 계산형 예약은 서버가 아직 지원하지 않아 선택과 저장을 차단합니다. 공용 DOCX를 선택할 수 있습니다.',
+  await expect(templateSelect.locator(`option[value="${publicFlowId}"]`)).toBeEnabled();
+  await expect(templateSelect.locator(`option[value="${companyFlowId}"]`)).toBeEnabled();
+  await expect(templateSelect.locator(`option[value="${domainFlowId}"]`)).toBeDisabled();
+  await expect(templateSelect.locator(`option[value="${missingModeFlowId}"]`)).toBeDisabled();
+  await expect(templateSelect.locator(`option[value="${legacyTemplateId}"]`)).toBeDisabled();
+  const supportNote = selection.getByText(
+    '공용 DOCX와 서버가 none 또는 declarative로 표시한 flow_v2 직접 입력 양식만 예약할 수 있습니다. 계산 모드가 없거나 domain인 양식은 선택과 저장을 차단합니다.',
     { exact: true },
   );
   await expect(supportNote).toBeVisible();
@@ -637,12 +1061,132 @@ test('회사 예약 수정은 계산형을 비활성화하고 저장 요청을 �
     const setValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
     setValue?.call(select, templateId);
     select.dispatchEvent(new Event('change', { bubbles: true }));
-  }, publicFlowId);
-  await expect(templateSelect).toHaveValue(publicFlowId);
+  }, domainFlowId);
+  await expect(templateSelect).toHaveValue(domainFlowId);
   await changeButton.evaluate((button) => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   expect(state.scheduleUpdates).toHaveLength(0);
+
+  await templateSelect.selectOption(companyFlowId);
+  await selection.getByLabel('보고 기준일 (필수)').fill('2026-12-19');
+  await expect(changeButton).toBeEnabled();
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(1);
+  expect(state.scheduleUpdates[0]).toMatchObject({
+    expected_schedule_version: 1,
+    apply_template_to_pending: true,
+    config: {
+      defaults: {
+        template_id: companyFlowId,
+        input_modes: ['direct'],
+        input_source_ids: [],
+        output_source_ids: [],
+        role_mappings: [],
+        recipients: [],
+        work_context: { kind: 'company', company_id: companyId, org_id: null },
+        completion_policy: 'independent_review',
+        scope_values: { report_date: '2026-12-19' },
+      },
+    },
+  });
+  expect(state.scheduleUpdateIdempotencyKeys[0]).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('양식 변경 결과가 불명확하면 같은 입력 재시도에 같은 멱등성 키를 쓴다', async ({ page }) => {
+  const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
+  state.scheduleUpdateAmbiguousFailuresRemaining = 1;
+  const { selection, changeButton } = await openCompanyScheduleTemplateChange(page, state);
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(1);
+  await expect(selection.locator('.error')).toContainText(
+    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+  );
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(2);
+
+  expect(state.scheduleUpdateIdempotencyKeys[1]).toBe(state.scheduleUpdateIdempotencyKeys[0]);
+  expect(state.scheduleUpdates[1]).toEqual(state.scheduleUpdates[0]);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('양식 변경 입력이 바뀌면 새 멱등성 키로 요청한다', async ({ page }) => {
+  const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
+  state.scheduleUpdateAmbiguousFailuresRemaining = 1;
+  const { selection, changeButton } = await openCompanyScheduleTemplateChange(page, state);
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(1);
+  await expect(selection.locator('.error')).toContainText(
+    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+  );
+  await selection.getByLabel('보고 기준일 (필수)').fill('2026-12-19');
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(2);
+
+  expect(state.scheduleUpdateIdempotencyKeys[1]).not.toBe(state.scheduleUpdateIdempotencyKeys[0]);
+  expect(state.scheduleUpdates[0]).toMatchObject({
+    config: { defaults: { scope_values: { report_date: '2026-12-18' } } },
+  });
+  expect(state.scheduleUpdates[1]).toMatchObject({
+    config: { defaults: { scope_values: { report_date: '2026-12-19' } } },
+  });
+  expect(state.unhandled).toEqual([]);
+});
+
+test('변경은 서버에서 적용됐지만 응답이 유실되면 새 버전을 읽고 같은 키로 결과를 재확인한다', async ({
+  page,
+}) => {
+  const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
+  state.scheduleUpdateApplyAndLoseResponse = true;
+  const { selection, changeButton } = await openCompanyScheduleTemplateChange(page, state);
+  const initialListReads = state.scheduleListReads;
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(1);
+  await expect(selection.locator('.error')).toContainText(
+    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+  );
+  await expect.poll(() => state.scheduleListReads).toBeGreaterThan(initialListReads);
+  expect(state.schedules[0].schedule_version).toBe(2);
+  expect(state.scheduleUpdateApplications).toBe(1);
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(2);
+  expect(state.scheduleUpdates[1]).toEqual(state.scheduleUpdates[0]);
+  expect(state.scheduleUpdateIdempotencyKeys[1]).toBe(state.scheduleUpdateIdempotencyKeys[0]);
+  expect(state.scheduleUpdateApplications).toBe(1);
+  expect(state.schedules[0].schedule_version).toBe(2);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('일정 버전 충돌 후 최신 버전으로 명시 재시도하고 자동 재시도는 하지 않는다', async ({
+  page,
+}) => {
+  const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
+  state.scheduleUpdateConflictOnce = true;
+  const { selection, changeButton } = await openCompanyScheduleTemplateChange(page, state);
+  const initialListReads = state.scheduleListReads;
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(1);
+  await expect(selection.getByRole('alert')).toContainText('최신 일정과 변경 범위를 확인하세요.');
+  await expect(selection).toBeVisible();
+  await expect(selection.getByRole('status').filter({ hasText: '양식 변경' })).toHaveCount(0);
+  await expect.poll(() => state.scheduleListReads).toBeGreaterThan(initialListReads);
+  expect(state.schedules[0].schedule_version).toBe(2);
+  await page.waitForTimeout(300);
+  expect(state.scheduleUpdates).toHaveLength(1);
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(2);
+  expect(state.scheduleUpdates[0].expected_schedule_version).toBe(1);
+  expect(state.scheduleUpdates[1].expected_schedule_version).toBe(2);
+  expect(state.scheduleUpdateIdempotencyKeys[1]).not.toBe(state.scheduleUpdateIdempotencyKeys[0]);
+  expect(state.scheduleUpdateApplications).toBe(1);
+  expect(state.schedules[0].schedule_version).toBe(3);
   expect(state.unhandled).toEqual([]);
 });
 
