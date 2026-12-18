@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.20.0 (commit 718122120a092fd88a3d487178c3fd2a4fb79199). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.21.0 (commit 03b2d064d1f76c3bda15a4ebaaed7268452df7d9). Do not edit.
 export type SupportReplyInput = { "body": string };
 export type SupportReply = { "id": string; "body": string; "delivery_status": "pending" | "sending" | "accepted" | "failed" | "unknown" };
 export type SupportTicket = { "id": string; "type": string; "body": string; "status": "open" | "answered"; "replies": Array<SupportReply> };

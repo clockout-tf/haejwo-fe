@@ -46,20 +46,24 @@ describe('검토 Finding 표시', () => {
     expect(markup).toContain('AI 검수 후보 <small>0개</small>');
   });
 
-  it('test_보호_정보_경고를_원문_참조와_함께_기본_영역에_렌더한다', () => {
+  it('test_보호_정보_경고는_원문_메시지와_위치를_노출하지_않는다', () => {
     expect(safetyWarningLabel('sensitive_warning')).toBe('보호 정보 확인 필요');
 
-    const warning = finding('sensitive_warning', '보호 확인이 필요한 값이 있습니다.', '문서 · 2쪽');
+    const warning = finding(
+      'sensitive_warning',
+      'SYNTHETIC_PROTECTED_VALUE_SHOULD_NOT_RENDER',
+      'SYNTHETIC_SOURCE_LOCATION_SHOULD_NOT_RENDER',
+    );
     const markup = renderFindings([warning]);
 
     expect(markup).toContain('보호 정보 확인 필요');
-    expect(markup).toContain('보호 확인이 필요한 값이 있습니다.');
-    expect(markup).toContain('문서 · 2쪽');
-    expect(markup).toContain('document-version-sensitive-warning');
-    expect(markup).toContain('허용 원본 열기');
-    expect(markup.indexOf('보호 확인이 필요한 값이 있습니다.')).toBeLessThan(
-      markup.indexOf('<details class="review-check"><summary>AI 검수 후보'),
-    );
+    expect(markup).toContain('보호가 필요한 정보일 수 있어 세부 내용과 위치를 표시하지 않습니다.');
+    expect(markup).not.toContain('SYNTHETIC_PROTECTED_VALUE_SHOULD_NOT_RENDER');
+    expect(markup).not.toContain('SYNTHETIC_SOURCE_LOCATION_SHOULD_NOT_RENDER');
+    expect(markup).not.toContain('document-version-sensitive-warning');
+    expect(
+      markup.indexOf('보호가 필요한 정보일 수 있어 세부 내용과 위치를 표시하지 않습니다.'),
+    ).toBeLessThan(markup.indexOf('<details class="review-check"><summary>AI 검수 후보'));
     expect(markup).toContain('AI 검수 후보 <small>0개</small>');
   });
 
@@ -124,6 +128,16 @@ it('내부 검토는 서버가 승인 가능하다고 응답한 검토자에게 
     can_approve: true,
     can_reject: true,
     blocking_codes: [],
+    sensitive_warning_acknowledgement: {
+      status: 'not_required',
+      can_acknowledge: false,
+      revision_id: 'revision',
+      warning_set_digest: null,
+      warning_summary: [],
+      rule_version: 'v1',
+      acknowledged_by: null,
+      acknowledged_at: null,
+    },
     outputs: [
       {
         id: 'output',

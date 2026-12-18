@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.20.0 (commit 718122120a092fd88a3d487178c3fd2a4fb79199). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.21.0 (commit 03b2d064d1f76c3bda15a4ebaaed7268452df7d9). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -91,14 +91,17 @@ export type ReportCheck = { "edit_session_id"?: string; "draft_version"?: number
 export type Finding = { "section_id": string; "kind": "duplicate" | "missing" | "contradiction" | "uncertain" | "link_warning" | "instruction_warning" | "sensitive_warning"; "message": string; "source_refs": Array<SourceRef>; "field_id"?: (Key) | (null); "row_id"?: (Key) | (null); "column_id"?: (Key) | (null) };
 export type ReviewerInput = { "reviewer_id": string; "expected_revision_id": string };
 export type ReviewCreate = { "expected_revision_id": string; "output_ids": Array<string> };
-export type ReviewDetail = { "review": ReviewSummary; "revision": Revision; "findings": Array<Finding>; "permitted_attachments": Array<FileRef>; "outputs": Array<Output>; "can_approve": boolean; "can_reject": boolean; "blocking_codes": Array<string> };
+export type ReviewDetail = { "review": ReviewSummary; "revision": Revision; "findings": Array<Finding>; "permitted_attachments": Array<FileRef>; "outputs": Array<Output>; "can_approve": boolean; "can_reject": boolean; "blocking_codes": Array<string>; "sensitive_warning_acknowledgement": SensitiveWarningAcknowledgement };
+export type SensitiveWarningAcknowledgement = { "status": "not_required" | "required" | "acknowledged"; "can_acknowledge": boolean; "revision_id": string; "warning_set_digest": (string) | (null); "warning_summary": Array<SensitiveWarningCount>; "rule_version": string; "acknowledged_by": (string) | (null); "acknowledged_at": (string) | (null) };
+export type SensitiveWarningCount = { "kind": string; "count": number };
+export type SensitiveWarningAcknowledgementInput = { "expected_revision_id": string; "expected_warning_set_digest": string };
 export type Output = { "id": string; "revision_id": string; "audience_key": string; "config_digest": string; "file": (FileRef) | (null); "author_name": string; "purpose"?: "review" | "personal_export"; "render_spec_digest"?: (string) | (null); "document_digest"?: (string) | (null) };
 export type OutputRequest = { "expected_revision_id": string; "purpose"?: "review" | "personal_export" };
 export type Approval = { "id": string; "revision_id": string; "approved_at": string; "reviewer_id": (string) | (null); "output_ids": Array<string>; "delivery_message_ids": Array<string>; "storage_task_ids": Array<string> };
 export type DeliverySummary = { "approval_id": string; "aggregate_status": "pending" | "partial" | "accepted" | "failed" | "unknown" | "blocked"; "messages": Array<Message>; "storage": Array<StorageTask> };
-export type Message = { "id": string; "approval_id": string; "job_id"?: string; "status": "pending" | "sending" | "retry_wait" | "accepted" | "failed" | "unknown" | "blocked" | "cancelled"; "accepted_at": (string) | (null); "provider_message_id": (string) | (null); "recipients": Array<RecipientResult> };
+export type Message = { "id": string; "approval_id": string; "job_id"?: string; "status": "pending" | "sending" | "retry_wait" | "accepted" | "failed" | "unknown" | "blocked" | "cancelled"; "accepted_at": (string) | (null); "provider_message_id": (string) | (null); "error_code": (string) | (null); "recipients": Array<RecipientResult> };
 export type RecipientResult = { "id": string; "email": string; "address_kind": "to" | "cc"; "registered_at_delivery": boolean; "receipt_id": (string) | (null); "delivery_roles": Array<"recipient" | "reference" | "reviewer" | "followup_assignee" | "required_recipient">; "message_id": string; "accepted_at": (string) | (null); "viewed_at": (string) | (null); "confirmed_at": (string) | (null) };
-export type StorageTask = { "id": string; "job_id"?: string; "status": "pending" | "writing" | "succeeded" | "failed" | "unknown" | "blocked" | "retry_wait"; "destination_id": (string) | (null); "items": Array<StorageItem> };
+export type StorageTask = { "id": string; "job_id"?: string; "status": "pending" | "writing" | "succeeded" | "failed" | "unknown" | "blocked" | "retry_wait"; "destination_id": (string) | (null); "error_code": (string) | (null); "items": Array<StorageItem> };
 export type StorageItem = { "role": "pdf" | "json" | "manifest"; "status": "pending" | "writing" | "succeeded" | "failed" | "unknown" | "blocked" | "retry_wait"; "sha256": (string) | (null) };
 export type ReceivedReport = { "recipient_id": string; "approval_id": string; "revision_id": string; "title": string; "pdf": FileRef; "permitted_attachments": Array<FileRef>; "expires_at": string; "viewed_at": (string) | (null); "confirmed_at": (string) | (null) };
 export type Receipt = { "recipient_id": string; "viewed_at": (string) | (null); "confirmed_at": (string) | (null) };
@@ -382,6 +385,7 @@ export interface Operations {
   requestReview: { path: { "report_id": string }; query: Record<string, never>; body: ReviewCreate; data: ReviewSummary };
   listReviewRequests: { path: Record<string, never>; query: { "scope"?: "assigned" | "owned"; "status"?: string; "cursor"?: string; "limit"?: number }; body: undefined; data: ReviewList };
   getReview: { path: { "review_id": string }; query: Record<string, never>; body: undefined; data: ReviewDetail };
+  acknowledgeSensitiveWarnings: { path: { "review_id": string }; query: Record<string, never>; body: SensitiveWarningAcknowledgementInput; data: SensitiveWarningAcknowledgement };
   approveReport: { path: { "review_id": string }; query: Record<string, never>; body: ReviewApprove; data: Approval };
   rejectReport: { path: { "review_id": string }; query: Record<string, never>; body: ReviewReject; data: ReviewSummary };
   listApprovals: { path: { "report_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: ApprovalList };

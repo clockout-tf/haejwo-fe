@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.20.0 (commit 718122120a092fd88a3d487178c3fd2a4fb79199). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.21.0 (commit 03b2d064d1f76c3bda15a4ebaaed7268452df7d9). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -2227,6 +2227,26 @@ export const contract: Contract<OperationId> = {
         "$ref": "#/components/schemas/ReviewDetail"
       },
       "uiErrorAction": "현재 검토 결정 및 고정 출력 상태를 다시 조회한다."
+    },
+    "acknowledgeSensitiveWarnings": {
+      "method": "POST",
+      "path": "/review-requests/{review_id}/sensitive-warning-acknowledgements",
+      "summary": "현재 Revision의 민감 WARN 확인",
+      "pathParams": [
+        "review_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/SensitiveWarningAcknowledgementInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/SensitiveWarningAcknowledgement"
+      },
+      "uiErrorAction": "Revision·경고 집합 충돌은 검토 상세를 다시 조회하고 검사 장애는 확인·전달을 보류한다."
     },
     "approveReport": {
       "method": "POST",
@@ -9453,6 +9473,10 @@ export const contract: Contract<OperationId> = {
             "type": "string"
           },
           "description": "승인을 막는 원인 코드 목록"
+        },
+        "sensitive_warning_acknowledgement": {
+          "$ref": "#/components/schemas/SensitiveWarningAcknowledgement",
+          "description": "현재 Revision의 안전한 WARN 요약, 확인 상태 및 호출자별 확인 가능 여부"
         }
       },
       "additionalProperties": false,
@@ -9464,9 +9488,133 @@ export const contract: Contract<OperationId> = {
         "outputs",
         "can_approve",
         "can_reject",
-        "blocking_codes"
+        "blocking_codes",
+        "sensitive_warning_acknowledgement"
       ],
-      "description": "배정된 검토 상세. findings의 서버 안전 경고는 현재 정식 버전을 기준으로 계산한다."
+      "description": "배정된 검토 상세. findings와 안전 WARN 요약은 현재 정식 버전을 기준으로 계산하며 원문 값·발췌·민감 문맥은 반환하지 않는다."
+    },
+    "SensitiveWarningAcknowledgement": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "not_required",
+            "required",
+            "acknowledged"
+          ],
+          "description": "현재 WARN 확인 상태. 값: not_required=현재 WARN 없음; required=현재 WARN 확인 필요·유효 확인 없음; acknowledged=현재 배정·Revision·경고 집합과 일치하는 확인 존재"
+        },
+        "can_acknowledge": {
+          "type": "boolean",
+          "description": "상태가 required이고 호출자가 활성 배정 검토자이며 현재 열람 권한·첫 전달 전 상태·BLOCK 부재가 유효할 때만 true인 서버 계산 권한. not_required·acknowledged에서는 false."
+        },
+        "revision_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "확인 대상 정식 Revision"
+        },
+        "warning_set_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "경고 종류·건수와 rule_version의 서버 계산 해시. WARN이 없으면 null."
+        },
+        "warning_summary": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SensitiveWarningCount"
+          },
+          "description": "사전 정의된 안전 경고 종류와 건수만 포함. 원문 값·발췌·메시지·source reference·민감 문맥 제외."
+        },
+        "rule_version": {
+          "type": "string",
+          "description": "현재 Revision의 안전 검사 규칙 버전"
+        },
+        "acknowledged_by": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "현재 유효한 확인을 기록한 배정 검토자. 유효 확인이 없으면 null."
+        },
+        "acknowledged_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "현재 유효한 확인 시각. 유효 확인이 없으면 null."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "can_acknowledge",
+        "revision_id",
+        "warning_set_digest",
+        "warning_summary",
+        "rule_version",
+        "acknowledged_by",
+        "acknowledged_at"
+      ],
+      "description": "현재 검토 요청·배정 검토자·Revision·경고 Digest가 모두 일치하는 확인 상태. 재배정·권한 회수·정책 변경 시 기존 기록은 유효하지 않다."
+    },
+    "SensitiveWarningCount": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "서버가 허용한 안전 경고 종류 코드"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "해당 종류의 경고 수"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "count"
+      ],
+      "description": "원문 값이나 민감 문맥 없이 표시하는 민감 경고 종류별 건수"
+    },
+    "SensitiveWarningAcknowledgementInput": {
+      "type": "object",
+      "properties": {
+        "expected_revision_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "요청자가 확인한 정식 Revision"
+        },
+        "expected_warning_set_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "현재 WARN 종류·건수·규칙 버전에 대해 서버가 계산한 SHA-256 Digest"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "expected_revision_id",
+        "expected_warning_set_digest"
+      ],
+      "description": "배정된 검토자가 전체 Revision의 현재 민감 WARN을 확인하는 요청"
     },
     "Output": {
       "type": "object",
@@ -9739,6 +9887,17 @@ export const contract: Contract<OperationId> = {
           ],
           "description": "외부 제공자가 발급한 메시지 식별자"
         },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "차단·실패한 메시지의 안전한 원인 코드. WARN 확인 대기는 SENSITIVE_WARNING_ACK_REQUIRED."
+        },
         "recipients": {
           "type": "array",
           "items": {
@@ -9754,6 +9913,7 @@ export const contract: Contract<OperationId> = {
         "status",
         "accepted_at",
         "provider_message_id",
+        "error_code",
         "recipients"
       ],
       "description": "개별 Gmail 발송 메시지"
@@ -9908,6 +10068,17 @@ export const contract: Contract<OperationId> = {
           ],
           "description": "목적지 식별자 연결이 삭제된 유효 이력에서만 null. 실행에 필요한 참조가 없으면 신규 동작 금지."
         },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "차단·실패한 작업의 안전한 원인 코드. WARN 확인 대기는 SENSITIVE_WARNING_ACK_REQUIRED."
+        },
         "items": {
           "type": "array",
           "items": {
@@ -9921,6 +10092,7 @@ export const contract: Contract<OperationId> = {
         "id",
         "status",
         "destination_id",
+        "error_code",
         "items"
       ],
       "description": "목적지별 외부 저장 작업"
