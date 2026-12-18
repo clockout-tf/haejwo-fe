@@ -5,6 +5,8 @@ import type { InputRole as ApiInputRole, InputItem } from '@/shared/api/generate
 import { useAction } from '@/shared/api/hooks';
 import { Result } from '@/shared/ui';
 
+const MAX_INPUTS_PER_ROLE = 20;
+
 export type InputRole = {
   id: string;
   display_name?: string;
@@ -37,10 +39,10 @@ export function inputRoleName(role: Pick<ApiInputRole, 'id' | 'display_name'>): 
   return role.display_name || role.id;
 }
 
-export function roleSelectionRequest(roleId: string, inputId: string | null, stateVersion: number) {
+export function roleSelectionRequest(roleId: string, inputIds: string[], stateVersion: number) {
   return {
     role_id: roleId,
-    input_ids: inputId ? [inputId] : [],
+    input_ids: inputIds,
     expected_state_version: stateVersion,
   };
 }
@@ -130,7 +132,6 @@ export function InputRoleAssignments({
   onRefresh: () => Promise<unknown>;
 }) {
   const action = useAction();
-  const validInputs = inputs.filter((input) => input.status === 'valid');
   const assignedSources = new Set(inputs.filter((input) => input.role_id).map((input) => input.id));
   const missingRequired = roles.filter(
     (role) =>
@@ -138,18 +139,31 @@ export function InputRoleAssignments({
       !inputs.some((input) => input.role_id === role.id && input.status === 'valid'),
   );
 
-  function saveRoleSelection(roleId: string, inputId: string | null) {
+  function saveRoleSelection(roleId: string, inputIds: string[]) {
     if (!canEditRoleSelection(editable, action.busy)) return;
     void action.run(async () => {
       await submitRoleSelection(
         () =>
           call('replaceInputRoleSelection', {
             path: { run_id: runId },
-            body: roleSelectionRequest(roleId, inputId, stateVersion),
+            body: roleSelectionRequest(roleId, inputIds, stateVersion),
           }),
         onRefresh,
       );
     }, '자료 역할 연결을 저장했습니다.');
+  }
+
+  function toggleRoleInput(
+    roleId: string,
+    inputId: string,
+    checked: boolean,
+    selectedInputIds: string[],
+  ) {
+    const nextInputIds = checked
+      ? [...selectedInputIds, inputId]
+      : selectedInputIds.filter((selectedId) => selectedId !== inputId);
+    if (nextInputIds.length > MAX_INPUTS_PER_ROLE) return;
+    saveRoleSelection(roleId, nextInputIds);
   }
 
   return (
@@ -161,45 +175,56 @@ export function InputRoleAssignments({
         const selected = inputs
           .filter((input) => input.role_id === role.id)
           .map((input) => input.id);
-        const selectedInputId = selected.length === 1 ? selected[0] : '';
-        const hasMultipleSelectedInputs = selected.length > 1;
+        const selectedInputSet = new Set(selected);
+        const roleInputs = inputs.filter(
+          (input) => input.status === 'valid' || selectedInputSet.has(input.id),
+        );
         return (
           <div key={role.id}>
-            <label>
-              {roleName} {role.required ? '(필수)' : '(선택)'}
-              <select
-                aria-label={`${roleName} 자료`}
-                value={selectedInputId}
-                disabled={!canEditRoleSelection(editable, action.busy)}
-                onChange={(event) => saveRoleSelection(role.id, event.currentTarget.value || null)}
-              >
-                <option value="">역할 연결 해제</option>
-                {validInputs.map((input) => (
-                  <option
-                    key={input.id}
-                    value={input.id}
-                    disabled={assignedSources.has(input.id) && input.role_id !== role.id}
-                  >
-                    {input.client_filename || input.source_kind}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {hasMultipleSelectedInputs && (
-              <>
-                <p role="alert">
-                  이 역할에 여러 입력이 연결되어 있습니다. 현재 단일 입력 역할 연결로는 다중 파일을
-                  확정할 수 없습니다.
-                </p>
+            <fieldset>
+              <legend>
+                {roleName} 자료 {role.required ? '(필수)' : '(선택)'}
+              </legend>
+              {roleInputs.map((input) => {
+                const filename = input.client_filename || input.source_kind;
+                const isSelected = selectedInputSet.has(input.id);
+                const assignedToAnotherRole = assignedSources.has(input.id) && !isSelected;
+                const atSelectionLimit = selected.length >= MAX_INPUTS_PER_ROLE && !isSelected;
+                return (
+                  <label key={input.id}>
+                    <input
+                      type="checkbox"
+                      aria-label={`${roleName} ${filename}`}
+                      checked={isSelected}
+                      disabled={
+                        !canEditRoleSelection(editable, action.busy) ||
+                        assignedToAnotherRole ||
+                        (!isSelected && input.status !== 'valid') ||
+                        atSelectionLimit
+                      }
+                      onChange={(event) =>
+                        toggleRoleInput(role.id, input.id, event.currentTarget.checked, selected)
+                      }
+                    />
+                    {filename}
+                    {input.status !== 'valid' ? ` (${input.status})` : ''}
+                  </label>
+                );
+              })}
+              <p role="status">{selected.length}개 자료 연결</p>
+              {selected.length > 0 && (
                 <button
                   type="button"
                   disabled={!canEditRoleSelection(editable, action.busy)}
-                  onClick={() => saveRoleSelection(role.id, null)}
+                  onClick={() => saveRoleSelection(role.id, [])}
                 >
-                  이 역할의 기존 연결 모두 해제
+                  이 역할의 입력 연결 해제
                 </button>
-              </>
-            )}
+              )}
+              {selected.length >= MAX_INPUTS_PER_ROLE && (
+                <p role="status">역할마다 최대 20개 기존 입력을 연결할 수 있습니다.</p>
+              )}
+            </fieldset>
             {role.guidance && <p>{role.guidance}</p>}
             {role.required && !selected.length && (
               <p role="status">필수 역할입니다. 기존 유효 입력을 연결하세요.</p>
