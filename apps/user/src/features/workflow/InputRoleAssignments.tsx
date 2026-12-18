@@ -28,6 +28,18 @@ export type InputRoleViewModel = {
   readiness: 'ready' | 'blocked';
 };
 
+export function updateRoleAssignment(
+  assignments: InputRoleAssignment[],
+  roleId: string,
+  sourceIds: string[],
+  titleQuery: string,
+): InputRoleAssignment[] {
+  const next = assignments.filter((assignment) => assignment.roleId !== roleId);
+  const uniqueSourceIds = [...new Set(sourceIds.filter(Boolean))];
+  if (uniqueSourceIds.length > 0) next.push({ roleId, sourceIds: uniqueSourceIds, titleQuery });
+  return next;
+}
+
 export function resolveInitialRoleAssignments(
   roles: InputRole[],
   candidates: InputCandidate[],
@@ -104,16 +116,14 @@ export function InputRoleAssignments({
                     event.target.selectedOptions,
                     (option) => option.value,
                   );
-                  const next = view.assignments.filter(
-                    (assignment) => assignment.roleId !== role.id,
-                  );
-                  if (sourceIds.length)
-                    next.push({
-                      roleId: role.id,
+                  onChange(
+                    updateRoleAssignment(
+                      view.assignments,
+                      role.id,
                       sourceIds,
-                      titleQuery: selected?.titleQuery ?? '',
-                    });
-                  onChange(next);
+                      selected?.titleQuery ?? '',
+                    ),
+                  );
                 }}
               >
                 <option value="">자료를 선택하세요</option>

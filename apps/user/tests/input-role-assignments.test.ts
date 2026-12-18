@@ -7,6 +7,7 @@ import {
   isRoleAssignmentReady,
   missingRequiredRoles,
   resolveInitialRoleAssignments,
+  updateRoleAssignment,
 } from '@/features/workflow/InputRoleAssignments';
 
 const roles: InputRole[] = [
@@ -26,6 +27,15 @@ const candidates: InputCandidate[] = [
 ];
 
 describe('자료 역할 연결', () => {
+  test('선택 해제는 역할 연결을 제거하고 빈 값이 섞인 선택은 버린다', () => {
+    const existing = [{ roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '제목' }];
+    expect(updateRoleAssignment(existing, 'summary', [], '')).toEqual([]);
+    expect(updateRoleAssignment(existing, 'summary', ['', 'direct-1'], '제목')).toEqual([
+      { roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '제목' },
+    ]);
+    expect(updateRoleAssignment(existing, 'summary', [''], '')).toEqual([]);
+  });
+
   test('유효 후보가 하나뿐인 역할만 자동 연결한다', () => {
     expect(resolveInitialRoleAssignments(roles, candidates)).toEqual([
       { roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '' },
