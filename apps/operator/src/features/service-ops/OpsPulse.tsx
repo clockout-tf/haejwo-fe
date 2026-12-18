@@ -31,6 +31,13 @@ import { deliveryLabels } from './OpsSupport';
 import { type OpsTheme, useOpsThemeValue } from './OpsTheme';
 import p from './ops-pulse.module.css';
 import type { OpsMenuTab, OpsTab } from './ServiceOps';
+import {
+  filterTickets,
+  isTeamCreationTicket,
+  TEAM_CREATION_TYPE,
+  TeamCreationRequest,
+  type TicketKind,
+} from './TeamCreationRequest';
 import { usdMicros } from './UsageSummary';
 
 /* ───────── 작은 부품 ───────── */
@@ -2707,6 +2714,15 @@ function PulseTicketDetail({ ticketId }: { ticketId: string }) {
             </span>
             <h2 className={p.h2Big}>문의 상세</h2>
             <p className={p.ticketBody}>{ticket.body}</p>
+            {isTeamCreationTicket(ticket) && ticket.status === 'open' && (
+              <TeamCreationRequest
+                ticketId={ticketId}
+                onDraft={(text) => {
+                  requestKey.current = null;
+                  setBody(text);
+                }}
+              />
+            )}
           </article>
 
           {ticket.status === 'open' && (
@@ -2813,7 +2829,8 @@ export function PulseSupport() {
   const catSize = theme === '12' || theme === '13' ? 24 : 48;
   const tickets = usePagedApi('listOpsSupportTickets');
   const [selected, setSelected] = useState('');
-  const items = tickets.data?.items ?? [];
+  const [kind, setKind] = useState<TicketKind>('all');
+  const items = filterTickets(tickets.data?.items ?? [], kind);
   useEffect(() => {
     if (!selected && items.length) setSelected(items[0].id);
   }, [items, selected]);
@@ -2830,18 +2847,29 @@ export function PulseSupport() {
           </h2>
         </div>
         <div className={p.tabs} role="tablist" aria-label="문의 종류">
-          <button type="button" role="tab" aria-selected="true" className={p.tab}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={kind === 'all'}
+            className={p.tab}
+            onClick={() => {
+              setKind('all');
+              setSelected('');
+            }}
+          >
             고객 문의
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected="false"
+            aria-selected={kind === 'team_creation'}
             className={p.tab}
-            disabled
-            title="API 준비 후 추가 예정"
+            onClick={() => {
+              setKind('team_creation');
+              setSelected('');
+            }}
           >
-            팀 생성 신청 · 예정
+            {TEAM_CREATION_TYPE}
           </button>
         </div>
         <OpsQueryState query={tickets}>
@@ -2891,7 +2919,11 @@ export function PulseSupport() {
               <OpsCat size={catSize} />
               <span>
                 <b>문의가 없을 때</b>
-                <small>접수된 문의가 없습니다.</small>
+                <small>
+                  {kind === 'all'
+                    ? '접수된 문의가 없습니다.'
+                    : '불러온 문의 중 팀 생성 신청이 없습니다.'}
+                </small>
               </span>
             </div>
           )}

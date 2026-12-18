@@ -8510,3 +8510,61 @@
   width: 105px !important;
   height: 105px !important;
 }
+
+/* 팀 생성 신청 처리: 문의 상세 안의 작은 단계 상자 (모든 테마 공통 기본 모양) */
+.teamCreation {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--ops-line);
+  border-radius: 12px;
+}
+
+.teamCreationTitle {
+  margin: 0;
+  font-size: 13px;
+}
+
+.teamCreationField {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.teamCreationField label {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.teamCreationInput {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #c8c8c8;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ops-ink);
+  padding: 6px 10px;
+  font: inherit;
+}
+
+.teamCreation code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.teamCreationField .teamCreationCheck {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+
+/* 문의 목록의 종류 필터(전체 / 팀 생성 신청) */
+.ticketKind {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+}
