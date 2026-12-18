@@ -1,0 +1,126 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, test } from 'vitest';
+import {
+  type InputCandidate,
+  type InputRole,
+  InputRoleAssignments,
+  isRoleAssignmentReady,
+  resolveInitialRoleAssignments,
+} from '@/features/workflow/InputRoleAssignments';
+
+const roles: InputRole[] = [
+  { id: 'summary', display_name: '요약', required: true },
+  { id: 'reference', display_name: '참고', required: false },
+];
+
+const candidates: InputCandidate[] = [
+  { id: 'direct-1', label: '직접 입력', roleId: 'summary', valid: true, sourceKind: 'direct' },
+  {
+    id: 'library-1',
+    label: '회사 자료',
+    roleId: 'reference',
+    valid: true,
+    sourceKind: 'company_library',
+  },
+];
+
+describe('자료 역할 연결', () => {
+  test('유효 후보가 하나뿐인 역할만 자동 연결한다', () => {
+    expect(resolveInitialRoleAssignments(roles, candidates)).toEqual([
+      { roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '' },
+      { roleId: 'reference', sourceIds: ['library-1'], titleQuery: '' },
+    ]);
+  });
+
+  test('후보가 없거나 여러 개인 역할은 자동 연결하지 않는다', () => {
+    const ambiguous = [
+      ...candidates,
+      {
+        id: 'direct-2',
+        label: '두 번째 직접 입력',
+        roleId: 'summary',
+        valid: true,
+        sourceKind: 'recording' as const,
+      },
+    ];
+    expect(resolveInitialRoleAssignments(roles, ambiguous)).toEqual([
+      { roleId: 'reference', sourceIds: ['library-1'], titleQuery: '' },
+    ]);
+    expect(resolveInitialRoleAssignments(roles, candidates.slice(1))).toEqual([
+      { roleId: 'reference', sourceIds: ['library-1'], titleQuery: '' },
+    ]);
+  });
+
+  test('필수 역할과 서버 준비 상태가 모두 충족돼야 준비된다', () => {
+    expect(isRoleAssignmentReady({ roles, candidates, readiness: 'ready', assignments: [] })).toBe(
+      false,
+    );
+    expect(
+      isRoleAssignmentReady({
+        roles,
+        candidates,
+        readiness: 'ready',
+        assignments: [{ roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '' }],
+      }),
+    ).toBe(true);
+    expect(
+      isRoleAssignmentReady({
+        roles,
+        candidates,
+        readiness: 'blocked',
+        assignments: [{ roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '' }],
+      }),
+    ).toBe(false);
+  });
+
+  test('표시 이름이 없으면 역할 ID를 쓰고 안내가 없으면 안내 문구를 생략한다', () => {
+    const html = renderToStaticMarkup(
+      InputRoleAssignments({
+        view: {
+          roles: [{ id: 'fallback_role', required: true }],
+          candidates,
+          assignments: [],
+          readiness: 'blocked',
+        },
+        onChange: () => undefined,
+      }),
+    );
+    expect(html).toContain('fallback_role (필수)');
+    expect(html).not.toContain('undefined');
+    expect(html).not.toContain('자료 역할 안내');
+  });
+
+  test('같은 출처는 다른 역할에서 재사용할 수 있지만 역할 내 중복과 역할 중복은 막는다', () => {
+    const sharedSourceAssignments = [
+      { roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '' },
+      { roleId: 'reference', sourceIds: ['direct-1'], titleQuery: '' },
+    ];
+    expect(
+      isRoleAssignmentReady({
+        roles,
+        candidates,
+        readiness: 'ready',
+        assignments: sharedSourceAssignments,
+      }),
+    ).toBe(true);
+    expect(
+      isRoleAssignmentReady({
+        roles,
+        candidates,
+        readiness: 'ready',
+        assignments: [{ roleId: 'summary', sourceIds: ['direct-1', 'direct-1'], titleQuery: '' }],
+      }),
+    ).toBe(false);
+    expect(
+      isRoleAssignmentReady({
+        roles,
+        candidates,
+        readiness: 'ready',
+        assignments: [
+          { roleId: 'summary', sourceIds: ['direct-1'], titleQuery: '' },
+          { roleId: 'summary', sourceIds: ['library-1'], titleQuery: '' },
+        ],
+      }),
+    ).toBe(false);
+  });
+});
