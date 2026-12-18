@@ -15,6 +15,7 @@ import {
 import {
   companyWorkIsWritable,
   scopeFields,
+  scopeSchemaIsRepresentable,
   scopeValuesForStart,
   templatesForWorkContext,
 } from './template-context';
@@ -62,7 +63,7 @@ export function CompanyScheduleForm({
   const isFlowTemplate = template?.definition_format === 'flow_v2';
   const flowFields = isFlowTemplate ? scopeFields(template?.editor_definition?.scope_schema) : [];
   const hasFlowScopeSchema =
-    isFlowTemplate && template?.editor_definition?.scope_schema !== undefined;
+    isFlowTemplate && scopeSchemaIsRepresentable(template?.editor_definition?.scope_schema);
   const scopeValues = template ? (scopeValuesByTemplate[template.id] ?? {}) : {};
   const normalizedScopeValues = scopeValuesForStart(flowFields, scopeValues);
   const scopeReady = !isFlowTemplate || (hasFlowScopeSchema && normalizedScopeValues !== undefined);
@@ -183,7 +184,15 @@ export function CompanyScheduleForm({
               />
             )}
             {isFlowTemplate && !hasFlowScopeSchema && (
-              <p role="status">양식의 업무 범위를 확인할 수 없어 예약을 차단했습니다.</p>
+              <p role="status">
+                양식의 업무 범위 조건을 화면에서 검증할 수 없어 예약을 차단했습니다.
+              </p>
+            )}
+            {isFlowTemplate && hasFlowScopeSchema && normalizedScopeValues === undefined && (
+              <p role="status">
+                업무 범위 필수 조건을 충족하지 않거나 입력값이 32개 제한을 초과해 예약을
+                차단했습니다.
+              </p>
             )}
           </>
         )}
@@ -269,6 +278,37 @@ export function CompanyScheduleScopeFields({
             {field.label} {field.required && '(필수)'}
             {field.input === 'unsupported' ? (
               <span id={id}>현재 화면에서 지원하지 않는 범위 형식입니다.</span>
+            ) : field.enumValues ? (
+              <select
+                id={id}
+                required={field.required}
+                value={(() => {
+                  const index = field.enumValues?.findIndex((option) =>
+                    Object.is(option, values[field.id]),
+                  );
+                  return index === undefined || index < 0 ? '' : String(index);
+                })()}
+                onChange={(event) => {
+                  const index = Number(event.target.value);
+                  onChange(
+                    field.id,
+                    event.target.value === '' ? null : (field.enumValues?.[index] ?? null),
+                  );
+                }}
+              >
+                <option value="">선택하세요</option>
+                {field.enumValues.map((option, index) => (
+                  <option key={`${typeof option}-${String(option)}`} value={index}>
+                    {option === null
+                      ? '값 없음'
+                      : typeof option === 'boolean'
+                        ? option
+                          ? '예'
+                          : '아니오'
+                        : String(option)}
+                  </option>
+                ))}
+              </select>
             ) : field.input === 'boolean' ? (
               <select
                 id={id}
@@ -293,8 +333,10 @@ export function CompanyScheduleScopeFields({
                 id={id}
                 required={field.required}
                 type={field.input === 'integer' ? 'number' : field.input}
+                min={field.minimum}
+                max={field.maximum}
+                step={field.input === 'integer' ? 1 : undefined}
                 value={String(values[field.id] ?? '')}
-                maxLength={field.maxLength}
                 onChange={(event) => {
                   const input = event.target;
                   onChange(

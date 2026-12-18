@@ -24,6 +24,9 @@ const personalFlowId = '88888888-8888-4888-8888-888888888888';
 const domainFlowId = '99999999-9999-4999-8999-999999999991';
 const missingModeFlowId = '99999999-9999-4999-8999-999999999992';
 const legacyTemplateId = '99999999-9999-4999-8999-999999999993';
+const constrainedFlowId = '99999999-9999-4999-8999-999999999994';
+const oversizedScopeFlowId = '99999999-9999-4999-8999-999999999995';
+const manyOptionalScopeFlowId = '99999999-9999-4999-8999-999999999996';
 const requestId = '99999999-9999-4999-8999-999999999999';
 const scheduleId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const occurrenceId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -67,6 +70,48 @@ const editorDefinition = {
     default_style: {},
   },
   scope_schema: scopeSchema,
+} satisfies NonNullable<Template['editor_definition']>;
+
+const constrainedEditorDefinition = {
+  ...editorDefinition,
+  scope_schema: {
+    type: 'object',
+    properties: {
+      report_date: {
+        type: 'string',
+        format: 'date',
+        pattern: '^2026-',
+        minLength: 10,
+        maxLength: 10,
+        title: '보고 기준일',
+      },
+      fiscal_year: { type: 'integer', minimum: 2020, maximum: 2030, title: '회계연도' },
+      period: { type: 'string', enum: ['quarter', 'annual'], title: '보고 주기' },
+    },
+    required: ['report_date', 'fiscal_year', 'period'],
+    additionalProperties: false,
+  },
+} satisfies NonNullable<Template['editor_definition']>;
+
+const oversizedScopeEditorDefinition = {
+  ...editorDefinition,
+  scope_schema: {
+    type: 'object',
+    properties: Object.fromEntries(
+      Array.from({ length: 33 }, (_, index) => [`scope_${index}`, { type: 'string' }]),
+    ),
+    required: Array.from({ length: 33 }, (_, index) => `scope_${index}`),
+  },
+} satisfies NonNullable<Template['editor_definition']>;
+
+const manyOptionalScopeEditorDefinition = {
+  ...editorDefinition,
+  scope_schema: {
+    type: 'object',
+    properties: Object.fromEntries(
+      Array.from({ length: 33 }, (_, index) => [`scope_${index}`, { type: 'string' }]),
+    ),
+  },
 } satisfies NonNullable<Template['editor_definition']>;
 
 const templates: Template[] = [
@@ -166,6 +211,42 @@ const templates: Template[] = [
     catalog_visibility: 'official',
     owner: { kind: 'public' },
   },
+  {
+    id: constrainedFlowId,
+    template_key: 'public-constrained-flow',
+    version: 1,
+    title: '범위 제한 계산형 양식',
+    schema: {},
+    definition_format: 'flow_v2',
+    calculation_mode: 'none',
+    editor_definition: constrainedEditorDefinition,
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
+  {
+    id: oversizedScopeFlowId,
+    template_key: 'public-oversized-scope-flow',
+    version: 1,
+    title: '속성 초과 계산형 양식',
+    schema: {},
+    definition_format: 'flow_v2',
+    calculation_mode: 'none',
+    editor_definition: oversizedScopeEditorDefinition,
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
+  {
+    id: manyOptionalScopeFlowId,
+    template_key: 'public-many-optional-scope-flow',
+    version: 1,
+    title: '선택 범위 항목이 많은 계산형 양식',
+    schema: {},
+    definition_format: 'flow_v2',
+    calculation_mode: 'none',
+    editor_definition: manyOptionalScopeEditorDefinition,
+    catalog_visibility: 'official',
+    owner: { kind: 'public' },
+  },
 ];
 
 type MockState = {
@@ -173,13 +254,13 @@ type MockState = {
   scheduleCreates: ScheduleInput[];
   scheduleCreateIdempotencyKeys: string[];
   scheduleCreateAmbiguousFailuresRemaining: number;
-  scheduleUpdates: unknown[];
+  scheduleUpdates: SchedulePatch[];
   scheduleUpdateIdempotencyKeys: string[];
   scheduleUpdateResults: Map<string, Schedule>;
   scheduleUpdateApplications: number;
   scheduleUpdateApplyAndLoseResponse: boolean;
   scheduleUpdateAmbiguousFailuresRemaining: number;
-  scheduleUpdateConflict: boolean;
+  scheduleUpdateConflictOnce: boolean;
   scheduleListReads: number;
   schedules: Schedule[];
   occurrences: Occurrence[];
@@ -198,7 +279,7 @@ function createMockState(schedules: Schedule[] = [], occurrences: Occurrence[] =
     scheduleUpdateApplications: 0,
     scheduleUpdateApplyAndLoseResponse: false,
     scheduleUpdateAmbiguousFailuresRemaining: 0,
-    scheduleUpdateConflict: false,
+    scheduleUpdateConflictOnce: false,
     scheduleListReads: 0,
     schedules,
     occurrences,
@@ -575,7 +656,16 @@ async function installApi(page: Page, state: MockState) {
         await route.fulfill(envelope(priorResult));
         return;
       }
-      if (state.scheduleUpdateConflict) {
+      if (state.scheduleUpdateConflictOnce) {
+        state.scheduleUpdateConflictOnce = false;
+        const conflictIndex = state.schedules.findIndex((item) => item.id === scheduleId);
+        const conflictedSchedule = state.schedules[conflictIndex];
+        if (conflictedSchedule) {
+          state.schedules[conflictIndex] = {
+            ...conflictedSchedule,
+            schedule_version: conflictedSchedule.schedule_version + 1,
+          };
+        }
         await route.fulfill(
           errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인하세요.', 409),
         );
@@ -817,6 +907,97 @@ test('회사 정기 일정은 기존 공용 DOCX 등록을 유지한다', async 
   expect(state.unhandled).toEqual([]);
 });
 
+test('회사 일정 범위 enum과 정수 최소·최대 조건을 적용한다', async ({ page }) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(constrainedFlowId);
+
+  const reportDate = page.getByLabel('보고 기준일 (필수)');
+  const fiscalYear = page.getByLabel('회계연도 (필수)');
+  const period = page.getByLabel('보고 주기 (필수)');
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await reportDate.fill('2026-12-18');
+  await period.selectOption('0');
+  await expect(fiscalYear).toHaveAttribute('min', '2020');
+  await expect(fiscalYear).toHaveAttribute('max', '2030');
+  await expect(fiscalYear).toHaveAttribute('step', '1');
+  await expect(period.locator('option')).toHaveCount(3);
+  await fiscalYear.fill('2019');
+  await expect(save).toBeDisabled();
+  await fiscalYear.fill('2025');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => state.scheduleCreates.length).toBe(1);
+  expect(state.scheduleCreates[0].defaults.scope_values).toEqual({
+    report_date: '2026-12-18',
+    fiscal_year: 2025,
+    period: 'quarter',
+  });
+  expect(state.unhandled).toEqual([]);
+});
+
+test('날짜 입력이 ISO 형식이어도 pattern 조건에 어긋나면 예약 요청을 차단한다', async ({
+  page,
+}) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(constrainedFlowId);
+  await page.getByLabel('보고 기준일 (필수)').fill('2027-12-18');
+  await page.getByLabel('회계연도 (필수)').fill('2027');
+  await page.getByLabel('보고 주기 (필수)').selectOption('0');
+
+  await expect(
+    page.getByText(
+      '업무 범위 필수 조건을 충족하지 않거나 입력값이 32개 제한을 초과해 예약을 차단했습니다.',
+    ),
+  ).toBeVisible();
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await expect(save).toBeDisabled();
+  await templateSelect.locator('xpath=ancestor::form').evaluate((form) => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  expect(state.scheduleCreates).toHaveLength(0);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('필수 범위 값이 32개를 넘으면 안내하고 요청을 차단한다', async ({ page }) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(oversizedScopeFlowId);
+  await expect(
+    page.getByText('업무 범위 조건을 화면에서 검증할 수 없어 예약을 차단했습니다.'),
+  ).toBeVisible();
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await expect(save).toBeDisabled();
+  await templateSelect.locator('xpath=ancestor::form').evaluate((form) => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  expect(state.scheduleCreates).toHaveLength(0);
+  expect(state.unhandled).toEqual([]);
+});
+
+test('선택 범위 값 33개는 사유를 표시하고 예약 요청을 차단한다', async ({ page }) => {
+  const state = createMockState();
+  const templateSelect = await openCompanyScheduleRegistration(page, state);
+  await templateSelect.selectOption(manyOptionalScopeFlowId);
+  const save = page.getByRole('button', { name: '회사 정기 일정 저장' });
+  await expect(save).toBeEnabled();
+  for (let index = 0; index < 33; index += 1) {
+    await page.getByLabel(`scope_${index}`, { exact: true }).fill(`value-${index}`);
+  }
+  await expect(
+    page.getByText(
+      '업무 범위 필수 조건을 충족하지 않거나 입력값이 32개 제한을 초과해 예약을 차단했습니다.',
+    ),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  await templateSelect.locator('xpath=ancestor::form').evaluate((form) => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  expect(state.scheduleCreates).toHaveLength(0);
+  expect(state.unhandled).toEqual([]);
+});
+
 test('회사 예약 등록은 domain·모드 누락·구형 양식을 차단하고 요청을 보내지 않는다', async ({
   page,
 }) => {
@@ -981,32 +1162,31 @@ test('변경은 서버에서 적용됐지만 응답이 유실되면 새 버전�
   expect(state.unhandled).toEqual([]);
 });
 
-test('일정 버전 충돌은 실패를 표시하고 양식 선택을 유지하며 자동 재시도하지 않는다', async ({
+test('일정 버전 충돌 후 최신 버전으로 명시 재시도하고 자동 재시도는 하지 않는다', async ({
   page,
 }) => {
   const state = createMockState([makeCompanySchedule()], [makeOccurrence()]);
-  state.scheduleUpdateConflict = true;
-  await installApi(page, state);
-  await page.goto('/mypage?section=report');
-  const skipGuide = page.getByRole('button', { name: '건너뛰기' });
-  if (await skipGuide.isVisible()) await skipGuide.click();
-  await page.getByRole('button', { name: '회사 일정 회차' }).click();
-  await page.getByRole('button', { name: '양식 다시 선택' }).click();
+  state.scheduleUpdateConflictOnce = true;
+  const { selection, changeButton } = await openCompanyScheduleTemplateChange(page, state);
+  const initialListReads = state.scheduleListReads;
 
-  const selection = page.getByRole('region', { name: '예약 양식 다시 선택' });
-  const templateSelect = selection.getByLabel('사용할 양식');
-  await templateSelect.selectOption(companyFlowId);
-  await selection.getByLabel('보고 기준일 (필수)').fill('2026-12-19');
-  await selection.getByLabel('앞으로 생성할 회차에만 적용').check();
-  await selection.getByRole('button', { name: '양식 변경' }).click();
-
+  await changeButton.click();
   await expect.poll(() => state.scheduleUpdates.length).toBe(1);
   await expect(selection.getByRole('alert')).toContainText('최신 일정과 변경 범위를 확인하세요.');
   await expect(selection).toBeVisible();
   await expect(selection.getByRole('status').filter({ hasText: '양식 변경' })).toHaveCount(0);
+  await expect.poll(() => state.scheduleListReads).toBeGreaterThan(initialListReads);
+  expect(state.schedules[0].schedule_version).toBe(2);
   await page.waitForTimeout(300);
   expect(state.scheduleUpdates).toHaveLength(1);
-  expect(state.scheduleUpdateIdempotencyKeys).toHaveLength(1);
+
+  await changeButton.click();
+  await expect.poll(() => state.scheduleUpdates.length).toBe(2);
+  expect(state.scheduleUpdates[0].expected_schedule_version).toBe(1);
+  expect(state.scheduleUpdates[1].expected_schedule_version).toBe(2);
+  expect(state.scheduleUpdateIdempotencyKeys[1]).not.toBe(state.scheduleUpdateIdempotencyKeys[0]);
+  expect(state.scheduleUpdateApplications).toBe(1);
+  expect(state.schedules[0].schedule_version).toBe(3);
   expect(state.unhandled).toEqual([]);
 });
 

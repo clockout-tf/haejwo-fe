@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useSession } from '@/features/auth';
-import { call } from '@/shared/api/client';
+import { ApiError, call } from '@/shared/api/client';
 import type {
   ReportDefaults,
   Schedule,
@@ -22,6 +22,7 @@ import { scheduleTemplateChange } from './scheduleTemplate';
 import {
   mergeEnabledPersonalTemplates,
   scopeFields,
+  scopeSchemaIsRepresentable,
   scopeValuesForStart,
   templatesForWorkContext,
 } from './template-context';
@@ -237,7 +238,7 @@ function ScheduleTemplateSelection({
     ? scopeFields(selectedTemplate?.editor_definition?.scope_schema)
     : [];
   const hasCompanyFlowScopeSchema =
-    isCompanyFlow && selectedTemplate?.editor_definition?.scope_schema !== undefined;
+    isCompanyFlow && scopeSchemaIsRepresentable(selectedTemplate?.editor_definition?.scope_schema);
   const selectedScopeValues = selectedTemplate
     ? (scopeValuesByTemplate[selectedTemplate.id] ?? {})
     : {};
@@ -287,13 +288,20 @@ function ScheduleTemplateSelection({
     pendingTemplateChange.current = request;
     const result = await action.run(
       async () => {
-        const updated = await call('updateSchedule', {
-          path: { schedule_id: schedule.id },
-          body: request.body,
-          key: request.key,
-        });
-        pendingTemplateChange.current = null;
-        return updated;
+        try {
+          const updated = await call('updateSchedule', {
+            path: { schedule_id: schedule.id },
+            body: request.body,
+            key: request.key,
+          });
+          pendingTemplateChange.current = null;
+          return updated;
+        } catch (error) {
+          if (error instanceof ApiError && error.info?.code === 'SCHEDULE_VERSION_CONFLICT') {
+            pendingTemplateChange.current = null;
+          }
+          throw error;
+        }
       },
       scope === 'pending'
         ? '양식을 변경하고 미실행 회차에 적용했습니다.'
@@ -343,7 +351,12 @@ function ScheduleTemplateSelection({
           />
         )}
         {isCompanyFlow && !hasCompanyFlowScopeSchema && (
-          <p role="status">양식의 업무 범위를 확인할 수 없어 저장을 차단했습니다.</p>
+          <p role="status">양식의 업무 범위 조건을 화면에서 검증할 수 없어 저장을 차단했습니다.</p>
+        )}
+        {isCompanyFlow && hasCompanyFlowScopeSchema && normalizedScopeValues === undefined && (
+          <p role="status">
+            업무 범위 필수 조건을 충족하지 않거나 입력값이 32개 제한을 초과해 저장을 차단했습니다.
+          </p>
         )}
         {supportMessage && <p role="alert">{supportMessage}</p>}
         {personalCatalog.isLoading && <p role="status">등록한 양식을 확인하고 있습니다.</p>}
