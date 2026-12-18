@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.1 (commit 03567f519c20d1d92cc0e942c6a22f520ce79f63). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.2 (commit a0f6255ab1abac6ac26b750d3f99c9dc4f4b2f9c). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -1231,6 +1231,26 @@ export const contract: Contract<OperationId> = {
         "$ref": "#/components/schemas/InputItem"
       },
       "uiErrorAction": "자료의 선택 범위·출처·허용 접근을 확인한다."
+    },
+    "replaceInputRoleSelection": {
+      "method": "PATCH",
+      "path": "/runs/{run_id}/inputs/role-selection",
+      "summary": "기존 입력의 역할 선택 교체",
+      "pathParams": [
+        "run_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/InputRoleSelection"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/InputRoleSelectionResult"
+      },
+      "uiErrorAction": "최신 입력·역할 선택과 현재 자료 권한을 다시 확인한다."
     },
     "attachInputUpload": {
       "method": "POST",
@@ -6099,7 +6119,7 @@ export const contract: Contract<OperationId> = {
         },
         "blocked_stage": {
           "type": "string",
-          "description": "해결이 필요한 처리 단계"
+          "description": "해결이 필요한 처리 단계. 필수 역할 누락 또는 모호한 자동 후보로 입력 보완이 필요하면 input_collection."
         },
         "error_code": {
           "type": "string",
@@ -6148,7 +6168,7 @@ export const contract: Contract<OperationId> = {
         },
         "input_ready": {
           "type": "boolean",
-          "description": "선택 종료·자동 탐색 확정·유효 입력 존재를 서버가 계산한다. 역할 정의 양식은 모든 필수 역할을 요구하고 선택 역할 누락은 차단하지 않는다. 역할 정의가 없는 기존 양식은 기존 전체 선택 입력 준비 규칙을 유지한다."
+          "description": "공통 준비 게이트 결과. 역할 정의 양식은 모든 필수 역할의 유효 입력과 전체 유효 입력 1개 이상을 요구한다. 자동 후보가 모호하거나 다중 파일 schema/key 검증이 끝나지 않으면 false다. 선택 역할의 누락·실패·제외는 차단하지 않는다. 역할 정의가 없는 기존 양식은 비제외 전체 선택 입력 준비 규칙을 유지한다. 입력 수집 완료·권한 확인 후 계산되며 생성 snapshot/job 등록 직전에 같은 Run 잠금 아래 다시 계산한다."
         },
         "error": {
           "anyOf": [
@@ -7000,6 +7020,71 @@ export const contract: Contract<OperationId> = {
         }
       ]
     },
+    "InputRoleSelection": {
+      "type": "object",
+      "properties": {
+        "role_id": {
+          "$ref": "#/components/schemas/Key",
+          "description": "고정 양식 버전에 정의된 대상 입력 역할 ID"
+        },
+        "input_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "같은 Run에 이미 저장된 입력 ID의 전체 희망 집합. 빈 목록은 해당 역할 연결만 해제하며 입력 자료를 삭제하거나 제외하지 않는다."
+        },
+        "expected_state_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "요청자가 조회한 Run 상태 버전. 다른 입력 변경이 있으면 전체 교체를 거절한다."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "role_id",
+        "input_ids",
+        "expected_state_version"
+      ],
+      "description": "새 자료를 만들지 않고 한 역할의 기존 입력 멤버십 전체를 교체한다."
+    },
+    "InputRoleSelectionResult": {
+      "type": "object",
+      "properties": {
+        "role_id": {
+          "$ref": "#/components/schemas/Key"
+        },
+        "selected_input_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "교체 후 해당 역할에 연결된 전체 입력 ID"
+        },
+        "changed_inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/InputItem"
+          },
+          "maxItems": 20,
+          "description": "role_id가 변경되거나 해제된 기존 입력 자료. no-op이면 빈 목록."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "role_id",
+        "selected_input_ids",
+        "changed_inputs"
+      ],
+      "description": "기존 입력 행에 적용한 역할 연결 교체 결과. 새 입력 행은 만들지 않는다."
+    },
     "InputItem": {
       "type": "object",
       "properties": {
@@ -7254,7 +7339,7 @@ export const contract: Contract<OperationId> = {
       "required": [
         "input_modes"
       ],
-      "description": "선택 범위 종료. 자동 탐색이 끝나고 실제 대상 목록이 확정되어야 생성 가능. 선택 방식 0건은 범위 변경/자료 추가 안내. 생성 Job 등록 전 입력 변경은 잠금 아래 종료·확정을 무효화하고 다시 검증."
+      "description": "선택 범위 종료 또는 역할 보완 후 명시 완료. 자동 탐색이 끝나고 실제 대상 목록이 확정되어야 생성 가능. input_modes는 입력 방식을 선택하며 역할 정의 양식의 별도 필수 조건이 아니다. InputRole.required와 전체 유효 입력 최소 1개가 준비되면 자료가 없는 선택 방식 안내만으로 생성을 막지 않는다. 실제 선택된 녹음은 전사 완료가 필요하다. 선택 방식 0건은 범위 변경/자료 추가/방식 제외를 안내한다. 역할 없는 기존 양식은 비제외 전체 선택 입력 준비 조건을 유지한다. 역할 집합 PATCH가 선택 종료를 다시 열면 이 요청은 저장된 후보를 재사용하며, pending collection이 없으면 새 탐색을 예약하지 않는다. 생성 Job 등록 전 입력 변경은 잠금 아래 종료·확정을 무효화하고 다시 검증."
     },
     "Job": {
       "type": "object",

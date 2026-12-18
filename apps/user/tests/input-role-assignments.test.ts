@@ -1,12 +1,12 @@
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import {
   type InputCandidate,
   type InputRole,
-  InputRoleAssignments,
+  inputRoleName,
   isRoleAssignmentReady,
   missingRequiredRoles,
   resolveInitialRoleAssignments,
+  roleSelectionRequest,
   updateRoleAssignment,
 } from '@/features/workflow/InputRoleAssignments';
 
@@ -85,21 +85,17 @@ describe('자료 역할 연결', () => {
     ).toBe(false);
   });
 
-  test('표시 이름이 없으면 역할 ID를 쓰고 안내가 없으면 안내 문구를 생략한다', () => {
-    const html = renderToStaticMarkup(
-      InputRoleAssignments({
-        view: {
-          roles: [{ id: 'fallback_role', required: true }],
-          candidates,
-          assignments: [],
-          readiness: 'blocked',
-        },
-        onChange: () => undefined,
-      }),
-    );
-    expect(html).toContain('fallback_role (필수)');
-    expect(html).not.toContain('undefined');
-    expect(html).not.toContain('자료 역할 안내');
+  test('공식 PATCH 요청은 기존 입력 ID와 run 상태 버전만 전달한다', () => {
+    expect(roleSelectionRequest('revenue', ['', 'input-a', 'input-a'], 7)).toEqual({
+      role_id: 'revenue',
+      input_ids: ['input-a'],
+      expected_state_version: 7,
+    });
+  });
+
+  test('표시 이름이 없으면 역할 ID를 표시한다', () => {
+    expect(inputRoleName({ id: 'fallback_role' })).toBe('fallback_role');
+    expect(inputRoleName({ id: 'stable_role', display_name: '표시명' })).toBe('표시명');
   });
 
   test('같은 출처는 다른 역할에서 재사용할 수 있지만 역할 내 중복과 역할 중복은 막는다', () => {

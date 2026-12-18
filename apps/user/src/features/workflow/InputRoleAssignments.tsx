@@ -1,5 +1,10 @@
 'use client';
 
+import { call } from '@/shared/api/client';
+import type { InputRole as ApiInputRole, InputItem } from '@/shared/api/generated/types';
+import { useAction } from '@/shared/api/hooks';
+import { Result } from '@/shared/ui';
+
 export type InputRole = {
   id: string;
   display_name?: string;
@@ -27,6 +32,18 @@ export type InputRoleViewModel = {
   assignments: InputRoleAssignment[];
   readiness: 'ready' | 'blocked';
 };
+
+export function inputRoleName(role: Pick<ApiInputRole, 'id' | 'display_name'>): string {
+  return role.display_name || role.id;
+}
+
+export function roleSelectionRequest(roleId: string, inputIds: string[], stateVersion: number) {
+  return {
+    role_id: roleId,
+    input_ids: [...new Set(inputIds.filter(Boolean))],
+    expected_state_version: stateVersion,
+  };
+}
 
 export function updateRoleAssignment(
   assignments: InputRoleAssignment[],
@@ -83,26 +100,38 @@ export function missingRequiredRoles(view: InputRoleViewModel): InputRole[] {
 }
 
 export function InputRoleAssignments({
-  view,
-  onChange,
+  runId,
+  stateVersion,
+  roles,
+  inputs,
+  readiness,
+  onRefresh,
 }: {
-  view: InputRoleViewModel;
-  onChange: (assignments: InputRoleAssignment[]) => void;
+  runId: string;
+  stateVersion: number;
+  roles: ApiInputRole[];
+  inputs: InputItem[];
+  readiness: boolean;
+  onRefresh: () => Promise<unknown>;
 }) {
-  const assignedSources = new Set(view.assignments.flatMap((assignment) => assignment.sourceIds));
-  const ready = isRoleAssignmentReady(view);
+  const action = useAction();
+  const validInputs = inputs.filter((input) => input.status === 'valid');
+  const assignedSources = new Set(inputs.filter((input) => input.role_id).map((input) => input.id));
+  const missingRequired = roles.filter(
+    (role) =>
+      role.required &&
+      !inputs.some((input) => input.role_id === role.id && input.status === 'valid'),
+  );
 
   return (
     <section aria-label="자료 역할 연결">
       <h3>자료 역할 연결</h3>
-      <p>양식이 요구하는 역할에 자료를 직접 연결하세요. AI는 자료 역할을 추정하지 않습니다.</p>
-      {view.roles.map((role) => {
-        const roleName = role.display_name || role.id;
-        const candidates = view.candidates.filter((candidate) => candidate.valid);
-        const matching = candidates.filter((candidate) => candidate.roleId === role.id);
-        const selected = view.assignments.find((assignment) => assignment.roleId === role.id);
-        const needsResolution = !selected && matching.length !== 1;
-
+      <p>유효한 기존 입력을 역할에 연결하세요. AI는 역할을 추정하지 않습니다.</p>
+      {roles.map((role) => {
+        const roleName = inputRoleName(role);
+        const selected = inputs
+          .filter((input) => input.role_id === role.id)
+          .map((input) => input.id);
         return (
           <div key={role.id}>
             <label>
@@ -110,59 +139,53 @@ export function InputRoleAssignments({
               <select
                 multiple
                 aria-label={`${roleName} 자료`}
-                value={selected?.sourceIds ?? []}
+                value={selected}
+                disabled={action.busy}
                 onChange={(event) => {
-                  const sourceIds = Array.from(
+                  const inputIds = Array.from(
                     event.target.selectedOptions,
                     (option) => option.value,
-                  );
-                  onChange(
-                    updateRoleAssignment(
-                      view.assignments,
-                      role.id,
-                      sourceIds,
-                      selected?.titleQuery ?? '',
-                    ),
-                  );
+                  ).filter(Boolean);
+                  void action.run(async () => {
+                    await call('replaceInputRoleSelection', {
+                      path: { run_id: runId },
+                      body: roleSelectionRequest(role.id, inputIds, stateVersion),
+                    });
+                    await onRefresh();
+                  }, '자료 역할 연결을 저장했습니다.');
                 }}
               >
-                <option value="">자료를 선택하세요</option>
-                {candidates.map((candidate) => (
+                {validInputs.map((input) => (
                   <option
-                    key={candidate.id}
-                    value={candidate.id}
-                    disabled={
-                      assignedSources.has(candidate.id) &&
-                      !selected?.sourceIds.includes(candidate.id)
-                    }
+                    key={input.id}
+                    value={input.id}
+                    disabled={assignedSources.has(input.id) && input.role_id !== role.id}
                   >
-                    {candidate.label}
+                    {input.client_filename || input.source_kind}
                   </option>
                 ))}
               </select>
             </label>
             {role.guidance && <p>{role.guidance}</p>}
-            {needsResolution && (
-              <p role="status">
-                {matching.length === 0
-                  ? '연결할 유효 자료가 없습니다. 자료를 추가하거나 선택하세요.'
-                  : '여러 자료가 후보입니다. 사용할 자료를 직접 선택하세요.'}
-              </p>
+            {role.required && !selected.length && (
+              <p role="status">필수 역할입니다. 기존 유효 입력을 연결하세요.</p>
             )}
           </div>
         );
       })}
-      {!ready && (
-        <p role="alert">
-          서버가 입력 준비 상태를 차단했습니다. 필수 역할의 누락 자료를 확인하고 다시 시도하세요.
+      {missingRequired.length > 0 && (
+        <p role="status">
+          누락된 필수 역할: {missingRequired.map((role) => role.display_name || role.id).join(', ')}
         </p>
       )}
-      {missingRequiredRoles(view).map((role) => (
-        <p role="status" key={role.id}>
-          필수 역할 {role.display_name || role.id}에 유효 자료가 연결되지 않았습니다.
+      {readiness ? (
+        <p role="status">서버가 입력 준비 상태를 확인했습니다.</p>
+      ) : (
+        <p role="alert">
+          서버가 입력 준비 상태를 차단했습니다. 필수 역할과 입력 상태를 확인하세요.
         </p>
-      ))}
-      {ready && <p role="status">서버가 입력 준비 상태를 확인했습니다.</p>}
+      )}
+      <Result error={action.error} notice={action.notice} />
     </section>
   );
 }
