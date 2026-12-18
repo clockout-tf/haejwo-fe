@@ -8,6 +8,7 @@ import { call } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   Dashboard,
+  InputRoleMapping,
   Run,
   ScopeValues,
   StartInput,
@@ -19,6 +20,7 @@ import { AiErrorGuidance, Empty, Panel, QueryState, Result, Status } from '@/sha
 import { DateTime } from '@/shared/ui/DateTime';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
 import { InputRoleAssignments } from './InputRoleAssignments';
+import { InputRoleSourceMappings, inputRoleMappingsForStart } from './InputRoleSourceMappings';
 import { sourceClassificationLabel } from './source-classification';
 import {
   companyWorkIsWritable,
@@ -123,6 +125,9 @@ export function NewWorkflow({
   );
   const [ids, setIds] = useState(dashboard.defaults.input_source_ids);
   const [titleQuery, setTitleQuery] = useState(dashboard.defaults.title_query || '');
+  const [roleMappingsByTemplate, setRoleMappingsByTemplate] = useState<
+    Record<string, InputRoleMapping[]>
+  >({});
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [deadline, setDeadline] = useState('');
@@ -191,6 +196,7 @@ export function NewWorkflow({
   const available =
     sources.data?.items.filter((s) => s.purpose === 'input' && s.status === 'active') || [];
   const sourceIds = ids.filter((id) => available.some((s) => s.id === id));
+  const roleMappings = selected ? (roleMappingsByTemplate[selected.id] ?? []) : [];
   useEffect(() => {
     if (selecting && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [selecting]);
@@ -211,12 +217,16 @@ export function NewWorkflow({
   }
   async function startWorkflow() {
     if (!selected || !scopeReady || !scopeWritable) return;
+    const selectedRoleMappings = automatic
+      ? inputRoleMappingsForStart(selected.input_roles ?? [], sourceIds, roleMappings)
+      : [];
     const result = await call('startWorkflow', {
       body: {
         template_id: selected.id,
         input_modes: inputModes,
         source_ids: automatic ? sourceIds : [],
         ...(automatic ? { title_query: titleQuery } : {}),
+        ...(selectedRoleMappings.length > 0 ? { role_mappings: selectedRoleMappings } : {}),
         ...(start ? { period_start: new Date(start).toISOString() } : {}),
         ...(end ? { period_end: new Date(end).toISOString() } : {}),
         ...(deadline ? { deadline_at: new Date(deadline).toISOString() } : {}),
@@ -540,6 +550,21 @@ export function NewWorkflow({
                     </label>
                   ))}
                   {!available.length && <Empty text="연결된 입력 폴더가 없습니다." />}
+                  {selected?.input_roles && selected.input_roles.length > 0 && (
+                    <InputRoleSourceMappings
+                      roles={selected.input_roles}
+                      sources={available}
+                      selectedSourceIds={sourceIds}
+                      value={roleMappings}
+                      onChange={(mappings) => {
+                        if (!selected) return;
+                        setRoleMappingsByTemplate((previous) => ({
+                          ...previous,
+                          [selected.id]: mappings,
+                        }));
+                      }}
+                    />
+                  )}
                   <a href="/mypage?section=sources">폴더 등록 및 권한 확인 →</a>
                 </div>
               </QueryState>

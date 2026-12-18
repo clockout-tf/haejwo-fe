@@ -1,8 +1,12 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import {
   canEditRoleSelection,
   type InputCandidate,
   type InputRole,
+  InputRoleAssignments,
   inputRoleName,
   isRoleAssignmentReady,
   missingRequiredRoles,
@@ -11,6 +15,7 @@ import {
   submitRoleSelection,
   updateRoleAssignment,
 } from '@/features/workflow/InputRoleAssignments';
+import type { InputRole as ApiInputRole, InputItem } from '@/shared/api/generated/types';
 
 const roles: InputRole[] = [
   { id: 'summary', display_name: '요약', required: true },
@@ -93,12 +98,39 @@ describe('자료 역할 연결', () => {
     expect(canEditRoleSelection(true, true)).toBe(false);
   });
 
-  test('공식 PATCH 요청은 기존 입력 ID와 run 상태 버전만 전달한다', () => {
-    expect(roleSelectionRequest('revenue', ['', 'input-a', 'input-a'], 7)).toEqual({
+  test('공식 PATCH 요청은 역할별 기존 입력 한 건만 전달하고 해제는 빈 목록으로 보낸다', () => {
+    expect(roleSelectionRequest('revenue', 'input-a', 7)).toEqual({
       role_id: 'revenue',
       input_ids: ['input-a'],
       expected_state_version: 7,
     });
+    expect(roleSelectionRequest('revenue', null, 7)).toEqual({
+      role_id: 'revenue',
+      input_ids: [],
+      expected_state_version: 7,
+    });
+  });
+
+  test('역할 선택 UI는 단일 입력만 허용하고 명시적 해제 항목을 제공한다', () => {
+    const markup = renderInputRoleAssignments([
+      makeInput('input-a', 'summary'),
+      makeInput('input-b', null),
+    ]);
+
+    expect(markup).toContain('aria-label="요약 자료"');
+    expect(markup).toContain('역할 연결 해제');
+    expect(markup).not.toContain('multiple=""');
+  });
+
+  test('이미 여러 입력이 연결된 상태는 경고하고 명시적 전체 해제만 제공한다', () => {
+    const markup = renderInputRoleAssignments([
+      makeInput('input-a', 'summary'),
+      makeInput('input-b', 'summary'),
+    ]);
+
+    expect(markup).toContain('다중 파일을 확정할 수 없습니다.');
+    expect(markup).toContain('이 역할의 기존 연결 모두 해제');
+    expect(markup).not.toContain('multiple=""');
   });
 
   test('409 stale 상태는 오류를 유지하고 갱신하지 않는다', async () => {
@@ -175,3 +207,63 @@ describe('자료 역할 연결', () => {
     ).toBe(true);
   });
 });
+
+function makeInput(id: string, roleId: string | null): InputItem {
+  return {
+    id,
+    run_id: 'run-id',
+    source_kind: 'direct',
+    status: 'valid',
+    classification: {
+      current_classification: 'L1',
+      effective_classification: 'L1',
+      confirmation_state: 'confirmed',
+      owner_only_read: false,
+      sole_viewer_user_id: null,
+      policy_version: 1,
+    },
+    document_version_id: `version-${id}`,
+    company_document_version_id: null,
+    transcript_id: null,
+    error_code: null,
+    source_id: null,
+    external_id: null,
+    upload_id: null,
+    recording_id: null,
+    client_filename: `${id}.csv`,
+    excluded_at: null,
+    excluded_by: null,
+    error: null,
+    role_id: roleId ?? undefined,
+  };
+}
+
+function renderInputRoleAssignments(inputs: InputItem[]): string {
+  const role: ApiInputRole = {
+    id: 'summary',
+    display_name: '요약',
+    formats: ['csv'],
+    columns: [],
+    key_columns: [],
+    time_column: null,
+    timezone: 'Asia/Seoul',
+    duplicate_policy: 'reject',
+    required: true,
+  };
+  const queryClient = new QueryClient();
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(InputRoleAssignments, {
+        runId: 'run-id',
+        stateVersion: 1,
+        roles: [role],
+        inputs,
+        readiness: false,
+        editable: true,
+        onRefresh: async () => undefined,
+      }),
+    ),
+  );
+}

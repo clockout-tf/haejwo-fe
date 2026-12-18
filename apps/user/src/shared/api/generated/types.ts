@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.2 (commit a0f6255ab1abac6ac26b750d3f99c9dc4f4b2f9c). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.2 (commit ccff5ecb2ea9af37f6bf8e78aa56801c63f7d374). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -31,7 +31,7 @@ export type Absence = { "absence_type"?: "vacation" | "annual_leave" | "monthly_
 export type AbsenceInput = { "absence_type"?: "vacation" | "annual_leave" | "monthly_leave" | "half_day" | "unspecified"; "start_at": string; "end_at": string; "timezone": string };
 export type Channel = { "id": string; "provider": "slack" | "discord"; "target_ref": string; "enabled": boolean; "status": string };
 export type ChannelInput = { "provider": "slack" | "discord"; "integration_id": string; "target_ref": string };
-export type Template = { "id": string; "template_key": string; "version": number; "title": string; "schema": Record<string, unknown>; "input_roles"?: Array<InputRole>; "definition_format"?: "docx_v1" | "flow_v2"; "catalog_visibility"?: "official" | "template_only" | "excluded"; "owner"?: TemplateOwner; "definition_digest"?: (string) | (null); "editor_definition"?: (EditorDefinition) | (null) };
+export type Template = { "id": string; "template_key": string; "version": number; "title": string; "schema": Record<string, unknown>; "input_roles"?: Array<InputRole>; "definition_format"?: "docx_v1" | "flow_v2"; "calculation_mode"?: "none" | "declarative" | "domain"; "catalog_visibility"?: "official" | "template_only" | "excluded"; "owner"?: TemplateOwner; "definition_digest"?: (string) | (null); "editor_definition"?: (EditorDefinition) | (null) };
 export type PersonalTemplate = { "id": string; "template_key": string; "version": number; "title": string; "schema": Record<string, unknown>; "input_roles"?: Array<InputRole>; "enabled": boolean; "definition_format"?: "docx_v1" | "flow_v2"; "catalog_visibility"?: "official" | "template_only" | "excluded"; "owner"?: TemplateOwner; "definition_digest"?: (string) | (null) };
 export type DeviceInput = { "device_id": string };
 export type Device = { "id": string; "last_seen_at": string };

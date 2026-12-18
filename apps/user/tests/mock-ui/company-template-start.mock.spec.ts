@@ -549,12 +549,15 @@ async function openCompanyScheduleRegistration(page: Page, state: MockState) {
   await expect(templateSelect.locator(`option[value="${publicDocxId}"]`)).toBeEnabled();
   await expect(templateSelect.locator(`option[value="${publicFlowId}"]`)).toBeDisabled();
   await expect(templateSelect.locator(`option[value="${companyFlowId}"]`)).toBeDisabled();
-  await expect(
-    page.getByText(
-      '회사 정기 일정은 공용 DOCX 양식을 지원합니다. 계산형 양식은 목록에 표시되지만 현재 정기 일정 등록은 지원하지 않습니다.',
-      { exact: true },
-    ),
-  ).toBeVisible();
+  const supportNote = page.getByText(
+    '공용 DOCX만 회사 정기 일정으로 등록할 수 있습니다. 회사 flow_v2 계산형 예약은 서버가 아직 지원하지 않아 선택과 저장을 차단합니다.',
+    { exact: true },
+  );
+  await expect(supportNote).toBeVisible();
+  await expect(templateSelect).toHaveAttribute(
+    'aria-describedby',
+    'company-schedule-template-support-note',
+  );
   return templateSelect;
 }
 
@@ -618,12 +621,15 @@ test('회사 예약 수정은 계산형을 비활성화하고 저장 요청을 �
   await expect(templateSelect.locator(`option[value="${publicDocxId}"]`)).toBeEnabled();
   await expect(templateSelect.locator(`option[value="${publicFlowId}"]`)).toBeDisabled();
   await expect(templateSelect.locator(`option[value="${companyFlowId}"]`)).toBeDisabled();
-  await expect(
-    page.getByText(
-      '회사 계산형 양식은 목록에서 확인할 수 있지만 현재 정기 일정에서 사용할 수 없습니다.',
-      { exact: true },
-    ),
-  ).toBeVisible();
+  const supportNote = page.getByText(
+    '회사 flow_v2 계산형 예약은 서버가 아직 지원하지 않아 선택과 저장을 차단합니다. 공용 DOCX를 선택할 수 있습니다.',
+    { exact: true },
+  );
+  await expect(supportNote).toBeVisible();
+  await expect(templateSelect).toHaveAttribute(
+    'aria-describedby',
+    'schedule-template-support-note',
+  );
   await selection.getByLabel('예정·대기 중인 모든 회차에도 적용').check();
   const changeButton = selection.getByRole('button', { name: '양식 변경' });
   await expect(changeButton).toBeDisabled();
