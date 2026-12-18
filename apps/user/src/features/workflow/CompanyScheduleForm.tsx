@@ -81,9 +81,9 @@ export function CompanyScheduleForm({
           );
         }}
       >
-        <p>
-          회사 정기 일정은 공용 DOCX 양식을 지원합니다. 계산형 양식은 목록에 표시되지만 현재 정기
-          일정 등록은 지원하지 않습니다.
+        <p id="company-schedule-template-support-note">
+          공용 DOCX만 회사 정기 일정으로 등록할 수 있습니다. 회사 flow_v2 계산형 예약은 서버가 아직
+          지원하지 않아 선택과 저장을 차단합니다.
         </p>
         <label>
           일정 소유 회사
@@ -122,6 +122,7 @@ export function CompanyScheduleForm({
               <select
                 required
                 value={templateId}
+                aria-describedby="company-schedule-template-support-note"
                 onChange={(event) => setTemplateId(event.target.value)}
               >
                 <option value="">양식을 선택하세요</option>
@@ -130,7 +131,7 @@ export function CompanyScheduleForm({
                   return (
                     <option key={item.id} value={item.id} disabled={!supported}>
                       {item.title} · v{item.version}
-                      {supported ? '' : ' · 예약 미지원'}
+                      {supported ? '' : ' · 예약 API 미지원'}
                     </option>
                   );
                 })}
