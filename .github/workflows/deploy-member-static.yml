@@ -1,0 +1,183 @@
+# 회원 FE 정적 산출물을 S3에 올린다. 수동 실행(workflow_dispatch)·main 전용. 유지보수: 인프라(CODEOWNERS).
+# AWS 권한: haejwo-infra terraform/frontend-deploy.tf 의 haejwo-dev-fe-deploy 역할(OIDC, FE main 불변 sub만 신뢰).
+# 순서(infra #5 B'): 빌드 → CSP 매니페스트 → 덮어쓸 객체만 백업(HTML 메타데이터 포함) → 자산 → HTML(+csp) 마지막 → 확인.
+# 실행 권한: 저장소 Write 권한자 누구나 버튼을 누를 수 있다. "BE 연동 배포는 인프라가 실행"은 운영 규칙이다.
+name: Deploy member FE (S3)
+
+on:
+  workflow_dispatch:
+    inputs:
+      be_version_checked:
+        description: "운영 BE 버전과 이 커밋의 API 계약이 맞는지 확인했다"
+        type: boolean
+        required: true
+        default: false
+      invalidate:
+        description: "배포 후 CloudFront 전체 무효화(/*) 후 완료까지 대기. HTML은 no-cache라 보통 불필요"
+        type: boolean
+        default: false
+      csp_header:
+        description: "확인할 CSP 응답 헤더(Report-Only 단계 / 강제 단계)"
+        type: choice
+        options: [content-security-policy-report-only, content-security-policy]
+        default: content-security-policy-report-only
+
+permissions:
+  contents: read
+
+concurrency:
+  group: member-fe-deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash   # 명시하면 GitHub가 -eo pipefail로 실행한다(기본값은 pipefail 없음)
+
+env:
+  AWS_REGION: ap-northeast-2
+  BUCKET: haejwo-dev-fe-208905719663
+  SITE: https://haejwo.de5.net
+  SUPPORT_EMAIL: haejwo.help@gmail.com
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && inputs.be_version_checked
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build static export (수동 매뉴얼과 같은 Docker 단계)
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-config
+        run: |
+          mkdir -p "$DOCKER_CONFIG"
+          docker build --target static-export \
+            --build-arg SUPPORT_EMAIL="$SUPPORT_EMAIL" \
+            -o type=local,dest="$RUNNER_TEMP/out" apps/user
+      - name: Check output
+        run: |
+          O="$RUNNER_TEMP/out"
+          for f in index.html support/index.html privacy/index.html terms/index.html; do test -f "$O/$f"; done
+          test "$(find "$O" -name '*.map' | wc -l)" -eq 0
+          grep -q "mailto:$SUPPORT_EMAIL" "$O/support/index.html"
+          echo "files=$(find "$O" -type f | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+      - name: CSP manifest (HTML별 해시, infra #5)
+        run: |
+          python3 -I scripts/frontend-csp-manifest.py "$RUNNER_TEMP/out" > "$RUNNER_TEMP/csp-manifest.json"
+          python3 -I - "$RUNNER_TEMP/out" "$RUNNER_TEMP/csp-manifest.json" <<'PY'
+          import json, sys, pathlib
+          out = pathlib.Path(sys.argv[1]); m = json.load(open(sys.argv[2], encoding="utf-8"))
+          html = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html"))
+          assert html == sorted(m), "모든 HTML에 CSP 메타데이터가 있어야 함"
+          print(f"csp manifest: {len(m)} html")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: member-static-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/csp-manifest.json
+          retention-days: 14
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    # Environment 승인은 쓰지 않음(12/18 결정: main 기준). 쓰려면 IAM sub를 …:environment:<이름>으로 바꿔야 함.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: member-static-${{ github.sha }}
+          path: ${{ runner.temp }}/art
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_FE_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: fe-deploy-${{ github.run_id }}
+      - name: Backup objects this deploy overwrites (원복용)
+        # 공개 저장소 아티팩트이므로 범위를 "이번 배포가 덮어쓸 공개 파일"로 한정한다.
+        # _next/static(해시 이름, 덮어쓰지 않음)·fonts·theme-fonts(대용량, 같은 내용)는 제외.
+        # HTML은 Content-Type·Cache-Control·csp 메타데이터를 head-object로 따로 저장한다.
+        run: |
+          export LC_ALL=C   # sort·comm 정렬 기준 통일
+          N="$RUNNER_TEMP/art/out"; B="$RUNNER_TEMP/backup"; mkdir -p "$B/files"
+          (cd "$N" && find . -type f ! -path './_next/static/*' ! -path './fonts/*' ! -path './theme-fonts/*' | sed 's#^\./##' | sort) > "$RUNNER_TEMP/keys.txt"
+          aws s3 sync "s3://$BUCKET" "$B/files" --exclude "_next/static/*" --exclude "fonts/*" --exclude "theme-fonts/*" --only-show-errors
+          (cd "$B/files" && find . -type f | sed 's#^\./##' | sort) | comm -23 - "$RUNNER_TEMP/keys.txt" | (cd "$B/files" && xargs -r rm -f)
+          python3 -I - "$B" <<'PY'
+          import json, pathlib, subprocess, sys, os
+          b = pathlib.Path(sys.argv[1]); meta = {}
+          for p in sorted((b / "files").rglob("*.html")):
+              key = p.relative_to(b / "files").as_posix()
+              h = json.loads(subprocess.run(["aws", "s3api", "head-object", "--bucket", os.environ["BUCKET"], "--key", key],
+                                            check=True, capture_output=True, text=True).stdout)
+              meta[key] = {"ContentType": h.get("ContentType"), "CacheControl": h.get("CacheControl"),
+                           "csp": (h.get("Metadata") or {}).get("csp")}
+          (b / "html-metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(f"backup html={len(meta)} with_csp={sum(1 for v in meta.values() if v['csp'])}")
+          PY
+          echo "backup files=$(find "$B/files" -type f | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: member-backup-before-${{ github.sha }}
+          path: ${{ runner.temp }}/backup
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload assets (HTML 제외, --delete 없음)
+        working-directory: ${{ runner.temp }}/art/out
+        run: |
+          aws s3 sync _next/static "s3://$BUCKET/_next/static" --cache-control "public,max-age=31536000,immutable" --only-show-errors
+          aws s3 sync . "s3://$BUCKET" --exclude "*" --include "fonts/*" --include "theme-fonts/*" --include "desk-assets/*" --include "logo.png" --cache-control "public,max-age=86400" --only-show-errors
+          aws s3 sync . "s3://$BUCKET" --exclude "_next/static/*" --exclude "fonts/*" --exclude "theme-fonts/*" --exclude "desk-assets/*" --exclude "logo.png" --exclude "*.html" --cache-control "no-cache" --only-show-errors
+      - name: Upload HTML last with csp metadata
+        working-directory: ${{ runner.temp }}/art/out
+        run: |
+          python3 -I - "$RUNNER_TEMP/art/csp-manifest.json" <<'PY'
+          import json, subprocess, sys, os
+          manifest = json.load(open(sys.argv[1], encoding="utf-8"))
+          bucket = os.environ["BUCKET"]
+          for key, csp in manifest.items():
+              subprocess.run(["aws", "s3", "cp", key, f"s3://{bucket}/{key}",
+                              "--content-type", "text/html; charset=utf-8",
+                              "--cache-control", "no-cache",
+                              "--metadata", f"csp={csp}",
+                              "--only-show-errors"], check=True)
+          print(f"html={len(manifest)}")
+          PY
+      - name: Invalidate and wait (선택)
+        if: inputs.invalidate
+        run: |
+          # 배포 역할에는 ListDistributions 권한이 없음 → 배포 ID는 저장소 변수로 받음
+          ID=$(aws cloudfront create-invalidation --distribution-id "${{ vars.FE_DISTRIBUTION_ID }}" --paths "/*" --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "${{ vars.FE_DISTRIBUTION_ID }}" --id "$ID"
+          echo "invalidation=$ID completed" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify pages and CSP headers
+        env:
+          CSP_HEADER: ${{ inputs.csp_header }}
+        run: |
+          for p in /favicon.ico /logo.png /api/v1/health; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' "$SITE$p"); echo "$p $c"; test "$c" = 200
+          done
+          python3 -I - "$RUNNER_TEMP/art/csp-manifest.json" <<'PY'
+          import json, os, re, sys, urllib.request
+          site, want = os.environ["SITE"], os.environ["CSP_HEADER"].lower()
+          manifest = json.load(open(sys.argv[1], encoding="utf-8"))
+          pages = {"index.html": "/", "support/index.html": "/support/", "privacy/index.html": "/privacy/", "terms/index.html": "/terms/"}
+          bad = []
+          for key, path in pages.items():
+              req = urllib.request.Request(site + path, headers={"Cache-Control": "no-cache"})
+              with urllib.request.urlopen(req) as r:
+                  h = {k.lower(): v for k, v in r.headers.items()}
+                  if r.status != 200: bad.append(f"{path} status {r.status}")
+              if "x-amz-meta-csp" in h: bad.append(f"{path} x-amz-meta-csp 외부 노출")
+              csp = h.get(want)
+              if not csp: bad.append(f"{path} {want} 없음"); continue
+              got = set(re.findall(r"'(sha256-[A-Za-z0-9+/=]+)'", csp.split(";")[0]))
+              exp = set(manifest[key].split()[1:])
+              if got != exp: bad.append(f"{path} 해시 불일치 got={len(got)} exp={len(exp)}")
+              print(f"{path} ok hashes={len(exp)}")
+          if bad: sys.exit("\n".join(bad))
+          PY
+          { echo "commit=$GITHUB_SHA"; echo "run=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } >> "$GITHUB_STEP_SUMMARY"
