@@ -84,7 +84,7 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
   const owner = await actor(authorState || '', 'author');
   await withFreshGuideProgress(owner, async () => {
     const initialStep = 1;
-    const stepTitles = ['작업 공간', '업무 흐름', '새 업무', '내 체크리스트', '검토와 기본값'];
+    const stepTitles = ['시작', '입력', '생성·검수', '버전·승인', '정기 보고·알림'];
 
     const writes: Array<{ path: string; body?: unknown }> = [];
     page.on('request', (request) => {
@@ -144,6 +144,7 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
     await page.goto(`${base}/`);
     await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
     await expect(guide.getByRole('heading', { name: stepTitles[initialStep - 1] })).toBeVisible();
+    await expect(page.locator('.guide-tour-target')).toHaveCount(1);
     if (process.env.E2E_SCREENSHOT_PATH) {
       await page.screenshot({ path: process.env.E2E_SCREENSHOT_PATH, fullPage: false });
     }
@@ -166,9 +167,9 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
       await guide.getByRole('button', { name: '이전' }).click();
       await expect(guide.getByRole('heading', { name: stepTitles[step - 2] })).toBeVisible();
     }
-    await expect(guide.getByRole('heading', { name: '작업 공간' })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: stepTitles[0] })).toBeVisible();
     await guide.getByRole('button', { name: '다음 영역 보기' }).click();
-    await expect(guide.getByRole('heading', { name: '업무 흐름' })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: stepTitles[1] })).toBeVisible();
     await guide.getByRole('button', { name: '건너뛰기' }).click();
     await expect(guide).toHaveCount(0);
 
@@ -181,7 +182,7 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
     });
     await reloadWithoutAutomaticGuide(page);
     await page.getByRole('link', { name: '가이드', exact: true }).click();
-    await expect(guide.getByRole('heading', { name: '업무 흐름' })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: stepTitles[1] })).toBeVisible();
 
     await owner.call('PUT', '/settings/guide-progress', {
       step: 3,
@@ -189,7 +190,7 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
       skipped: false,
     });
     await page.reload();
-    await expect(guide.getByRole('heading', { name: '새 업무' })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: stepTitles[2] })).toBeVisible();
     const resumeSkipResponse = page.waitForResponse((response) => {
       if (new URL(response.url()).pathname !== '/api/v1/settings/guide-progress') return false;
       const body = response.request().postDataJSON();
@@ -212,18 +213,19 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
     });
     await reloadWithoutAutomaticGuide(page);
     await page.getByRole('link', { name: '가이드', exact: true }).click();
-    await expect(guide.getByRole('heading', { name: '새 업무' })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: stepTitles[2] })).toBeVisible();
 
     for (let step = 3; step > 1; step -= 1) {
       await guide.getByRole('button', { name: '이전' }).click();
       await expect(guide.getByRole('heading', { name: stepTitles[step - 2] })).toBeVisible();
     }
-    await expect(guide.getByRole('heading', { name: '작업 공간' })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: stepTitles[0] })).toBeVisible();
     await expect(guide.getByRole('button', { name: '이전' })).toBeDisabled();
 
     for (const title of stepTitles.slice(1)) {
       await guide.getByRole('button', { name: '다음 영역 보기' }).click();
       await expect(guide.getByRole('heading', { name: title })).toBeVisible();
+      await expect(page.locator('.guide-tour-target')).toHaveCount(1);
     }
     await guide.getByRole('button', { name: '가이드 완료' }).click();
     await expect(guide).toHaveCount(0);
@@ -236,6 +238,36 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
       step: 5,
       completed: true,
       skipped: false,
+    });
+    await reloadWithoutAutomaticGuide(page);
+    await page.goto(`${base}/guide`);
+    const overviewSteps = page.locator('.guide-overview-steps li');
+    await expect(overviewSteps).toHaveCount(stepTitles.length);
+    for (let index = 0; index < stepTitles.length; index += 1) {
+      const step = overviewSteps.nth(index);
+      await expect(step.getByText(stepTitles[index], { exact: true })).toBeVisible();
+      await step.getByRole('button', { name: '여기부터' }).click();
+      await expect(step.getByRole('button', { name: '선택됨' })).toBeVisible();
+    }
+    const approvalStep = overviewSteps.nth(3);
+    await approvalStep.getByRole('button', { name: '여기부터' }).click();
+    await page.getByRole('button', { name: '메인 화면에서 안내 시작' }).click();
+    await expect(guide.getByRole('heading', { name: '버전·승인' })).toBeVisible();
+    await expect(page.locator('.guide-tour-target')).toHaveCount(1);
+    const selectedSkipResponse = page.waitForResponse((response) => {
+      if (new URL(response.url()).pathname !== '/api/v1/settings/guide-progress') return false;
+      const body = response.request().postDataJSON();
+      return body.step === 4 && body.skipped === true;
+    });
+    await guide.getByRole('button', { name: '건너뛰기' }).click();
+    const savedSelectedProgress = await selectedSkipResponse;
+    expect(savedSelectedProgress.status()).toBe(200);
+    await expect(guide).toHaveCount(0);
+    const selectedProgress = await owner.call<Settings>('GET', '/settings');
+    expect(selectedProgress.guide_progress).toMatchObject({
+      step: 4,
+      completed: false,
+      skipped: true,
     });
     await reloadWithoutAutomaticGuide(page);
     expect(writes.length).toBeGreaterThan(0);

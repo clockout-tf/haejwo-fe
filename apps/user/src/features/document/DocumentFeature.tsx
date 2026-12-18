@@ -1,7 +1,16 @@
 'use client';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import {
+  ClassificationBadge,
+  ClassificationChangePanel,
+  ClassificationNotice,
+  canDownloadClassifiedFile,
+} from '@/features/classification';
 import { ApiError, call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
+  ClassificationSummary,
   Document,
   DocumentVersion,
   InputRole,
@@ -18,6 +27,7 @@ import {
   Status,
   VersionChanges,
 } from '@/shared/ui';
+import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
 import { keyed } from '@/shared/ui/keys';
 import { comparableDocumentVersions, summarizeDocumentImpact } from './documentImpactSummary';
 import {
@@ -46,6 +56,9 @@ export function DirectUpload({
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [roleId, setRoleId] = useState('');
+  const [initialClassification, setInitialClassification] = useState<
+    ClassificationSummary['current_classification'] | ''
+  >('');
   const [consent, setConsent] = useState(false);
   const action = useAction();
   const availableRoles = roles?.filter((role) => calculationFileExtensions(role).length > 0);
@@ -91,6 +104,27 @@ export function DirectUpload({
         </label>
       )}
       <label>
+        자료 기밀 등급
+        <select
+          value={initialClassification}
+          disabled={action.busy}
+          onChange={(event) =>
+            setInitialClassification(
+              event.target.value as ClassificationSummary['current_classification'] | '',
+            )
+          }
+          required
+        >
+          <option value="">등급 선택</option>
+          <option value="L1">L1 · 일반</option>
+          <option value="L2">L2 · 내부용</option>
+          <option value="L3">L3 · 기밀</option>
+        </select>
+      </label>
+      <p className="muted">
+        선택한 등급은 파일과 추출 결과에 적용됩니다. {classificationPolicyGuidance}
+      </p>
+      <label>
         직접 자료 입력 (
         {acceptedExtensions.map((extension) => extension.slice(1).toUpperCase()).join(', ')})
         <input
@@ -112,12 +146,15 @@ export function DirectUpload({
         disabled={
           !files.length ||
           !consent ||
+          !initialClassification ||
           action.busy ||
           invalidRoleFile ||
           (!!roles && !selectedRole) ||
           inputCount + files.length > 20
         }
-        onClick={() =>
+        onClick={() => {
+          const classification = initialClassification;
+          if (!classification) return;
           void action.run(async () => {
             const failures: string[] = [];
             for (const file of files) {
@@ -126,6 +163,7 @@ export function DirectUpload({
                   allowStructured,
                   role: selectedRole,
                   companyOwner,
+                  initialClassification: classification,
                 });
               } catch (e) {
                 failures.push(`${file.name}: ${e instanceof Error ? e.message : '실패'}`);
@@ -133,8 +171,8 @@ export function DirectUpload({
             }
             setFiles([]);
             if (failures.length) throw new ApiError(failures.join('\n'));
-          }, '업로드 연결 요청을 접수했습니다. 본문 추출 상태를 확인하세요.')
-        }
+          }, '업로드 연결 요청을 접수했습니다. 본문 추출 상태를 확인하세요.');
+        }}
       >
         선택 파일 전송 ({files.length})
       </button>
@@ -159,6 +197,9 @@ export function InputList({
 }) {
   const query = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
+  const [retryClassifications, setRetryClassifications] = useState<
+    Record<string, ClassificationSummary['current_classification'] | ''>
+  >({});
   return (
     <QueryState query={query}>
       {query.data?.items.map((item) => {
@@ -177,36 +218,66 @@ export function InputList({
             </div>
             {item.error && (
               <p className="error">
-                {item.error.message} · {item.error.code}
+                {getSafeErrorMessage(item.error.code, item.error.message)} · {item.error.code}
               </p>
             )}
             {item.transcript_id && <TranscriptView id={item.transcript_id} />}
             {editable && item.status === 'failed' && (
               <div className="row">
                 {item.source_kind === 'direct' ? (
-                  <label>
-                    재확보
-                    <input
-                      type="file"
-                      accept={fileExtensions}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f && window.confirm('이 파일을 재확보해 서버에 전송하시겠습니까?'))
-                          void action.run(async () => {
-                            await call('resolveInput', {
-                              path: { input_id: item.id },
-                              body: { action: 'retry' },
+                  <div className="stack">
+                    <label>
+                      재확보 자료 기밀 등급
+                      <select
+                        value={retryClassifications[item.id] ?? ''}
+                        disabled={action.busy}
+                        onChange={(event) =>
+                          setRetryClassifications((current) => ({
+                            ...current,
+                            [item.id]: event.target.value as
+                              | ClassificationSummary['current_classification']
+                              | '',
+                          }))
+                        }
+                      >
+                        <option value="">등급 선택</option>
+                        <option value="L1">L1 · 일반</option>
+                        <option value="L2">L2 · 내부용</option>
+                        <option value="L3">L3 · 기밀</option>
+                      </select>
+                    </label>
+                    <p className="muted">{classificationPolicyGuidance}</p>
+                    <label>
+                      재확보 자료
+                      <input
+                        type="file"
+                        accept={fileExtensions}
+                        disabled={!retryClassifications[item.id] || action.busy}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          const initialClassification = retryClassifications[item.id];
+                          if (
+                            f &&
+                            initialClassification &&
+                            window.confirm('이 파일을 재확보해 서버에 전송하시겠습니까?')
+                          )
+                            void action.run(async () => {
+                              await call('resolveInput', {
+                                path: { input_id: item.id },
+                                body: { action: 'retry' },
+                              });
+                              await addDirectInput(runId, f, {
+                                existing: item,
+                                allowStructured,
+                                role,
+                                companyOwner,
+                                initialClassification,
+                              });
                             });
-                            await addDirectInput(runId, f, {
-                              existing: item,
-                              allowStructured,
-                              role,
-                              companyOwner,
-                            });
-                          });
-                      }}
-                    />
-                  </label>
+                        }}
+                      />
+                    </label>
+                  </div>
                 ) : (
                   <button
                     type="submit"
@@ -258,6 +329,8 @@ export function TranscriptView({ id }: { id: string }) {
         {q.data && (
           <>
             <Status value={q.data.status} />
+            <ClassificationBadge classification={q.data.classification} />
+            <ClassificationNotice classification={q.data.classification} />
             <h3>전사 원문</h3>
             <p className="section-text">{q.data.raw_text}</p>
             <h3>자동 보정</h3>
@@ -276,7 +349,31 @@ export function TranscriptView({ id }: { id: string }) {
 export function Documents({ onReport }: { onReport?: (id: string) => void } = {}) {
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<Document>();
+  const [selectedId, setSelectedId] = useState<string>();
   const q = usePagedApi('listDocuments', { query: { q: text, limit: 100 } });
+  const queryClient = useQueryClient();
+  const documentItems = q.data?.items;
+  const selectedDocument =
+    selectedId && !q.isError
+      ? documentItems?.find((document) => document.id === selectedId)
+      : undefined;
+
+  useEffect(() => {
+    if (!selectedId || q.isPending || q.isRefetching) return;
+
+    const latestDocument = documentItems?.find((document) => document.id === selectedId);
+    if (!q.isError && latestDocument) return;
+
+    const versionsKey = ['listDocumentVersions', { document_id: selectedId }];
+    void queryClient.cancelQueries({ queryKey: versionsKey }).then(() => {
+      queryClient.removeQueries({ queryKey: versionsKey });
+    });
+    setSelected(undefined);
+    setSelectedId(undefined);
+  }, [documentItems, q.isError, q.isPending, q.isRefetching, queryClient, selectedId]);
+
+  const isVerifyingSelection =
+    !!selectedId && (q.isPending || q.isRefetching || q.isError || !selectedDocument);
   return (
     <Panel title="원본 자료 및 변경 추적">
       <label>
@@ -286,9 +383,18 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
       <QueryState query={q}>
         {q.data?.items.map((d) => (
           <div className="item" key={d.id}>
-            <button type="submit" className="secondary" onClick={() => setSelected(d)}>
+            <button
+              type="submit"
+              className="secondary"
+              onClick={() => {
+                setSelected(d);
+                setSelectedId(d.id);
+              }}
+            >
               {d.title}
             </button>{' '}
+            <ClassificationBadge classification={d.classification} />
+            <ClassificationNotice classification={d.classification} />
             {d.tracked && '추적 중'}
             {(d.change_impacts?.length || 0) > 0 && (
               <p className="notice">영향받은 보고서 버전 {d.change_impacts?.length}개</p>
@@ -298,12 +404,10 @@ export function Documents({ onReport }: { onReport?: (id: string) => void } = {}
         {!q.data?.items.length && <Empty />}
         <PageMore query={q} />
       </QueryState>
-      {selected && (
-        <DocumentDetail
-          key={selected.id}
-          doc={q.data?.items.find((d) => d.id === selected.id) || selected}
-          onReport={onReport}
-        />
+      {selectedId && selected && (
+        <div data-testid="selected-document-detail" hidden={isVerifyingSelection}>
+          <DocumentDetail key={selectedId} doc={selectedDocument ?? selected} onReport={onReport} />
+        </div>
       )}
     </Panel>
   );
@@ -404,6 +508,8 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
   const [diff, setDiff] = useState<VersionDiff>();
+  const [classificationNotice, setClassificationNotice] = useState('');
+  const [classificationRefreshError, setClassificationRefreshError] = useState('');
   const compareVersions = (leftId: string, rightId: string) => {
     setLeft(leftId);
     setRight(rightId);
@@ -420,6 +526,31 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
   return (
     <div className="subtle">
       <h3>{doc.title}</h3>
+      {classificationNotice && (
+        <p className="notice" role="status">
+          {classificationNotice}
+        </p>
+      )}
+      {classificationRefreshError && (
+        <p className="error" role="alert">
+          {classificationRefreshError}
+        </p>
+      )}
+      <section aria-label="문서 기밀 등급">
+        <ClassificationBadge classification={doc.classification} />
+        <ClassificationNotice classification={doc.classification} />
+        <ClassificationChangePanel
+          resourceType="document"
+          resourceId={doc.id}
+          classification={doc.classification}
+          onRequestStart={() => {
+            setClassificationNotice('');
+            setClassificationRefreshError('');
+          }}
+          onRequestAccepted={setClassificationNotice}
+          onRefreshFailure={setClassificationRefreshError}
+        />
+      </section>
       <ChangeImpacts
         doc={doc}
         versions={versions.data?.items || []}
@@ -446,7 +577,17 @@ function DocumentDetail({ doc, onReport }: { doc: Document; onReport?: (id: stri
           <div className="item" key={v.id}>
             v{v.version_no} · 보존 {v.expires_at}
             <div className="row">
-              <FileButton file={v.file} />
+              {!canDownloadClassifiedFile(doc.classification) ? (
+                <span className="muted" role="status">
+                  {doc.classification.confirmation_state === 'unconfirmed'
+                    ? '등급 확인이 끝날 때까지 원본 파일 다운로드가 제한됩니다.'
+                    : doc.classification.effective_classification === 'L3'
+                      ? 'L3 기밀 문서의 버전 파일 다운로드는 제한됩니다.'
+                      : 'L2 내부용 문서의 파일 다운로드는 제한됩니다.'}
+                </span>
+              ) : (
+                <FileButton file={v.file} />
+              )}
               <button
                 type="submit"
                 className="secondary"

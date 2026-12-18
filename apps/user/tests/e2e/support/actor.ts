@@ -9,7 +9,9 @@ import type {
   ReviewSummary,
   Revision,
   Run,
+  StartInput,
   StartResult,
+  Template,
   User,
   Workflow,
 } from '@/shared/api/generated/types';
@@ -29,14 +31,15 @@ export async function actor(storageState: string, expectedRole: ActorRole): Prom
 }
 
 export async function isolatedActor(storageState: string, expectedEmail: string): Promise<Actor> {
-  const base = await verifyIsolatedServer(
-    process.env.E2E_BASE_URL || 'http://localhost:3000',
-    process.env.HAEJWO_E2E_RUN_ID,
-  );
+  const apiBaseUrl =
+    process.env.E2E_API_BASE_URL || process.env.E2E_BASE_URL || 'http://localhost:3000';
+  const base = await verifyIsolatedServer(apiBaseUrl, process.env.HAEJWO_E2E_RUN_ID);
   const api = await request.newContext({
     baseURL: base,
     storageState,
-    extraHTTPHeaders: { Origin: new URL(base).origin },
+    extraHTTPHeaders: {
+      Origin: new URL(process.env.E2E_BASE_URL || base).origin,
+    },
   });
   const me = await api.get('/api/v1/me');
   const csrf = me.headers()['x-csrf-token'];
@@ -105,24 +108,39 @@ export async function createPendingReview(
   reviewerId: string,
   title: string,
   onRunCreated?: (runId: string) => void,
+  preferredTemplateKey?: string,
 ) {
   const dashboard = await author.call<Dashboard>('GET', '/dashboard');
   if (dashboard.active_run) throw new Error('작성자 활성 업무가 비어 있어야 합니다.');
   const requestedTemplateId = process.env.E2E_TEMPLATE_ID;
   const template = requestedTemplateId
     ? dashboard.templates.find((candidate) => candidate.id === requestedTemplateId)
-    : dashboard.templates[0];
+    : preferredTemplateKey
+      ? dashboard.templates.find((candidate) => candidate.template_key === preferredTemplateKey)
+      : dashboard.templates[0];
   if (!template) {
     throw new Error(
       requestedTemplateId
         ? 'E2E_TEMPLATE_ID가 작성자에게 활성화된 양식 UUID와 일치하지 않습니다.'
-        : '작성자에게 사용할 수 있는 양식이 없습니다.',
+        : preferredTemplateKey
+          ? '시험에 사용할 명시된 양식 키가 작성자에게 활성화되어 있지 않습니다.'
+          : '작성자에게 사용할 수 있는 양식이 없습니다.',
     );
   }
   const started = await author.call<StartResult>(
     'POST',
     '/workflows',
-    { template_id: template.id, source_ids: [], input_modes: ['direct'] },
+    {
+      template_id: template.id,
+      source_ids: [],
+      input_modes: ['direct'],
+      ...(template.definition_format === 'flow_v2'
+        ? {
+            work_context: { kind: 'personal' },
+            completion_policy: 'independent_review',
+          }
+        : {}),
+    } satisfies StartInput,
     201,
   );
   const run = started.run.id;
@@ -149,7 +167,12 @@ export async function createPendingReview(
     201,
   );
   await author.call('PUT', `/uploads/${upload.id}/content`, bytes);
-  await author.call('POST', `/inputs/${item.id}/upload`, { upload_id: upload.id }, 202);
+  await author.call(
+    'POST',
+    `/inputs/${item.id}/upload`,
+    { upload_id: upload.id, initial_classification: 'L1' },
+    202,
+  );
   await author.call('POST', `/runs/${run}/input-selection/complete`, { input_modes: ['direct'] });
   const reportId = await until(async () => {
     const state = await author.call<Run>('GET', `/runs/${run}`);
@@ -181,6 +204,7 @@ async function submitRevisionForReview(
   base: Revision,
   title: string,
 ) {
+  const visibleSectionIds = await recipientVisibleSectionIds(author, base);
   let revision = base;
   let edit = await author.call<EditSession>(
     'POST',
@@ -196,7 +220,7 @@ async function submitRevisionForReview(
       email: 'recipient@example.test',
       address_kind: 'to',
       recipient_role: 'recipient',
-      visible_section_ids: ['summary'],
+      visible_section_ids: visibleSectionIds,
       attachment_ref_ids: [],
       required_recipient: true,
     },
@@ -231,6 +255,20 @@ async function submitRevisionForReview(
     201,
   );
   return { reportId, revisionId: revision.id, reviewId: review.id };
+}
+
+async function recipientVisibleSectionIds(author: Actor, revision: Revision): Promise<string[]> {
+  if (revision.body && 'sections' in revision.body) {
+    const section = revision.body.sections.find((item) => item.id === 'summary');
+    const firstSection = section || revision.body.sections[0];
+    if (!firstSection) throw new Error('수신 PDF에 표시할 보고서 항목이 없습니다.');
+    return [firstSection.id];
+  }
+  if (!revision.template_id) throw new Error('수신 PDF 양식 정보가 없습니다.');
+  const template = await author.call<Template>('GET', `/templates/${revision.template_id}`);
+  const firstGroup = template.editor_definition?.document_spec.groups[0];
+  if (!firstGroup) throw new Error('수신 PDF에 표시할 공식 양식 그룹이 없습니다.');
+  return [firstGroup.id];
 }
 
 /** 시작 전 작성자 활성 슬롯이 비어 있는지 확인한다. 앞선 시나리오가 남긴 업무를 원인과 함께 알린다. */

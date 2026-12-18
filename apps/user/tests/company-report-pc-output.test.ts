@@ -45,6 +45,7 @@ const pc = {
   status: 'active',
   device_id: 'device',
   locator: 'opaque',
+  classification_defaults: [],
 } satisfies Source;
 
 test('내 자료 목록에서 활성 PC 출력 폴더만 선택 후보가 된다', () => {

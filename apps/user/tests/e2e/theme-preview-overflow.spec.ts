@@ -170,10 +170,8 @@ test('실제 화면 테마 설정은 200% 글자 크기에서도 카드가 겹�
   });
 
   await page.setViewportSize({ width: 1440, height: 1080 });
-  await page.goto('/mypage');
+  await page.goto('/mypage?section=environment');
   await expect(page.getByRole('heading', { name: '마이페이지' })).toBeVisible();
-  await page.getByRole('button', { name: '화면 꾸미기' }).click();
-  await expect(page.getByRole('heading', { name: '마스코트와 카드 배치' })).toBeVisible();
   await page.getByRole('button', { name: '테마', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '화면 테마' });
   await expect(dialog).toBeVisible();

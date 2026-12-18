@@ -154,6 +154,7 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
         integration_id: body.integration_id,
         locator: body.locator,
         status: 'active',
+        classification_defaults: [],
       };
       await route.fulfill({ status: 201, json: apiEnvelope(source) });
     });

@@ -27,6 +27,15 @@ test('직접 자료 입력 정책에 따라 구조화 파일 형식을 허용한
   expect(supportedDirectFile('file.csv.exe', true)).toBe(false);
 });
 
+test('직접 자료의 최초 등급을 고르지 않으면 입력을 등록하지 않는다', async () => {
+  const api = vi.mocked(call);
+  api.mockReset();
+  await expect(addDirectInput('run', new File(['자료'], 'source.txt'))).rejects.toThrow(
+    '자료의 기밀 등급을 선택하세요.',
+  );
+  expect(api).not.toHaveBeenCalled();
+});
+
 test('계산 역할과 일치하는 파일 선택에는 서버 역할 ID를 보내고 파싱 미지원 형식은 차단한다', async () => {
   const api = vi.mocked(call);
   const failure = new Error('선택 요청에서 시험 종료');
@@ -36,7 +45,10 @@ test('계산 역할과 일치하는 파일 선택에는 서버 역할 ID를 보�
   ).rejects.toThrow('records 역할');
   expect(api).not.toHaveBeenCalled();
   await expect(
-    addDirectInput('run', new File(['status\nclosed'], 'records.csv'), { role: csvRole }),
+    addDirectInput('run', new File(['status\nclosed'], 'records.csv'), {
+      role: csvRole,
+      initialClassification: 'L1',
+    }),
   ).rejects.toBe(failure);
   expect(api).toHaveBeenCalledExactlyOnceWith('selectInput', {
     path: { run_id: 'run' },
@@ -53,7 +65,9 @@ test('직접 자료의 최초 업로드와 재확보에는 서버에 고정된 �
 
   api.mockReset();
   api.mockResolvedValueOnce(existing).mockRejectedValueOnce(failure);
-  await expect(addDirectInput('run', file, { companyOwner })).rejects.toBe(failure);
+  await expect(
+    addDirectInput('run', file, { companyOwner, initialClassification: 'L2' }),
+  ).rejects.toBe(failure);
   expect(api).toHaveBeenNthCalledWith(1, 'selectInput', {
     path: { run_id: 'run' },
     body: { source_kind: 'direct', client_filename: 'company-note.txt' },
@@ -68,14 +82,46 @@ test('직접 자료의 최초 업로드와 재확보에는 서버에 고정된 �
 
   api.mockReset();
   api.mockRejectedValueOnce(failure);
-  await expect(addDirectInput('run', file, { companyOwner, existing })).rejects.toBe(failure);
+  await expect(
+    addDirectInput('run', file, {
+      companyOwner,
+      existing,
+      initialClassification: 'L2',
+    }),
+  ).rejects.toBe(failure);
   expect(api).toHaveBeenCalledExactlyOnceWith('reserveUpload', { body: reservation });
 
   api.mockReset();
   api.mockRejectedValueOnce(failure);
-  await expect(addDirectInput('personal-run', file, { existing })).rejects.toBe(failure);
+  await expect(
+    addDirectInput('personal-run', file, { existing, initialClassification: 'L1' }),
+  ).rejects.toBe(failure);
   const request = api.mock.calls[0]?.[1];
   expect(api.mock.calls[0]?.[0]).toBe('reserveUpload');
   expect(request?.body).toMatchObject({ run_id: 'personal-run', input_id: 'input' });
   expect(request?.body).not.toHaveProperty('owner');
+});
+
+test('직접 자료 연결 요청에 사용자가 선택한 최초 기밀 등급을 보낸다', async () => {
+  const api = vi.mocked(call);
+  const hash = '0'.repeat(64);
+  const digest = new Uint8Array(32).buffer;
+  vi.stubGlobal('crypto', { subtle: { digest: vi.fn().mockResolvedValue(digest) } });
+  api.mockReset();
+  api
+    .mockResolvedValueOnce({ id: 'input' } as never)
+    .mockResolvedValueOnce({ id: 'upload' } as never)
+    .mockResolvedValueOnce({ id: 'upload', status: 'staged', sha256: hash } as never)
+    .mockResolvedValueOnce({ id: 'input' } as never);
+  try {
+    await addDirectInput('run', new File(['자료'], 'source.txt'), {
+      initialClassification: 'L3',
+    });
+    expect(api).toHaveBeenNthCalledWith(4, 'attachInputUpload', {
+      path: { input_id: 'input' },
+      body: { upload_id: 'upload', initial_classification: 'L3' },
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

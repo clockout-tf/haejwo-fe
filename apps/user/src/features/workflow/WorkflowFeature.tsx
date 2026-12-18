@@ -1,10 +1,11 @@
 'use client';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { useSession } from '@/features/auth';
+import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { DirectUpload, InputList } from '@/features/document';
 import { RecordingPanel } from '@/features/recording';
 import { call } from '@/shared/api/client';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   Dashboard,
   Run,
@@ -14,34 +15,102 @@ import type {
   Workflow,
 } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
-import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { AiErrorGuidance, Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { DateTime } from '@/shared/ui/DateTime';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
+import { sourceClassificationLabel } from './source-classification';
 import {
   companyWorkIsWritable,
+  mergeEnabledPersonalTemplates,
   scopeFields,
   scopeValuesForStart,
   templatesForWorkContext,
   workflowInputModes,
 } from './template-context';
-import { usePersonalTemplateIds } from './usePersonalTemplateIds';
+import { usePersonalTemplates } from './usePersonalTemplates';
 
 const modes: { id: StartInput['input_modes'][number]; label: string; hint: string }[] = [
   { id: 'recording', label: '녹음', hint: '개인·회의 음성' },
   { id: 'automatic', label: '자동 수집', hint: '등록 Drive·PC 폴더' },
   { id: 'direct', label: '직접 파일 입력', hint: 'PDF·DOCX·TXT' },
 ];
+
+const activeWorkPracticeSteps = [
+  {
+    element: '#flow-practice-active-work',
+    popover: {
+      title: '진행 중인 보고서를 이어서 작성하세요',
+      description:
+        'Flow 실습 계정에는 이어서 사용할 수 있는 업무가 있습니다. 아래 버튼으로 실제 보고서를 엽니다.',
+      side: 'bottom' as const,
+    },
+  },
+  {
+    element: '#flow-practice-open-active-work',
+    advanceOn: 'click',
+    popover: {
+      title: '보고서 열기',
+      description: '열린 보고서에서 본문과 전달 대상을 저장한 다음 검토 요청 준비로 이동합니다.',
+      side: 'top' as const,
+    },
+  },
+];
+
+const prepareReviewerIdentityPracticeSteps = [
+  {
+    element: '#flow-practice-role-reviewer',
+    advanceOn: 'click',
+    popover: {
+      title: '검토 계정을 먼저 준비합니다',
+      description:
+        '처음 한 번 검토 역할 화면을 열어 가상 검토자 이름을 준비합니다. 검토함이 비어 있으면 화면의 안내가 작성 과정으로 돌아가게 해 줍니다.',
+      side: 'bottom' as const,
+    },
+  },
+];
+
+const prepareRecipientIdentityPracticeSteps = [
+  {
+    element: '#flow-practice-role-recipient',
+    advanceOn: 'click',
+    popover: {
+      title: '수신 계정을 한 번 준비합니다',
+      description:
+        '증빙을 이 계정에 배정할 수 있도록 수신 역할을 한 번 여세요. 받은 보고서가 아직 없으면 화면 안내를 따라 작성으로 돌아옵니다.',
+      side: 'bottom' as const,
+    },
+  },
+];
+
+const runReportPracticeSteps = [
+  {
+    element: '#flow-practice-open-report',
+    advanceOn: 'click',
+    popover: {
+      title: '생성된 보고서를 여세요',
+      description:
+        '보고서를 확인하고 본문 수정을 시작합니다. 입력 준비가 필요한 상태라면 먼저 필수 자료를 추가하세요.',
+      side: 'top' as const,
+    },
+  },
+];
+
 export function NewWorkflow({
   dashboard,
+  concept,
   onStart,
   onSchedule,
   onRegisterStart,
 }: {
   dashboard: Dashboard;
+  concept?: string;
   onStart: (id: string, modes: StartInput['input_modes']) => void;
   onSchedule: () => void;
   onRegisterStart?: (open: () => void) => void;
 }) {
+  const practice = useFlowPracticeNavigation();
   const action = useAction();
+  const user = useSession();
   const sources = useApi('listSources', { query: { limit: 100 } });
   const [template, setTemplate] = useState(
     dashboard.defaults.template_id || dashboard.templates[0]?.id || '',
@@ -77,11 +146,25 @@ export function NewWorkflow({
     (!!selectedCompany &&
       companyWorkIsWritable(selectedCompany.company.status, selectedCompany.membership.active));
   const companyWork = workContext.kind === 'company';
-  const { ids: personalTemplateIds, error: personalTemplatesError } =
-    usePersonalTemplateIds(companyWork);
+  const personalCatalog = usePersonalTemplates(true);
+  const availableTemplates = mergeEnabledPersonalTemplates(
+    dashboard.templates,
+    personalCatalog.templates,
+  );
   const templates = supportsCompanyContext
-    ? templatesForWorkContext(dashboard.templates, workContext, personalTemplateIds)
-    : dashboard.templates;
+    ? companyWork && !personalCatalog.templates
+      ? []
+      : templatesForWorkContext(availableTemplates, workContext, personalCatalog.ids)
+    : availableTemplates;
+  const personalIds = personalCatalog.ids ?? new Set<string>();
+  const personalTemplateOptions = templates.filter(
+    (item) => item.owner?.kind === 'user' || personalIds.has(item.id),
+  );
+  const companyTemplateOptions = templates.filter((item) => item.owner?.kind === 'company');
+  const sharedTemplateOptions = templates.filter(
+    (item) =>
+      !personalIds.has(item.id) && item.owner?.kind !== 'user' && item.owner?.kind !== 'company',
+  );
   const selected = templates.find((item) => item.id === template) ?? templates[0];
   const canCompletePrivately =
     workContext.kind === 'personal' && selected?.definition_format === 'flow_v2';
@@ -162,11 +245,30 @@ export function NewWorkflow({
           alt=""
           width="74"
           height="74"
+          unoptimized
         />
       }
     >
       {active ? (
-        <div className="active-work">
+        <div className="active-work" id="flow-practice-active-work">
+          <FlowPracticeGuide
+            enabled={practice?.role === 'flow'}
+            tourId={
+              !practice?.reviewerReady
+                ? 'author-prepare-reviewer-identity'
+                : !practice.recipientUserId
+                  ? 'author-prepare-recipient-identity'
+                  : 'author-active-work'
+            }
+            steps={
+              !practice?.reviewerReady
+                ? prepareReviewerIdentityPracticeSteps
+                : !practice.recipientUserId
+                  ? prepareRecipientIdentityPracticeSteps
+                  : activeWorkPracticeSteps
+            }
+            label="작성 실습 안내 다시 보기"
+          />
           <div className="row">
             <Status value={active.status} />
             <small>승인 전 활성 업무 1/1</small>
@@ -176,6 +278,7 @@ export function NewWorkflow({
             기존 업무를 계속 작성하거나 종료한 뒤 새 업무를 시작할 수 있습니다.
           </p>
           <button
+            id="flow-practice-open-active-work"
             type="submit"
             className="primary-wide"
             onClick={() => onStart(active.id, dashboard.defaults.input_modes)}
@@ -244,16 +347,37 @@ export function NewWorkflow({
               onChange={(event) => setTemplate(event.target.value)}
             >
               {!templates.length && <option value="">사용 가능한 양식 없음</option>}
-              {templates.map((item) => (
-                <option value={item.id} key={item.id}>
-                  {item.title} · v{item.version}
-                </option>
-              ))}
+              {sharedTemplateOptions.length > 0 && (
+                <optgroup label={`공용 양식 · ${sharedTemplateOptions.length}종`}>
+                  {sharedTemplateOptions.map((item) => (
+                    <option value={item.id} key={item.id}>
+                      {item.title} · v{item.version}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {personalTemplateOptions.length > 0 && (
+                <optgroup label={`내 등록 양식 · ${personalTemplateOptions.length}종`}>
+                  {personalTemplateOptions.map((item) => (
+                    <option value={item.id} key={item.id}>
+                      {item.title} · v{item.version}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {companyTemplateOptions.length > 0 && (
+                <optgroup label={`회사 양식 · ${companyTemplateOptions.length}종`}>
+                  {companyTemplateOptions.map((item) => (
+                    <option value={item.id} key={item.id}>
+                      {item.title} · v{item.version}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </label>
-          {companyWork && personalTemplatesError && (
-            <Result error={personalTemplatesError} notice="" />
-          )}
+          {personalCatalog.isLoading && <p role="status">개인 등록 양식을 확인하고 있습니다.</p>}
+          {personalCatalog.error && <Result error={personalCatalog.error} notice="" />}
           <div className="desk-start-actions">
             <button
               type="button"
@@ -273,7 +397,11 @@ export function NewWorkflow({
             </button>
           </div>
           <div className="desk-start-links">
-            <a href="/mypage?section=report&focus=templates">양식 둘러보기</a>
+            <a
+              href={`/mypage?section=report&focus=templates${concept ? `&concept=${encodeURIComponent(concept)}` : ''}`}
+            >
+              양식 둘러보기
+            </a>
             <button type="button" className="text-button" onClick={onSchedule}>
               정기 보고 설정
             </button>
@@ -397,6 +525,15 @@ export function NewWorkflow({
                       />
                       {s.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} ·{' '}
                       {s.kind === 'drive' ? s.locator : '등록된 폴더'}
+                      <small className="muted">
+                        {' '}
+                        · 서버 기본 등급{' '}
+                        {sourceClassificationLabel(
+                          s.classification_defaults,
+                          workContext,
+                          user?.id,
+                        )}
+                      </small>
                     </label>
                   ))}
                   {!available.length && <Empty text="연결된 입력 폴더가 없습니다." />}
@@ -585,6 +722,7 @@ export function RunPanel({
   onClose: () => void;
   onRecordingChange: (active: boolean) => void;
 }) {
+  const practice = useFlowPracticeNavigation();
   const q = useApi('getRun', { path: { run_id: runId } });
   const user = useSession();
   const workflow = useApi(
@@ -595,6 +733,9 @@ export function RunPanel({
   const inputs = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
   const jobs = useApi('listRunJobs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
+  const [inputSelectionRefreshing, setInputSelectionRefreshing] = useState(false);
+  const [inputSelectionNotice, setInputSelectionNotice] = useState('');
+  const [inputSelectionRefreshError, setInputSelectionRefreshError] = useState<Error | null>(null);
   const [chosen, setChosen] = useState<StartInput['input_modes']>(
     initialModes.length ? initialModes : ['direct'],
   );
@@ -638,6 +779,44 @@ export function RunPanel({
   const availableRoles = calculationRoles?.filter((role) => !assignedRoles.has(role.id));
   const requiredRoles = availableRoles?.filter((role) => role.required) ?? [];
   const selectedModes: StartInput['input_modes'] = directOnly ? ['direct'] : chosen;
+  async function closeInputSelection() {
+    setInputSelectionRefreshing(true);
+    setInputSelectionNotice('');
+    setInputSelectionRefreshError(null);
+    try {
+      const accepted = await action.run(
+        () =>
+          call('completeInputSelection', {
+            path: { run_id: runId },
+            body: { input_modes: selectedModes },
+          }),
+        '',
+        { invalidateQueries: false },
+      );
+      if (!accepted) return;
+
+      await Promise.all([
+        q.refetch({ throwOnError: true }),
+        workflow.refetch({ throwOnError: true }),
+        inputs.refetch({ throwOnError: true }),
+        jobs.refetch({ throwOnError: true }),
+      ]);
+      setInputSelectionNotice(
+        '선택 종료를 요청했습니다. 전체 선택 입력이 유효해지면 서버가 자동 생성합니다.',
+      );
+    } catch (error) {
+      setInputSelectionRefreshError(
+        new Error(
+          '입력 종료 요청은 접수됐지만 최신 상태를 다시 불러오지 못했습니다. 다시 조회하세요.',
+          {
+            cause: error,
+          },
+        ),
+      );
+    } finally {
+      setInputSelectionRefreshing(false);
+    }
+  }
   function handleRecordingChange(active: boolean) {
     setRecording(active);
     onRecordingChange(active);
@@ -650,6 +829,14 @@ export function RunPanel({
       <QueryState query={q}>
         {q.data && (
           <>
+            {practice?.role === 'flow' && workflow.data?.latest_report_id && (
+              <FlowPracticeGuide
+                enabled
+                tourId="author-open-report"
+                steps={runReportPracticeSteps}
+                label="보고서 작성 실습 안내 다시 보기"
+              />
+            )}
             <Status value={q.data.status} />
             <p>
               입력 선택: {q.data.input_selection_closed_at ? '종료' : '진행 중'} · 목록 확정:{' '}
@@ -658,7 +845,7 @@ export function RunPanel({
             </p>
             {q.data.error && (
               <div className="error">
-                {q.data.error.message} · {q.data.error.code}
+                {getSafeErrorMessage(q.data.error.code, q.data.error.message)} · {q.data.error.code}
               </div>
             )}
             {canResumeCompanyRun && (
@@ -740,18 +927,13 @@ export function RunPanel({
                 <button
                   type="submit"
                   disabled={
-                    recording || action.busy || !selectedModes.length || requiredRoles.length > 0
+                    recording ||
+                    action.busy ||
+                    inputSelectionRefreshing ||
+                    !selectedModes.length ||
+                    requiredRoles.length > 0
                   }
-                  onClick={() =>
-                    void action.run(
-                      () =>
-                        call('completeInputSelection', {
-                          path: { run_id: runId },
-                          body: { input_modes: selectedModes },
-                        }),
-                      '선택 종료를 요청했습니다. 전체 선택 입력이 유효해지면 서버가 자동 생성합니다.',
-                    )
-                  }
+                  onClick={() => void closeInputSelection()}
                 >
                   입력 선택 종료
                 </button>
@@ -767,6 +949,7 @@ export function RunPanel({
             />
             {workflow.data?.latest_report_id && (
               <button
+                id="flow-practice-open-report"
                 type="submit"
                 onClick={() => {
                   if (workflow.data?.latest_report_id) {
@@ -784,7 +967,12 @@ export function RunPanel({
                   <div className="row">
                     {j.kind} <Status value={j.status} />
                   </div>
-                  {j.error && <p>{j.error.message}</p>}
+                  {j.error && (
+                    <>
+                      <p>{getSafeErrorMessage(j.error.code, j.error.message)}</p>
+                      <AiErrorGuidance code={j.error.code} />
+                    </>
+                  )}
                   {j.error?.retryable && j.status !== 'unknown' && j.status !== 'succeeded' && (
                     <button
                       type="submit"
@@ -818,7 +1006,13 @@ export function RunPanel({
           </>
         )}
       </QueryState>
-      <Result error={action.error} notice={action.notice} />
+      {inputSelectionRefreshing && (
+        <p role="status">입력 종료 요청을 접수하고 최신 상태를 확인하고 있습니다.</p>
+      )}
+      <Result
+        error={inputSelectionRefreshError || action.error}
+        notice={inputSelectionNotice || action.notice}
+      />
     </Panel>
   );
 }
@@ -833,24 +1027,17 @@ export function History({
   const q = useApi('listWorkflows', { query: { cursor, limit: 20 } });
   const [workflow, setWorkflow] = useState<Workflow>();
   return (
-    <Panel title="전체 업무 이력">
+    <Panel title="업무 이력" sub="보고서 이름과 기록된 시점으로 찾을 수 있습니다.">
       <QueryState query={q}>
-        {q.data?.items.map((w) => (
-          <div className="item" key={w.id}>
-            <button type="submit" className="secondary" onClick={() => setWorkflow(w)}>
-              {new Date(w.created_at).toLocaleString('ko-KR')} · {w.id.slice(0, 8)}
-            </button>
-            {w.latest_report_id && (
-              <button
-                type="submit"
-                onClick={() => {
-                  if (w.latest_report_id) onReport(w.latest_report_id);
-                }}
-              >
-                보고서
-              </button>
-            )}
-          </div>
+        {q.data?.items.map((item) => (
+          <WorkflowHistoryEntry
+            key={item.id}
+            workflow={item}
+            expanded={workflow?.id === item.id}
+            onToggle={() => setWorkflow((current) => (current?.id === item.id ? undefined : item))}
+            onOpenReport={onReport}
+            onRun={onRun}
+          />
         ))}
         {q.data?.next_cursor && (
           <button type="submit" onClick={() => setCursor(q.data?.next_cursor || undefined)}>
@@ -859,22 +1046,92 @@ export function History({
         )}
         {!q.data?.items.length && <Empty />}
       </QueryState>
-      {workflow && <RunHistory id={workflow.id} onRun={onRun} />}
     </Panel>
   );
 }
-function RunHistory({ id, onRun }: { id: string; onRun: (id: string) => void }) {
-  const q = useApi('listRuns', { path: { workflow_id: id } });
+
+function WorkflowHistoryEntry({
+  workflow,
+  expanded,
+  onToggle,
+  onOpenReport,
+  onRun,
+}: {
+  workflow: Workflow;
+  expanded: boolean;
+  onToggle: () => void;
+  onOpenReport: (id: string) => void;
+  onRun: (id: string) => void;
+}) {
+  const reportId = workflow.latest_report_id || '';
+  const report = useApi('getReport', { path: { report_id: reportId } }, Boolean(reportId));
+  const title = report.data?.current_revision?.title.trim();
+
   return (
-    <QueryState query={q}>
-      {q.data?.items.map((r: Run) => (
-        <div className="item" key={r.id}>
-          <Status value={r.status} />{' '}
-          <button type="submit" className="secondary" onClick={() => onRun(r.id)}>
-            작성 실행 {r.kind}
+    <article className="item workflow-history-entry" aria-busy={report.isPending && !!reportId}>
+      <div className="workflow-history-copy">
+        <h3>
+          {title ||
+            (report.isError
+              ? '보고서 정보를 불러오지 못했습니다.'
+              : reportId
+                ? '보고서 이름을 불러오는 중…'
+                : '보고서가 아직 만들어지지 않은 업무')}
+        </h3>
+        <p className="muted">
+          <DateTime value={workflow.created_at} />
+          {reportId ? ' · 보고서 업무' : ' · 업무 시작'}
+        </p>
+      </div>
+      <div className="workflow-history-actions">
+        {reportId && (
+          <button type="button" onClick={() => onOpenReport(reportId)}>
+            보고서 열기
           </button>
-        </div>
-      ))}
-    </QueryState>
+        )}
+        <button
+          type="button"
+          className="secondary"
+          aria-expanded={expanded}
+          aria-controls={`workflow-runs-${workflow.id}`}
+          onClick={onToggle}
+        >
+          {expanded ? '실행 이력 닫기' : '실행 이력 보기'}
+        </button>
+      </div>
+      {expanded && <RunHistory workflow={workflow} onRun={onRun} />}
+    </article>
+  );
+}
+
+function RunHistory({ workflow, onRun }: { workflow: Workflow; onRun: (id: string) => void }) {
+  const q = useApi('listRuns', { path: { workflow_id: workflow.id } });
+  const runs = q.data?.items || [];
+  return (
+    <section
+      id={`workflow-runs-${workflow.id}`}
+      className="workflow-run-history"
+      aria-label="선택한 업무의 실행 이력"
+    >
+      <h3>작성 실행 이력</h3>
+      <QueryState query={q}>
+        <ol className="workflow-run-list">
+          {runs.map((run: Run) => (
+            <li key={run.id} className="workflow-run-entry">
+              <div className="workflow-run-summary">
+                <Status value={run.status} />
+                <span>
+                  {{ initial: '최초 작성', revision: '수정', restore: '이전 버전 복원' }[run.kind]}
+                </span>
+              </div>
+              <button type="button" className="secondary" onClick={() => onRun(run.id)}>
+                실행 열기
+              </button>
+            </li>
+          ))}
+          {!runs.length && <li className="muted">저장된 작성 실행이 없습니다.</li>}
+        </ol>
+      </QueryState>
+    </section>
   );
 }
