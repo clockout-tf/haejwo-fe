@@ -14,7 +14,7 @@ const statusLabels: Record<Occurrence['status'], string> = {
 
 export function CompanyFlowScheduleStatus({ occurrence }: { occurrence: CompanyFlowOccurrence }) {
   return (
-    <section aria-label="회사 계산형 예약 회차 상태" className="item">
+    <section aria-label="예약 회차 상태" className="item">
       <h3>예약 회차</h3>
       <dl>
         <dt>상태</dt>
