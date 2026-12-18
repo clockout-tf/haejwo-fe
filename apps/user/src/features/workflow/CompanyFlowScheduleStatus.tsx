@@ -18,35 +18,44 @@ export function CompanyFlowScheduleStatus({
   snapshot,
   status,
 }: {
-  snapshot: CompanyFlowCycleSnapshot;
+  snapshot: CompanyFlowCycleSnapshot | null;
   status: CompanyFlowCycleStatus;
 }) {
   return (
     <section aria-label="회사 계산형 예약 회차 상태" className="item">
-      <h3>이 회차에 고정된 설정</h3>
-      <dl>
-        <dt>일정 버전</dt>
-        <dd>v{snapshot.scheduleVersion}</dd>
-        <dt>양식</dt>
-        <dd>
-          {snapshot.templateTitle} · v{snapshot.templateVersion}
-        </dd>
-        <dt>업무 범위</dt>
-        <dd>{snapshot.scopeLabel}</dd>
-        <dt>회차 자료</dt>
-        <dd>{snapshot.sourceLabels.length ? snapshot.sourceLabels.join(', ') : '자료 없음'}</dd>
-      </dl>
-      <h4>계산 역할 연결</h4>
-      {snapshot.roleMappings.length ? (
-        <ul>
-          {snapshot.roleMappings.map(({ roleLabel, sourceLabel }) => (
-            <li key={`${roleLabel}:${sourceLabel}`}>
-              {roleLabel}: {sourceLabel}
-            </li>
-          ))}
-        </ul>
+      {snapshot ? (
+        <>
+          <h3>이 회차에 고정된 설정</h3>
+          <dl>
+            <dt>일정 버전</dt>
+            <dd>v{snapshot.scheduleVersion}</dd>
+            <dt>양식</dt>
+            <dd>
+              {snapshot.templateTitle} · v{snapshot.templateVersion}
+            </dd>
+            <dt>업무 범위</dt>
+            <dd>{snapshot.scopeLabel}</dd>
+            <dt>회차 자료</dt>
+            <dd>{snapshot.sourceLabels.length ? snapshot.sourceLabels.join(', ') : '자료 없음'}</dd>
+          </dl>
+          <h4>계산 역할 연결</h4>
+          {snapshot.roleMappings.length ? (
+            <ul>
+              {snapshot.roleMappings.map(({ roleLabel, sourceLabel }) => (
+                <li key={`${roleLabel}:${sourceLabel}`}>
+                  {roleLabel}: {sourceLabel}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>이 회차에 고정된 계산 역할 연결이 없습니다.</p>
+          )}
+        </>
       ) : (
-        <p>이 회차에 고정된 계산 역할 연결이 없습니다.</p>
+        <div role="status">
+          <h3>회차 snapshot을 확인할 수 없습니다.</h3>
+          <p>현재 일정 설정을 과거 회차의 설정으로 간주하지 않습니다.</p>
+        </div>
       )}
       <CycleStatus status={status} />
       <p role="note">설정 변경은 이미 생성된 회차에 적용되지 않습니다.</p>

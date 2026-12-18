@@ -52,3 +52,17 @@ test('같은 회차 재개와 중복 실행 차단을 별도 상태로 표시한
   expect(duplicate).toContain('이 예약 회차는 이미 처리되어 중복 실행을 막았습니다.');
   expect(duplicate).toContain('role="alert"');
 });
+
+test('서버가 회차 snapshot을 제공하지 않으면 현재 설정으로 대신 표시하지 않는다', () => {
+  const markup = renderToStaticMarkup(
+    createElement(CompanyFlowScheduleStatus, {
+      snapshot: null,
+      status: { kind: 'running', stage: '자료 확인' },
+    }),
+  );
+
+  expect(markup).toContain('회차 snapshot을 확인할 수 없습니다.');
+  expect(markup).toContain('현재 일정 설정을 과거 회차의 설정으로 간주하지 않습니다.');
+  expect(markup).not.toContain('회사 주간 보고서');
+  expect(markup).not.toContain('계약 목록');
+});
