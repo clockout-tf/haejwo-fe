@@ -961,11 +961,7 @@ export function RunPanel({
                 <button
                   type="submit"
                   disabled={
-                    recording ||
-                    action.busy ||
-                    inputSelectionRefreshing ||
-                    !selectedModes.length ||
-                    requiredRoles.length > 0
+                    recording || action.busy || inputSelectionRefreshing || !selectedModes.length
                   }
                   onClick={() => void closeInputSelection()}
                 >
