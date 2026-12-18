@@ -8,6 +8,7 @@ import {
   missingRequiredRoles,
   resolveInitialRoleAssignments,
   roleSelectionRequest,
+  submitRoleSelection,
   updateRoleAssignment,
 } from '@/features/workflow/InputRoleAssignments';
 
@@ -98,6 +99,41 @@ describe('자료 역할 연결', () => {
       input_ids: ['input-a'],
       expected_state_version: 7,
     });
+  });
+
+  test('409 stale 상태는 오류를 유지하고 갱신하지 않는다', async () => {
+    const stale = Object.assign(new Error('stale'), {
+      status: 409,
+      code: 'STATE_VERSION_MISMATCH',
+    });
+    let refreshes = 0;
+    await expect(
+      submitRoleSelection(
+        async () => {
+          throw stale;
+        },
+        async () => {
+          refreshes += 1;
+        },
+      ),
+    ).rejects.toMatchObject({ status: 409, code: 'STATE_VERSION_MISMATCH' });
+    expect(refreshes).toBe(0);
+  });
+
+  test('403 권한 회수는 오류로 유지하고 갱신하지 않는다', async () => {
+    const revoked = Object.assign(new Error('revoked'), { status: 403, code: 'ACCESS_DENIED' });
+    let refreshes = 0;
+    await expect(
+      submitRoleSelection(
+        async () => {
+          throw revoked;
+        },
+        async () => {
+          refreshes += 1;
+        },
+      ),
+    ).rejects.toMatchObject({ status: 403, code: 'ACCESS_DENIED' });
+    expect(refreshes).toBe(0);
   });
 
   test('표시 이름이 없으면 역할 ID를 표시한다', () => {

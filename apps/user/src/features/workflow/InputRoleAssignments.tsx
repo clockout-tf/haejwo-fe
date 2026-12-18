@@ -49,6 +49,15 @@ export function canEditRoleSelection(editable: boolean, isBusy: boolean): boolea
   return editable && !isBusy;
 }
 
+export async function submitRoleSelection<T>(
+  submit: () => Promise<T>,
+  refresh: () => Promise<unknown>,
+): Promise<T> {
+  const result = await submit();
+  await refresh();
+  return result;
+}
+
 export function updateRoleAssignment(
   assignments: InputRoleAssignment[],
   roleId: string,
@@ -154,11 +163,14 @@ export function InputRoleAssignments({
                     (option) => option.value,
                   ).filter(Boolean);
                   void action.run(async () => {
-                    await call('replaceInputRoleSelection', {
-                      path: { run_id: runId },
-                      body: roleSelectionRequest(role.id, inputIds, stateVersion),
-                    });
-                    await onRefresh();
+                    await submitRoleSelection(
+                      () =>
+                        call('replaceInputRoleSelection', {
+                          path: { run_id: runId },
+                          body: roleSelectionRequest(role.id, inputIds, stateVersion),
+                        }),
+                      onRefresh,
+                    );
                   }, '자료 역할 연결을 저장했습니다.');
                 }}
               >
