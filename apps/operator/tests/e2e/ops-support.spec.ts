@@ -316,3 +316,87 @@ test('작성자 계정을 확인할 수 없으면(404) 등록을 보류하고 �
     await member.close();
   }
 });
+
+test('브라우저 저장소가 고장 나도 고정 키로 다른 이름 재등록은 막고 같은 이름은 기존 팀으로 복구한다', async ({
+  browser,
+}) => {
+  skipWithoutSessions();
+  const teamName = `E2E 저장소팀 ${Date.now()}`;
+  const otherName = `${teamName} 다른이름`;
+  const { member, operator, ops, openTicket } = await openTeamCreationTicket(browser, teamName);
+  try {
+    // 팀 등록 잠금 기록만 읽기·쓰기가 실패하게 만든다(사생활 보호 모드·저장 공간 부족 흉내).
+    await ops.addInitScript(() => {
+      const prefix = 'haejwo.ops.team-creation:';
+      const { getItem, setItem } = Storage.prototype;
+      Storage.prototype.getItem = function (key: string) {
+        if (key.startsWith(prefix)) throw new DOMException('blocked', 'SecurityError');
+        return getItem.call(this, key);
+      };
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key.startsWith(prefix)) throw new DOMException('full', 'QuotaExceededError');
+        return setItem.call(this, key, value);
+      };
+    });
+    await openTicket();
+
+    const keys: string[] = [];
+    let createdTeamId = '';
+    await ops.route('**/api/v1/ops/teams', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      keys.push(route.request().headers()['idempotency-key'] ?? '');
+      const response = await route.fetch();
+      if (!createdTeamId) {
+        // 첫 요청은 서버에서 팀을 만들고 브라우저에는 응답을 주지 않는다.
+        expect(response.status()).toBe(201);
+        createdTeamId = (await response.json()).data.id;
+        return route.abort('connectionreset');
+      }
+      return route.fulfill({ response });
+    });
+
+    await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
+    await expect(ops.getByText('이 브라우저에 남긴 팀 등록 기록을 읽지 못했어요')).toBeVisible();
+    await ops.getByLabel(/② 팀 이름/).fill(teamName);
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
+    await expect(ops.getByText(/결과 불명확/)).toBeVisible();
+    expect(createdTeamId).not.toBe('');
+
+    // 새로고침하면 잠금 기록이 없어 이름을 다시 고를 수 있지만, 같은 문의 키라 서버가 막는다.
+    await openTicket();
+    await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
+    await expect(ops.getByText('이 브라우저에 남긴 팀 등록 기록을 읽지 못했어요')).toBeVisible();
+    await ops.getByLabel(/② 팀 이름/).fill(otherName);
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
+    await expect(ops.getByText('③ 이 문의로 이미 다른 이름의 팀이 등록됐어요')).toBeVisible();
+    await expect(ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' })).toHaveCount(0);
+
+    // 같은 이름으로 다시 보내면 서버가 처음 만든 팀을 그대로 돌려준다.
+    await openTicket();
+    await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
+    await ops.getByLabel(/② 팀 이름/).fill(teamName);
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    const replay = ops.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/ops/teams',
+    );
+    await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
+    expect((await (await replay).json()).data.id).toBe(createdTeamId);
+    await expect(
+      ops.getByText(`팀 ID ${createdTeamId.slice(0, 8)}`, { exact: false }),
+    ).toBeVisible();
+
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+    await ops.unroute('**/api/v1/ops/teams');
+    await ops.getByRole('tab', { name: '팀 관리' }).click();
+    await expect(ops.getByText(teamName, { exact: true })).toHaveCount(1);
+    await expect(ops.getByText(otherName)).toHaveCount(0);
+  } finally {
+    await operator.close();
+    await member.close();
+  }
+});

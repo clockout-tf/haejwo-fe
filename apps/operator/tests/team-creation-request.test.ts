@@ -10,7 +10,9 @@ import {
   classifyCreateFailure,
   clearPending,
   loadPending,
+  readPending,
   savePending,
+  teamCreationKey,
 } from '../src/features/service-ops/team-creation-state';
 import { ApiError } from '../src/shared/api/client';
 
@@ -80,7 +82,10 @@ describe('팀 등록 실패 결과 구분', () => {
     expect(classifyCreateFailure(apiError(502))).toBe('unknown');
     expect(classifyCreateFailure(apiError(408))).toBe('unknown');
     expect(classifyCreateFailure(apiError(429))).toBe('unknown');
-    expect(classifyCreateFailure(apiError(409, 'IDEMPOTENCY_CONFLICT'))).toBe('unknown');
+  });
+
+  it('같은 키에 다른 내용이면 이 문의로 이미 팀이 등록된 것으로 본다', () => {
+    expect(classifyCreateFailure(apiError(409, 'IDEMPOTENCY_CONFLICT'))).toBe('conflict');
   });
 });
 
@@ -123,5 +128,68 @@ describe('결과 불명확 팀 등록 요청 보관', () => {
   it('저장소를 쓸 수 없어도 오류를 내지 않는다', () => {
     expect(() => savePending('t', { key: 'k', name: 'n' }, null)).not.toThrow();
     expect(loadPending('t', null)).toBeNull();
+  });
+});
+
+describe('문의별 고정 멱등 키', () => {
+  it('같은 문의는 저장소와 상관없이 항상 같은 키를 쓴다', () => {
+    const ticketId = '8f6c2d0e-1b2a-4c3d-9e8f-0a1b2c3d4e5f';
+    expect(teamCreationKey(ticketId)).toBe(teamCreationKey(ticketId));
+    expect(teamCreationKey(ticketId)).not.toBe(
+      teamCreationKey('00000000-0000-4000-8000-000000000000'),
+    );
+  });
+
+  it('서버 키 길이 제한(1~128자) 안에 들어간다', () => {
+    const key = teamCreationKey('8f6c2d0e-1b2a-4c3d-9e8f-0a1b2c3d4e5f');
+    expect(key.length).toBeGreaterThan(0);
+    expect(key.length).toBeLessThanOrEqual(128);
+  });
+});
+
+describe('보관 기록을 읽을 수 없는 경우', () => {
+  function throwingStorage(): Storage {
+    const fail = () => {
+      throw new Error('SecurityError');
+    };
+    return {
+      length: 0,
+      clear: fail,
+      getItem: fail,
+      key: fail,
+      removeItem: fail,
+      setItem: fail,
+    } as unknown as Storage;
+  }
+
+  it('저장소 접근이 실패하면 기록 없음이 아니라 읽을 수 없음으로 알린다', () => {
+    expect(readPending('t', throwingStorage())).toEqual({ status: 'unreadable' });
+  });
+
+  it('손상된 기록도 읽을 수 없음으로 알린다', () => {
+    const store = new Map<string, string>([['haejwo.ops.team-creation:t', '{broken']]);
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+    } as unknown as Storage;
+    expect(readPending('t', storage)).toEqual({ status: 'unreadable' });
+  });
+
+  it('기록이 없으면 없음, 있으면 그 기록을 돌려준다', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    } as unknown as Storage;
+    expect(readPending('t', storage)).toEqual({ status: 'none' });
+    expect(savePending('t', { key: 'k', name: '기획팀' }, storage)).toBe(true);
+    expect(readPending('t', storage)).toEqual({
+      status: 'pending',
+      pending: { key: 'k', name: '기획팀' },
+    });
+  });
+
+  it('저장에 실패하면 false를 돌려준다', () => {
+    expect(savePending('t', { key: 'k', name: 'n' }, throwingStorage())).toBe(false);
+    expect(savePending('t', { key: 'k', name: 'n' }, null)).toBe(false);
   });
 });
