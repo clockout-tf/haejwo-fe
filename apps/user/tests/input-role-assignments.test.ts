@@ -1,12 +1,14 @@
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import {
+  canEditRoleSelection,
   type InputCandidate,
   type InputRole,
-  InputRoleAssignments,
+  inputRoleName,
   isRoleAssignmentReady,
   missingRequiredRoles,
   resolveInitialRoleAssignments,
+  roleSelectionRequest,
+  submitRoleSelection,
   updateRoleAssignment,
 } from '@/features/workflow/InputRoleAssignments';
 
@@ -85,21 +87,58 @@ describe('자료 역할 연결', () => {
     ).toBe(false);
   });
 
-  test('표시 이름이 없으면 역할 ID를 쓰고 안내가 없으면 안내 문구를 생략한다', () => {
-    const html = renderToStaticMarkup(
-      InputRoleAssignments({
-        view: {
-          roles: [{ id: 'fallback_role', required: true }],
-          candidates,
-          assignments: [],
-          readiness: 'blocked',
+  test('편집 권한과 실행 중 상태가 모두 유효할 때만 역할을 편집한다', () => {
+    expect(canEditRoleSelection(true, false)).toBe(true);
+    expect(canEditRoleSelection(false, false)).toBe(false);
+    expect(canEditRoleSelection(true, true)).toBe(false);
+  });
+
+  test('공식 PATCH 요청은 기존 입력 ID와 run 상태 버전만 전달한다', () => {
+    expect(roleSelectionRequest('revenue', ['', 'input-a', 'input-a'], 7)).toEqual({
+      role_id: 'revenue',
+      input_ids: ['input-a'],
+      expected_state_version: 7,
+    });
+  });
+
+  test('409 stale 상태는 오류를 유지하고 갱신하지 않는다', async () => {
+    const stale = Object.assign(new Error('stale'), {
+      status: 409,
+      code: 'STATE_VERSION_MISMATCH',
+    });
+    let refreshes = 0;
+    await expect(
+      submitRoleSelection(
+        async () => {
+          throw stale;
         },
-        onChange: () => undefined,
-      }),
-    );
-    expect(html).toContain('fallback_role (필수)');
-    expect(html).not.toContain('undefined');
-    expect(html).not.toContain('자료 역할 안내');
+        async () => {
+          refreshes += 1;
+        },
+      ),
+    ).rejects.toMatchObject({ status: 409, code: 'STATE_VERSION_MISMATCH' });
+    expect(refreshes).toBe(0);
+  });
+
+  test('403 권한 회수는 오류로 유지하고 갱신하지 않는다', async () => {
+    const revoked = Object.assign(new Error('revoked'), { status: 403, code: 'ACCESS_DENIED' });
+    let refreshes = 0;
+    await expect(
+      submitRoleSelection(
+        async () => {
+          throw revoked;
+        },
+        async () => {
+          refreshes += 1;
+        },
+      ),
+    ).rejects.toMatchObject({ status: 403, code: 'ACCESS_DENIED' });
+    expect(refreshes).toBe(0);
+  });
+
+  test('표시 이름이 없으면 역할 ID를 표시한다', () => {
+    expect(inputRoleName({ id: 'fallback_role' })).toBe('fallback_role');
+    expect(inputRoleName({ id: 'stable_role', display_name: '표시명' })).toBe('표시명');
   });
 
   test('같은 출처는 다른 역할에서 재사용할 수 있지만 역할 내 중복과 역할 중복은 막는다', () => {
