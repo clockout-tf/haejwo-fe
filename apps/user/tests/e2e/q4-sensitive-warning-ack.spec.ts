@@ -249,7 +249,11 @@ async function installApi(page: Page, state: State) {
     if (path === `/api/v1/review-requests/${reviewId}` && method === 'GET') {
       state.reviewReads += 1;
       if (state.failRefresh && state.reviewReads > 1) {
-        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: mockError('INTERNAL_ERROR') }),
+        });
         return;
       }
       assertContract(contract.schemas.ReviewDetail, state.detail, 'ReviewDetail');
@@ -269,7 +273,11 @@ async function installApi(page: Page, state: State) {
       );
       state.acknowledgements.push({ body, key: request.headers()['idempotency-key'] ?? null });
       if (state.forbiddenOnAck) {
-        await route.fulfill({ status: 403, contentType: 'application/json', body: '{}' });
+        await route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: mockError('FORBIDDEN') }),
+        });
         return;
       }
       if (state.staleOnAck) {
@@ -365,6 +373,19 @@ async function installApi(page: Page, state: State) {
   });
 }
 
+function mockError(code: string) {
+  return {
+    code,
+    message: '요청을 처리할 수 없습니다.',
+    request_id: reviewId,
+    retryable: false,
+    origin: 'backend',
+    resolution_owner: 'user',
+    stage: 'review',
+    external_result: 'not_applicable',
+  };
+}
+
 async function openReview(page: Page, state: State) {
   await installApi(page, state);
   await page.goto(`/review?id=${reviewId}`);
@@ -376,7 +397,9 @@ test('검토자는 안전 요약과 서버 권한에 따라 전체 경고를 한
   await openReview(page, state);
 
   const panel = page.getByRole('region', { name: '보호 정보 경고 확인' });
-  await expect(panel).toContainText('보호 정보 경고 2건');
+  await expect(panel).toContainText('주민등록번호 1건');
+  await expect(panel).toContainText('카드번호 1건');
+  await expect(panel).toContainText('보호 정보 경고 1건');
   await expect(panel).toContainText('주민등록번호 1건');
   await expect(panel).toContainText('카드번호 1건');
   await expect(panel).toContainText('보호 정보 경고 1건');

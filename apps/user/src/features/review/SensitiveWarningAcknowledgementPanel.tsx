@@ -15,7 +15,7 @@ const SAFE_WARNING_LABELS: Record<string, string> = {
   api_key: 'API 키',
   scan_limit: '검사 한도 초과',
   phone: '전화번호',
-  email: '이메일 주소',
+  email: '이메일',
   address_detail: '상세 주소',
 };
 
