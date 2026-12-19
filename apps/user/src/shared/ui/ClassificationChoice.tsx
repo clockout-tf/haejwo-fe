@@ -6,6 +6,7 @@ type Props = {
   label: string;
   value: Level | '';
   disabled: boolean;
+  showCode?: boolean;
   onChange: (level: Level) => void;
 };
 const options = [
@@ -14,7 +15,7 @@ const options = [
   ['L3', '기밀'],
 ] as const;
 
-export function ClassificationChoice({ label, value, disabled, onChange }: Props) {
+export function ClassificationChoice({ label, value, disabled, showCode = true, onChange }: Props) {
   const name = useId();
   return (
     <fieldset className="level-choice" disabled={disabled}>
@@ -29,9 +30,7 @@ export function ClassificationChoice({ label, value, disabled, onChange }: Props
               checked={value === id}
               onChange={() => onChange(id)}
             />
-            <span>
-              {id} · {title}
-            </span>
+            <span>{showCode ? `${id} · ${title}` : title}</span>
           </label>
         ))}
       </div>

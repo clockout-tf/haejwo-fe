@@ -149,7 +149,7 @@ test('AT-04/06/P08 사용자 생성 본문을 편집하고 실제 사실값·버
     await expect(
       page.getByText('업로드 연결 요청을 접수했습니다.', { exact: false }),
     ).toBeVisible();
-    await page.getByRole('button', { name: '입력 선택 종료', exact: true }).click();
+    await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
 
     const reportId = await until(async () => {
       const workflow = await authorActor.call<Workflow>('GET', `/workflows/${start.workflow.id}`);

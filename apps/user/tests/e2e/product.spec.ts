@@ -149,7 +149,7 @@ test.describe('실제 통합 환경 · 작성자', () => {
       await page.getByLabel('선택 자료를 보고서').check();
       await page.getByRole('button', { name: /선택 파일 전송/ }).click();
       await expect(page.getByText('report.txt').first()).toBeVisible();
-      await page.getByRole('button', { name: '입력 선택 종료' }).click();
+      await page.getByRole('button', { name: '자료 선택 완료' }).click();
       await expect(page.getByText(/선택 종료를 요청했습니다/)).toBeVisible();
 
       const openReport = page.getByRole('button', { name: '보고서 열기' });

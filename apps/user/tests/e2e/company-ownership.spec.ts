@@ -540,7 +540,7 @@ async function produceReport(
   });
   const inputRow = page.locator('.item').filter({ has: page.getByText(filename, { exact: true }) });
   await expect(inputRow.locator('[data-state="valid"]')).toBeVisible();
-  await page.getByRole('button', { name: '입력 선택 종료', exact: true }).click();
+  await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
   const reportId = await until(
     async () => {
       const state = await actor.call<Run>('GET', `/runs/${run.id}`);
@@ -740,7 +740,7 @@ async function finalizePersonalBackupReport(
   await expect(
     page.getByText('업로드 연결 요청을 접수했습니다. 본문 추출 상태를 확인하세요.'),
   ).toBeVisible();
-  await page.getByRole('button', { name: '입력 선택 종료', exact: true }).click();
+  await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
   const reportId = await until(
     async () => {
       const status = await actor.call<Run>('GET', `/runs/${run.id}`);
