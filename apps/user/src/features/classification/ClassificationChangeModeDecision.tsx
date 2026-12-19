@@ -35,9 +35,13 @@ export function ClassificationChangeModeDecision({
   }
 
   return (
-    <section aria-label="등급 변경 방식">
-      <h3>{presentation.title}</h3>
-      <p>{presentation.description}</p>
+    <section className="grade-mode" aria-label="등급 변경 방식">
+      {mode === 'unavailable' && (
+        <>
+          <h3>{presentation.title}</h3>
+          <p>{presentation.description}</p>
+        </>
+      )}
       {mode === 'owner_confirmation' && (
         <label>
           <input
@@ -46,7 +50,7 @@ export function ClassificationChangeModeDecision({
             disabled={busy || disabled}
             onChange={(event) => setConfirmed(event.target.checked)}
           />
-          본인 확인으로 이 자료의 기밀 등급만 변경하며, 보고서 완료·승인·전달은 별개임을 확인합니다.
+          이 자료의 기밀 등급만 변경합니다.
         </label>
       )}
       {mode === 'owner_confirmation' && (

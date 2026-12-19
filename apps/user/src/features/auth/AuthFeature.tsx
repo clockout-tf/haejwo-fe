@@ -126,6 +126,10 @@ export function SessionGate({
   const [scopes, setScopes] = useState<LoginStart['requested_scopes']>(['identity']);
   const [testRole, setTestRole] = useState<LocalTestRole>('flow');
   const prev = useRef<string | undefined>(undefined);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  useEffect(() => {
+    setSidebarOpen(sessionStorage.getItem('desk-sidebar') !== 'compact');
+  }, []);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [activeView, setActiveView] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
@@ -584,7 +588,13 @@ export function SessionGate({
   }
   function destinationIsCurrent(id: WorkspaceDestination) {
     if (id === 'desk') return pathname === '/' && !activeView;
-    if (id === 'active' || id === 'checklist' || id === 'history' || id === 'library')
+    if (
+      id === 'active' ||
+      id === 'checklist' ||
+      id === 'history' ||
+      id === 'library' ||
+      id === 'absences'
+    )
       return pathname === '/' && activeView === id;
     if (id === 'review') return pathname.startsWith('/review');
     if (id === 'admin') return pathname.startsWith('/admin');
@@ -603,7 +613,8 @@ export function SessionGate({
       item.id === 'active' ||
       item.id === 'checklist' ||
       item.id === 'history' ||
-      item.id === 'library'
+      item.id === 'library' ||
+      item.id === 'absences'
         ? item.id
         : item.id === 'desk'
           ? ''
@@ -613,6 +624,8 @@ export function SessionGate({
       <a
         key={item.id}
         href={item.href}
+        title={sidebarOpen ? undefined : item.label}
+        aria-label={item.label}
         aria-current={destinationIsCurrent(item.id) ? 'page' : undefined}
         onClick={(event) => {
           if (groupTitle) {
@@ -622,7 +635,8 @@ export function SessionGate({
           else setMobileNavigationOpen(false);
         }}
       >
-        <NavigationIcon name={item.icon} /> {item.label}
+        <NavigationIcon name={item.icon} />
+        <span>{item.label}</span>
       </a>
     );
   }
@@ -649,6 +663,32 @@ export function SessionGate({
               <ThemeLogo />
               해줘
             </a>
+            <button
+              type="button"
+              className="secondary sidebar-toggle"
+              aria-expanded={sidebarOpen}
+              aria-controls="app-navigation"
+              aria-label={sidebarOpen ? '사이드바 닫기' : '사이드바 열기'}
+              title={sidebarOpen ? '사이드바 닫기' : '사이드바 열기'}
+              onClick={() => {
+                setSidebarOpen(!sidebarOpen);
+                sessionStorage.setItem('desk-sidebar', sidebarOpen ? 'compact' : 'expanded');
+              }}
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+                <path d={sidebarOpen ? 'm16 9-3 3 3 3' : 'm14 9 3 3-3 3'} />
+              </svg>
+            </button>
             <p className="header-breadcrumb">
               <span>워크스페이스</span>
               <span aria-hidden="true">›</span>
@@ -662,9 +702,9 @@ export function SessionGate({
                       : activeView === 'active'
                         ? '진행 중인 업무'
                         : activeView === 'confirmations'
-                          ? '확인 기록'
+                          ? '알림함'
                           : activeView === 'absences'
-                            ? '부재 기간'
+                            ? '휴가 관리'
                             : activeView === 'calendar'
                               ? '내 일정 달력'
                               : activeView === 'checklist'
@@ -680,16 +720,11 @@ export function SessionGate({
               <a
                 className="header-guide-link"
                 href="/?view=confirmations"
+                aria-label="알림함"
+                title="알림함"
                 onClick={(event) => selectView('confirmations', event)}
               >
-                확인 기록
-              </a>
-              <a
-                className="header-guide-link"
-                href="/?view=absences"
-                onClick={(event) => selectView('absences', event)}
-              >
-                부재 기간
+                <NavigationIcon name="Bell" />
               </a>
             </div>
             <div className="account-menu">
@@ -760,7 +795,7 @@ export function SessionGate({
             </div>
           </nav>
         )}
-        <div className="authenticated-layout">
+        <div className="authenticated-layout" data-sidebar-open={sidebarOpen}>
           <aside
             id="app-navigation"
             className={`app-sidebar${mobileNavigationOpen ? ' is-open' : ''}`}
@@ -773,8 +808,9 @@ export function SessionGate({
                   <details
                     className="app-nav-group app-nav-disclosure"
                     key={entry.title}
-                    open={expandedNavigationGroups[entry.title] ?? true}
+                    open={!sidebarOpen || (expandedNavigationGroups[entry.title] ?? true)}
                     onToggle={(event) => {
+                      if (!sidebarOpen) return;
                       const isOpen = event.currentTarget.open;
                       setExpandedNavigationGroups((current) => ({
                         ...current,
@@ -792,11 +828,27 @@ export function SessionGate({
               <button
                 type="button"
                 className="quiet"
+                aria-label={loggingOut ? '로그아웃 중…' : '로그아웃'}
+                title="로그아웃"
                 disabled={loggingOut}
                 aria-busy={loggingOut}
                 onClick={() => void handleLogout()}
               >
-                {loggingOut ? '로그아웃 중…' : '로그아웃'}
+                <svg
+                  className="logout-icon"
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M10 4H4v16h6M10 12h11m-4-4 4 4-4 4" />
+                </svg>
+                <span>{loggingOut ? '로그아웃 중…' : '로그아웃'}</span>
               </button>
               {logoutError && (
                 <p className="sidebar-logout-error" role="alert">

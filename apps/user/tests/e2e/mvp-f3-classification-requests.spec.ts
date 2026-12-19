@@ -280,6 +280,9 @@ async function mockClassificationDecisionPermission(page: Page, canDecide?: bool
                     id: requestId,
                     resource_type: 'document',
                     resource_id: requestId,
+                    resource_title: '영업 실적 원본',
+                    requester_name: '김민지',
+                    request_reason: '거래처 단가 보호',
                     current_classification: 'L1',
                     requested_classification: 'L2',
                     effective_classification: 'L1',
@@ -307,22 +310,29 @@ async function mockClassificationDecisionPermission(page: Page, canDecide?: bool
 test('서버가 결정 불가로 응답한 요청은 읽기 전용으로 표시한다', async ({ page }) => {
   const mock = await mockClassificationDecisionPermission(page, false);
   await page.goto('/review');
+  await page.getByRole('tab', { name: /기밀 등급 승인/ }).click();
 
+  await page.getByText('읽기 전용', { exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '문서 기밀 등급 변경' });
+  await expect(dialog.getByText('영업 실적 원본')).toBeVisible();
+  await expect(dialog.getByText('김민지')).toBeVisible();
+  await expect(dialog.getByText('거래처 단가 보호')).toBeVisible();
   await expect(
     page.getByText('현재 계정에는 이 요청의 결정 권한이 없어 읽기 전용으로 표시합니다.'),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: '결정 저장' })).toHaveCount(0);
+  await expect(page.locator('.grade-request form')).toHaveCount(0);
   expect(mock.getDecisionCalls()).toBe(0);
 });
 
 test('can_decide 누락 계약 응답은 결정 UI를 렌더링하지 않는다', async ({ page }) => {
   const mock = await mockClassificationDecisionPermission(page);
   await page.goto('/review');
+  await page.getByRole('tab', { name: /기밀 등급 승인/ }).click();
 
   await expect(
-    page.getByText('서버 데이터 형식이 계약과 다릅니다.', { exact: false }),
+    page.getByRole('tabpanel').getByText('서버 응답을 확인하지 못했어요.'),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: '결정 저장' })).toHaveCount(0);
+  await expect(page.locator('.grade-request form')).toHaveCount(0);
   expect(mock.getDecisionCalls()).toBe(0);
 });
 
@@ -420,10 +430,15 @@ test('분류 승인 요청은 한 번 결정하고 성공 후 대기 목록을 �
 
   try {
     await page.goto('/review');
-    await expect(page.getByRole('heading', { name: '기밀 등급 승인 대기' })).toBeVisible();
+    await page.getByRole('tab', { name: /기밀 등급 승인/ }).click();
+    await expect(page.getByRole('tab', { name: /기밀 등급 승인/ })).toBeVisible();
+    await page.getByText('검토하기', { exact: true }).click();
+    await page.getByRole('combobox', { name: '결정' }).selectOption('approve');
     await page.getByLabel('결정 사유').fill('정책 검토 완료');
-    await page.getByRole('button', { name: '결정 저장' }).click();
-    await expect(page.getByText('등급 변경 요청을 승인했습니다.')).toBeVisible({ timeout: 2_000 });
+    await page.getByRole('button', { name: '승인하기' }).click();
+    const toast = page.locator('.toast').filter({ hasText: '등급 변경 요청을 승인했습니다.' });
+    await expect(toast).toBeVisible({ timeout: 2_000 });
+    await expect(toast).toHaveCount(0, { timeout: 6000 });
     await expect(page.getByText('승인 대기 요청이 없습니다.')).toBeVisible();
     expect(decisionCalls).toBe(1);
     expect(listReads).toBeGreaterThanOrEqual(2);
@@ -536,11 +551,14 @@ test('분류 결정 저장 성공과 대기 목록 갱신 실패를 구분하고
   });
 
   await page.goto('/review');
+  await page.getByRole('tab', { name: /기밀 등급 승인/ }).click();
+  await page.getByText('검토하기', { exact: true }).click();
+  await page.getByRole('combobox', { name: '결정' }).selectOption('approve');
   await page.getByLabel('결정 사유').fill('정책 검토 완료');
-  await page.getByRole('button', { name: '결정 저장' }).click();
+  await page.getByRole('button', { name: '승인하기' }).click();
   await expect(page.getByText('등급 변경 요청을 승인했습니다.')).toBeVisible();
   await expect(page.getByText(/결정은 저장됐지만 대기 목록을 갱신하지 못했습니다/)).toBeVisible();
-  await expect(page.getByRole('button', { name: '결정 저장' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '승인하기' })).toHaveCount(0);
   expect(decisionCalls).toBe(1);
   expect(listReads).toBe(2);
 });
@@ -657,8 +675,11 @@ test('분류 결정의 409 충돌은 재요청 없이 오류로 표시한다', a
     });
   });
   await page.goto('/review');
+  await page.getByRole('tab', { name: /기밀 등급 승인/ }).click();
+  await page.getByText('검토하기', { exact: true }).click();
+  await page.getByRole('combobox', { name: '결정' }).selectOption('approve');
   await page.getByLabel('결정 사유').fill('정책 검토 완료');
-  await page.getByRole('button', { name: '결정 저장' }).click();
+  await page.getByRole('button', { name: '승인하기' }).click();
   await expect(page.getByText(/정책 버전이 변경되었습니다/)).toBeVisible();
   await expect(page.getByText('승인 대기 요청이 없습니다.')).toBeVisible();
   expect(decisionCalls).toBe(1);
@@ -844,11 +865,11 @@ test('보고서 등급 변경 409는 미리보기를 폐기하고 최신 보고�
   await expect(page.getByText('미리보기 정책 버전이 변경되었습니다.')).toBeVisible();
   expect(reportReads).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: '영향 미리보기' }).click();
-  await expect(page.getByText('영향 보고서 1건')).toBeVisible();
+  await expect(page.getByText('보고서 1건에 영향을 줍니다.')).toBeVisible();
   await page.getByLabel('변경 사유').fill('정책 검토 요청');
-  await page.getByRole('button', { name: '독립 등급 변경 요청' }).click();
+  await page.getByRole('button', { name: '변경 요청' }).click();
   await expect(page.getByText('정책 버전이 변경되었습니다.')).toBeVisible();
-  await expect(page.getByText('영향 보고서 1건')).not.toBeVisible();
+  await expect(page.getByText('보고서 1건에 영향을 줍니다.')).not.toBeVisible();
   expect(previewCalls).toBe(2);
   expect(requestCalls).toBe(1);
   expect(reportReads).toBeGreaterThanOrEqual(2);
@@ -861,12 +882,12 @@ test('본인 확인 모드는 선택·사유·미리보기를 유지하고 명�
   await openReportClassification(page);
   await page.getByLabel('변경할 등급').selectOption('L1');
   await page.getByRole('button', { name: '영향 미리보기' }).click();
-  await expect(page.getByText('본인 확인으로 등급 변경')).toBeVisible();
+  await expect(page.getByText('본인 확인으로 등급 변경')).toHaveCount(0);
   await page.getByLabel('변경 사유').fill('개인 분류 조정');
-  await expect(page.getByLabel(/본인 확인으로 이 자료/)).toBeVisible();
-  await expect(page.getByRole('button', { name: '본인 확인 후 변경' })).toBeDisabled();
-  await page.getByLabel(/본인 확인으로 이 자료/).check();
-  await page.getByRole('button', { name: '본인 확인 후 변경' }).click();
+  await expect(page.getByLabel(/이 자료의 기밀 등급만 변경합니다/)).toBeVisible();
+  await expect(page.getByRole('button', { name: '직접 변경' })).toBeDisabled();
+  await page.getByLabel(/이 자료의 기밀 등급만 변경합니다/).check();
+  await page.getByRole('button', { name: '직접 변경' }).click();
   await expect(
     page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
   ).toBeVisible();
@@ -886,10 +907,10 @@ test('본인 확인 API 실패는 오류로 표시하고 성공 상태로 바꾸
   await page.getByLabel('변경할 등급').selectOption('L1');
   await page.getByRole('button', { name: '영향 미리보기' }).click();
   await page.getByLabel('변경 사유').fill('개인 분류 조정');
-  await page.getByLabel(/본인 확인으로 이 자료/).check();
-  await page.getByRole('button', { name: '본인 확인 후 변경' }).click();
+  await page.getByLabel(/이 자료의 기밀 등급만 변경합니다/).check();
+  await page.getByRole('button', { name: '직접 변경' }).click();
   await expect(page.getByText('본인 확인 요청을 승인할 수 없습니다.')).toBeVisible();
-  await expect(page.getByText('본인 확인 후 변경')).toBeVisible();
+  await expect(page.getByText('직접 변경')).toBeVisible();
   expect(mock.getRequestCalls()).toBe(1);
 });
 
@@ -914,7 +935,7 @@ test('독립 검토 모드는 기존 요청 동작을 사용하고 owner 확인 
   await page.getByLabel('변경할 등급').selectOption('L1');
   await page.getByRole('button', { name: '영향 미리보기' }).click();
   await page.getByLabel('변경 사유').fill('독립 검토 요청');
-  await page.getByRole('button', { name: '독립 등급 변경 요청' }).click();
+  await page.getByRole('button', { name: '변경 요청' }).click();
   await expect(
     page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
   ).toBeVisible();
@@ -942,7 +963,7 @@ test('등급 요청 성공 안내는 무관한 조회 완료를 기다리지 않
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname.endsWith(`/reports/${reportId}/classification/requests`),
     );
-    await page.getByRole('button', { name: '독립 등급 변경 요청' }).click();
+    await page.getByRole('button', { name: '변경 요청' }).click();
     expect((await requestResponse).status()).toBe(201);
     await expect(
       page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
@@ -960,7 +981,7 @@ test('등급 요청 성공 안내는 무관한 조회 완료를 기다리지 않
   await page.getByLabel('변경할 등급').selectOption('L1');
   await page.getByRole('button', { name: '영향 미리보기' }).click();
   await page.getByLabel('변경 사유').fill('독립 검토 요청');
-  await page.getByRole('button', { name: '독립 등급 변경 요청' }).click();
+  await page.getByRole('button', { name: '변경 요청' }).click();
   await expect(
     page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
   ).toBeVisible();

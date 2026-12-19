@@ -1330,6 +1330,11 @@ body:has(.review-preparation) .desk-effects-walker {
   max-width: 100%;
 }
 
+.desk-card > .request-list {
+  height: 100%;
+}
+
+.desk-card > .request-list > .panel,
 .desk-card > .panel {
   height: 100%;
   margin: 0;
@@ -1402,7 +1407,6 @@ body:has(.review-preparation) .desk-effects-walker {
 }
 
 .desk-start-links {
-  border-top: 1px solid var(--line);
   padding-top: 8px;
   gap: 4px 16px;
 }
@@ -1543,6 +1547,7 @@ body:has(.review-preparation) .desk-effects-walker {
   min-height: 0;
 }
 
+.desk-card-custom-height > .request-list > .panel,
 .desk-card-custom-height > .panel {
   min-height: 0;
   overflow-x: auto;
@@ -2807,16 +2812,11 @@ body:has(.workflow-history-details) .desk-effects-walker {
   }
 }
 
-.review-columns,
 .active-run-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 20px;
-}
-.review-columns > .panel {
-  margin: 0;
-  min-width: 0;
 }
 .active-run-card,
 .selection-submit {
@@ -2966,7 +2966,6 @@ body:has(.workflow-history-details) .desk-effects-walker {
   white-space: nowrap;
 }
 @media (max-width: 800px) {
-  .review-columns,
   .active-run-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3703,6 +3702,24 @@ body:has(.workflow-history-details) .desk-effects-walker {
   font-size: 0.875rem;
 }
 
+.toast.selection-toast {
+  position: fixed;
+  z-index: 100;
+  top: calc(72px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  background: var(--primary);
+  color: var(--on-brand, white);
+  border-radius: var(--button-radius);
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+  pointer-events: none;
+}
+
 .toast.backup-completion {
   margin: 0;
   border: none;
@@ -3829,4 +3846,195 @@ body:has(.workflow-history-details) .desk-effects-walker {
     background: var(--line);
     overflow: hidden;
   }
+}
+
+.app-header .sidebar-toggle {
+  display: none;
+  place-items: center;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--secondary-text);
+}
+.app-header .sidebar-toggle:hover {
+  background: var(--surface);
+  color: var(--primary);
+}
+@media (width > 760px) {
+  .app-header .brand,
+  .app-header .sidebar-toggle {
+    grid-area: 1 / 1;
+  }
+  .app-header .sidebar-toggle {
+    display: inline-grid;
+    justify-self: end;
+    margin-right: 12px;
+    z-index: 1;
+  }
+  .app-header:has(.sidebar-toggle[aria-expanded="false"]) .brand {
+    padding-left: 76px;
+    background: transparent;
+    border-right-color: transparent;
+  }
+  .app-header .sidebar-toggle[aria-expanded="false"] {
+    justify-self: start;
+    margin: 0 12px;
+  }
+  .authenticated-layout[data-sidebar-open="false"] {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  [data-sidebar-open="false"] .app-sidebar {
+    padding-inline: 0;
+  }
+  [data-sidebar-open="false"] .app-sidebar :is(summary, a > span, .sidebar-account button span) {
+    display: none;
+  }
+  [data-sidebar-open="false"] .app-sidebar :is(.app-nav-submenu, .sidebar-account) {
+    padding-inline: 0;
+    justify-items: center;
+  }
+  [data-sidebar-open="false"] .app-sidebar :is(.workspace-navigation a, .sidebar-account button) {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 44px;
+    height: 44px;
+    margin-inline: auto;
+    padding: 0;
+  }
+  [data-sidebar-open="false"] .sidebar-account .logout-icon {
+    display: block;
+  }
+  [data-sidebar-open="false"] .sidebar-logout-error {
+    position: fixed;
+    left: 72px;
+    bottom: 20px;
+    padding: 12px;
+    background: var(--surface);
+    z-index: 30;
+  }
+}
+.logout-icon {
+  display: none;
+}
+.review-inbox .review-queue li {
+  position: relative;
+}
+.review-inbox .review-queue a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.review-inbox .review-queue a:focus-visible::after {
+  outline: 2px solid var(--primary);
+}
+.review-inbox .review-queue li:hover a {
+  color: var(--primary);
+}
+.review-inbox .report-editor-tabs span {
+  margin-left: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.grade-request + .grade-request {
+  border-top: 1px solid var(--line);
+}
+.review-inbox .grade-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 6em;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 18px 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  font-size: 15px;
+}
+.review-inbox .grade-row:hover strong {
+  color: var(--primary);
+}
+.grade-mode > button {
+  display: block;
+  margin: 14px 0 0 auto;
+}
+.grade-body dl {
+  margin-bottom: 24px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 20px;
+}
+.grade-body dd {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--text);
+  font-size: 14px;
+}
+.grade-body h3 {
+  color: var(--text);
+  font-size: 17px;
+}
+.grade-request small {
+  display: block;
+  font-size: 13px;
+  color: var(--secondary-text);
+}
+.grade-request strong + small {
+  margin-top: 5px;
+}
+.grade-row span:last-child {
+  text-align: right;
+  font-size: 14px;
+  color: var(--primary);
+}
+.grade-body {
+  font-size: 13px;
+  color: var(--secondary-text);
+  overflow-wrap: anywhere;
+  padding-bottom: 18px;
+}
+.grade-body p {
+  margin: 0 0 6px;
+}
+.grade-body form {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  color: var(--text);
+  font-size: 14px;
+}
+.grade-body form button {
+  justify-self: end;
+}
+@media (max-width: 760px) {
+  .review-inbox .grade-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .grade-row > small {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+body:has(dialog[open] :is(.grade-body, .grade-mode)) .desk-effects-walker {
+  visibility: hidden;
+}
+
+.grade-impact {
+  background: #fff4ce;
+  color: #000;
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.grade-impact p {
+  font-size: 13px;
+  margin: 4px 0 0;
+  color: inherit;
 }

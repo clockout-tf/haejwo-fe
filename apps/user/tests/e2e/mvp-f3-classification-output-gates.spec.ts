@@ -989,9 +989,9 @@ test('기밀 변경 요청이 목록을 재조회해도 성공 안내를 유지�
   await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
   await page.getByLabel('변경할 등급').selectOption('L2');
   await page.getByRole('button', { name: '영향 미리보기' }).click();
-  await expect(page.getByRole('heading', { name: '본인 확인으로 등급 변경' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '본인 확인으로 등급 변경' })).toHaveCount(0);
   await page.getByLabel('변경 사유').fill('합성 성공 안내 유지 확인');
-  await page.getByLabel(/본인 확인으로 이 자료의 기밀 등급만 변경/).check();
+  await page.getByLabel(/이 자료의 기밀 등급만 변경합니다/).check();
 
   const refresh = api.holdNextListResponse();
   const requestResponse = page.waitForResponse(
@@ -1001,7 +1001,7 @@ test('기밀 변경 요청이 목록을 재조회해도 성공 안내를 유지�
         `/api/v1/documents/${libraryDocumentId}/classification/requests`,
       ),
   );
-  await page.getByRole('button', { name: '본인 확인 후 변경' }).click();
+  await page.getByRole('button', { name: '직접 변경' }).click();
   expect((await requestResponse).status()).toBe(201);
   await refresh.started;
   await expect(page.getByTestId('selected-document-detail')).toBeHidden();

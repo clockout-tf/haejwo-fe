@@ -9,7 +9,7 @@ import { Result } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { ClassificationChangeModeDecision } from './ClassificationChangeModeDecision';
 import { ClassificationLevelSelect } from './ClassificationLevelSelect';
-import { classificationLabel } from './presentation';
+import { classificationLabel, levelNames } from './presentation';
 
 type ResourceType = 'document' | 'report';
 type ModeAwarePreview = ClassificationPreview;
@@ -130,7 +130,7 @@ export function ClassificationChangePanel({
           throw error;
         }
       },
-      '서버 영향 미리보기를 확인했습니다.',
+      '',
       { invalidateQueries: false },
     );
   }
@@ -223,10 +223,7 @@ export function ClassificationChangePanel({
 
   const fields = (
     <>
-      <p className="muted">
-        권한과 원본 자료 등급에 따라 변경 범위가 달라집니다. 승인이 필요한 경우 승인 전까지 현재
-        등급을 유지합니다.
-      </p>
+      <p className="muted">권한과 원본 자료 등급에 따라 변경 범위가 달라집니다.</p>
       <p>현재 적용 등급 · {classificationLabel(classification.effective_classification)}</p>
       <ClassificationLevelSelect
         label="변경할 등급"
@@ -255,18 +252,25 @@ export function ClassificationChangePanel({
         <p role="status">이미 적용된 등급입니다.</p>
       )}
       {preview && previewTarget === target && (
-        <div className="item" role="status">
-          <p>
-            현재 {classificationLabel(preview.current_classification)} · 예상 적용{' '}
-            {classificationLabel(preview.effective_classification)}
-          </p>
-          <p>
-            영향 보고서 {preview.affected_report_count}건 · 접근 상실 사용자{' '}
-            {preview.access_loss_user_count}명
-          </p>
-          {preview.decision_due_at && (
+        <div className="grade-impact" role="status" aria-atomic="true">
+          <strong>
+            {levelNames[preview.current_classification]} →{' '}
+            {levelNames[preview.effective_classification]}
+          </strong>
+          {preview.affected_report_count > 0 && (
+            <p>보고서 {preview.affected_report_count}건에 영향을 줍니다.</p>
+          )}
+          {preview.access_loss_user_count > 0 && (
             <p>
-              독립 승인 기한 <DateTime value={preview.decision_due_at} />
+              <b>{preview.access_loss_user_count}명</b>이 이 자료를 더 이상 열람할 수 없게 됩니다.
+            </p>
+          )}
+          {!preview.affected_report_count && !preview.access_loss_user_count && (
+            <p>영향을 받는 보고서나 열람 권한을 잃는 사용자가 없습니다.</p>
+          )}
+          {preview.decision_due_at && preview.change_mode === 'independent_review' && (
+            <p>
+              승인 기한 <DateTime value={preview.decision_due_at} />
             </p>
           )}
         </div>
