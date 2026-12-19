@@ -21,6 +21,7 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { ReportProgress, reportSteps } from '@/shared/ui/ReportProgress';
+import { RecentEntries } from './ActiveWork';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
 import { InputRoleAssignments } from './InputRoleAssignments';
 import { InputRoleSourceMappings, inputRoleMappingsForStart } from './InputRoleSourceMappings';
@@ -105,14 +106,12 @@ const runReportPracticeSteps = [
 
 export function NewWorkflow({
   dashboard,
-  concept,
   onStart,
   onSchedule,
 }: {
   dashboard: Dashboard;
-  concept?: string;
   onStart: (id: string, modes: StartInput['input_modes']) => void;
-  onSchedule: () => void;
+  onSchedule: (templateId?: string) => void;
 }) {
   const action = useAction();
   const user = useSession();
@@ -389,23 +388,18 @@ export function NewWorkflow({
           </button>
         </div>
         <div className="desk-start-links">
-          <a
-            href={`/mypage?section=report&focus=templates${concept ? `&concept=${encodeURIComponent(concept)}` : ''}`}
-          >
-            양식 둘러보기
-          </a>
-          <button type="button" className="text-button" onClick={onSchedule}>
+          <button type="button" className="text-button" onClick={() => onSchedule(selected?.id)}>
             정기 보고 설정
           </button>
+          <Image
+            className="desk-work-mascot"
+            src="/desk-assets/mascots/kickoff.webp"
+            alt=""
+            width="52"
+            height="52"
+            unoptimized
+          />
         </div>
-        <Image
-          className="desk-work-mascot"
-          src="/desk-assets/mascots/kickoff.webp"
-          alt=""
-          width="74"
-          height="74"
-          unoptimized
-        />
         {selecting && (
           <dialog
             className="flow-dialog"
@@ -680,7 +674,8 @@ export function NewWorkflow({
   );
 }
 
-export function RecentWork() {
+export function RecentWork({ onOpen }: { onOpen: (id: string) => void }) {
+  const [help, setHelp] = useState(false);
   const practice = useFlowPracticeNavigation();
   return (
     <div className="panel active-work" id="flow-practice-active-work">
@@ -703,7 +698,32 @@ export function RecentWork() {
         label="작성 실습 안내 다시 보기"
       />
       <div className="panel-head">
-        <h2>최근 업무</h2>
+        <h2>
+          최근 업무{' '}
+          <button
+            type="button"
+            className="recent-help"
+            aria-label="기존 업무 종료 방법"
+            aria-expanded={help}
+            aria-controls="recent-help-content"
+            onPointerEnter={(event) => {
+              if (event.pointerType === 'mouse') setHelp(true);
+            }}
+            onPointerLeave={(event) => {
+              if (event.pointerType === 'mouse') setHelp(false);
+            }}
+            onFocus={(event) => {
+              if (event.currentTarget.matches(':focus-visible')) setHelp(true);
+            }}
+            onBlur={() => setHelp(false)}
+            onClick={() => setHelp((value) => !value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setHelp(false);
+            }}
+          >
+            ?
+          </button>
+        </h2>
         <button
           id="flow-practice-open-active-work"
           type="button"
@@ -717,10 +737,10 @@ export function RecentWork() {
         </button>
       </div>
 
-      <details className="end-work-help">
-        <summary>기존 업무를 종료하려면?</summary>
-        <p>진행 중인 업무에서 업무 열기를 누른 뒤 업무 종료를 선택하세요.</p>
-      </details>
+      <p id="recent-help-content" hidden={!help}>
+        아래 업무를 열고 ‘업무 종료’를 선택하세요.
+      </p>
+      <RecentEntries onOpen={onOpen} />
     </div>
   );
 }

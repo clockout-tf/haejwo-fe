@@ -91,6 +91,7 @@ export function ReportDefaultsForm({ settings }: { settings: Settings }) {
         </select>
       </label>
       <ReviewerPicker
+        context={defaults.work_context}
         selectedId={defaults.reviewer_id}
         onSelect={(reviewer_id) => setDefaults((current) => ({ ...current, reviewer_id }))}
       />

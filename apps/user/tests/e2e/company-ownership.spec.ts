@@ -1362,13 +1362,12 @@ if (process.env.E2E_COMPANY_PC_OUTPUT === '1') {
 
     await ownerPage.goto(`/?panel=report&id=${work.reportId}&stage=review-request`);
     await ownerPage.getByLabel('검토자 닉네임').fill(reviewerName);
-    await ownerPage.getByRole('button', { name: '정확한 닉네임으로 찾기' }).click();
+    await ownerPage.getByRole('button', { name: '검토자 검색' }).click();
     await ownerPage.getByRole('button', { name: '이 검토자 선택' }).click();
     const assigning = observe(ownerPage, 'PUT', `/reports/${work.reportId}/reviewer`);
-    await ownerPage.getByRole('button', { name: '독립 검토자 지정' }).click();
-    expect((await assigning).status()).toBe(200);
     const preparing = observe(ownerPage, 'POST', `/report-revisions/${revision.id}/outputs`);
-    await ownerPage.getByRole('button', { name: '내부 검토용 PDF 준비' }).click();
+    await ownerPage.getByRole('button', { name: '검토자로 지정' }).click();
+    expect((await assigning).status()).toBe(200);
     expect((await preparing).status()).toBe(202);
     const output = await until(
       async () => {
@@ -1383,7 +1382,7 @@ if (process.env.E2E_COMPANY_PC_OUTPUT === '1') {
     );
     await ownerPage.reload();
     const requesting = observe(ownerPage, 'POST', `/reports/${work.reportId}/review-requests`);
-    await ownerPage.getByRole('button', { name: '독립 검토 요청' }).click();
+    await ownerPage.getByRole('button', { name: '검토 요청 보내기' }).click();
     const requested = await requesting;
     expect(requested.status()).toBe(201);
     const review = ((await requested.json()) as { data: ReviewSummary }).data;

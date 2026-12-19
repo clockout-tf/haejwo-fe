@@ -152,7 +152,7 @@ async function openDeliveryHistory(page: Page, workflowId: string) {
     .getByRole('button', { name: '보고서', exact: true })
     .click();
   const stages = page.getByRole('navigation', { name: '업무 단계 이동' });
-  for (const stage of ['검토 요청 준비', '독립 검토', '전달·확인']) {
+  for (const stage of ['검토자 지정', '전달·확인']) {
     await stages.getByRole('button', { name: `다음: ${stage} →`, exact: true }).click();
   }
   await expect(page.getByRole('heading', { name: '승인 및 전달 이력' })).toBeVisible();
