@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useDevice, useSession } from '@/features/auth';
+import { PcSourceAction } from '@/features/company-pc/PcSourceAction';
 import { call } from '@/shared/api/client';
 import type { PcCommand, PcResult, Source } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
@@ -41,11 +42,11 @@ export function PcFolders() {
     await save(record);
   }
   async function reapprove(source: Source) {
-    if (!user || source.device_id !== device) throw new Error('등록 기기에서 다시 승인하세요.');
+    if (!user || source.device_id !== device) throw new Error('등록 기기에서 다시 승인합니다.');
     const row = (await records(user.id, 'folder')).find(
       (r) => r.key === `${user.id}:folder:${source.locator}`,
     );
-    if (!isDirectory(row?.value)) throw new Error('폴더 핸들이 없습니다. 새로 등록하세요.');
+    if (!isDirectory(row?.value)) throw new Error('폴더 핸들이 없습니다. 새로 등록합니다.');
     const result = await row.value.requestPermission({
       mode: source.purpose === 'output' ? 'readwrite' : 'read',
     });
@@ -55,42 +56,56 @@ export function PcFolders() {
     if (user) await remove(`${user.id}:folder:${source.locator}`);
   }
   return (
-    <div className="stack">
-      <label>
-        PC 폴더 용도
-        <select
-          value={purpose}
-          onChange={(e) => setPurpose(e.target.value === 'output' ? 'output' : 'input')}
+    <div className="pc-folders">
+      <div className="folder-registration">
+        <label>
+          <select
+            aria-label="PC 폴더 용도"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value === 'output' ? 'output' : 'input')}
+          >
+            <option value="input">입력 · 읽기 전용</option>
+            <option value="output">보고서 저장 · 별도 쓰기 동의</option>
+          </select>
+        </label>
+        <button
+          type="submit"
+          disabled={action.busy || !device}
+          onClick={() => void action.run(register)}
         >
-          <option value="input">입력 · 읽기 전용</option>
-          <option value="output">보고서 저장 · 별도 쓰기 동의</option>
-        </select>
-      </label>
-      <button
-        type="submit"
-        disabled={action.busy || !device}
-        onClick={() => void action.run(register)}
-      >
-        PC 폴더 선택 및 등록
-      </button>
+          PC 폴더 등록
+        </button>
+      </div>
       {q.data?.items
         .filter((s) => s.kind === 'pc')
         .map((s) => (
-          <div className="item" key={s.id}>
-            <Status value={s.status} /> {s.purpose} ·{' '}
-            {s.device_id === device ? '현재 기기' : '다른 기기'}
-            <div className="row">
-              <button
-                type="submit"
-                className="secondary"
-                onClick={() => void action.run(() => reapprove(s))}
-              >
-                재승인
-              </button>
+          <div className="item connection-entry" key={s.id}>
+            <span>
+              {s.purpose === 'input' ? '자료 수집' : '보고서 저장'} ·{' '}
+              {s.device_id === device ? '현재 기기' : '다른 기기'}{' '}
+              {s.status !== 'active' && <Status value={s.status} />}
+            </span>
+            <div className="folder-actions">
+              {s.purpose === 'input' && s.status === 'active' && <PcSourceAction folder={s.id} />}
+              {device && s.device_id === device && s.status !== 'disconnected' && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={action.busy}
+                  onClick={() =>
+                    void action.run(() => reapprove(s), '폴더 접근 권한을 승인했습니다.', {
+                      invalidateQueries: false,
+                    })
+                  }
+                >
+                  폴더 권한 재승인
+                </button>
+              )}
               <DisconnectControl
                 kind="source"
                 id={s.id}
-                disabled={s.status === 'disconnected'}
+                name={`PC 폴더 · ${s.purpose === 'input' ? '자료 수집' : '보고서 저장'} · ${s.device_id === device ? '현재 기기' : '다른 기기'}`}
+                status={s.status}
                 onDisconnected={() => removeLocalHandle(s)}
               />
             </div>
@@ -135,7 +150,7 @@ export function PcAgent() {
         }
         if (alive) setError('');
       } catch {
-        if (alive) setError('PC 연결 상태를 확인하세요. 명령 결과를 임의 반복하지 않습니다.');
+        if (alive) setError('PC 연결 상태를 확인합니다. 명령 결과를 임의 반복하지 않습니다.');
       } finally {
         busy = false;
       }

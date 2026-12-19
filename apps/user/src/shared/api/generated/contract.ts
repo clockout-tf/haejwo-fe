@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.22.3 (working tree SHA 865805dd657d332479a4e3ae1bed75aac312926edb087526a3b76dd25d38f882). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA e461e35bd9f10b8a6af0c4f7c2e2f5b1d557c1353d5e55af35a0b9c55770224f). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -4155,6 +4155,26 @@ export const contract: Contract<OperationId> = {
           "description": "한 번에 조회할 항목 수"
         },
         {
+          "name": "start_at",
+          "in": "query",
+          "description": "업무 생성 시각의 시작값(포함). end_at과 함께 지정합니다.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        {
+          "name": "end_at",
+          "in": "query",
+          "description": "업무 생성 시각의 종료값(미포함). start_at과 함께 지정합니다.",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        {
           "name": "org_id",
           "in": "query",
           "required": false,
@@ -4544,6 +4564,140 @@ export const contract: Contract<OperationId> = {
       "idempotency": true,
       "responseSchema": {
         "$ref": "#/components/schemas/SourceClassificationDefault"
+      },
+      "uiErrorAction": ""
+    },
+    "listCompanyPcInputSources": {
+      "method": "GET",
+      "path": "/companies/{company_id}/pc-input-sources",
+      "summary": "회사별 개인 PC 입력 출처 목록 조회",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [
+        {
+          "name": "owner_only",
+          "in": "query",
+          "description": "true이면 관리자와 공유 권한 보유자도 본인이 지정한 출처만 조회한다. 생략하거나 false이면 기존 조회 범위를 유지한다.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
+          }
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "description": "인증 요청 위조 방지 검증 값. 외부 OAuth 인증 코드. 인증 후 이동할 허용된 서비스 내부 주소. 사유"
+          },
+          "description": "다음 목록 조회 시작 위치"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "description": "한 번에 조회할 항목 수"
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyPcInputSourceList"
+      },
+      "uiErrorAction": "회사 멤버십과 업무 접근 권한을 확인하고 목록을 새로 고친다."
+    },
+    "designateCompanyPcInputSource": {
+      "method": "POST",
+      "path": "/companies/{company_id}/pc-input-sources",
+      "summary": "개인 PC 입력 출처를 회사에 지정",
+      "pathParams": [
+        "company_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyPcInputSourceDesignationInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyPcInputSource"
+      },
+      "uiErrorAction": "source 종류·소유자·연결 권한과 회사 멤버십을 확인한다."
+    },
+    "revokeCompanyPcInputSource": {
+      "method": "POST",
+      "path": "/companies/{company_id}/pc-input-sources/{designation_id}/revoke",
+      "summary": "회사별 개인 PC 입력 출처 지정 철회",
+      "pathParams": [
+        "company_id",
+        "designation_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyPcInputSourceRevokeInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyPcInputSource"
+      },
+      "uiErrorAction": "지정 버전을 새로 조회하고 owner 권한을 확인한다."
+    },
+    "getCompanyPcInputSourceClassificationDefault": {
+      "method": "GET",
+      "path": "/companies/{company_id}/pc-input-sources/{designation_id}/classification-default",
+      "summary": "회사별 PC 입력 출처 기밀 기본값 조회",
+      "pathParams": [
+        "company_id",
+        "designation_id"
+      ],
+      "queryParams": [],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyPcInputSource"
+      },
+      "uiErrorAction": ""
+    },
+    "updateCompanyPcInputSourceClassificationDefault": {
+      "method": "PUT",
+      "path": "/companies/{company_id}/pc-input-sources/{designation_id}/classification-default",
+      "summary": "회사별 PC 입력 출처 기밀 기본값 변경",
+      "pathParams": [
+        "company_id",
+        "designation_id"
+      ],
+      "queryParams": [],
+      "body": {
+        "$ref": "#/components/schemas/CompanyPcInputSourceDefaultInput"
+      },
+      "contentType": "application/json",
+      "responseType": "application/json",
+      "csrf": true,
+      "idempotency": true,
+      "responseSchema": {
+        "$ref": "#/components/schemas/CompanyPcInputSource"
       },
       "uiErrorAction": ""
     },
@@ -21847,6 +22001,170 @@ export const contract: Contract<OperationId> = {
         "policy_version"
       ]
     },
+    "CompanyPcInputSourceDesignationInput": {
+      "type": "object",
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "인증된 요청자 본인의 활성 PC 입력 source. 응답이나 회사 목록에 이 값을 반환하지 않는다."
+        },
+        "display_alias": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "회사에 표시할 owner 입력 별칭. 폴더명·경로·파일명·사용자/기기 ID·자격 증명에서 자동 생성하지 않는다."
+        }
+      },
+      "required": [
+        "source_id",
+        "display_alias"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyPcInputSourceRevokeInput": {
+      "type": "object",
+      "properties": {
+        "expected_designation_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "요청자가 읽은 현재 지정 버전. 불일치 시 409."
+        }
+      },
+      "required": [
+        "expected_designation_version"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyPcInputSourceDefaultInput": {
+      "type": "object",
+      "properties": {
+        "classification_default": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "L1",
+                "L2",
+                "L3"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "새 수집에 적용할 회사 기본값. null은 L2 unconfirmed이며 외부 AI·전달을 차단한다."
+        },
+        "expected_policy_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "조회한 현재 회사 PC 기본값 정책 버전. 불일치 시 409."
+        }
+      },
+      "required": [
+        "classification_default",
+        "expected_policy_version"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyPcInputSource": {
+      "type": "object",
+      "properties": {
+        "designation_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "회사별 불투명 지정 식별자. source ID가 아니다."
+        },
+        "display_alias": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "개인 owner가 지정 시 직접 입력한 회사 표시 별칭."
+        },
+        "designation_status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "revoked"
+          ],
+          "description": "company-scoped 개인 PC 지정 상태. 활성 목록에는 active만 포함한다."
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "available",
+            "unavailable"
+          ],
+          "description": "현재 source/device 권한을 검사한 일반 가용성. 구체적 경로·기기·연결 세부사항은 노출하지 않는다."
+        },
+        "classification_default": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "L1",
+                "L2",
+                "L3"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "새 수집에만 적용하는 default. null은 L2 unconfirmed."
+        },
+        "designation_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "지정/철회 경합 검증용 버전."
+        },
+        "classification_policy_version": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "default 변경 경합 검증용 버전."
+        }
+      },
+      "required": [
+        "designation_id",
+        "display_alias",
+        "designation_status",
+        "availability",
+        "classification_default",
+        "designation_version",
+        "classification_policy_version"
+      ],
+      "additionalProperties": false
+    },
+    "CompanyPcInputSourceList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CompanyPcInputSource"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
     "ClassificationRequestInput": {
       "type": "object",
       "properties": {
@@ -21856,7 +22174,8 @@ export const contract: Contract<OperationId> = {
             "L1",
             "L2",
             "L3"
-          ]
+          ],
+          "description": "미확정 회사 문서의 현재 등급을 그대로 확인하는 요청도 허용한다. 확인 요청은 기존 독립 승인 전까지 현재 L2 unconfirmed 상태와 외부 AI·전달 차단을 유지한다."
         },
         "owner_only_read": {
           "type": "boolean"
@@ -22082,7 +22401,7 @@ export const contract: Contract<OperationId> = {
         "can_decide": {
           "type": "boolean",
           "readOnly": true,
-          "description": "현재 인증된 호출자가 이 요청을 결정할 수 있는지 서버가 계산한다. true는 pending 독립 승인 요청에 대해 활성 독립 승인자, 현재 관리 범위·열람 권한·독립성을 모두 확인했고 요청자 본인이 아님을 뜻한다. 나머지 상태·요청자 본인·권한 회수·범위 불일치·정책 충돌이면 false다. UI 표시용이며 결정 API가 실제 권한을 다시 검사한다."
+          "description": "현재 인증된 호출자가 이 요청을 결정할 수 있는지 서버가 계산한다. true는 pending 독립 승인 요청의 활성 독립 승인자이거나 회사 PC 미확정 문서 pending 요청의 해당 회사 활성 관리자 또는 기존 등급 관리 권한자이고, 현재 관리 범위·열람 권한·독립성을 확인했으며 요청자 본인이 아님을 뜻한다. 나머지 상태·요청자 본인·권한 회수·범위 불일치·정책 충돌이면 false다. UI 표시용이며 결정 API가 실제 권한을 다시 검사한다."
         },
         "policy_version": {
           "type": "integer",

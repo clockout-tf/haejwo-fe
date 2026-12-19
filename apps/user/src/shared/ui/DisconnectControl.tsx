@@ -1,20 +1,31 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { call } from '@/shared/api/client';
 import type { DeleteImpact, DisconnectInput } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
+import { DeletionImpactList } from '@/shared/ui/DeletionImpactList';
+import { ConnectionButton } from './ConnectionButton';
 import { QueryState, Result, Status } from './index';
 
 type Props = {
   kind: 'source' | 'integration';
   id: string;
-  disabled?: boolean;
+  name: string;
+  status: string;
+  deleteSlot?: HTMLElement | null;
   onDisconnected?: () => Promise<void>;
 };
 
-export function DisconnectControl({ kind, id, disabled, onDisconnected }: Props) {
+export function DisconnectControl({ kind, id, name, status, onDisconnected, deleteSlot }: Props) {
   const action = useAction();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [editing, setEditing] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  useEffect(() => {
+    if (editing) dialog.current?.showModal();
+  }, [editing]);
   const [scope, setScope] = useState<'source_only' | 'include_derived'>('source_only');
   const [impact, setImpact] = useState<DeleteImpact>();
   const [deletionId, setDeletionId] = useState('');
@@ -29,13 +40,14 @@ export function DisconnectControl({ kind, id, disabled, onDisconnected }: Props)
     const timer = window.setInterval(() => void refetch(), 5000);
     return () => window.clearInterval(timer);
   }, [awaiting, deletion.isError, refetch]);
-  const busy = action.busy || disabled;
+  const busy = action.busy || status === 'disconnected' || !!deletionId;
 
   async function disconnect(body: DisconnectInput) {
     const result =
       kind === 'source'
         ? await call('disconnectSource', { path: { source_id: id }, body })
         : await call('disconnectIntegration', { path: { integration_id: id }, body });
+    dialog.current?.close();
     setDeletionId(result.id);
     setImpact(undefined);
     await onDisconnected?.();
@@ -43,93 +55,154 @@ export function DisconnectControl({ kind, id, disabled, onDisconnected }: Props)
 
   async function preview() {
     setImpact(undefined);
+    setPreviewing(true);
     setImpact(await call('previewDeletion', { body: { target_kind: kind, target_id: id, scope } }));
   }
 
+  const deleteButton = (
+    <button
+      type="button"
+      className="quiet delete-collected"
+      title="수집 자료 삭제"
+      aria-label={`${name} 수집 자료 삭제`}
+      disabled={busy}
+      onClick={() => {
+        setScope('source_only');
+        setPreviewing(false);
+        setEditing(true);
+      }}
+    >
+      <svg
+        aria-hidden="true"
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
+      </svg>
+    </button>
+  );
   return (
-    <div className="stack" data-testid={`disconnect-${kind}-${id}`}>
-      <button
-        type="submit"
-        className="secondary"
-        disabled={busy}
-        onClick={() => {
-          if (confirm('연결만 해제합니다. 서버 수집본은 삭제하지 않습니다.')) {
-            void action.run(
-              () => disconnect({ delete_collected_data: false }),
-              '연동 해제를 접수했습니다.',
-            );
-          }
+    <div className="disconnect-actions" data-testid={`disconnect-${kind}-${id}`}>
+      <div className="connection-buttons">
+        <ConnectionButton
+          label={`${name} 연결만 해제`}
+          connected={status === 'active'}
+          disabled={busy}
+          onClick={() => {
+            setPreviewing(false);
+            if (confirm(`${name} 연결만 해제합니다. 서버 수집본은 삭제하지 않습니다.`)) {
+              void action.run(
+                () => disconnect({ delete_collected_data: false }),
+                '연동 해제를 접수했습니다.',
+              );
+            }
+          }}
+        />
+        {deleteSlot ? createPortal(deleteButton, deleteSlot) : deleteButton}
+      </div>
+      <dialog
+        ref={dialog}
+        aria-label={`${name} 수집 자료 삭제`}
+        className="personalization-dialog deletion-dialog"
+        onCancel={(e) => {
+          if (action.busy) e.preventDefault();
+        }}
+        onClose={() => {
+          setEditing(false);
+          setImpact(undefined);
         }}
       >
-        연결만 해제
-      </button>
-      <label>
-        함께 삭제할 범위
-        <select
-          value={scope}
-          disabled={busy}
-          onChange={(event) => {
-            setScope(event.target.value === 'include_derived' ? 'include_derived' : 'source_only');
-            setImpact(undefined);
-          }}
-        >
-          <option value="source_only">서버 수집 원본만</option>
-          <option value="include_derived">관련 파생 보고서 포함</option>
-        </select>
-      </label>
-      <button
-        type="submit"
-        className="secondary"
-        disabled={busy}
-        onClick={() => void action.run(preview)}
-      >
-        삭제 영향 확인
-      </button>
-      {impact && (
-        <div className="error">
-          <p>영향받는 자원 {impact.affected_resources.length}건 · 외부 원본은 삭제하지 않습니다.</p>
-          <ul>
-            {impact.affected_resources.map((resource) => (
-              <li key={`${resource.kind}:${resource.id}`}>
-                {resource.kind} · {resource.id} ·{' '}
-                {resource.access_effect === 'retained_source_unavailable'
-                  ? '보고서 유지 / 원본 접근 차단'
-                  : resource.access_effect === 'disconnect'
-                    ? '연동 해제'
-                    : '서버 접근 차단 및 삭제 대상'}
-              </li>
-            ))}
-          </ul>
-          <button
-            type="submit"
-            className="secondary"
-            disabled={busy}
-            onClick={() => setImpact(undefined)}
-          >
-            취소
-          </button>
-          <button
-            type="submit"
-            className="danger"
-            disabled={busy}
-            onClick={() => {
-              if (confirm('표시된 연동과 수집 자료에 대한 삭제를 접수할까요?')) {
-                void action.run(
-                  () =>
-                    disconnect({
-                      delete_collected_data: true,
-                      impact_id: impact.id,
-                      impact_digest: impact.impact_digest,
-                    }),
-                  '연동 해제와 삭제를 접수했습니다. 최종 처리 상태를 확인하세요.',
-                );
-              }
-            }}
-          >
-            연동 해제 및 삭제 접수
-          </button>
-        </div>
-      )}
+        {editing && (
+          <>
+            <div className="personalization-dialog-head">
+              <h2>수집 자료 삭제</h2>
+              <button
+                type="button"
+                className="quiet"
+                disabled={action.busy}
+                aria-label="삭제 창 닫기"
+                onClick={() => dialog.current?.close()}
+              >
+                ×
+              </button>
+            </div>
+            <p>
+              <strong>{name}</strong>
+            </p>
+            <p className="muted">삭제하면 연결도 해제됩니다. 원래 위치의 파일은 그대로 남습니다.</p>
+            <label>
+              함께 삭제할 범위
+              <select
+                value={scope}
+                disabled={busy}
+                onChange={(event) => {
+                  setScope(
+                    event.target.value === 'include_derived' ? 'include_derived' : 'source_only',
+                  );
+                  setImpact(undefined);
+                }}
+              >
+                <option value="source_only">서버 수집 원본만</option>
+                <option value="include_derived">수집한 원본과 관련 보고서 모두</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => void action.run(preview, '', { invalidateQueries: false })}
+            >
+              삭제 영향 확인
+            </button>
+            {impact && (
+              <div className="error">
+                <p>
+                  영향받는 항목 {impact.affected_resources.length}건 · 외부 원본은 삭제하지
+                  않습니다.
+                </p>
+                <DeletionImpactList items={impact.affected_resources} />
+                <div className="row connection-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => setImpact(undefined)}
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm('표시된 연동과 수집 자료에 대한 삭제를 접수합니다.')) {
+                        void action.run(
+                          () =>
+                            disconnect({
+                              delete_collected_data: true,
+                              impact_id: impact.id,
+                              impact_digest: impact.impact_digest,
+                            }),
+                          '연동 해제와 삭제를 접수했습니다. 최종 처리 상태를 확인합니다.',
+                        );
+                      }
+                    }}
+                  >
+                    연동 해제 및 삭제 접수
+                  </button>
+                </div>
+              </div>
+            )}
+            {previewing && <Result error={action.error} notice="" />}
+          </>
+        )}
+      </dialog>
       {deletionId && (
         <QueryState query={deletion}>
           {deletion.data && (
@@ -152,12 +225,12 @@ export function DisconnectControl({ kind, id, disabled, onDisconnected }: Props)
               )}
             </div>
           )}
-          <button type="submit" className="secondary" onClick={() => void refetch()}>
+          <button type="button" className="secondary" onClick={() => void refetch()}>
             처리 상태 새로 확인
           </button>
         </QueryState>
       )}
-      <Result error={action.error} notice={action.notice} />
+      {!editing && <Result error={previewing ? null : action.error} notice={action.notice} />}
     </div>
   );
 }

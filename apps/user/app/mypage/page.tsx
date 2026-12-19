@@ -1,4 +1,5 @@
 'use client';
+import './connections.css';
 import { useEffect, useState } from 'react';
 import { GoogleOAuthCancellationNotice, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
@@ -122,7 +123,9 @@ function MyPage() {
           )}
           {active === 'connections' && (
             <>
-              <Integrations />
+              <div className="connection-settings">
+                <Integrations />
+              </div>
               <Documents
                 onReport={(id) =>
                   window.location.assign(`/?panel=report&id=${encodeURIComponent(id)}&stage=draft`)

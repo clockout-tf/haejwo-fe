@@ -1,6 +1,7 @@
 'use client';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useSession } from '@/features/auth';
+import { PcSourceAction } from '@/features/company-pc/PcSourceAction';
 import { PcFolders } from '@/features/document';
 import { ReminderSoundSettings } from '@/features/reminder';
 import { call } from '@/shared/api/client';
@@ -12,25 +13,30 @@ import type {
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
-import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
+import { ConnectionButton } from '@/shared/ui/ConnectionButton';
+import {
+  classificationLevels,
+  levelNames,
+  unsetClassificationLabel,
+} from '@/shared/ui/classification-policy';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { localDateTimeCandidates, localDateTimeValue } from './absence-time';
 import { DriveSourceForm } from './DriveSourceForm';
+import { GradeHelp } from './GradeHelp';
 import { ReportDefaultsForm } from './ReportDefaultsForm';
 
 const scopeLabels: Record<string, string> = {
+  drive_read: 'Drive 읽기',
+  drive_write: 'Drive 저장',
+  gmail_send: 'Gmail 발송',
+  identity: '계정 식별',
   'https://www.googleapis.com/auth/drive.readonly': 'Drive 읽기',
   'https://www.googleapis.com/auth/drive.file': 'Drive 저장',
   'https://www.googleapis.com/auth/gmail.send': 'Gmail 발송',
   openid: '계정 식별',
   email: '이메일',
   profile: '프로필',
-};
-const classificationLabels: Record<'L1' | 'L2' | 'L3', string> = {
-  L1: '일반',
-  L2: '내부용',
-  L3: '기밀',
 };
 function classificationScopeLabel(entry: SourceClassificationDefault) {
   if (entry.scope_type === 'personal') return '개인';
@@ -109,6 +115,11 @@ export function Integrations({
   const q = usePagedApi('listIntegrations');
   const sources = useApi('listSources');
   const channels = useApi('listChannels');
+  const googleAction = useAction();
+  const [googleDeleteSlot, setGoogleDeleteSlot] = useState<HTMLDivElement | null>(null);
+  const sourceAction = useAction();
+  const googleAccounts = q.data?.items.filter((i) => i.provider === 'google');
+  const inputSources = sources.data?.items.filter((s) => s.purpose === 'input');
   const user = useSession();
   const action = useAction();
   const [provider, setProvider] = useState<'slack' | 'discord'>('slack');
@@ -162,53 +173,63 @@ export function Integrations({
   return (
     <>
       {(section === 'all' || section === 'account') && (
-        <Panel title="Google 연동">
+        <Panel
+          title="Google 연동"
+          action={googleAccounts?.length === 1 && <div ref={setGoogleDeleteSlot} />}
+        >
           <QueryState query={q}>
-            {q.data?.items
-              .filter((i) => i.provider === 'google')
-              .map((i) => (
-                <div className="item" key={i.id}>
-                  <strong>Google 계정</strong> <Status value={i.status} />
-                  <p>
-                    동의 범위{' '}
-                    {i.granted_scopes.map((scope) => scopeLabels[scope] || scope).join(', ')}
-                  </p>
-                  <DisconnectControl
-                    kind="integration"
-                    id={i.id}
-                    disabled={i.status === 'disconnected'}
+            {googleAccounts?.map((i, index) => (
+              <div className="item connection-entry" key={i.id}>
+                <div>
+                  <strong>Google 계정 {googleAccounts.length > 1 ? index + 1 : ''}</strong>{' '}
+                  <Status value={i.status} />
+                  {(googleAccounts.length > 1 ||
+                    i.granted_scopes.some((scope) => !scopeLabels[scope])) && (
+                    <p>{i.granted_scopes.map((scope) => scopeLabels[scope] || scope).join(', ')}</p>
+                  )}
+                </div>
+                <DisconnectControl
+                  kind="integration"
+                  deleteSlot={googleAccounts.length === 1 ? googleDeleteSlot : null}
+                  id={i.id}
+                  name={`Google 계정${googleAccounts.length > 1 ? ` ${index + 1}` : ''}`}
+                  status={i.status}
+                />
+              </div>
+            ))}
+            {!googleAccounts?.length && <Empty text="연결된 Google 계정이 없습니다." />}
+            {(['drive_read', 'drive_write', 'gmail_send'] as const).map((scope) => {
+              const label = scopeLabels[scope];
+              const granted = !!googleAccounts?.some(
+                (i) =>
+                  i.status === 'active' &&
+                  i.granted_scopes.some((value) => scopeLabels[value] === label),
+              );
+              return (
+                <div key={scope} className="item connection-entry permission-row">
+                  <span>{label}</span>
+                  <ConnectionButton
+                    label={label + (granted ? ' 연결됨 · 권한 다시 승인' : ' 연결')}
+                    connected={granted}
+                    disabled={googleAction.busy}
+                    onClick={() =>
+                      void googleAction.run(async () => {
+                        const r = await call('startGoogleLogin', {
+                          body: { requested_scopes: ['identity', scope], return_to: '/mypage' },
+                        });
+                        window.location.assign(r.authorization_url);
+                      }, '')
+                    }
                   />
                 </div>
-              ))}
+              );
+            })}
           </QueryState>
-          <div className="row">
-            {(['drive_read', 'drive_write', 'gmail_send'] as const).map((s) => (
-              <button
-                type="submit"
-                key={s}
-                className="secondary"
-                onClick={() =>
-                  void action.run(async () => {
-                    const r = await call('startGoogleLogin', {
-                      body: { requested_scopes: ['identity', s], return_to: '/mypage' },
-                    });
-                    window.location.assign(r.authorization_url);
-                  })
-                }
-              >
-                {s === 'drive_read'
-                  ? 'Drive 읽기 재연결'
-                  : s === 'drive_write'
-                    ? 'Drive 저장 동의'
-                    : 'Gmail 재연결'}
-              </button>
-            ))}
-          </div>
-          <Result error={action.error} notice={action.notice} />
+          <Result error={googleAction.error} notice={googleAction.notice} />
         </Panel>
       )}
       {(section === 'all' || section === 'sources') && (
-        <Panel title="자료 입력 및 저장 위치">
+        <Panel title="자료 수집 및 저장 위치">
           <h3>Google Drive</h3>
           <DriveSourceForm
             integrations={q.data?.items || []}
@@ -222,102 +243,124 @@ export function Integrations({
             {sources.data?.items
               .filter((s) => s.kind === 'drive')
               .map((s) => (
-                <div key={s.id} className="item">
-                  {s.purpose} · {s.locator} <Status value={s.status} />
+                <div key={s.id} className="item connection-entry">
+                  <span title={s.purpose === 'input' ? '자료 수집' : '보고서 저장'}>
+                    {s.locator}
+                  </span>
                   <DisconnectControl
                     kind="source"
                     id={s.id}
-                    disabled={s.status === 'disconnected'}
+                    name={`Drive · ${s.locator}`}
+                    status={s.status}
                   />
                 </div>
               ))}
+          </QueryState>
+          <div className="pc-toolbar">
+            <h3>PC 폴더</h3>
+            <PcSourceAction />
+          </div>
+          <PcFolders />
+          {sources.data && (
             <section className="stack" aria-labelledby="source-classification-heading">
-              <h3 id="source-classification-heading">자동 수집 자료의 기본 등급</h3>
-              <p className="muted">
-                변경은 앞으로 새로 수집하는 자료에만 적용됩니다. 미설정은 미확정 L2로 처리됩니다.
-              </p>
-              <p className="muted">{classificationPolicyGuidance}</p>
-              {sources.data?.items
-                .filter((source) => source.purpose === 'input')
-                .map((source) => {
-                  const sourceName =
-                    source.kind === 'drive' ? `Google Drive · ${source.locator}` : 'PC 폴더';
-                  return (
-                    <div className="item" key={`classification-${source.id}`}>
-                      <strong>{sourceName}</strong>
-                      {source.classification_defaults.map((defaultEntry) => {
-                        const scopeLabel = classificationScopeLabel(defaultEntry);
-                        const selectLabel = `${source.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} ${scopeLabel} 기본 등급`;
-                        return (
-                          <div
-                            className="stack"
-                            key={`${defaultEntry.scope_type}:${defaultEntry.scope_id}`}
-                          >
+              <div className="grade-heading">
+                <h3 id="source-classification-heading">자동 수집 자료의 기본 등급</h3>
+                <GradeHelp />
+                {!sources.isLoading && !sources.error && !inputSources?.length && (
+                  <p className="muted collection-empty">등록된 자동 수집 자료가 없습니다.</p>
+                )}
+              </div>
+              {!!inputSources?.length && (
+                <p className="muted">
+                  새로 수집하는 자료에만 적용됩니다. 미설정 시 등급을 확인할 때까지 외부 AI 처리와
+                  전달을 보류합니다.
+                </p>
+              )}
+              {inputSources?.map((source) => {
+                if (source.kind === 'pc' && !source.classification_defaults.length) return null;
+                return (
+                  <div className="item" key={`classification-${source.id}`}>
+                    {source.kind === 'drive' && <strong>Google Drive · {source.locator}</strong>}
+                    {source.classification_defaults.map((defaultEntry) => {
+                      const scopeLabel = classificationScopeLabel(defaultEntry);
+                      const selectLabel = `${source.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} ${scopeLabel} 기본 등급`;
+                      return (
+                        <div
+                          className="stack"
+                          key={`${defaultEntry.scope_type}:${defaultEntry.scope_id}`}
+                        >
+                          {source.kind === 'drive' && (
                             <p className="muted">
                               현재 기본값 ({scopeLabel}):{' '}
                               {defaultEntry.classification_default
-                                ? `${defaultEntry.classification_default} · ${classificationLabels[defaultEntry.classification_default]}`
-                                : '미설정 · 미확정 L2'}
+                                ? levelNames[defaultEntry.classification_default]
+                                : unsetClassificationLabel}
                             </p>
-                            <label>
-                              {selectLabel}
-                              <select
-                                aria-label={selectLabel}
-                                value={defaultEntry.classification_default ?? 'unconfirmed'}
-                                disabled={!user || source.status !== 'active' || action.busy}
-                                onChange={(event) => {
-                                  if (!user) return;
-                                  const value = event.target.value;
-                                  const classification_default =
-                                    value === 'unconfirmed'
-                                      ? null
-                                      : (value as SourceClassificationDefaultInput['classification_default']);
-                                  void action.run(
-                                    () =>
-                                      call('updateSourceClassificationDefault', {
-                                        path: {
-                                          source_id: source.id,
-                                          scope_type: defaultEntry.scope_type,
-                                          scope_id: defaultEntry.scope_id,
-                                        },
-                                        body: {
-                                          classification_default,
-                                          expected_policy_version: defaultEntry.policy_version,
-                                        },
-                                        expectedUserId: user.id,
-                                        key: crypto.randomUUID(),
-                                      }),
-                                    '새 자료에 적용할 기본 등급을 저장했습니다.',
-                                  );
-                                }}
-                              >
-                                <option value="unconfirmed">미설정 · 미확정 L2</option>
-                                <option value="L1">L1 · 일반</option>
-                                <option value="L2">L2 · 내부용</option>
-                                <option value="L3">L3 · 기밀</option>
-                              </select>
-                            </label>
-                          </div>
-                        );
-                      })}
-                      {source.classification_defaults.length === 0 && (
-                        <p className="muted">
-                          서버에서 이 계정이 변경할 수 있는 등급 기본값을 제공하지 않았습니다.
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              {!sources.isLoading &&
-                !sources.error &&
-                !sources.data?.items.some((source) => source.purpose === 'input') && (
-                  <p className="muted">등록된 자동 수집 자료가 없습니다.</p>
-                )}
+                          )}
+                          <label className={source.kind === 'pc' ? 'pc-grade-field' : undefined}>
+                            <span>
+                              {source.kind === 'pc' ? (
+                                <>
+                                  {' '}
+                                  <span className="pc-grade-prefix">PC 폴더 </span>
+                                  {scopeLabel} 기본 등급
+                                </>
+                              ) : (
+                                selectLabel
+                              )}
+                            </span>
+                            <select
+                              aria-label={selectLabel}
+                              value={defaultEntry.classification_default ?? 'unconfirmed'}
+                              disabled={!user || source.status !== 'active' || sourceAction.busy}
+                              onChange={(event) => {
+                                if (!user) return;
+                                const value = event.target.value;
+                                const classification_default =
+                                  value === 'unconfirmed'
+                                    ? null
+                                    : (value as SourceClassificationDefaultInput['classification_default']);
+                                void sourceAction.run(
+                                  () =>
+                                    call('updateSourceClassificationDefault', {
+                                      path: {
+                                        source_id: source.id,
+                                        scope_type: defaultEntry.scope_type,
+                                        scope_id: defaultEntry.scope_id,
+                                      },
+                                      body: {
+                                        classification_default,
+                                        expected_policy_version: defaultEntry.policy_version,
+                                      },
+                                      expectedUserId: user.id,
+                                      key: crypto.randomUUID(),
+                                    }),
+                                  '새 자료에 적용할 기본 등급을 저장했습니다.',
+                                );
+                              }}
+                            >
+                              <option value="unconfirmed">{unsetClassificationLabel}</option>
+                              {classificationLevels.map((level) => (
+                                <option key={level} value={level}>
+                                  {levelNames[level]}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                      );
+                    })}
+                    {source.classification_defaults.length === 0 && (
+                      <p className="muted">
+                        서버에서 이 계정이 변경할 수 있는 등급 기본값을 제공하지 않았습니다.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </section>
-          </QueryState>
-          <h3>PC 폴더</h3>
-          <PcFolders />
-          <Result error={action.error} notice={action.notice} />
+          )}
+          <Result error={sourceAction.error} notice={sourceAction.notice} />
         </Panel>
       )}
       {(section === 'all' || section === 'channels') && (
@@ -338,7 +381,8 @@ export function Integrations({
                   <DisconnectControl
                     kind="integration"
                     id={i.id}
-                    disabled={i.status === 'disconnected'}
+                    status={i.status}
+                    name={i.provider}
                   />
                 </div>
               ))}
