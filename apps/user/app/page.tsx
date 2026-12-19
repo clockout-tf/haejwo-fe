@@ -725,15 +725,6 @@ function Main() {
               }).format(new Date())}
             </button>
           )}
-          {view === 'desk' &&
-            d?.company_contexts?.some(
-              ({ company, membership }) =>
-                company.status === 'active' && membership.active && membership.is_admin,
-            ) && (
-              <a className="secondary" href="/admin">
-                회사 관리자
-              </a>
-            )}
           {view === 'desk' && (
             <button
               type="button"

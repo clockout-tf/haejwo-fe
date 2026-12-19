@@ -1,21 +1,23 @@
 'use client';
 
 import { useState } from 'react';
-import { uploadFile } from '@/features/document';
 import { Backups } from '@/features/lifecycle';
 import { OwnerBackupRestore } from '@/features/lifecycle/OwnerBackupRestore';
+import { Modal } from '@/features/personalization';
 import { call } from '@/shared/api/client';
 import type {
   Company,
   CompanyAsset,
   CompanyAssetDeletePreview,
-  CompanyGrantSet,
   CompanyMember,
 } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result } from '@/shared/ui';
-import { CompanyDocumentCopy } from './CompanyDocumentCopy';
-import { assetPreviewCurrent } from './company-admin-policy';
+import { CompletionToast } from '@/shared/ui/CompletionToast';
+import { AssetDeletePreviewDialog } from './AssetDeletePreviewDialog';
+import { AssetGrantDialog } from './AssetGrantDialog';
+import { AssetIdentity, assetLabels } from './AssetIdentity';
+import { CompanyDocumentRegistration } from './CompanyDocumentRegistration';
 
 export function CompanyAssets({
   company,
@@ -25,56 +27,87 @@ export function CompanyAssets({
   members: CompanyMember[];
 }) {
   const path = { company_id: company.id };
-  const assets = usePagedApi('listCompanyAssets', { path, query: { limit: 50 } });
-  const action = useAction();
-  const [file, setFile] = useState<File>();
+  const [kind, setKind] = useState<CompanyAsset['kind'] | ''>('');
+  const [dialog, setDialog] = useState<'register' | 'restore' | null>(null);
+  const [notice, setNotice] = useState('');
+  const assets = usePagedApi('listCompanyAssets', {
+    path,
+    query: { limit: 50, ...(kind ? { kind } : {}) },
+  });
   return (
-    <Panel title="회사 자료·양식·보고서">
-      <form
-        className="row"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!file) return;
-          const form = event.currentTarget;
-          void action.run(async () => {
-            const upload = await uploadFile(file, {
-              purpose: 'company_library',
-              owner: { kind: 'company', company_id: company.id },
-            });
-            await call('importCompanyDocument', {
-              path,
-              body: {
-                upload_id: upload.id,
-                org_id: null,
-                title: file.name,
-                expected_company_revision: company.revision,
-              },
-            });
-            setFile(undefined);
-            form.reset();
-          }, '서버에 회사 자료 등록을 요청했습니다.');
-        }}
-      >
-        <label>
-          회사 자료 파일
-          <input
-            required
-            type="file"
-            accept=".pdf,.docx,.txt,.csv,.json"
-            onChange={(event) => setFile(event.target.files?.[0])}
-          />
-        </label>
-        <button type="submit" disabled={!file || action.busy}>
-          회사 라이브러리에 올리기
-        </button>
-      </form>
-      <CompanyDocumentCopy company={company} />
-      <OwnerBackupRestore
-        owner={{ kind: 'company', company_id: company.id }}
-        ownerLabel={company.name}
-      />
+    <Panel
+      title="회사 자료실"
+      action={
+        <div className="company-library-actions">
+          <button
+            type="button"
+            className="secondary"
+            aria-haspopup="dialog"
+            onClick={() => setDialog('restore')}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <use href="/desk-assets/icons.svg#RotateCcw" />
+            </svg>
+            회사 백업 복원
+          </button>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setNotice('');
+              setDialog('register');
+            }}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            회사 자료 등록
+          </button>
+        </div>
+      }
+    >
+      {dialog === 'register' && (
+        <CompanyDocumentRegistration
+          company={company}
+          onClose={() => setDialog(null)}
+          onRegistered={(message) => {
+            setKind('');
+            setDialog(null);
+            setNotice(message);
+          }}
+        />
+      )}
+      {dialog === 'restore' && (
+        <OwnerBackupRestore
+          owner={{ kind: 'company', company_id: company.id }}
+          ownerLabel={company.name}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {notice && <CompletionToast label={notice} />}
+      <fieldset className="company-asset-tabs" aria-label="자료 유형">
+        {(['', 'document', 'template', 'report'] as const).map((value) => (
+          <button
+            type="button"
+            className="quiet"
+            key={value}
+            aria-pressed={kind === value}
+            onClick={() => setKind(value)}
+          >
+            {value ? assetLabels[value] : '전체'}
+          </button>
+        ))}
+      </fieldset>
       <QueryState query={assets}>
-        {!assets.data?.items.length && <Empty text="조회할 수 있는 회사 자원이 없습니다." />}
+        {assets.data?.items.length ? (
+          <div className="company-asset-line company-columns">
+            <span>이름</span>
+            <span>유형</span>
+            <span>관리</span>
+          </div>
+        ) : (
+          <Empty text={kind ? '해당 유형의 항목이 없습니다.' : '등록된 회사 자료가 없습니다.'} />
+        )}
         {assets.data?.items.map((asset) => (
           <AssetItem
             key={`${asset.kind}:${asset.id}`}
@@ -85,225 +118,195 @@ export function CompanyAssets({
         ))}
         <PageMore query={assets} />
       </QueryState>
-      <Result error={action.error} notice={action.notice} />
     </Panel>
   );
 }
 
-const assetLabels: Record<CompanyAsset['kind'], string> = {
-  document: '자료',
-  report: '보고서',
-  template: '양식',
-};
+type AssetProps = { company: Company; asset: CompanyAsset; members: CompanyMember[] };
 
-function AssetItem({
+function AssetItem({ company, asset, members }: AssetProps) {
+  const [dialog, setDialog] = useState<'manage' | 'access' | null>(null);
+  const active = asset.access_state === 'active';
+  return (
+    <div className="company-asset">
+      <div className={active ? 'company-asset-line' : 'company-asset-line muted'}>
+        <strong>{asset.title}</strong>
+        <span>{assetLabels[asset.kind]}</span>
+        {active ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className="secondary"
+            onClick={() => setDialog('manage')}
+          >
+            관리
+          </button>
+        ) : (
+          <span>접근 불가</span>
+        )}
+      </div>
+      {active && dialog === 'manage' && (
+        <AssetManagementDialog
+          company={company}
+          asset={asset}
+          onAccess={() => setDialog('access')}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {active && dialog === 'access' && (
+        <AssetGrantDialog
+          company={company}
+          asset={asset}
+          members={members}
+          onBack={() => setDialog('manage')}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function AssetManagementDialog({
   company,
   asset,
-  members,
+  onAccess,
+  onClose,
 }: {
   company: Company;
   asset: CompanyAsset;
-  members: CompanyMember[];
+  onAccess: () => void;
+  onClose: () => void;
 }) {
   const action = useAction();
   const [preview, setPreview] = useState<CompanyAssetDeletePreview>();
-  const [grantMember, setGrantMember] = useState('');
-  const [role, setRole] = useState<CompanyGrantSet['role']>('reader');
-  const [grantOpen, setGrantOpen] = useState(false);
   const [manageTemplate, setManageTemplate] = useState(false);
   const [backupsOpen, setBackupsOpen] = useState(false);
   const path = { company_id: company.id };
   const resource = { kind: asset.kind, id: asset.id };
-  const grants = usePagedApi(
-    'listCompanyGrants',
-    { path, query: { resource_id: asset.id, limit: 50 } },
-    grantOpen,
-  );
   const template = useApi(
     'getTemplate',
     { path: { template_id: asset.version_id ?? asset.id } },
     manageTemplate,
   );
   const digest = template.data?.definition_digest;
-  const active = asset.access_state === 'active';
-  function setGrant(userId: string, grantRole: CompanyGrantSet['role'], granted: boolean) {
-    return action.run(
-      () =>
-        call('setCompanyGrant', {
-          path,
-          body: {
-            expected_company_revision: company.revision,
-            resource_kind: asset.kind,
-            resource_id: asset.id,
-            user_id: userId,
-            role: grantRole,
-            active: granted,
-          },
-        }),
-      granted ? '자원 접근 권한을 저장했습니다.' : '자원 접근 권한을 회수했습니다.',
+  async function loadPreview() {
+    const result = await action.run(
+      () => call('previewCompanyAssetDelete', { path, body: resource }),
+      '',
+      { invalidateQueries: false },
+    );
+    if (result) setPreview(result);
+  }
+
+  if (preview) {
+    return (
+      <AssetDeletePreviewDialog
+        company={company}
+        asset={asset}
+        preview={preview}
+        onBack={() => setPreview(undefined)}
+        onClose={onClose}
+      />
     );
   }
+
   return (
-    <section className="item">
-      <strong>{asset.title}</strong> · {assetLabels[asset.kind]}
-      {!active && <p>현재 접근할 수 없습니다.</p>}
-      {active && (
-        <div className="row">
-          {asset.kind === 'report' && (
-            <a href={`/?panel=report&id=${encodeURIComponent(asset.id)}`}>보고서 열기</a>
-          )}
-          <button type="button" className="secondary" onClick={() => setGrantOpen(!grantOpen)}>
+    <Modal
+      title={`${assetLabels[asset.kind]} 관리`}
+      open
+      iconClose
+      onClose={() => {
+        if (!action.busy) onClose();
+      }}
+    >
+      <AssetIdentity company={company} asset={asset} />
+      <div className="company-asset-options">
+        {asset.kind === 'report' && (
+          <a href={`/?panel=report&id=${encodeURIComponent(asset.id)}`}>보고서 열기</a>
+        )}
+        <button
+          type="button"
+          className="company-asset-option"
+          aria-haspopup="dialog"
+          aria-label="접근 권한 관리"
+          disabled={action.busy}
+          onClick={onAccess}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <use href="/desk-assets/icons.svg#UsersRound" />
+          </svg>
+          <span>
             접근 권한 관리
-          </button>
-          {asset.kind === 'template' && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setManageTemplate(!manageTemplate)}
-            >
-              양식 사용 관리
-            </button>
-          )}
+            <small>구성원별 권한을 부여하거나 회수합니다.</small>
+          </span>
+        </button>
+        {asset.kind === 'template' && (
           <button
             type="button"
-            className="secondary"
+            className="company-asset-option"
+            aria-expanded={manageTemplate}
             disabled={action.busy}
-            onClick={() =>
-              void action.run(async () => {
-                setPreview(undefined);
-                setPreview(await call('previewCompanyAssetDelete', { path, body: resource }));
-              }, '삭제 영향과 만료 시각을 확인하세요.')
-            }
+            onClick={() => setManageTemplate(!manageTemplate)}
           >
-            삭제 영향 미리보기
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <use href="/desk-assets/icons.svg#Settings2" />
+            </svg>
+            <span>양식 사용 관리</span>
           </button>
-        </div>
-      )}
-      {active && asset.kind === 'report' && asset.version_id && (
-        <details onToggle={(event) => setBackupsOpen(event.currentTarget.open)}>
-          <summary>보고서 서명 백업</summary>
-          {backupsOpen && <Backups revisionId={asset.version_id} companyOwned />}
-        </details>
-      )}
-      {grantOpen && active && (
-        <div className="stack">
-          <QueryState query={grants}>
-            {grants.data?.items
-              .filter((grant) => grant.active)
-              .map((grant) => (
-                <p key={grant.id}>
-                  {members.find((member) => member.user_id === grant.user_id)?.display_name ??
-                    grant.user_id}{' '}
-                  · {grant.role}
+        )}
+        {asset.kind === 'report' && asset.version_id && (
+          <details
+            className="company-backup-option"
+            onToggle={(event) => setBackupsOpen(event.currentTarget.open)}
+          >
+            <summary>보고서 서명 백업</summary>
+            {backupsOpen && <Backups revisionId={asset.version_id} companyOwned />}
+          </details>
+        )}
+        {manageTemplate && (
+          <div className="row">
+            <QueryState query={template}>
+              {digest &&
+                [true, false].map((enabled) => (
                   <button
                     type="button"
-                    className="text-button"
+                    key={String(enabled)}
                     disabled={action.busy}
-                    onClick={() => void setGrant(grant.user_id, grant.role, false)}
+                    onClick={() =>
+                      void action.run(
+                        () =>
+                          call('setCompanyTemplateEnabled', {
+                            path: { ...path, template_id: asset.version_id ?? asset.id },
+                            body: { expected_definition_digest: digest, enabled },
+                          }),
+                        '양식 사용 설정을 저장했습니다.',
+                      )
+                    }
                   >
-                    권한 회수
+                    {enabled ? '사용 허용' : '사용 중지'}
                   </button>
-                </p>
-              ))}
-            <PageMore query={grants} />
-          </QueryState>
-          <div className="row">
-            <label>
-              권한을 받을 구성원
-              <select value={grantMember} onChange={(event) => setGrantMember(event.target.value)}>
-                <option value="">선택하세요</option>
-                {members.map((member) => (
-                  <option key={member.user_id} value={member.user_id}>
-                    {member.display_name}
-                  </option>
                 ))}
-              </select>
-            </label>
-            <label>
-              자원 권한
-              <select
-                value={role}
-                onChange={(event) => {
-                  const selected = event.target.value;
-                  if (selected === 'reader' || selected === 'editor' || selected === 'manager')
-                    setRole(selected);
-                }}
-              >
-                <option value="reader">읽기</option>
-                <option value="editor">편집</option>
-                <option value="manager">관리</option>
-              </select>
-            </label>
-            <button
-              type="button"
-              disabled={action.busy || !grantMember}
-              onClick={() => void setGrant(grantMember, role, true)}
-            >
-              권한 부여
-            </button>
+            </QueryState>
           </div>
-        </div>
-      )}
-      {manageTemplate && active && (
-        <QueryState query={template}>
-          {digest &&
-            [true, false].map((enabled) => (
-              <button
-                type="button"
-                key={String(enabled)}
-                disabled={action.busy}
-                onClick={() =>
-                  void action.run(
-                    () =>
-                      call('setCompanyTemplateEnabled', {
-                        path: { ...path, template_id: asset.version_id ?? asset.id },
-                        body: { expected_definition_digest: digest, enabled },
-                      }),
-                    '양식 사용 설정을 저장했습니다.',
-                  )
-                }
-              >
-                {enabled ? '사용 허용' : '사용 중지'}
-              </button>
-            ))}
-        </QueryState>
-      )}
-      {preview && active && (
-        <div className="subtle">
-          <p>
-            삭제 영향 {preview.affected_items}건 · 미리보기 유효 기한{' '}
-            {new Date(preview.expires_at).toLocaleString('ko-KR')}
-          </p>
-          <button
-            type="button"
-            className="danger"
-            disabled={
-              action.busy || !assetPreviewCurrent(preview, resource, company.revision, Date.now())
-            }
-            onClick={() => {
-              if (
-                !assetPreviewCurrent(preview, resource, company.revision, Date.now()) ||
-                !window.confirm(`${asset.title} 삭제를 요청할까요?`)
-              )
-                return;
-              void action.run(async () => {
-                await call('deleteCompanyAsset', {
-                  path,
-                  body: {
-                    resource: preview.resource,
-                    expected_company_revision: preview.expected_company_revision,
-                    impact_digest: preview.impact_digest,
-                  },
-                });
-                setPreview(undefined);
-              }, '회사 자원 삭제 요청을 접수했습니다.');
-            }}
-          >
-            미리보기를 확인하고 삭제
-          </button>
-        </div>
-      )}
+        )}
+        <button
+          type="button"
+          className="company-asset-option company-asset-remove"
+          aria-label="삭제 영향 미리보기"
+          aria-haspopup="dialog"
+          disabled={action.busy}
+          onClick={() => void loadPreview()}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <use href="/desk-assets/icons.svg#Trash2" />
+          </svg>
+          <span>
+            삭제 영향 미리보기
+            <small>삭제 시 영향을 받는 항목 수를 확인합니다.</small>
+          </span>
+        </button>
+      </div>
       <Result error={action.error} notice={action.notice} />
-    </section>
+    </Modal>
   );
 }
