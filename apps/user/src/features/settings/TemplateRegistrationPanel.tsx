@@ -6,7 +6,7 @@ import { uploadFile } from '@/features/document';
 import { call, download } from '@/shared/api/client';
 import type { OwnerRef, Registration } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
-import { PageMore, Panel, QueryState, Result } from '@/shared/ui';
+import { DownloadButton, PageMore, Panel, QueryState, Result } from '@/shared/ui';
 import { RegistrationRatioForm } from './RegistrationRatioForm';
 import { registrationActions } from './registration-actions';
 import { calculatedRatioAnswer, canConfigureRegistrationRatio } from './registration-ratio';
@@ -425,19 +425,18 @@ function RegistrationCandidate({ state }: { state: Registration }) {
         )}
       </div>
       {state.preview_file_ref_ids.map((fileId, index) => (
-        <button
-          key={fileId}
-          type="button"
-          className="secondary"
-          disabled={action.busy}
-          onClick={() =>
-            void action.run(() =>
-              download({ id: fileId, filename: `양식 미리보기 ${index + 1}.pdf` }),
-            )
-          }
-        >
-          미리보기 {index + 1} 다운로드
-        </button>
+        <span className="file-download-row" key={fileId}>
+          <span>미리보기 {index + 1}</span>
+          <DownloadButton
+            label={`미리보기 ${index + 1} 다운로드`}
+            busy={action.busy}
+            onClick={() =>
+              void action.run(() =>
+                download({ id: fileId, filename: `양식 미리보기 ${index + 1}.pdf` }),
+              )
+            }
+          />
+        </span>
       ))}
       <Result error={action.error} notice={action.notice} />
     </section>

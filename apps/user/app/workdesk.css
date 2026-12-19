@@ -1835,8 +1835,7 @@ body:has(.review-preparation) .desk-effects-walker {
 }
 
 .workdesk[data-view="checklist"] > .panel,
-.workdesk[data-view="history"] > .panel,
-.workdesk[data-view="library"] > .panel {
+.workdesk[data-view="history"] > .panel {
   max-width: 980px;
   padding: 0;
   border: 0;
@@ -1862,10 +1861,6 @@ body:has(.review-preparation) .desk-effects-walker {
 
 .workdesk[data-view="checklist"] .checklist-content strong {
   font-size: 15px;
-}
-
-.workdesk[data-view="checklist"] .checklist-settings {
-  margin-top: 9px;
 }
 
 .workdesk[data-view="history"] .item,
@@ -2026,8 +2021,7 @@ body:has(.review-preparation) .desk-effects-walker {
 
 @media (max-width: 640px) {
   .workdesk[data-view="checklist"] > .panel,
-  .workdesk[data-view="history"] > .panel,
-  .workdesk[data-view="library"] > .panel {
+  .workdesk[data-view="history"] > .panel {
     padding: 0;
   }
 
@@ -2192,6 +2186,17 @@ body:has(.workflow-history-details) .desk-effects-walker {
   border-top: 1px solid var(--line);
 }
 
+.library-grid > .panel > .panel-head {
+  display: grid;
+  justify-content: start;
+  gap: 4px;
+  text-align: left;
+}
+
+.library-grid .resource-list > li:first-child {
+  border-top: 0;
+}
+
 .resource-list-entry {
   display: grid;
   width: 100%;
@@ -2256,8 +2261,7 @@ body:has(.workflow-history-details) .desk-effects-walker {
 .delivery-channel-heading,
 .delivery-recipient-main,
 .received-report-heading,
-.evidence-detail-heading,
-.evidence-submission-heading {
+.evidence-detail-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2531,19 +2535,9 @@ body:has(.workflow-history-details) .desk-effects-walker {
   border-top: 1px solid var(--line);
 }
 
-.evidence-submission-heading h5 {
-  margin: 0;
-}
-
-.evidence-submission > p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 .evidence-submission-links {
   display: grid;
   gap: 4px;
-  margin-top: 5px;
 }
 
 .evidence-submission-links li {
@@ -2558,15 +2552,17 @@ body:has(.workflow-history-details) .desk-effects-walker {
 
 .evidence-submission-values > div {
   display: grid;
-  grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(7rem, 30%) minmax(0, 1fr);
+  gap: 14px;
 }
 
 .evidence-submission-values dt {
+  overflow-wrap: anywhere;
   color: var(--secondary-text);
 }
 
 .evidence-submission-values dd {
+  white-space: pre-wrap;
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
@@ -3023,15 +3019,25 @@ body:has(.workflow-history-details) .desk-effects-walker {
   gap: 6px;
 }
 .workdesk .active-work .recent-help {
+  position: relative;
+  top: -3px;
+  display: inline-grid;
+  place-items: center;
   padding: 0;
-  width: 24px;
-  min-height: 24px;
-  height: 24px;
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--primary);
-  font-size: 14px;
+  font-size: 12px;
+  line-height: 1;
+}
+.workdesk .active-work .recent-help::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 .workdesk .active-work .recent-entry {
   width: 100%;
@@ -3137,6 +3143,24 @@ body:has(.workflow-history-details) .desk-effects-walker {
   color: var(--text);
   font-size: 14px;
   margin: auto;
+}
+.active-run-card button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.active-run-card button:enabled:active {
+  opacity: 0.78;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .delivery-audience[open] {
+    animation: audience-enter 140ms ease-out;
+  }
+  @keyframes audience-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
 }
 .delivery-audience::backdrop {
   background: rgb(0 0 0 / 24%);
@@ -3720,18 +3744,18 @@ body:has(.workflow-history-details) .desk-effects-walker {
   pointer-events: none;
 }
 
-.toast.backup-completion {
+.toast.completion-toast {
   margin: 0;
   border: none;
   inset-inline-end: auto;
   bottom: auto;
 }
-.toast.backup-completion:not(:popover-open) {
+.toast.completion-toast:not(:popover-open) {
   display: none;
 }
-.delivery-backup:has(.schedule-fields > .backup-completion:popover-open)
+.delivery-backup:has(.schedule-fields > .completion-toast:popover-open)
   .storage-picker
-  .backup-completion {
+  .completion-toast {
   top: calc(128px + env(safe-area-inset-top));
 }
 
@@ -3841,7 +3865,7 @@ body:has(.workflow-history-details) .desk-effects-walker {
   .history-dates {
     grid-template-columns: 1fr;
   }
-  .history-dates span {
+  .history-dates > span {
     height: 1px;
     background: var(--line);
     overflow: hidden;
@@ -4037,4 +4061,261 @@ body:has(dialog[open] :is(.grade-body, .grade-mode)) .desk-effects-walker {
   font-size: 13px;
   margin: 4px 0 0;
   color: inherit;
+}
+
+.history-date-field {
+  position: relative;
+  min-width: 0;
+}
+
+.history-date-field > span {
+  position: absolute;
+  inset: 0 36px 0 0;
+  display: flex;
+  align-items: center;
+  padding-inline-start: 12px;
+  background: var(--surface);
+  pointer-events: none;
+}
+
+.history-date-field:focus-within > span {
+  display: none;
+}
+
+.report-inbox.history-register {
+  box-shadow: none;
+}
+
+.report-inbox .resource-list {
+  padding-block: 8px 16px;
+}
+
+.report-inbox .resource-list > li:first-child {
+  border-top: 0;
+}
+
+.report-inbox .resource-list-entry {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 18px;
+}
+
+.report-inbox .resource-list-copy {
+  gap: 6px 16px;
+}
+
+.report-inbox .resource-list-copy strong {
+  font-size: 16px;
+}
+
+.report-inbox .resource-list-copy small {
+  font-size: 13px;
+}
+
+.report-inbox .resource-list-copy small:first-of-type {
+  justify-self: start;
+}
+
+.report-inbox .receipt-actions {
+  justify-content: flex-end;
+}
+
+@media (min-width: 760px) {
+  .report-inbox .resource-list-copy {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .report-inbox .resource-list-copy small:first-of-type {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
+
+.report-inbox .personalization-dialog :is(.received-report-detail, .evidence-detail) {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.report-inbox .personalization-dialog-head h2 {
+  overflow-wrap: anywhere;
+}
+
+.report-inbox :is(.received-report-heading, .evidence-detail-heading) {
+  display: none;
+}
+
+.workdesk[data-view="checklist"] > .task-checklist {
+  padding: 0 clamp(14px, 2vw, 22px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.task-checklist > header,
+.task-checklist > ul > li,
+.task-checklist-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.task-checklist > header,
+.task-checklist > ul > li {
+  justify-content: space-between;
+  padding-block: 12px;
+}
+.task-checklist > header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.task-checklist > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.task-checklist > ul > li {
+  border-top: 1px solid var(--line);
+  padding-block: 20px;
+  flex-wrap: wrap;
+}
+.task-checklist strong {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.task-checklist-meta,
+.task-checklist > header span {
+  color: var(--secondary-text);
+  font-size: 13px;
+  font-weight: 400;
+}
+.task-checklist-meta {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 5px;
+}
+.task-checklist > header span {
+  margin-left: 6px;
+}
+.task-checklist > ul > li > div {
+  flex: 1 1 132px;
+  min-width: 0;
+}
+.task-checklist > ul > li > button {
+  margin-left: auto;
+  min-width: 100px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.report-inbox .personalization-dialog-head button {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.inbox-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.inbox-files li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.inbox-files strong,
+.inbox-files small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.inbox-files small {
+  color: var(--secondary-text);
+  font-size: 13px;
+}
+.inbox-files .error {
+  grid-column: 1 / -1;
+}
+.file-download-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+button.file-download-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+.report-inbox .receipt-record button {
+  min-height: 44px;
+}
+.report-inbox .receipt-record {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.report-inbox .receipt-record:not(:has(button)) {
+  padding-bottom: 6px;
+}
+.report-inbox .receipt-record dd {
+  justify-self: end;
+  text-align: right;
+}
+.report-inbox .personalization-dialog:has(.evidence-detail) {
+  padding-block: 0;
+}
+.report-inbox .personalization-dialog:has(.evidence-detail) .personalization-dialog-head,
+.report-inbox .evidence-footer {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface);
+  padding: 12px 0;
+}
+.report-inbox .personalization-dialog:has(.evidence-detail) .personalization-dialog-head {
+  top: 0;
+  margin-bottom: 4px;
+}
+.report-inbox .evidence-footer {
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.report-inbox .evidence-footer button {
+  min-height: 44px;
+}
+.report-inbox .personalization-dialog:has(.evidence-detail) {
+  scroll-padding-block: 84px;
+}
+.report-inbox .evidence-submit-form {
+  border-bottom: 0;
+  padding-bottom: 0;
+  gap: 14px;
+}
+.report-inbox .evidence-task-summary,
+.report-inbox .evidence-submission-values > div {
+  grid-template-columns: clamp(84px, 25%, 112px) minmax(0, 1fr);
+  column-gap: 14px;
+}
+.report-inbox .evidence-submission:last-child {
+  padding-bottom: 0;
+}
+.report-inbox .evidence-detail:has(.evidence-submission):not(:has(.evidence-footer)) {
+  padding-bottom: 18px;
+}
+.report-inbox .evidence-detail {
+  padding-bottom: 8px;
+}
+
+.report-inbox dialog .desk-effects-walker {
+  visibility: hidden;
 }

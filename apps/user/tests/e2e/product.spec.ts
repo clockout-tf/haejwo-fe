@@ -290,7 +290,7 @@ test.describe('실제 통합 환경 · 작성자', () => {
           response.request().method() === 'GET' &&
           new URL(response.url()).pathname === '/api/v1/received-reports',
       );
-      await recipientPage.getByRole('link', { name: '받은 보고서·증빙' }).click();
+      await recipientPage.getByRole('link', { name: '보고서 보관함' }).click();
       const receivedResponse = await receivedResponsePromise;
       expect(receivedResponse.status()).toBe(200);
       await expect
@@ -319,8 +319,12 @@ test.describe('실제 통합 환경 · 작성자', () => {
       const confirmed = recipientPage.waitForResponse(
         (response) => response.request().method() === 'POST' && response.url().endsWith('/confirm'),
       );
-      await received.getByRole('button', { name: '수신 확인', exact: true }).click();
+      await recipientPage
+        .getByRole('dialog')
+        .getByRole('button', { name: '수신 확인', exact: true })
+        .click();
       expect((await confirmed).ok()).toBe(true);
+      await recipientPage.keyboard.press('Escape');
       await expect(received.getByText('수신 확인 완료').first()).toBeVisible();
     } finally {
       await reviewerContext.close().catch(() => undefined);

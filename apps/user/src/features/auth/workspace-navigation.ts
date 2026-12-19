@@ -5,6 +5,7 @@ export type WorkspaceDestination =
   | 'review'
   | 'history'
   | 'library'
+  | 'evidence'
   | 'absences'
   | 'mypage'
   | 'admin';
@@ -38,9 +39,15 @@ const destinations = {
   history: { id: 'history', label: '업무 이력', icon: 'History', href: '/?view=history' },
   library: {
     id: 'library',
-    label: '받은 보고서·증빙',
+    label: '보고서 보관함',
     icon: 'MailOpen',
     href: '/?view=library',
+  },
+  evidence: {
+    id: 'evidence',
+    label: '증빙 관리',
+    icon: 'FileCheck2',
+    href: '/?view=evidence',
   },
   absences: { id: 'absences', label: '휴가 관리', icon: 'CalendarClock', href: '/?view=absences' },
   mypage: {
@@ -64,14 +71,21 @@ export function getWorkspaceNavigation(
         destinations.desk,
         ...(hasActiveRun ? [destinations.active] : []),
         destinations.checklist,
-        destinations.review,
         destinations.history,
-        destinations.library,
-        destinations.absences,
       ],
     },
-    { kind: 'link', link: destinations.mypage },
+    {
+      kind: 'group',
+      title: '요청함',
+      links: [destinations.review, destinations.library, destinations.evidence],
+    },
+    { kind: 'group', title: '개인', links: [destinations.mypage, destinations.absences] },
   ];
 
   return includeAdmin ? [...entries, { kind: 'link', link: destinations.admin }] : entries;
+}
+
+export function workspaceView(params: URLSearchParams, hash: string): string | null {
+  const view = params.get('view');
+  return view === 'library' && hash === '#evidence' ? 'evidence' : view;
 }

@@ -39,6 +39,14 @@ async function installDocumentApi(page: Page, diffResponse: DiffResponse) {
           {
             id: documentId,
             title: '주간 영업 현황 원본',
+            classification: {
+              current_classification: 'L1',
+              effective_classification: 'L1',
+              confirmation_state: 'confirmed',
+              owner_only_read: false,
+              sole_viewer_user_id: null,
+              policy_version: 1,
+            },
             latest_version_id: versionIds.four,
             tracked: true,
             tracking_reason: null,
@@ -157,7 +165,7 @@ function isDocumentDiffResponse(response: { url: () => string }) {
 }
 
 async function openDocument(page: Page) {
-  await page.goto('/?view=library');
+  await page.goto('/mypage?section=connections');
   await page.getByRole('button', { name: '주간 영업 현황 원본' }).click();
   await expect(page.getByRole('button', { name: 'v2와 현재 버전 비교' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'v3와 현재 버전 비교' })).toBeVisible();

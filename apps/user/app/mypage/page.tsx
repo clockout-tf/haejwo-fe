@@ -123,7 +123,11 @@ function MyPage() {
           {active === 'connections' && (
             <>
               <Integrations />
-              <Documents />
+              <Documents
+                onReport={(id) =>
+                  window.location.assign(`/?panel=report&id=${encodeURIComponent(id)}&stage=draft`)
+                }
+              />
               <details className="settings-disclosure">
                 <summary>보존·백업·데이터 삭제 및 탈퇴</summary>
                 <AccountSettings section="retention" />

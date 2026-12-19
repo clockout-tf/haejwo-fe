@@ -14,10 +14,9 @@ import {
 } from '@/shared/browser/storage';
 import { ThemeIcon, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { Empty, Panel, Result, Status } from '@/shared/ui';
-import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { dueWarningCount, nextActiveWarning } from './policy';
 
-const names: Record<Request['kind'], string> = {
+export const requestNames: Record<Request['kind'], string> = {
   review: '보고서 검토',
   revision: '반려 수정',
   receipt: '수신 확인',
@@ -99,7 +98,6 @@ export function RequestList({
   title?: string;
   presentation?: 'default' | 'inbox';
 }) {
-  const action = useAction();
   const openCount = items.filter((r) => r.status === 'open').length;
   const [expanded, setExpanded] = useState(false);
   const [selectedRequestId, setSelectedRequestId] = useState('');
@@ -117,28 +115,6 @@ export function RequestList({
     previewRef.current.focus({ preventScroll: true });
     previewRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [selectedRequestId]);
-  const renderSettings = (request: Request) =>
-    (request.status === 'open' || request.workflow_id) && (
-      <details className="checklist-settings">
-        <summary>확인 및 알림 설정</summary>
-        {request.status === 'open' && (
-          <button
-            type="button"
-            className="secondary"
-            disabled={action.busy || !!request.acknowledged_at}
-            onClick={() =>
-              void action.run(
-                () => call('acknowledgeRequest', { path: { request_id: request.id }, body: {} }),
-                '확인 기록을 저장했습니다. 실제 요청 완료와는 별개입니다.',
-              )
-            }
-          >
-            일반 확인
-          </button>
-        )}
-        {request.workflow_id && <Preference id={request.workflow_id} />}
-      </details>
-    );
   const renderEntry = (request: Request) => (
     <div
       key={request.id}
@@ -149,22 +125,27 @@ export function RequestList({
         {request.status === 'completed' ? '✓' : request.status === 'closed' ? '−' : ''}
       </span>
       <div className="checklist-content">
-        <strong>{names[request.kind]}</strong>
-        <small>
-          {request.status === 'open'
-            ? request.deadline_at
-              ? `마감 ${new Date(request.deadline_at).toLocaleString('ko-KR')}`
-              : '확인 대기'
-            : '처리 종료'}{' '}
-          · <Status value={request.status} />
-        </small>
-        {renderSettings(request)}
+        <strong>{requestNames[request.kind]}</strong>
+        {!showAll && presentation === 'default' ? (
+          <small>
+            {request.status === 'open' ? '확인 대기' : <Status value={request.status} />}
+          </small>
+        ) : (
+          <small>
+            {request.status === 'open'
+              ? request.deadline_at
+                ? `마감 ${new Date(request.deadline_at).toLocaleString('ko-KR')}`
+                : '확인 대기'
+              : '처리 종료'}{' '}
+            · <Status value={request.status} />
+          </small>
+        )}
       </div>
       {presentation === 'inbox' && (
         <button
           type="button"
           className="text-button request-preview-button"
-          aria-label={`${names[request.kind]} 미리 보기`}
+          aria-label={`${requestNames[request.kind]} 미리 보기`}
           aria-pressed={request.id === selected?.id}
           aria-controls="selected-request-preview"
           onClick={() => setSelectedRequestId(request.id)}
@@ -187,7 +168,7 @@ export function RequestList({
     <div className={`request-list request-list-${presentation}`}>
       <Panel
         title={title ?? (showAll ? '확인할 요청' : '내 체크리스트')}
-        sub={`미처리 ${openCount}건`}
+        sub={showAll && !title ? `${items.length}건` : `미처리 ${openCount}건`}
         action={showAll ? undefined : <a href="/?view=checklist">전체 보기</a>}
       >
         {displayed.length > 0 && (
@@ -205,7 +186,7 @@ export function RequestList({
             <p className="eyebrow">
               선택한 업무 · {selectedIndex + 1}/{displayed.length}
             </p>
-            <h3>{names[selected.kind]}</h3>
+            <h3>{requestNames[selected.kind]}</h3>
             <p>
               <Status value={selected.status} />
             </p>
@@ -237,28 +218,10 @@ export function RequestList({
           </button>
         )}
         {!items.length && <Empty text="현재 확인할 요청이 없습니다." />}
-        <Result error={action.error} notice={action.notice} />
       </Panel>
     </div>
   );
 }
-function Preference({ id }: { id: string }) {
-  const q = useApi('getWorkflowNotificationPreference', { path: { workflow_id: id } });
-  return q.data ? (
-    <>
-      <p>현재 {q.data.effective_interval_min}분</p>
-      <SchemaForm
-        op="updateWorkflowNotificationPreference"
-        path={{ workflow_id: id }}
-        initial={{ interval_min: q.data.interval_min }}
-        label="업무별 간격 저장"
-      />
-    </>
-  ) : (
-    <p>간격 조회 중</p>
-  );
-}
-
 function isOpenPendingReview(sync: SyncState | undefined, requestId: string) {
   const request = sync?.requests.find(
     (item) =>
@@ -701,7 +664,7 @@ export function NotificationCard({
             <ThemeMascot />
             <h2>
               <ThemeIcon />
-              {names[shown.kind]} · 확인 필요
+              {requestNames[shown.kind]} · 확인 필요
             </h2>
             <p>
               마감 {shown.deadline_at || '미지정'} ·{' '}
