@@ -23,7 +23,14 @@ import { NotificationCard, RequestList } from '@/features/reminder';
 import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
 import { Absences, Confirmations, Guide } from '@/features/settings';
-import { History, NewWorkflow, RunPanel, Schedules, WorkflowOverview } from '@/features/workflow';
+import {
+  History,
+  NewWorkflow,
+  RecentWork,
+  RunPanel,
+  Schedules,
+  WorkflowOverview,
+} from '@/features/workflow';
 import { ActiveWork } from '@/features/workflow/ActiveWork';
 import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
@@ -117,6 +124,7 @@ function parseInputModes(value: string | null): StartInput['input_modes'] {
 
 const cardNames = {
   work: '새 업무',
+  recent: '최근 업무',
   checklist: '내 체크리스트',
   reviews: '검토 대기 업무',
   defaults: '현재 기본값',
@@ -777,6 +785,7 @@ function Main() {
               <>
                 <div className={`dashboard-grid${editingLayout ? ' is-layout-editing' : ''}`}>
                   {cardOrder
+                    .filter((id) => id !== 'recent' || Boolean(d.active_run))
                     .filter(
                       (id) =>
                         !deskLayout.hidden.includes(id) ||
@@ -809,6 +818,7 @@ function Main() {
                             onRegisterStart={registerStartWorkflow}
                           />
                         )}
+                        {id === 'recent' && <RecentWork />}
                         {id === 'checklist' && (
                           <RequestList
                             items={d.checklist}

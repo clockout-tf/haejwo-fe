@@ -115,7 +115,6 @@ export function NewWorkflow({
   onSchedule: () => void;
   onRegisterStart?: (open: () => void) => void;
 }) {
-  const practice = useFlowPracticeNavigation();
   const action = useAction();
   const user = useSession();
   const sources = useApi('listSources', { query: { limit: 100 } });
@@ -141,7 +140,6 @@ export function NewWorkflow({
   useEffect(() => {
     onRegisterStart?.(() => setSelecting(true));
   }, [onRegisterStart]);
-  const active = dashboard.active_run;
   const supportsCompanyContext = dashboard.company_contexts !== undefined;
   const companies =
     dashboard.company_contexts?.filter(
@@ -681,48 +679,52 @@ export function NewWorkflow({
           </dialog>
         )}
         {!selecting && <Result error={action.error} notice={action.notice} />}
-      </Panel>{' '}
-      {active && (
-        <div className="active-work" id="flow-practice-active-work">
-          <FlowPracticeGuide
-            enabled={practice?.role === 'flow'}
-            tourId={
-              !practice?.reviewerReady
-                ? 'author-prepare-reviewer-identity'
-                : !practice.recipientUserId
-                  ? 'author-prepare-recipient-identity'
-                  : 'author-active-work'
-            }
-            steps={
-              !practice?.reviewerReady
-                ? prepareReviewerIdentityPracticeSteps
-                : !practice.recipientUserId
-                  ? prepareRecipientIdentityPracticeSteps
-                  : activeWorkPracticeSteps
-            }
-            label="작성 실습 안내 다시 보기"
-          />
-          <div className="row">
-            <strong>최근 업무</strong>
-            <button
-              id="flow-practice-open-active-work"
-              type="button"
-              className="text-button"
-              onClick={() => {
-                window.history.pushState({}, '', '/?view=active');
-                window.dispatchEvent(new PopStateEvent('popstate'));
-              }}
-            >
-              업무 목록 보기 →
-            </button>
-          </div>
+      </Panel>
+    </div>
+  );
+}
 
-          <details className="end-work-help">
-            <summary>기존 업무를 종료하려면?</summary>
-            <p>진행 중인 업무에서 업무 열기를 누른 뒤 업무 종료를 선택하세요.</p>
-          </details>
-        </div>
-      )}
+export function RecentWork() {
+  const practice = useFlowPracticeNavigation();
+  return (
+    <div className="panel active-work" id="flow-practice-active-work">
+      <FlowPracticeGuide
+        enabled={practice?.role === 'flow'}
+        tourId={
+          !practice?.reviewerReady
+            ? 'author-prepare-reviewer-identity'
+            : !practice.recipientUserId
+              ? 'author-prepare-recipient-identity'
+              : 'author-active-work'
+        }
+        steps={
+          !practice?.reviewerReady
+            ? prepareReviewerIdentityPracticeSteps
+            : !practice.recipientUserId
+              ? prepareRecipientIdentityPracticeSteps
+              : activeWorkPracticeSteps
+        }
+        label="작성 실습 안내 다시 보기"
+      />
+      <div className="panel-head">
+        <h2>최근 업무</h2>
+        <button
+          id="flow-practice-open-active-work"
+          type="button"
+          className="text-button"
+          onClick={() => {
+            window.history.pushState({}, '', '/?view=active');
+            window.dispatchEvent(new PopStateEvent('popstate'));
+          }}
+        >
+          업무 목록 보기 →
+        </button>
+      </div>
+
+      <details className="end-work-help">
+        <summary>기존 업무를 종료하려면?</summary>
+        <p>진행 중인 업무에서 업무 열기를 누른 뒤 업무 종료를 선택하세요.</p>
+      </details>
     </div>
   );
 }
