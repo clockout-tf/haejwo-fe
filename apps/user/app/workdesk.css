@@ -1392,86 +1392,6 @@
   border-block-start: 1px solid var(--line);
 }
 
-.flow-overview {
-  margin: 18px 0 0;
-  padding: 18px 22px 20px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--surface);
-}
-
-.flow-overview-heading h2 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.flow-overview-heading .eyebrow {
-  margin: 0 0 3px;
-}
-
-.flow-stages {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 20px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.flow-stage {
-  display: grid;
-  width: 100%;
-  min-height: 68px;
-  grid-template-columns: 30px minmax(0, 1fr) 16px;
-  gap: 10px;
-  align-items: center;
-  padding: 9px 11px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text);
-  text-align: left;
-}
-
-.flow-stage:hover {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 5%, var(--surface));
-}
-
-.flow-stage-number {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.flow-stage-copy {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-
-.flow-stage-copy strong {
-  font-size: 13px;
-}
-
-.flow-stage-copy small {
-  overflow: hidden;
-  color: var(--secondary-text);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.flow-stage-arrow {
-  color: var(--primary);
-}
-
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1932,10 +1852,6 @@
     justify-content: flex-start;
   }
 
-  .flow-stages {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1966,14 +1882,6 @@
   .header-guide-link {
     padding-inline: 4px;
     font-size: 10px;
-  }
-
-  .flow-overview {
-    padding: 15px;
-  }
-
-  .flow-stages {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .guide-tour {

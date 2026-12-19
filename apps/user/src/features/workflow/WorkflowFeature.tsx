@@ -108,13 +108,11 @@ export function NewWorkflow({
   concept,
   onStart,
   onSchedule,
-  onRegisterStart,
 }: {
   dashboard: Dashboard;
   concept?: string;
   onStart: (id: string, modes: StartInput['input_modes']) => void;
   onSchedule: () => void;
-  onRegisterStart?: (open: () => void) => void;
 }) {
   const action = useAction();
   const user = useSession();
@@ -138,9 +136,6 @@ export function NewWorkflow({
   const [selecting, setSelecting] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const launchButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    onRegisterStart?.(() => setSelecting(true));
-  }, [onRegisterStart]);
   const supportsCompanyContext = dashboard.company_contexts !== undefined;
   const companies =
     dashboard.company_contexts?.filter(
@@ -727,49 +722,6 @@ export function RecentWork() {
         <p>진행 중인 업무에서 업무 열기를 누른 뒤 업무 종료를 선택하세요.</p>
       </details>
     </div>
-  );
-}
-export function WorkflowOverview({
-  onStart,
-  onContinue,
-  onReview,
-  onFollowUp,
-}: {
-  onStart: () => void;
-  onContinue: () => void;
-  onReview: () => void;
-  onFollowUp: () => void;
-}) {
-  const stages = [
-    { title: reportSteps[0], detail: '녹음·Drive·PC 폴더·직접 파일', action: onStart },
-    { title: reportSteps[1], detail: '자료를 모아 보고서를 작성', action: onContinue },
-    { title: reportSteps[2], detail: '검토자가 버전과 공개 범위를 확인', action: onReview },
-    { title: reportSteps[3], detail: '전달 기록과 후속 증빙을 관리', action: onFollowUp },
-  ];
-  return (
-    <section className="flow-overview" aria-labelledby="flow-overview-title">
-      <div className="flow-overview-heading">
-        <div>
-          <h2 id="flow-overview-title">보고 업무 흐름</h2>
-        </div>
-      </div>
-      <ol className="flow-stages">
-        {stages.map((stage, index) => (
-          <li key={stage.title}>
-            <button type="button" className="flow-stage" onClick={stage.action}>
-              <span className="flow-stage-number">{index + 1}</span>
-              <span className="flow-stage-copy">
-                <strong>{stage.title}</strong>
-                <small>{stage.detail}</small>
-              </span>
-              <span className="flow-stage-arrow" aria-hidden="true">
-                →
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
 export function RunPanel({

@@ -23,14 +23,7 @@ import { NotificationCard, RequestList } from '@/features/reminder';
 import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
 import { Absences, Confirmations, Guide } from '@/features/settings';
-import {
-  History,
-  NewWorkflow,
-  RecentWork,
-  RunPanel,
-  Schedules,
-  WorkflowOverview,
-} from '@/features/workflow';
+import { History, NewWorkflow, RecentWork, RunPanel, Schedules } from '@/features/workflow';
 import { ActiveWork } from '@/features/workflow/ActiveWork';
 import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
@@ -144,7 +137,6 @@ function Main() {
   const preferReportOnOpen = useRef(false);
   const [view, setView] = useState<WorkdeskView | null>(null);
   const [schedule, setSchedule] = useState(false);
-  const [library, setLibrary] = useState(false);
   const [openingRequestId, setOpeningRequestId] = useState<string | null>(null);
   const [guideActive, setGuideActive] = useState(false);
   const [guideStep, setGuideStep] = useState(1);
@@ -178,10 +170,6 @@ function Main() {
     { path: { run_id: selectedReportRunId } },
     !!selectedReportRunId,
   );
-  const startWorkflow = useRef<() => void>(() => {});
-  const registerStartWorkflow = useCallback((open: () => void) => {
-    startWorkflow.current = open;
-  }, []);
   function handleRecordingChange(runId: string, active: boolean) {
     if (active) recordingRunId.current = runId;
     else if (recordingRunId.current === runId) recordingRunId.current = null;
@@ -592,11 +580,6 @@ function Main() {
     if (activeStageLocation)
       document.getElementById('active-panel')?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }, [activeStageLocation]);
-  useEffect(() => {
-    if (view === 'desk' && library) {
-      document.getElementById('workdesk-library')?.scrollIntoView({ block: 'start' });
-    }
-  }, [library, view]);
   if (!view) return <main role="status">화면을 불러오는 중…</main>;
 
   const viewTitle = {
@@ -815,7 +798,6 @@ function Main() {
                             dashboard={d}
                             onSchedule={() => setSchedule((value) => !value)}
                             onStart={(id, modes) => choose({ kind: 'run', id, modes })}
-                            onRegisterStart={registerStartWorkflow}
                           />
                         )}
                         {id === 'recent' && <RecentWork />}
@@ -926,30 +908,6 @@ function Main() {
                       </section>
                     ))}
                 </div>
-                <WorkflowOverview
-                  onStart={() => {
-                    if (d.active_run)
-                      choose({
-                        kind: 'run',
-                        id: d.active_run.id,
-                        modes: d.active_run?.input_modes ?? [],
-                      });
-                    else startWorkflow.current();
-                  }}
-                  onContinue={() => {
-                    if (d.active_run)
-                      choose({
-                        kind: 'run',
-                        id: d.active_run.id,
-                        modes: d.active_run?.input_modes ?? [],
-                      });
-                    else startWorkflow.current();
-                  }}
-                  onReview={() => {
-                    window.location.href = '/review';
-                  }}
-                  onFollowUp={() => setLibrary(true)}
-                />
                 {schedule && (
                   <Schedules
                     defaults={d.defaults}
