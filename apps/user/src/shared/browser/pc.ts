@@ -76,7 +76,7 @@ export async function listFiles(
     if (entry.kind === 'directory') {
       if (depth < 5 && isDirectory(entry))
         rows.push(...(await listFiles(entry, relative, depth + 1)));
-    } else if (isFile(entry) && /\.(pdf|docx|txt)$/i.test(entry.name)) {
+    } else if (isFile(entry) && /\.(pdf|docx|txt|csv|json|jsonl)$/i.test(entry.name)) {
       const f = await entry.getFile();
       rows.push({
         relative_locator: relative,
