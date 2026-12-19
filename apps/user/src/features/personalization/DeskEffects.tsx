@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useTheme } from '@/shared/theme/ThemeProvider';
 import { mascotOverlapsInteractiveArea } from './mascotCollision';
 import {
   clampMascotPosition,
@@ -96,6 +97,8 @@ function initialPosition(): Point {
 
 export function DeskEffects({ userId }: { userId: string }) {
   const { preferences } = usePersonalizationPreferences(userId);
+  const { setTheme } = useTheme();
+  useEffect(() => setTheme(preferences.theme), [preferences.theme, setTheme]);
   const walkerRef = useRef<HTMLImageElement>(null);
   const accountId = useRef(userId);
   const gesture = useRef<MascotGesture>({

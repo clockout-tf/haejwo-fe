@@ -90,33 +90,40 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
         },
       });
     if (path === `/workflows/${requestId}`)
-      return envelope({ id: requestId, latest_report_id: null });
-    if (path === `/runs/${runId}/inputs` && route.request().method() === 'POST') {
-      const input = {
+      return envelope({
         id: requestId,
-        run_id: runId,
-        source_kind: 'direct',
-        status: 'selected',
-        document_version_id: null,
-        transcript_id: null,
-        error_code: null,
-        source_id: null,
-        external_id: null,
-        upload_id: null,
-        recording_id: null,
-        client_filename: 'sample.txt',
-        excluded_at: null,
-        excluded_by: null,
-        error: null,
-        classification: {
-          current_classification: 'L3',
-          effective_classification: 'L3',
-          confirmation_state: 'confirmed',
-          owner_only_read: false,
-          sole_viewer_user_id: null,
-          policy_version: 1,
-        },
-      };
+        owner_id: requestId,
+        active_run_id: runId,
+        created_at: '2026-12-01T00:00:00Z',
+        latest_report_id: null,
+      });
+    const input = {
+      id: requestId,
+      run_id: runId,
+      source_kind: 'direct',
+      status: 'selected',
+      document_version_id: null,
+      company_document_version_id: null,
+      transcript_id: null,
+      error_code: null,
+      source_id: null,
+      external_id: null,
+      upload_id: null,
+      recording_id: null,
+      client_filename: 'sample.txt',
+      excluded_at: null,
+      excluded_by: null,
+      error: null,
+      classification: {
+        current_classification: 'L3',
+        effective_classification: 'L3',
+        confirmation_state: 'confirmed',
+        owner_only_read: false,
+        sole_viewer_user_id: null,
+        policy_version: 1,
+      },
+    };
+    if (path === `/runs/${runId}/inputs` && route.request().method() === 'POST') {
       return envelope(input, 201);
     }
     if (path === `/runs/${runId}/inputs` || path === `/runs/${runId}/jobs`)
@@ -124,7 +131,7 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
     if (path === '/sources') return envelope({ items: [], next_cursor: null });
     if (path === `/inputs/${requestId}/upload` && route.request().method() === 'POST') {
       attachBody = route.request().postDataJSON();
-      return envelope({ id: requestId, status: 'staged' });
+      return envelope({ ...input, upload_id: requestId, status: 'acquiring' });
     }
     if (path === '/uploads' && route.request().method() === 'POST') {
       uploadDigest = route.request().postDataJSON().sha256;
@@ -169,7 +176,7 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
 
   await page.goto('/');
   await page.getByRole('button', { name: '진행 중인 업무 열기' }).click();
-  await expect(page.getByLabel('자료 기밀 등급')).toBeVisible();
+  await expect(page.getByRole('group', { name: '자료 기밀 등급', exact: true })).toBeVisible();
   const policy = page.getByText('선택한 등급은 파일과 추출 결과에 적용됩니다.', { exact: false });
   await expect(policy).toContainText('데이터 미보존 증빙과 보호 값 검사');
   await expect(policy).toContainText('L3는 외부 AI 생성·검수와 외부 반출·출력이 금지');
@@ -182,7 +189,7 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
   await page.getByRole('checkbox', { name: /선택 자료를/ }).check();
   const upload = page.getByRole('button', { name: /선택 파일 전송/ });
   await expect(upload).toBeDisabled();
-  await page.getByLabel('자료 기밀 등급').selectOption('L3');
+  await page.getByRole('group', { name: '자료 기밀 등급', exact: true }).getByText(/^L3/).click();
   await expect(upload).toBeEnabled();
   await upload.click();
   await expect

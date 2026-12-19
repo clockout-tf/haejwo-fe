@@ -2,6 +2,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { PcFolders } from '@/features/document';
+import { ReminderSoundSettings } from '@/features/reminder';
 import { call } from '@/shared/api/client';
 import type {
   Absence,
@@ -44,7 +45,7 @@ export function AccountSettings({
   const titles = {
     account: '시간대 및 표시 방식',
     report: '보고서 기본값 및 전달 대상',
-    notifications: '알림 기본값',
+    notifications: '알림 설정',
     retention: '삭제 기본값',
   };
   const fields = {
@@ -72,12 +73,14 @@ export function AccountSettings({
           <>
             {section === 'notifications' && (
               <>
+                <ReminderSoundSettings />
                 <p>
                   전체 알림:{' '}
                   <strong>{data.all_alerts_excluded ? '관리자에 의해 제외됨' : '허용'}</strong>
                 </p>
                 <p className="muted">
-                  전체 알림 제외 및 부재로 업무 마감과 90일 삭제 기한이 연장되지 않습니다.
+                  반복 간격과 알림음 기본값은 저장 후 적용됩니다. 전체 알림 제외 및 부재로 업무
+                  마감과 90일 삭제 기한이 연장되지 않습니다.
                 </p>
               </>
             )}

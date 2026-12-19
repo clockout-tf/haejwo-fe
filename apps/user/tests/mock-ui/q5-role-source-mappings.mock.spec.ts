@@ -428,13 +428,12 @@ test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요
   await expect(page.getByText('아직 선택하지 않은 필수 자료 역할 ledger')).toBeVisible();
   await closeSelectionButton.click();
   await expect.poll(() => selectionClosures).toHaveLength(1);
-  expect(selectionClosures[0]).toEqual({ input_modes: ['direct'] });
+  expect(selectionClosures[0]).toEqual({ input_modes: ['direct', 'automatic'] });
   await expect(
     page.getByText('서버가 입력 준비 상태를 차단했습니다. 필수 역할과 입력 상태를 확인하세요.'),
   ).toBeVisible();
-  await expect(
-    page.getByText('입력 선택: 종료 · 목록 확정: 완료 · 전체 준비: 아니오'),
-  ).toBeVisible();
+  await expect(page.locator('.run-summary')).toContainText('자료 선택 완료');
+  await expect(page.locator('.run-summary')).toContainText('목록 확정 · 자료 준비 미완료');
   expect(unhandled).toEqual([]);
 });
 

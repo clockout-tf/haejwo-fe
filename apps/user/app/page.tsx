@@ -22,8 +22,9 @@ import {
 import { NotificationCard, RequestList } from '@/features/reminder';
 import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
-import { Guide } from '@/features/settings';
+import { Absences, Confirmations, Guide } from '@/features/settings';
 import { History, NewWorkflow, RunPanel, Schedules, WorkflowOverview } from '@/features/workflow';
+import { ActiveWork } from '@/features/workflow/ActiveWork';
 import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
@@ -47,7 +48,15 @@ type Selection =
       kind: 'review' | 'receipt' | 'evidence' | 'backup' | 'request';
       id: string;
     };
-type WorkdeskView = 'desk' | 'checklist' | 'history' | 'library' | 'calendar';
+type WorkdeskView =
+  | 'active'
+  | 'absences'
+  | 'confirmations'
+  | 'desk'
+  | 'checklist'
+  | 'history'
+  | 'library'
+  | 'calendar';
 type WorkflowStage = 'inputs' | ReportPanelStage;
 type RunSelection = Extract<Selection, { kind: 'run' }>;
 
@@ -86,7 +95,13 @@ function isWorkflowStage(value: string | null): value is WorkflowStage {
 
 function workdeskView(): WorkdeskView {
   const view = new URLSearchParams(window.location.search).get('view');
-  return view === 'checklist' || view === 'history' || view === 'library' || view === 'calendar'
+  return view === 'active' ||
+    view === 'absences' ||
+    view === 'confirmations' ||
+    view === 'checklist' ||
+    view === 'history' ||
+    view === 'library' ||
+    view === 'calendar'
     ? view
     : 'desk';
 }
@@ -115,6 +130,7 @@ function Main() {
   const [workflowStage, setWorkflowStage] = useState<WorkflowStage | null>(null);
   const [retainedRun, setRetainedRun] = useState<RunSelection | null>(null);
   const [retainedReportId, setRetainedReportId] = useState<string | null>(null);
+  const [recordingId, setRecordingId] = useState<string | null>(null);
   const recordingRunId = useRef<string | null>(null);
   const inputModesByRun = useRef(new Map<string, StartInput['input_modes']>());
   const preferReportOnOpen = useRef(false);
@@ -161,6 +177,7 @@ function Main() {
   function handleRecordingChange(runId: string, active: boolean) {
     if (active) recordingRunId.current = runId;
     else if (recordingRunId.current === runId) recordingRunId.current = null;
+    setRecordingId(recordingRunId.current);
   }
   const rememberInputModes = useCallback((runId: string, modes: StartInput['input_modes']) => {
     inputModesByRun.current.set(runId, modes);
@@ -409,9 +426,7 @@ function Main() {
           const restoredRun = {
             kind: 'run' as const,
             id,
-            modes: restoredModes.length
-              ? restoredModes
-              : dashboard.data?.defaults.input_modes || ['direct'],
+            modes: restoredModes.length ? restoredModes : (inputModesByRun.current.get(id) ?? []),
           };
           inputModesByRun.current.set(id, restoredRun.modes);
           setSelection(restoredRun);
@@ -435,7 +450,7 @@ function Main() {
     restorePanel();
     window.addEventListener('popstate', restorePanel);
     return () => window.removeEventListener('popstate', restorePanel);
-  }, [dashboard.data]);
+  }, []);
   useEffect(() => {
     if (!preferReportOnOpen.current || selection.kind !== 'run' || !selectedRunWorkflow.data) {
       return;
@@ -572,6 +587,9 @@ function Main() {
 
   const viewTitle = {
     desk: '업무 데스크',
+    active: '진행 중인 업무',
+    absences: '부재 기간',
+    confirmations: '확인 기록',
     checklist: '내 체크리스트',
     history: '업무 이력',
     library: '받은 보고서·증빙',
@@ -641,6 +659,27 @@ function Main() {
     selection.kind !== 'none' && selection.kind !== 'run' && selection.kind !== 'report';
   return (
     <main className="workspace workdesk" data-view={view || 'desk'}>
+      {recordingId && !activeRunVisible && (
+        <div className="processing-banner row">
+          <strong>녹음 또는 저장 진행 중</strong>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              choose(
+                {
+                  kind: 'run',
+                  id: recordingId,
+                  modes: inputModesByRun.current.get(recordingId) ?? ['recording'],
+                },
+                'inputs',
+              )
+            }
+          >
+            녹음 화면으로 돌아가기
+          </button>
+        </div>
+      )}
       <NotificationCard onOpen={openRequest} showControls={false} showReviewNotices />
       <div
         className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}
@@ -877,7 +916,7 @@ function Main() {
                       choose({
                         kind: 'run',
                         id: d.active_run.id,
-                        modes: d.defaults.input_modes,
+                        modes: d.active_run?.input_modes ?? [],
                       });
                     else startWorkflow.current();
                   }}
@@ -886,7 +925,7 @@ function Main() {
                       choose({
                         kind: 'run',
                         id: d.active_run.id,
-                        modes: d.defaults.input_modes,
+                        modes: d.active_run?.input_modes ?? [],
                       });
                     else startWorkflow.current();
                   }}
@@ -912,7 +951,6 @@ function Main() {
                 <RunPanel
                   key={retainedRun.id}
                   runId={retainedRun.id}
-                  initialModes={retainedRun.modes}
                   onInputModesChange={rememberInputModes}
                   onReport={(id, modes) => choose({ kind: 'report', id, modes })}
                   onClose={close}
@@ -971,7 +1009,7 @@ function Main() {
                           choose({
                             kind: 'run',
                             id: d.active_run?.id || '',
-                            modes: d.defaults.input_modes,
+                            modes: d.active_run?.input_modes ?? [],
                           })
                         }
                       >
@@ -988,7 +1026,7 @@ function Main() {
                 <RunPanel
                   key={selection.id}
                   runId={selection.id}
-                  initialModes={selection.modes}
+                  otherRecording={!!recordingId && recordingId !== selection.id}
                   onInputModesChange={rememberInputModes}
                   onReport={(id, modes) => choose({ kind: 'report', id, modes })}
                   onClose={close}
@@ -1022,12 +1060,15 @@ function Main() {
                 )}
               </nav>
             )}
+            {view === 'confirmations' && <Confirmations />}
+            {view === 'absences' && <Absences />}
+            {view === 'active' && (
+              <ActiveWork onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')} />
+            )}
             {view === 'history' && showBackgroundView && (
               <div id="workdesk-history">
                 <History
-                  onRun={(id) =>
-                    choose({ kind: 'run', id, modes: d.defaults.input_modes }, 'inputs')
-                  }
+                  onRun={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
                   onReport={(id) => choose({ kind: 'report', id })}
                 />
               </div>
