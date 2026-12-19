@@ -1,6 +1,6 @@
 {
-  "revision": "a0f6255ab1abac6ac26b750d3f99c9dc4f4b2f9c",
-  "sha256": "0805d000f9f95a0fec4dc8afebf3c96ee81bd0545c660dba7c614ea35217ab23",
+  "revision": "752f9e9c08d8b07c60ab9981db5792ef9d3dede5",
+  "sha256": "a60f8e6d0cc077cbf11290fd05a1f4a422abc67ca0bcce05488bd7d1789f21e2",
   "operator_operation_ids": [
     "createOpsCompany",
     "createOpsSupportReply",
