@@ -179,7 +179,7 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
     await expect(registration.getByLabel(/integration_id|device_id|kind/i)).toHaveCount(0);
     const loadingMessage = registration.getByText('Google 연동 목록 전체를 확인 중입니다.');
     const loadErrorMessage = registration.getByText('Google 연동 목록을 확인하지 못했습니다.');
-    const readConsentButton = registration.getByRole('button', { name: 'Drive 읽기 동의' });
+    const missingReadPermission = registration.getByPlaceholder('Drive 읽기 연결이 필요합니다.');
     const multipleConnectionsMessage = registration.getByText(
       '조건에 맞는 Google 연결을 하나로 특정할 수 없습니다. 사용할 연결이 명확해질 때까지 Drive 폴더를 등록할 수 없습니다.',
     );
@@ -188,7 +188,7 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
         async () => {
           if (await loadingMessage.count()) return 'loading';
           if (await loadErrorMessage.count()) return 'load-error';
-          if (await readConsentButton.count()) return 'no-eligible-connection';
+          if (await missingReadPermission.count()) return 'no-eligible-connection';
           if (await multipleConnectionsMessage.count()) return 'multiple-eligible-connections';
           return 'one-eligible-connection';
         },

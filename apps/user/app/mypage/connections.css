@@ -1,0 +1,524 @@
+.connection-settings {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.connection-settings :is(.panel, form, fieldset, label, input, select, .stack, .row) {
+  min-width: 0;
+}
+.connection-settings :is(input, select, button) {
+  max-width: 100%;
+}
+.connection-settings :is(label, p, fieldset) {
+  margin-block: 0;
+}
+.connection-settings .panel > h3,
+.connection-settings .document-controls h3 {
+  font-size: 1rem;
+  margin: 18px 0 10px;
+}
+.connection-settings .panel > .pc-toolbar {
+  margin-top: 16px;
+}
+.connection-settings .panel > .pc-toolbar,
+.connection-settings .panel > h3:not(:first-of-type),
+.connection-settings .grade-heading {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.connection-settings .item,
+.connection-settings .subtle {
+  background: transparent;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+.connection-settings .item + .item,
+.connection-settings .document-entry {
+  border-top: 1px solid var(--line);
+}
+.connection-settings .item > p {
+  margin-top: 6px;
+  color: var(--secondary-text);
+}
+.connection-settings .panel :where(form.stack, .stack) {
+  gap: 12px;
+}
+.connection-settings form > div > button,
+.connection-settings
+  :is(
+    .panel,
+    .stack,
+    .item,
+    .subtle,
+    details,
+    .disconnect-actions,
+    .document-controls,
+    .folder-actions,
+    form
+  )
+  > button {
+  display: block;
+  width: fit-content;
+  margin: 10px 0 0 auto;
+  justify-self: end;
+}
+.connection-settings .connection-actions,
+.connection-settings .document-controls .row {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.connection-settings .connection-actions {
+  margin-top: 12px;
+}
+.connection-settings .disconnect-actions > button {
+  padding: 6px 10px;
+}
+.connection-settings summary {
+  cursor: pointer;
+  padding-block: 10px;
+  color: var(--primary);
+}
+.connection-settings .panel details[open] > summary {
+  margin-bottom: 6px;
+}
+.connection-settings .panel details + details {
+  border-top: 1px solid var(--line);
+}
+.connection-settings .document-entry {
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.connection-settings .deletion-dialog > label {
+  margin: 16px 0;
+}
+.connection-settings .panel > label + label,
+.connection-settings .panel > p + label {
+  margin-top: 12px;
+}
+.connection-settings .folder-registration {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+}
+.connection-settings .folder-registration button {
+  justify-self: end;
+}
+.connection-settings .document-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.connection-settings .document-title button {
+  text-align: left;
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  padding-inline: 0;
+  overflow-wrap: anywhere;
+}
+.connection-settings .document-controls > p {
+  margin-block: 10px;
+}
+.connection-settings .document-controls .field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.connection-settings .pc-toolbar > button.secondary,
+.connection-settings .folder-registration > button[type="submit"],
+.connection-settings [aria-label="Google Drive 폴더 등록"] form > button[type="submit"] {
+  width: 120px;
+}
+.connection-settings .empty {
+  padding: 10px 0;
+}
+@container (min-width: 500px) {
+  .connection-settings .folder-registration {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .connection-settings [aria-label="Google Drive 폴더 등록"] form {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) minmax(0, 1.5fr) auto;
+    align-items: end;
+    gap: 12px;
+  }
+  .connection-settings
+    [aria-label="Google Drive 폴더 등록"]
+    form
+    > :not(label, button[type="submit"]) {
+    grid-column: 1 / -1;
+  }
+  .connection-settings [aria-label="Google Drive 폴더 등록"] form > button[type="submit"] {
+    grid-area: 1 / 3;
+    margin: 0;
+  }
+}
+
+.connection-settings .connection-entry,
+.connection-settings .folder-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.connection-settings .folder-actions,
+.connection-settings .disconnect-actions {
+  margin-inline-start: auto;
+}
+.connection-settings .folder-actions > button {
+  margin: 0 0 0 auto;
+}
+.connection-settings .connection-entry p {
+  color: var(--secondary-text);
+  font-size: 0.9rem;
+  margin-top: 4px;
+}
+.connection-settings .connection-buttons,
+.connection-settings .grade-heading,
+.connection-settings .tracking-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.connection-settings .connection-buttons {
+  justify-content: flex-end;
+}
+.connection-settings .permission-row,
+.connection-settings .notification-service {
+  padding-block: 8px;
+}
+.connection-settings .connection-entry > :first-child {
+  min-width: 0;
+}
+.connection-settings .connection-entry .link-control,
+.connection-settings .delete-collected {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  min-width: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--secondary-text);
+  font-size: 0.875rem;
+}
+.connection-settings .link-control[data-connected="true"] {
+  color: var(--primary);
+}
+.connection-settings .link-control:hover:not(:disabled) {
+  background: var(--tint);
+}
+.connection-settings .delete-collected:hover:not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+.connection-settings .deletion-dialog > button {
+  display: block;
+  margin-left: auto;
+}
+.connection-settings .destination-row {
+  margin-top: 10px;
+  font-size: 0.875rem;
+}
+.connection-settings .grade-heading {
+  position: relative;
+  margin-top: 6px;
+}
+.connection-settings #source-classification-heading {
+  margin: 0;
+  font-size: 1rem;
+}
+.connection-settings .grade-help button {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  width: 32px;
+  padding: 0;
+}
+.connection-settings .grade-help [role="tooltip"] {
+  position: absolute;
+  inset: calc(100% + 2px) auto auto 0;
+  z-index: 4;
+  width: min(100%, 420px);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 5px 18px #24123414;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  padding: 14px 16px;
+  word-break: keep-all;
+}
+.connection-settings .document-title button {
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.connection-settings .document-dialog .personalization-dialog-head button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 1.4rem;
+}
+.connection-settings .grade-heading {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.connection-settings .grade-heading .collection-empty {
+  margin: 0 0 0 auto;
+  text-align: end;
+}
+.connection-settings .permission-row .link-control[data-connected="false"] {
+  filter: grayscale(1);
+  background: color-mix(in srgb, var(--secondary-text) 6%, var(--surface));
+}
+.connection-settings .document-controls {
+  padding-top: 10px;
+}
+.connection-settings .document-controls :is(.tracking-row, h3) {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.connection-settings .document-controls .subtle {
+  padding: 0;
+}
+.connection-settings .tracking-row {
+  justify-content: space-between;
+}
+
+.tracking-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  background: var(--selection-bg);
+  border-left: 3px solid var(--primary);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 14px;
+}
+.tracking-status strong {
+  color: var(--primary);
+  font-weight: 700;
+}
+.tracking-status.is-blocked {
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  border-color: var(--danger);
+}
+.tracking-status.is-blocked strong {
+  color: var(--danger);
+}
+.document-dialog {
+  container-type: inline-size;
+}
+.connection-settings .version-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.version-info {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+@container (max-width: 415px) {
+  .version-info {
+    flex-basis: 100%;
+  }
+  .document-dialog .document-controls .field-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+fieldset.retention-options {
+  border: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.retention-options button.quiet {
+  border-radius: 0;
+  min-height: 44px;
+  color: var(--secondary-text);
+  padding: 6px 2px;
+  border-bottom: 3px solid transparent;
+}
+.retention-options button[aria-pressed="true"] {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+}
+.connection-settings.retention-settings .muted {
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.retention-settings .panel details.subtle {
+  padding-block: 0;
+}
+.retention-settings :where(.panel summary) small {
+  display: block;
+  margin: 4px 0 0 18px;
+  font-size: 0.875rem;
+}
+.retention-settings .panel .backup-form {
+  padding: 0 0 18px;
+}
+.retention-settings .panel .backup-form label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: 10px;
+  word-break: keep-all;
+}
+.retention-settings .panel .backup-form > button {
+  margin-top: 4px;
+}
+.retention-settings .panel > label + .muted {
+  margin-top: 10px;
+}
+@container (max-width: 480px) {
+  .retention-settings .panel .backup-form label {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+}
+
+@container (max-width: 420px) {
+  .connection-settings .folder-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .connection-settings .folder-actions .disconnect-actions {
+    margin-inline-start: 0;
+  }
+  .connection-settings .grade-heading {
+    gap: 0;
+  }
+  .connection-settings .grade-heading h3 {
+    word-break: keep-all;
+  }
+}
+
+.deletion-impact-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.deletion-impact-list li {
+  padding: 10px 0;
+}
+.deletion-impact-list li + li {
+  border-top: 1px solid var(--line);
+}
+.deletion-impact-list li > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.deletion-impact-list small {
+  color: var(--secondary-text);
+}
+.connection-settings .deletion-dialog .error {
+  margin-top: 16px;
+}
+.connection-settings.retention-settings .panel > label {
+  margin-top: 12px;
+}
+.settings-content .profile-theme-actions {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.retention-settings details[open] > summary small {
+  display: none;
+}
+.retention-options button.quiet {
+  border-inline: 0;
+  border-top: 0;
+}
+
+.deletion-preview {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.deletion-preview summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.deletion-preview .deletion-impact-list {
+  max-height: 30vh;
+  overflow: auto;
+  margin-bottom: 0;
+}
+.withdrawal-company-impact {
+  padding: 16px;
+  background: #fff49a;
+  color: #332e17;
+  border-radius: var(--button-radius);
+}
+.deletion-preview h4 {
+  margin: 0 0 6px;
+}
+.deletion-preview section ul {
+  padding-inline-start: 20px;
+  margin-bottom: 0;
+}
+.deletion-preview .connection-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  justify-content: flex-end;
+}
+
+.connection-settings label.pc-grade-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(54%, 240px));
+  align-items: center;
+  gap: 12px;
+}
+.connection-settings .pc-grade-field select {
+  margin: 0;
+  width: 100%;
+}
+@container (max-width: 410px) {
+  .connection-settings .pc-grade-prefix {
+    display: none;
+  }
+  .connection-settings label.pc-grade-field {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 65%);
+    gap: 6px;
+    font-size: 0.9rem;
+  }
+  .connection-settings .pc-grade-field select {
+    padding-inline-start: 6px;
+    font-size: 0.875rem;
+  }
+}
+
+.connection-settings input.drive-locator::placeholder {
+  color: var(--danger);
+  opacity: 1;
+  font-size: 0.875rem;
+}

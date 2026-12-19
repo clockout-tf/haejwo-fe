@@ -43,8 +43,13 @@ export function DriveSourceForm({
   const [locator, setLocator] = useState('');
   const eligible = loaded ? eligibleDriveIntegrations(integrations, purpose) : [];
 
+  const readHint =
+    loaded && purpose === 'input' && eligible.length === 0
+      ? 'Drive 읽기 연결이 필요합니다.'
+      : undefined;
+
   async function requestConsent() {
-    const scope = purpose === 'input' ? 'drive_read' : 'drive_write';
+    const scope = 'drive_write';
     const redirect = await call('startGoogleLogin', {
       body: { requested_scopes: ['identity', scope], return_to: '/mypage' },
     });
@@ -81,7 +86,14 @@ export function DriveSourceForm({
         </label>
         <label>
           Drive 폴더 주소 또는 ID
-          <input value={locator} onChange={(event) => setLocator(event.target.value)} required />
+          <input
+            className="drive-locator"
+            placeholder={readHint}
+            aria-description={readHint}
+            value={locator}
+            onChange={(event) => setLocator(event.target.value)}
+            required
+          />
         </label>
         {!loaded && (
           <>
@@ -99,19 +111,17 @@ export function DriveSourceForm({
             )}
           </>
         )}
-        {loaded && eligible.length === 0 && (
+        {loaded && purpose === 'output' && eligible.length === 0 && (
           <div>
             <p role="status">
-              {purpose === 'input'
-                ? '자료 입력에 사용할 활성 Google 연동과 Drive 읽기 동의가 필요합니다.'
-                : '보고서 저장에 사용할 활성 Google 연동과 Drive 저장 동의가 필요합니다.'}
+              보고서 저장에 사용할 활성 Google 연동과 Drive 저장 동의가 필요합니다.
             </p>
             <button
               type="button"
               onClick={() => void action.run(requestConsent)}
               disabled={action.busy}
             >
-              {purpose === 'input' ? 'Drive 읽기 동의' : 'Drive 저장 동의'}
+              Drive 저장 동의
             </button>
           </div>
         )}

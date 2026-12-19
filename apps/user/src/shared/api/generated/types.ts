@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.22.3 (working tree SHA 865805dd657d332479a4e3ae1bed75aac312926edb087526a3b76dd25d38f882). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA e461e35bd9f10b8a6af0c4f7c2e2f5b1d557c1353d5e55af35a0b9c55770224f). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -292,6 +292,11 @@ export type ClassificationPreviewInput = { "target_classification": "L1" | "L2" 
 export type ClassificationSummary = { "current_classification": "L1" | "L2" | "L3"; "effective_classification": "L1" | "L2" | "L3"; "confirmation_state": "confirmed" | "unconfirmed"; "owner_only_read": boolean; "sole_viewer_user_id": (string) | (null); "policy_version": number };
 export type SourceClassificationDefaultInput = { "classification_default": ("L1" | "L2" | "L3") | (null); "expected_policy_version": number };
 export type SourceClassificationDefault = { "source_id": string; "scope_type": "personal" | "company" | "organization"; "scope_id": string; "classification_default": ("L1" | "L2" | "L3") | (null); "policy_version": number };
+export type CompanyPcInputSourceDesignationInput = { "source_id": string; "display_alias": string };
+export type CompanyPcInputSourceRevokeInput = { "expected_designation_version": number };
+export type CompanyPcInputSourceDefaultInput = { "classification_default": ("L1" | "L2" | "L3") | (null); "expected_policy_version": number };
+export type CompanyPcInputSource = { "designation_id": string; "display_alias": string; "designation_status": "active" | "revoked"; "availability": "available" | "unavailable"; "classification_default": ("L1" | "L2" | "L3") | (null); "designation_version": number; "classification_policy_version": number };
+export type CompanyPcInputSourceList = { "items": Array<CompanyPcInputSource>; "next_cursor": (string) | (null) };
 export type ClassificationRequestInput = { "target_classification": "L1" | "L2" | "L3"; "owner_only_read"?: boolean; "sole_viewer_user_id"?: (string) | (null); "expected_policy_version": number; "owner_confirmation"?: boolean; "reason": string };
 export type ClassificationDecisionInput = { "decision": "approve" | "reject"; "reason": string; "expected_policy_version": number };
 export type ClassificationPreview = { "change_mode": "owner_confirmation" | "independent_review" | "unavailable"; "current_classification": "L1" | "L2" | "L3"; "effective_classification": "L1" | "L2" | "L3"; "owner_only_read": boolean; "sole_viewer_user_id": (string) | (null); "policy_version": number; "affected_report_count": number; "access_loss_user_count": number; "decision_due_at": (string) | (null) };
@@ -462,7 +467,7 @@ export interface Operations {
   setCompanyTeamMembership: { path: { "company_id": string; "org_id": string; "user_id": string }; query: Record<string, never>; body: TeamMembershipSet; data: CompanyTeam };
   retireCompanyTeam: { path: { "company_id": string; "org_id": string }; query: Record<string, never>; body: CompanyTeamRetire; data: CompanyTeam };
   getCompanyWorkSummary: { path: { "company_id": string }; query: { "start_at": string; "end_at": string; "org_id"?: string }; body: undefined; data: CompanyWorkSummary };
-  listCompanyWorkflows: { path: { "company_id": string }; query: { "cursor"?: string; "limit"?: number; "org_id"?: string }; body: undefined; data: CompanyWorkItemList };
+  listCompanyWorkflows: { path: { "company_id": string }; query: { "cursor"?: string; "limit"?: number; "start_at"?: string; "end_at"?: string; "org_id"?: string }; body: undefined; data: CompanyWorkItemList };
   getCompanyUsage: { path: { "company_id": string }; query: { "start_at": string; "end_at": string }; body: undefined; data: CompanyUsage };
   listCompanyAssets: { path: { "company_id": string }; query: { "cursor"?: string; "limit"?: number; "kind"?: "document" | "template" | "report"; "org_id"?: string }; body: undefined; data: CompanyAssetList };
   importCompanyDocument: { path: { "company_id": string }; query: Record<string, never>; body: CompanyDocumentImport; data: CompanyDocumentResult };
@@ -477,6 +482,11 @@ export interface Operations {
   importOwnerBackup: { path: Record<string, never>; query: Record<string, never>; body: OwnerBackupImport; data: OwnerBackupResult };
   previewDocumentClassification: { path: { "document_id": string }; query: Record<string, never>; body: ClassificationPreviewInput; data: ClassificationPreview };
   updateSourceClassificationDefault: { path: { "source_id": string; "scope_type": "personal" | "company" | "organization"; "scope_id": string }; query: Record<string, never>; body: SourceClassificationDefaultInput; data: SourceClassificationDefault };
+  listCompanyPcInputSources: { path: { "company_id": string }; query: { "owner_only"?: "true" | "false"; "cursor"?: string; "limit"?: number }; body: undefined; data: CompanyPcInputSourceList };
+  designateCompanyPcInputSource: { path: { "company_id": string }; query: Record<string, never>; body: CompanyPcInputSourceDesignationInput; data: CompanyPcInputSource };
+  revokeCompanyPcInputSource: { path: { "company_id": string; "designation_id": string }; query: Record<string, never>; body: CompanyPcInputSourceRevokeInput; data: CompanyPcInputSource };
+  getCompanyPcInputSourceClassificationDefault: { path: { "company_id": string; "designation_id": string }; query: Record<string, never>; body: undefined; data: CompanyPcInputSource };
+  updateCompanyPcInputSourceClassificationDefault: { path: { "company_id": string; "designation_id": string }; query: Record<string, never>; body: CompanyPcInputSourceDefaultInput; data: CompanyPcInputSource };
   requestDocumentClassification: { path: { "document_id": string }; query: Record<string, never>; body: ClassificationRequestInput; data: ClassificationRequest };
   previewReportClassification: { path: { "report_id": string }; query: Record<string, never>; body: ClassificationPreviewInput; data: ClassificationPreview };
   requestReportClassification: { path: { "report_id": string }; query: Record<string, never>; body: ClassificationRequestInput; data: ClassificationRequest };

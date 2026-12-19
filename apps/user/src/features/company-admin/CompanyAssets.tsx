@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PcSourceAction } from '@/features/company-pc/PcSourceAction';
 import { Backups } from '@/features/lifecycle';
 import { OwnerBackupRestore } from '@/features/lifecycle/OwnerBackupRestore';
 import { Modal } from '@/features/personalization';
@@ -34,6 +35,21 @@ export function CompanyAssets({
     path,
     query: { limit: 50, ...(kind ? { kind } : {}) },
   });
+  const tabs = (
+    <fieldset className="company-asset-tabs" aria-label="자료 유형">
+      {(['', 'document', 'template', 'report'] as const).map((value) => (
+        <button
+          type="button"
+          className="quiet"
+          key={value}
+          aria-pressed={kind === value}
+          onClick={() => setKind(value)}
+        >
+          {value ? assetLabels[value] : '전체'}
+        </button>
+      ))}
+    </fieldset>
+  );
   return (
     <Panel
       title="회사 자료실"
@@ -85,19 +101,10 @@ export function CompanyAssets({
         />
       )}
       {notice && <CompletionToast label={notice} />}
-      <fieldset className="company-asset-tabs" aria-label="자료 유형">
-        {(['', 'document', 'template', 'report'] as const).map((value) => (
-          <button
-            type="button"
-            className="quiet"
-            key={value}
-            aria-pressed={kind === value}
-            onClick={() => setKind(value)}
-          >
-            {value ? assetLabels[value] : '전체'}
-          </button>
-        ))}
-      </fieldset>
+      <div className="pc-toolbar">
+        {tabs}
+        <PcSourceAction admin={company} />
+      </div>
       <QueryState query={assets}>
         {assets.data?.items.length ? (
           <div className="company-asset-line company-columns">

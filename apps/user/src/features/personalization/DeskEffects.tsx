@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme } from '@/shared/theme/ThemeProvider';
+import { MascotProfile, useMascotProfile } from './MascotProfile';
 import { mascotOverlapsInteractiveArea } from './mascotCollision';
 import {
   clampMascotPosition,
@@ -65,7 +66,7 @@ type MascotGesture = {
 };
 
 const interactionObstacleSelector =
-  '.app-header, .app-sidebar.is-open, .workspace-heading, .panel-head, .desk-work-mascot, button, a, input, select, textarea, summary, [role="button"]';
+  '.app-header, .app-sidebar.is-open, .workspace-heading, .panel-head, .desk-work-mascot, .mypage-workspace .settings-content, button, a, input, select, textarea, summary, [role="button"]';
 
 function interactionObstacles() {
   return [...document.querySelectorAll<HTMLElement>(interactionObstacleSelector)]
@@ -160,6 +161,12 @@ export function DeskEffects({ userId }: { userId: string }) {
     },
     [preferences.companionEnabled, preferences.companionPaused, preferences.mascot, reduced],
   );
+  const {
+    open: profileOpen,
+    close: closeProfile,
+    handlers,
+    sequence,
+  } = useMascotProfile(userId, preferences.companionEnabled);
   const motionAllowed = shouldAnimateMascot(
     preferences.companionEnabled,
     preferences.companionPaused,
@@ -266,6 +273,11 @@ export function DeskEffects({ userId }: { userId: string }) {
       state.position = point;
       state.pointerId = null;
       state.sample = null;
+      if (sequence.current.count > 0) {
+        returnToFlight();
+        paint(event.currentTarget, point);
+        return;
+      }
       if (shouldThrow(state.velocity)) {
         changeMovement('throwing');
         state.lastFrameAt = performance.now();
@@ -273,7 +285,7 @@ export function DeskEffects({ userId }: { userId: string }) {
       }
       attachOrResume(point, performance.now());
     },
-    [attachOrResume, changeMovement],
+    [attachOrResume, changeMovement, sequence, returnToFlight],
   );
 
   const onPointerCancel = useCallback(
@@ -323,7 +335,8 @@ export function DeskEffects({ userId }: { userId: string }) {
   );
 
   useEffect(() => {
-    const syncDialogLayer = () => setPortalTarget(document.querySelector('dialog[open]'));
+    const syncDialogLayer = () =>
+      setPortalTarget(document.querySelector('dialog[open]:not(:has(.bigo-profile))'));
     const observer = new MutationObserver(syncDialogLayer);
     observer.observe(document.body, {
       attributes: true,
@@ -344,6 +357,16 @@ export function DeskEffects({ userId }: { userId: string }) {
       if (gesture.current.movement === 'dragging') return;
       const rect = walker.getBoundingClientRect();
       const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      const settings = document
+        .querySelector('.mypage-workspace .settings-content')
+        ?.getBoundingClientRect();
+      const overlapsSettings =
+        settings &&
+        rect.left < settings.right &&
+        rect.right > settings.left &&
+        rect.top < settings.bottom &&
+        rect.bottom > settings.top;
+      walker.style.opacity = overlapsSettings && !walker.matches(':focus-visible') ? '0' : '';
       walker.style.pointerEvents = mascotOverlapsInteractiveArea(
         center,
         Math.max(rect.width, rect.height),
@@ -507,6 +530,11 @@ export function DeskEffects({ userId }: { userId: string }) {
 
     function tick(now: number) {
       const state = gesture.current;
+      if (now < sequence.current.until) {
+        startAt = 0;
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       if (state.movement === 'dragging') {
         frame = requestAnimationFrame(tick);
         return;
@@ -619,6 +647,7 @@ export function DeskEffects({ userId }: { userId: string }) {
   }, [
     attachOrResume,
     changeMovement,
+    sequence,
     portalTarget,
     preferences.companionEnabled,
     preferences.companionPaused,
@@ -630,6 +659,7 @@ export function DeskEffects({ userId }: { userId: string }) {
   const effects = (
     <div className="desk-effects">
       <Image
+        {...handlers}
         ref={walkerRef}
         className={`desk-effects-walker${reduced || preferences.companionPaused ? ' is-still' : ''}`}
         src={mascotSrc(pose)}
@@ -640,9 +670,9 @@ export function DeskEffects({ userId }: { userId: string }) {
         role="button"
         data-movement={movement}
         aria-label="날아다니는 마스코트. 방향키로 옮기고 Home 또는 Enter로 자동 비행을 다시 시작합니다."
-        aria-disabled={!motionAllowed}
-        aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home Enter"
-        tabIndex={motionAllowed ? 0 : -1}
+        aria-disabled={false}
+        aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home Enter Space"
+        tabIndex={0}
         draggable={false}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -690,5 +720,10 @@ export function DeskEffects({ userId }: { userId: string }) {
         ))}
     </div>
   );
-  return portalTarget ? createPortal(effects, portalTarget) : effects;
+  return (
+    <>
+      {portalTarget ? createPortal(effects, portalTarget) : effects}
+      {profileOpen && <MascotProfile open close={closeProfile} />}
+    </>
+  );
 }
