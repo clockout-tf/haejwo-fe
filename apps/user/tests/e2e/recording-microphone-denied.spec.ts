@@ -101,7 +101,7 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
     expect(created.ok()).toBe(true);
     createdRunId = ((await created.json()).data as { run?: { id?: string } }).run?.id;
     expect(createdRunId, '테스트가 만든 업무 ID를 확인합니다.').toBeTruthy();
-    await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
     await expect(page.locator('#active-panel').getByText('자료 확보 중')).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath('recording-active-workflow.png'),
@@ -111,6 +111,7 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
     const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
     if (!(await recordingMode.isChecked())) await recordingMode.check();
     await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
+    await page.getByRole('group', { name: '녹음 자료 기밀 등급' }).getByText(/^L1/).click();
     const startButton = page.getByRole('button', { name: '녹음 시작' });
     await startButton.click();
 

@@ -1,7 +1,7 @@
 export const myPageSections = [
-  { id: 'profile', label: '내 프로필', description: '표시 이름과 계정 정보' },
+  { id: 'profile', label: '개인 설정', description: '프로필·시간대·알림' },
   { id: 'report', label: '보고서 기본값', description: '양식·검토자·수신자·일정' },
-  { id: 'environment', label: '개인 환경', description: '시간대·알림·화면·부재' },
+  { id: 'appearance', label: '화면과 마스코트', description: '테마와 화면 표시 설정' },
   { id: 'connections', label: '연결과 자료', description: 'Google·자료 입력·보존 관리' },
 ] as const;
 
@@ -11,8 +11,8 @@ const sectionAliases: Record<string, MyPageSection> = {
   account: 'profile',
   sources: 'connections',
   channels: 'connections',
-  notifications: 'environment',
-  appearance: 'environment',
+  notifications: 'profile',
+  environment: 'profile',
   retention: 'connections',
 };
 

@@ -97,10 +97,10 @@ test('업무 이력에서 작성 실행을 열면 데스크 편집 화면으로 
     .first()
     .click();
 
-  await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '다음: 보고서 작성 →' })).toBeEnabled();
   expect(new URL(page.url()).searchParams.get('panel')).toBe('run');
-  await expect(page.getByText(/입력 선택:/)).toBeVisible();
+  await expect(page.locator('.run-summary')).toBeVisible();
   await expect(page.locator('.header-breadcrumb strong')).toHaveText('업무 데스크');
   await expect(page.locator('.workspace-heading')).toBeAttached();
   await expect(page.locator('.workspace-heading')).toBeHidden();
@@ -146,7 +146,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     expect(workflowResponse.status()).toBe(201);
     createdRunId = ((await workflowResponse.json()).data as { run?: { id?: string } }).run?.id;
 
-    await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '업무 데스크' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '새 업무' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '검토 대기 업무' })).toHaveCount(0);
@@ -168,7 +168,10 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
 
     const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
     if (!(await recordingMode.isChecked())) await recordingMode.check();
-    await page.getByLabel('녹음 자료 기밀 등급').selectOption('L2');
+    await page
+      .getByRole('group', { name: '녹음 자료 기밀 등급', exact: true })
+      .getByText(/^L2/)
+      .click();
     await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
     const started = page.waitForResponse(
       (response) =>
@@ -201,7 +204,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     await expect(stageNavigation).not.toBeVisible();
     expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
     await expect(page.locator('.workspace > .panel')).toBeVisible();
-    await expect(page.getByRole('heading', { name: '작성 업무' })).not.toBeVisible();
+    await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).not.toBeVisible();
     await expect(page.getByRole('button', { name: '녹음 종료' })).not.toBeVisible();
     await page.getByRole('link', { name: '업무 이력' }).click();
     await expect(page.getByRole('heading', { name: '업무 이력', exact: true })).toBeVisible();
@@ -355,7 +358,10 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
 
       const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
       if (!(await recordingMode.isChecked())) await recordingMode.check();
-      await page.getByLabel('녹음 자료 기밀 등급').selectOption('L2');
+      await page
+        .getByRole('group', { name: '녹음 자료 기밀 등급', exact: true })
+        .getByText(/^L2/)
+        .click();
       await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
       const started = page.waitForResponse(
         (response) =>

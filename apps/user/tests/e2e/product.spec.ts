@@ -142,7 +142,10 @@ test.describe('실제 통합 환경 · 작성자', () => {
       expect(workflowResponse.request().postDataJSON().input_modes).toEqual(['direct']);
       createdRunId = ((await workflowResponse.json()).data as { run?: { id?: string } }).run?.id;
       await page.getByLabel('직접 자료 입력').setInputFiles('tests/fixtures/report.txt');
-      await page.getByLabel('자료 기밀 등급').selectOption('L1');
+      await page
+        .getByRole('group', { name: '자료 기밀 등급', exact: true })
+        .getByText(/^L1/)
+        .click();
       await page.getByLabel('선택 자료를 보고서').check();
       await page.getByRole('button', { name: /선택 파일 전송/ }).click();
       await expect(page.getByText('report.txt').first()).toBeVisible();

@@ -27,6 +27,7 @@ import {
   Status,
   VersionChanges,
 } from '@/shared/ui';
+import { ClassificationChoice } from '@/shared/ui/ClassificationChoice';
 import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
 import { keyed } from '@/shared/ui/keys';
 import { comparableDocumentVersions, summarizeDocumentImpact } from './documentImpactSummary';
@@ -103,24 +104,12 @@ export function DirectUpload({
           </select>
         </label>
       )}
-      <label>
-        자료 기밀 등급
-        <select
-          value={initialClassification}
-          disabled={action.busy}
-          onChange={(event) =>
-            setInitialClassification(
-              event.target.value as ClassificationSummary['current_classification'] | '',
-            )
-          }
-          required
-        >
-          <option value="">등급 선택</option>
-          <option value="L1">L1 · 일반</option>
-          <option value="L2">L2 · 내부용</option>
-          <option value="L3">L3 · 기밀</option>
-        </select>
-      </label>
+      <ClassificationChoice
+        label="자료 기밀 등급"
+        value={initialClassification}
+        disabled={action.busy}
+        onChange={setInitialClassification}
+      />
       <p className="muted">
         선택한 등급은 파일과 추출 결과에 적용됩니다. {classificationPolicyGuidance}
       </p>
@@ -212,7 +201,17 @@ export function InputList({
         return (
           <div className="item" key={item.id}>
             <div className="row">
-              <strong>{item.client_filename || item.external_id || item.source_kind}</strong>
+              <strong>
+                {item.client_filename ||
+                  item.external_id ||
+                  {
+                    recording: '녹음 자료',
+                    direct: '직접 올린 파일',
+                    pc: 'PC 폴더',
+                    drive: 'Google Drive',
+                    company_library: '회사 자료',
+                  }[item.source_kind]}
+              </strong>
               {item.role_id && <span>자료 역할 {item.role_id}</span>}
               <Status value={item.status} />
             </div>
@@ -226,29 +225,17 @@ export function InputList({
               <div className="row">
                 {item.source_kind === 'direct' ? (
                   <div className="stack">
-                    <label>
-                      재확보 자료 기밀 등급
-                      <select
-                        value={retryClassifications[item.id] ?? ''}
-                        disabled={action.busy}
-                        onChange={(event) =>
-                          setRetryClassifications((current) => ({
-                            ...current,
-                            [item.id]: event.target.value as
-                              | ClassificationSummary['current_classification']
-                              | '',
-                          }))
-                        }
-                      >
-                        <option value="">등급 선택</option>
-                        <option value="L1">L1 · 일반</option>
-                        <option value="L2">L2 · 내부용</option>
-                        <option value="L3">L3 · 기밀</option>
-                      </select>
-                    </label>
+                    <ClassificationChoice
+                      label="재확보 자료 기밀 등급"
+                      value={retryClassifications[item.id] ?? ''}
+                      disabled={action.busy}
+                      onChange={(level) =>
+                        setRetryClassifications((current) => ({ ...current, [item.id]: level }))
+                      }
+                    />
                     <p className="muted">{classificationPolicyGuidance}</p>
                     <label>
-                      재확보 자료
+                      다시 올릴 파일
                       <input
                         type="file"
                         accept={fileExtensions}
@@ -259,7 +246,7 @@ export function InputList({
                           if (
                             f &&
                             initialClassification &&
-                            window.confirm('이 파일을 재확보해 서버에 전송하시겠습니까?')
+                            window.confirm('선택한 파일을 다시 올릴까요?')
                           )
                             void action.run(async () => {
                               await call('resolveInput', {
@@ -291,7 +278,7 @@ export function InputList({
                       )
                     }
                   >
-                    재확보
+                    {item.source_kind === 'recording' ? '다시 전사하기' : '자료 다시 가져오기'}
                   </button>
                 )}
                 <button
@@ -299,7 +286,11 @@ export function InputList({
                   className="secondary"
                   disabled={action.busy}
                   onClick={() => {
-                    if (window.confirm('선택 자료를 명시적으로 제외할까요?'))
+                    if (
+                      window.confirm(
+                        '이 자료를 보고서에서 뺄까요? 제외한 자료는 보고서 작성에 사용되지 않습니다.',
+                      )
+                    )
                       void action.run(() =>
                         call('resolveInput', {
                           path: { input_id: item.id },
@@ -308,7 +299,7 @@ export function InputList({
                       );
                   }}
                 >
-                  명시 제외
+                  보고서에서 제외
                 </button>
               </div>
             )}

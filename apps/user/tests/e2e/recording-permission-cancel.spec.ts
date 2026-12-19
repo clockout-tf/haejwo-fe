@@ -131,6 +131,10 @@ test('마이크 권한 대기 중 입력 해제와 화면 접기는 늦은 스�
     const skipGuide = page.getByRole('button', { name: '건너뛰기' });
     if (await skipGuide.isVisible()) await skipGuide.click();
     await page.getByRole('button', { name: '녹음으로 시작' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('checkbox', { name: /직접 파일 입력/ })
+      .check();
     const workflowStarted = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === '/api/v1/workflows' &&
@@ -147,6 +151,7 @@ test('마이크 권한 대기 중 입력 해제와 화면 접기는 늦은 스�
     const consent = page.getByRole('checkbox', {
       name: '녹음·서버 전송 및 음성 처리에 동의',
     });
+    await page.getByRole('group', { name: '녹음 자료 기밀 등급' }).getByText(/^L1/).click();
     await consent.check();
     const permissionWait = page.getByRole('status').filter({ hasText: '녹음 시작 대기 중' });
     await page.getByRole('button', { name: '녹음 시작' }).click();
@@ -154,7 +159,7 @@ test('마이크 권한 대기 중 입력 해제와 화면 접기는 늦은 스�
     await expect(recordingMode).toBeEnabled();
     await expect.poll(() => page.evaluate(() => window.microphoneProbe.pending.length)).toBe(1);
 
-    await page.getByRole('checkbox', { name: '자동 수집', exact: true }).check();
+    await page.getByRole('checkbox', { name: '직접 파일 입력', exact: true }).uncheck();
     await expect(permissionWait).toHaveCount(0);
     await page.evaluate(() => window.resolveMicrophoneRequest(0));
     await expect.poll(() => page.evaluate(() => window.microphoneProbe.trackStops[0])).toBe(1);
@@ -162,6 +167,7 @@ test('마이크 권한 대기 중 입력 해제와 화면 접기는 늦은 스�
     expect(recordingRequests).toEqual([]);
     expect(await page.evaluate(() => window.microphoneProbe.recorderStarts)).toBe(0);
 
+    await page.getByRole('group', { name: '녹음 자료 기밀 등급' }).getByText(/^L1/).click();
     await consent.check();
     await page.getByRole('button', { name: '녹음 시작' }).click();
     await expect(permissionWait).toBeVisible();
@@ -175,12 +181,13 @@ test('마이크 권한 대기 중 입력 해제와 화면 접기는 늦은 스�
     expect(await page.evaluate(() => window.microphoneProbe.recorderStarts)).toBe(0);
 
     await recordingMode.check();
+    await page.getByRole('group', { name: '녹음 자료 기밀 등급' }).getByText(/^L1/).click();
     await consent.check();
     await page.getByRole('button', { name: '녹음 시작' }).click();
     await expect(permissionWait).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.microphoneProbe.pending.length)).toBe(3);
     await page.getByRole('button', { name: '접기' }).click();
-    await expect(page.getByRole('heading', { name: '작성 업무' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toHaveCount(0);
     await page.evaluate(() => window.resolveMicrophoneRequest(2));
     await expect.poll(() => page.evaluate(() => window.microphoneProbe.trackStops[2])).toBe(1);
     await page.waitForTimeout(500);
@@ -195,6 +202,7 @@ test('마이크 권한 대기 중 입력 해제와 화면 접기는 늦은 스�
     const restartedConsent = page.getByRole('checkbox', {
       name: '녹음·서버 전송 및 음성 처리에 동의',
     });
+    await page.getByRole('group', { name: '녹음 자료 기밀 등급' }).getByText(/^L1/).click();
     await restartedConsent.check();
 
     holdNextStart = true;
@@ -225,6 +233,7 @@ test('마이크 권한 대기 중 입력 해제와 화면 접기는 늦은 스�
     expect(await page.evaluate(() => window.microphoneProbe.recorderStarts)).toBe(0);
 
     await restartedMode.check();
+    await page.getByRole('group', { name: '녹음 자료 기밀 등급' }).getByText(/^L1/).click();
     await restartedConsent.check();
     const recordingStartedAgain = page.waitForResponse(
       (response) =>

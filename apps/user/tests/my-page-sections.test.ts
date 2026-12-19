@@ -10,8 +10,8 @@ describe('마이페이지 section 쿼리', () => {
     ['account', 'profile'],
     ['sources', 'connections'],
     ['channels', 'connections'],
-    ['notifications', 'environment'],
-    ['appearance', 'environment'],
+    ['notifications', 'profile'],
+    ['environment', 'profile'],
     ['retention', 'connections'],
   ])('기존 별칭 %s를 %s로 연결한다', (alias, expected) => {
     expect(resolveMyPageSection(alias)).toBe(expected);

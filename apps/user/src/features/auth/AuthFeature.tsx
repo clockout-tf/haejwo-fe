@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { DeskEffects, ThemePicker } from '@/features/personalization';
+import { DeskEffects } from '@/features/personalization';
 import { call, onSessionExpired, resetApi } from '@/shared/api/client';
 import type { LoginStart, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
@@ -138,6 +138,7 @@ export function SessionGate({
     {},
   );
   const user = !expired && query.data?.status === 'active' ? query.data : null;
+  const dashboard = useApi('getDashboard', {}, Boolean(user));
   const activePracticeRole =
     process.env.NEXT_PUBLIC_LOCAL_TEST_LOGIN === 'true'
       ? flowPracticeRoles.find(({ role }) => user?.email === `${role}@example.test`)
@@ -197,7 +198,7 @@ export function SessionGate({
       if (currentPathname !== pathname) return;
 
       const params = new URLSearchParams(window.location.search);
-      setActiveView(params.get('view') || '');
+      setActiveView(params.get('view') || (params.has('panel') ? 'active' : ''));
     };
     syncView();
     window.addEventListener('popstate', syncView);
@@ -578,36 +579,31 @@ export function SessionGate({
     event.preventDefault();
     setActiveView(view);
     setMobileNavigationOpen(false);
-    const preservesActiveRun = currentUrl.searchParams.get('panel') === 'run';
-    if (preservesActiveRun) {
-      for (const key of ['panel', 'id', 'modes']) {
-        const value = currentUrl.searchParams.get(key);
-        if (value) targetUrl.searchParams.set(key, value);
-      }
-    } else {
-      targetUrl.searchParams.delete('panel');
-      targetUrl.searchParams.delete('id');
-      targetUrl.searchParams.delete('modes');
-    }
     window.history.pushState({}, '', targetUrl);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
   function destinationIsCurrent(id: WorkspaceDestination) {
     if (id === 'desk') return pathname === '/' && !activeView;
-    if (id === 'checklist' || id === 'history' || id === 'library')
+    if (id === 'active' || id === 'checklist' || id === 'history' || id === 'library')
       return pathname === '/' && activeView === id;
     if (id === 'review') return pathname.startsWith('/review');
     if (id === 'admin') return pathname.startsWith('/admin');
     if (id === 'mypage') return pathname === '/mypage';
     return false;
   }
-  const navigationEntries = getWorkspaceNavigation(user.is_org_admin);
+  const navigationEntries = getWorkspaceNavigation(
+    user.is_org_admin,
+    !!dashboard.data?.active_run || activeView === 'active',
+  );
   function renderNavigationLink(
     item: { id: WorkspaceDestination; label: string; icon: string; href: string },
     groupTitle?: string,
   ) {
     const view =
-      item.id === 'checklist' || item.id === 'history' || item.id === 'library'
+      item.id === 'active' ||
+      item.id === 'checklist' ||
+      item.id === 'history' ||
+      item.id === 'library'
         ? item.id
         : item.id === 'desk'
           ? ''
@@ -663,21 +659,37 @@ export function SessionGate({
                     ? '마이페이지'
                     : pathname.startsWith('/review')
                       ? '검토 대기함'
-                      : activeView === 'calendar'
-                        ? '내 일정 달력'
-                        : activeView === 'checklist'
-                          ? '내 체크리스트'
-                          : activeView === 'history'
-                            ? '업무 이력'
-                            : activeView === 'library'
-                              ? '받은 보고서·증빙'
-                              : '업무 데스크'}
+                      : activeView === 'active'
+                        ? '진행 중인 업무'
+                        : activeView === 'confirmations'
+                          ? '확인 기록'
+                          : activeView === 'absences'
+                            ? '부재 기간'
+                            : activeView === 'calendar'
+                              ? '내 일정 달력'
+                              : activeView === 'checklist'
+                                ? '내 체크리스트'
+                                : activeView === 'history'
+                                  ? '업무 이력'
+                                  : activeView === 'library'
+                                    ? '받은 보고서·증빙'
+                                    : '업무 데스크'}
               </strong>
             </p>
             <div className="header-actions">
-              <ThemePicker userId={user.id} />
-              <a className="header-guide-link" href="/?guide=1">
-                가이드
+              <a
+                className="header-guide-link"
+                href="/?view=confirmations"
+                onClick={(event) => selectView('confirmations', event)}
+              >
+                확인 기록
+              </a>
+              <a
+                className="header-guide-link"
+                href="/?view=absences"
+                onClick={(event) => selectView('absences', event)}
+              >
+                부재 기간
               </a>
             </div>
             <div className="account-menu">

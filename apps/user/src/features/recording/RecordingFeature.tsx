@@ -6,6 +6,7 @@ import type { RecordingInput } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { records, remove, save, sha256 } from '@/shared/browser/storage';
 import { Result } from '@/shared/ui';
+import { ClassificationChoice } from '@/shared/ui/ClassificationChoice';
 import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
 
 const CHUNK_MS = 5000;
@@ -113,6 +114,8 @@ export function RecordingPanel({
   >('');
   const [consent, setConsent] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const finishingRef = useRef(false);
   const [recording, setRecording] = useState(false);
   const [note, setNote] = useState('');
   const [recovery, setRecovery] = useState<Meta[]>([]);
@@ -230,6 +233,7 @@ export function RecordingPanel({
       !device ||
       !consent ||
       !initialClassification ||
+      finishingRef.current ||
       active.current ||
       startAttempt.current
     )
@@ -370,13 +374,16 @@ export function RecordingPanel({
         });
       }
       function finishCapture() {
+        if (finishingRef.current || meta.stopped) return;
+        finishingRef.current = true;
+        setFinishing(true);
         active.current = false;
         clearTimeout(timer.current);
         media.getTracks().forEach((t) => {
           t.stop();
         });
         setRecording(false);
-        onRecordingChange(false);
+
         void queue.current
           .then(async () => {
             meta.stopped = true;
@@ -391,8 +398,16 @@ export function RecordingPanel({
               return;
             }
             await recover(meta);
+            if (mounted.current) setNote('녹음 저장 완료 · 아래에서 전사 상태를 확인하세요.');
           })
-          .catch(() => setNote('녹음 종료/전송 확인 필요. 복구 버튼에서 서버 상태를 확인하세요.'));
+          .catch(() => setNote('녹음 종료/전송 확인 필요. 복구 버튼에서 서버 상태를 확인하세요.'))
+          .finally(() => {
+            finishingRef.current = false;
+            if (mounted.current) {
+              setFinishing(false);
+              onRecordingChange(false);
+            }
+          });
       }
       function captureError() {
         setNote('녹음 장치 오류');
@@ -431,37 +446,25 @@ export function RecordingPanel({
         녹음 모드
         <select
           value={mode}
-          disabled={recording || starting}
+          disabled={recording || finishing || starting}
           onChange={(e) => setMode(e.target.value === 'meeting' ? 'meeting' : 'personal')}
         >
           <option value="personal">개인</option>
           <option value="meeting">회의</option>
         </select>
       </label>
-      <label>
-        녹음 자료 기밀 등급
-        <select
-          value={initialClassification}
-          disabled={recording || starting}
-          onChange={(event) =>
-            setInitialClassification(
-              event.target.value as RecordingInput['initial_classification'] | '',
-            )
-          }
-          required
-        >
-          <option value="">등급 선택</option>
-          <option value="L1">L1 · 일반</option>
-          <option value="L2">L2 · 내부용</option>
-          <option value="L3">L3 · 기밀</option>
-        </select>
-      </label>
+      <ClassificationChoice
+        label="녹음 자료 기밀 등급"
+        value={initialClassification}
+        disabled={recording || starting || finishing}
+        onChange={setInitialClassification}
+      />
       <p className="muted">전사 결과도 같은 등급을 상속합니다. {classificationPolicyGuidance}</p>
       <label>
         <input
           type="checkbox"
           checked={consent}
-          disabled={recording || starting}
+          disabled={recording || finishing || starting}
           onChange={(e) => setConsent(e.target.checked)}
         />
         녹음·서버 전송 및 음성 처리에 동의
@@ -470,9 +473,15 @@ export function RecordingPanel({
         <button
           type="submit"
           disabled={
-            recording || starting || !consent || !initialClassification || !device || action.busy
+            recording ||
+            finishing ||
+            starting ||
+            !consent ||
+            !initialClassification ||
+            !device ||
+            action.busy
           }
-          onClick={() => void action.run(start, '녹음을 시작했습니다.')}
+          onClick={() => void action.run(start, '')}
         >
           녹음 시작
         </button>
@@ -480,29 +489,38 @@ export function RecordingPanel({
           type="submit"
           className="secondary"
           disabled={!recording}
-          onClick={() => recorder.current?.stop()}
+          onClick={() => {
+            if (recorder.current?.state === 'recording') recorder.current.stop();
+          }}
         >
           녹음 종료
         </button>
       </div>
       <p role="status">
-        {recording
-          ? '● 녹음 중 · 5초 단위 저장/전송'
-          : starting
-            ? '녹음 시작 대기 중 · 입력 방식을 해제하거나 화면을 접으면 취소됩니다.'
-            : note || '브라우저 종료 후 녹음은 계속되지 않습니다.'}
+        {finishing
+          ? '녹음을 저장하고 전사를 요청하는 중입니다.'
+          : recording
+            ? '● 녹음 중 · 5초 단위 저장/전송'
+            : starting
+              ? '녹음 시작 대기 중 · 입력 방식을 해제하거나 화면을 접으면 취소됩니다.'
+              : note || '브라우저 종료 후 녹음은 계속되지 않습니다.'}
       </p>
       {recovery.map((m) => (
         <div className="item" key={m.recordingId}>
           저장 구간 {m.count}개 · {(m.duration / 1000).toFixed(1)}초{' '}
           <button
             type="submit"
-            disabled={recording || action.busy}
+            disabled={recording || finishing || starting || action.busy}
             onClick={() =>
-              void action.run(
-                () => recover(m),
-                '저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인하세요.',
-              )
+              void action.run(async () => {
+                if (finishingRef.current) throw new ApiError('이미 녹음을 저장하고 있습니다.');
+                onRecordingChange(true);
+                try {
+                  await recover(m);
+                } finally {
+                  onRecordingChange(false);
+                }
+              }, '저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인하세요.')
             }
           >
             저장 구간 복구

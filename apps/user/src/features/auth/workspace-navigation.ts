@@ -1,5 +1,6 @@
 export type WorkspaceDestination =
   | 'desk'
+  | 'active'
   | 'checklist'
   | 'review'
   | 'history'
@@ -20,6 +21,7 @@ export type WorkspaceNavigationEntry =
 
 const destinations = {
   desk: { id: 'desk', label: '업무 데스크', icon: 'PanelsTopLeft', href: '/' },
+  active: { id: 'active', label: '진행 중인 업무', icon: 'ListChecks', href: '/?view=active' },
   checklist: {
     id: 'checklist',
     label: '내 체크리스트',
@@ -48,13 +50,17 @@ const destinations = {
   admin: { id: 'admin', label: '팀 관리자', icon: 'Settings2', href: '/admin' },
 } satisfies Record<WorkspaceDestination, WorkspaceLink>;
 
-export function getWorkspaceNavigation(includeAdmin: boolean): WorkspaceNavigationEntry[] {
+export function getWorkspaceNavigation(
+  includeAdmin: boolean,
+  hasActiveRun = false,
+): WorkspaceNavigationEntry[] {
   const entries: WorkspaceNavigationEntry[] = [
     {
       kind: 'group',
       title: '업무',
       links: [
         destinations.desk,
+        ...(hasActiveRun ? [destinations.active] : []),
         destinations.checklist,
         destinations.review,
         destinations.history,
