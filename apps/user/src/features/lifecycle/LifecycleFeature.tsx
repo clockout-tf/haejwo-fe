@@ -1,18 +1,21 @@
 'use client';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSession } from '@/features/auth';
 import { uploadFile } from '@/features/document';
 import { call, saveBlob } from '@/shared/api/client';
 import type {
   BackupImport,
+  BackupPackage,
   DeleteImpact,
   DeletePreviewInput,
   LastAdminTeam,
 } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { purgeAccount } from '@/shared/browser/storage';
-import { FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
-import { BackupSourcePicker } from './BackupSourcePicker';
+import { DownloadIcon, FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { BackupJobStatus, useBackupJob } from './BackupJob';
+import { BackupSourcePicker, useStorageCheck } from './BackupSourcePicker';
 import {
   createLatestRequest,
   type DeletePreview,
@@ -102,44 +105,161 @@ function LastAdminTeams({
     </section>
   );
 }
+function UnavailableDownload({
+  label,
+  busy,
+  message,
+}: {
+  label: string;
+  busy: boolean;
+  message: string;
+}) {
+  const hintId = useId();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="backup-download">
+      <button
+        type="button"
+        className="secondary"
+        aria-disabled="true"
+        aria-label={label + ' 다운로드'}
+        aria-describedby={hintId}
+        onMouseEnter={() => setVisible(true)}
+        onMouseLeave={() => setVisible(false)}
+        onFocus={() => setVisible(true)}
+        onBlur={() => setVisible(false)}
+        onClick={() => setVisible(true)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && visible) {
+            event.preventDefault();
+            event.stopPropagation();
+            setVisible(false);
+          }
+        }}
+      >
+        {busy ? <span aria-hidden="true" className="loading-dot" /> : <DownloadIcon />}
+      </button>
+      <span id={hintId} role="tooltip" hidden={!visible}>
+        {message}
+      </span>
+    </div>
+  );
+}
+
+function RecoveryFiles({
+  backup,
+  busy,
+  uncertain,
+}: {
+  backup?: BackupPackage;
+  busy: boolean;
+  uncertain: boolean;
+}) {
+  const message = busy
+    ? '백업을 준비하고 있어요.'
+    : uncertain
+      ? '백업 준비 상태를 확인해 주세요.'
+      : backup
+        ? '파일 접근 권한과 보존 상태를 확인해 주세요.'
+        : '먼저 백업을 준비해 주세요.';
+  const files = [
+    { label: '보고서 PDF', format: '열람용 문서', file: backup?.pdf },
+    { label: '보고서 데이터', format: 'JSON', file: backup?.json_file },
+    { label: '서명 목록', format: '파일 무결성 확인용', file: backup?.manifest },
+  ];
+  return (
+    <ul className="recovery-files" aria-label="복구에 필요한 파일">
+      {files.map(({ label, format, file }) => (
+        <li key={label}>
+          <div>
+            <strong>{label}</strong>
+            <small>{file?.filename ?? format}</small>
+          </div>
+          {file && !busy && !uncertain ? (
+            <FileButton file={file} iconOnly />
+          ) : (
+            <UnavailableDownload label={label} busy={busy} message={message} />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Backups({
   revisionId,
+  inDialog = false,
+  navigation,
   companyOwned = false,
 }: {
   revisionId: string;
+  inDialog?: boolean;
+  navigation?: HTMLElement | null;
   companyOwned?: boolean;
 }) {
   const action = useAction();
+  const dialog = useRef<HTMLDialogElement>(null);
   const q = useApi('listBackups', { path: { revision_id: revisionId } });
   const checks = useApi('listBackupChecks', { path: { revision_id: revisionId } }, !companyOwned);
-  return (
-    <section>
-      <h3>{companyOwned ? '회사 서명 백업' : '외부 보존 및 복구'}</h3>
+  const pdfPreserved = checks.data?.items.some((check) => check.pdf_preserved);
+  const [checkingStorage, setCheckingStorage] = useState(false);
+  const preparation = useBackupJob(revisionId, 'listBackups');
+  const hasBackup = inDialog && !!q.data?.items.length;
+  const storage = useStorageCheck(revisionId);
+  const preparing = preparation.busy || preparation.uncertain;
+  const storageBusy = storage.action.busy || storage.action.uncertain;
+  const prepareButton = (
+    <button
+      type="button"
+      className={hasBackup || (inDialog && checkingStorage) ? 'secondary' : undefined}
+      aria-busy={preparation.busy}
+      disabled={action.busy || preparing || (inDialog && storageBusy)}
+      onClick={() =>
+        void preparation.start(
+          () => call('prepareBackup', { path: { revision_id: revisionId }, body: {} }),
+          inDialog && storage.selectedIds.length > 0 ? storage.start : undefined,
+        )
+      }
+    >
+      {preparation.busy && !inDialog
+        ? '백업 준비 중…'
+        : preparation.failed
+          ? '백업 준비 다시 시도'
+          : hasBackup
+            ? '백업 다시 준비'
+            : '복구용 백업 준비'}
+    </button>
+  );
+  const content = (
+    <>
+      {!inDialog && <h3>{companyOwned ? '회사 서명 백업' : '외부 보존 및 복구'}</h3>}
       <p className="muted">
-        {companyOwned
-          ? '회사 보고서의 PDF, 구조화 JSON, 서명 목록을 준비할 수 있습니다.'
-          : 'PDF 존재, 바이트 일치, JSON·서명 목록 확보, 복원 가능 여부는 서로 다릅니다. 90일 삭제 시한은 연장되지 않습니다.'}
+        {inDialog
+          ? '보고서 구조와 버전 이력을 복원하려면 아래 세 파일을 함께 보관하세요.'
+          : companyOwned
+            ? '회사 보고서의 PDF, 구조화 JSON, 서명 목록을 준비할 수 있습니다.'
+            : 'PDF 존재, 바이트 일치, JSON·서명 목록 확보, 복원 가능 여부는 서로 다릅니다. 90일 삭제 시한은 연장되지 않습니다.'}
       </p>
-      <button
-        type="submit"
-        disabled={action.busy}
-        onClick={() =>
-          void action.run(
-            () => call('prepareBackup', { path: { revision_id: revisionId }, body: {} }),
-            '백업 구성 준비 요청을 접수했습니다.',
-          )
-        }
-      >
-        복구용 백업 준비
-      </button>
+      {!inDialog && prepareButton}
+      {(!inDialog || !preparation.busy) && <BackupJobStatus task={preparation} label="백업 준비" />}
       <QueryState query={q}>
-        {q.data?.items.map((b) => (
-          <div key={b.id} className="item">
-            <FileButton file={b.pdf} />
-            <FileButton file={b.json_file} />
-            <FileButton file={b.manifest} />
-          </div>
-        ))}
+        {inDialog && q.data?.items.length === 0 && (
+          <RecoveryFiles busy={preparation.busy} uncertain={preparation.uncertain} />
+        )}
+        {q.data?.items.map((b, index) =>
+          inDialog ? (
+            <div key={b.id}>
+              {q.data.items.length > 1 && <strong>백업 {index + 1}</strong>}
+              <RecoveryFiles backup={b} busy={preparation.busy} uncertain={preparation.uncertain} />
+            </div>
+          ) : (
+            <div key={b.id} className="item">
+              <FileButton file={b.pdf} />
+              <FileButton file={b.json_file} />
+              <FileButton file={b.manifest} />
+            </div>
+          ),
+        )}
       </QueryState>
       {companyOwned && (
         <button
@@ -153,44 +273,117 @@ export function Backups({
       )}
       {!companyOwned && (
         <>
-          <details>
-            <summary>외부 저장소 확인 요청</summary>
-            <BackupSourcePicker revisionId={revisionId} />
+          <details
+            className={inDialog ? 'schedule-section' : undefined}
+            onToggle={(event) => setCheckingStorage(event.currentTarget.open)}
+          >
+            <summary>{inDialog ? '외부 저장소에서 백업 확인' : '외부 저장소 확인 요청'}</summary>
+            <BackupSourcePicker
+              storage={storage}
+              locked={inDialog && preparing}
+              compact={inDialog}
+              checks={inDialog ? checks.data?.items : undefined}
+            />
           </details>
           <QueryState query={checks}>
-            {checks.data?.items.map((c) => (
-              <div className="item" key={c.id}>
-                PDF {c.pdf_presence} · 바이트 {c.byte_match}
-                <p>
-                  JSON {c.json_presence} · Manifest {c.manifest_presence} · 무결성 {c.integrity}
-                </p>
-                <p>복원 가능: {c.restorability}</p>
-              </div>
-            ))}
+            {!inDialog &&
+              checks.data?.items.map((c) => (
+                <div className="item" key={c.id}>
+                  PDF {c.pdf_presence} · 바이트 {c.byte_match}
+                  <p>
+                    JSON {c.json_presence} · Manifest {c.manifest_presence} · 무결성 {c.integrity}
+                  </p>
+                  <p>복원 가능: {c.restorability}</p>
+                </div>
+              ))}
           </QueryState>
-          <button
-            type="submit"
-            className="secondary"
-            disabled={action.busy || !checks.data?.items.some((c) => c.pdf_preserved)}
-            onClick={() => {
-              if (
-                confirm(
-                  'PDF만 보존하면 구조·버전 관계를 완전히 복원할 수 없습니다. PDF 단독 보존을 선택할까요?',
-                )
-              )
-                void action.run(() =>
-                  call('choosePdfOnlyPreservation', {
-                    path: { revision_id: revisionId },
-                    body: { choice: 'pdf_only', confirmed: true },
-                  }),
-                );
-            }}
-          >
-            PDF 단독 보존 선택
-          </button>
+          {(!inDialog || (pdfPreserved && !checks.error && !action.busy && !preparation.busy)) && (
+            <>
+              {inDialog && (
+                <div className="backup-option">
+                  <h3>PDF만 보관</h3>
+                  <p className="muted">보고서 구조와 버전 이력은 복원할 수 없어요.</p>
+                </div>
+              )}
+              <button
+                type="button"
+                className="secondary"
+                disabled={action.busy || !pdfPreserved}
+                onClick={() => {
+                  if (
+                    confirm(
+                      'PDF만 보존하면 구조·버전 관계를 완전히 복원할 수 없습니다. PDF 단독 보존을 선택할까요?',
+                    )
+                  )
+                    void action.run(() =>
+                      call('choosePdfOnlyPreservation', {
+                        path: { revision_id: revisionId },
+                        body: { choice: 'pdf_only', confirmed: true },
+                      }),
+                    );
+                }}
+              >
+                PDF 단독 보존 선택
+              </button>
+            </>
+          )}
         </>
       )}
       <Result error={action.error} notice={action.notice} />
+    </>
+  );
+  if (!inDialog) return <section>{content}</section>;
+  const needsAttention = Boolean(
+    q.error ||
+      checks.error ||
+      action.error ||
+      checks.data?.items.some(
+        (item) =>
+          item.integrity === 'invalid' ||
+          item.restorability === 'not_restorable' ||
+          item.byte_match === 'mismatch',
+      ),
+  );
+  const trigger = (
+    <button
+      type="button"
+      className={navigation ? undefined : 'secondary'}
+      aria-haspopup="dialog"
+      onClick={() => dialog.current?.showModal()}
+    >
+      보관 및 복구 설정
+    </button>
+  );
+  return (
+    <section className="delivery-backup">
+      {needsAttention && <span className="delivery-attention">백업 상태를 확인해 주세요.</span>}
+      {navigation ? createPortal(trigger, navigation) : trigger}
+      <dialog
+        ref={dialog}
+        className="flow-dialog schedule-dialog"
+        aria-labelledby="delivery-backup-heading"
+      >
+        <div className="stack schedule-form">
+          <header>
+            <h2 id="delivery-backup-heading">보관 및 복구 설정</h2>
+            <p>백업해도 삭제 기한(90일)은 그대로예요.</p>
+          </header>
+          <div className="schedule-scroll">
+            <div className="schedule-fields">
+              <h3>복구용 백업</h3>
+              {content}
+            </div>
+          </div>
+          <footer>
+            <div className="dialog-actions">
+              <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
+                닫기
+              </button>
+              {prepareButton}
+            </div>
+          </footer>
+        </div>
+      </dialog>
     </section>
   );
 }

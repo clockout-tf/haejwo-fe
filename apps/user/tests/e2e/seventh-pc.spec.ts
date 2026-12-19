@@ -155,7 +155,7 @@ async function openDeliveryHistory(page: Page, workflowId: string) {
   for (const stage of ['검토자 지정', '전달·확인']) {
     await stages.getByRole('button', { name: `다음: ${stage} →`, exact: true }).click();
   }
-  await expect(page.getByRole('heading', { name: '승인 및 전달 이력' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '전달 결과', exact: true })).toBeVisible();
 }
 
 test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과와 해시를 확인한다', async ({
