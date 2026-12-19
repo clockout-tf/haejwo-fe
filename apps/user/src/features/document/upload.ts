@@ -10,6 +10,14 @@ import { sha256 } from '@/shared/browser/storage';
 
 export type CompanyInputOwner = Extract<OwnerRef, { kind: 'company' }>;
 
+export function uploadMediaType(file: Pick<File, 'name' | 'type'>): string {
+  const extension = file.name.split('.').at(-1)?.toLowerCase();
+  if (extension === 'csv') return 'text/csv';
+  if (extension === 'json') return 'application/json';
+  if (extension === 'jsonl') return 'application/x-ndjson';
+  return file.type || 'application/octet-stream';
+}
+
 export async function uploadFile(
   file: File,
   context: Pick<UploadInput, 'purpose' | 'run_id' | 'input_id' | 'target_id' | 'owner'>,
@@ -23,7 +31,7 @@ export async function uploadFile(
       filename: file.name,
       size_bytes: file.size,
       sha256: hash,
-      media_type: file.type || 'application/octet-stream',
+      media_type: uploadMediaType(file),
     },
   });
   const uploaded = await call('uploadContent', { path: { upload_id: reservation.id }, body: file });
@@ -32,7 +40,9 @@ export async function uploadFile(
   return uploaded;
 }
 export function supportedDirectFile(filename: string, allowStructured: boolean): boolean {
-  return (allowStructured ? /\.(pdf|docx|txt|csv|json)$/i : /\.(pdf|docx|txt)$/i).test(filename);
+  return (allowStructured ? /\.(pdf|docx|txt|csv|json|jsonl)$/i : /\.(pdf|docx|txt)$/i).test(
+    filename,
+  );
 }
 export function calculationFileExtensions(role: InputRole): string[] {
   return role.formats
@@ -68,7 +78,7 @@ export async function addDirectInput(
   if (!role && !supportedDirectFile(file.name, allowStructured))
     throw new ApiError(
       allowStructured
-        ? 'PDF, DOCX, TXT, CSV, JSON 파일만 선택하세요.'
+        ? 'PDF, DOCX, TXT, CSV, JSON, JSONL 파일만 선택하세요.'
         : 'PDF, DOCX, TXT 파일만 선택하세요. 스캔 PDF OCR은 지원하지 않습니다.',
     );
   if (!initialClassification) throw new ApiError('자료의 기밀 등급을 선택하세요.');
