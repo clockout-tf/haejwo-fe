@@ -62,6 +62,7 @@ import { DraftSource, sourceLocation } from './DraftSource';
 import { FollowupsEditor } from './FollowupsEditor';
 import { makeEditableFlow } from './flow-document-edit';
 import { PersonalCompletion } from './PersonalCompletion';
+import { ensureReviewOutputs } from './review-outputs';
 import type { ReportEditorSection, ReportPanelStage } from './review-request-preparation';
 import {
   canPrepareReviewOutput,
@@ -625,7 +626,6 @@ export function ReportPanel({
   extras,
   stage = 'draft',
   readOnly = false,
-  companyOwned = false,
 }: {
   reportId: string;
   onClose: () => void;
@@ -633,7 +633,6 @@ export function ReportPanel({
   extras?: (report: Report) => ReactNode;
   stage?: ReportPanelStage;
   readOnly?: boolean;
-  companyOwned?: boolean;
 }) {
   const practice = useFlowPracticeNavigation();
   const q = useApi('getReport', { path: { report_id: reportId } });
@@ -783,14 +782,73 @@ export function ReportPanel({
     );
   }
 
+  const preparingReview = stage === 'review-request' && !isPrivate;
+  const classificationCard = r && !readOnly && (
+    <section className="panel report-support-panel" aria-label="보고서 기밀 등급">
+      <header className="panel-head">
+        <h3>기밀 등급</h3>
+        <button
+          type="button"
+          className="text-button"
+          aria-label="기밀 등급 변경 요청"
+          onClick={() => {
+            setClassificationOpen(true);
+            classificationDialog.current?.showModal();
+          }}
+        >
+          변경
+        </button>
+      </header>
+      <ClassificationBadge classification={r.classification} />
+      <ClassificationNotice classification={r.classification} />
+      {classificationNotice && <p role="status">{classificationNotice}</p>}
+      {classificationRefreshError && <p role="alert">{classificationRefreshError}</p>}
+      <dialog
+        ref={classificationDialog}
+        onClose={() => setClassificationOpen(false)}
+        className="flow-dialog draft-task-dialog"
+        aria-label="기밀 등급 변경 요청"
+      >
+        <div className="dialog-heading">
+          <h2>기밀 등급 변경 요청</h2>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => classificationDialog.current?.close()}
+          >
+            닫기
+          </button>
+        </div>
+        <div className="stack">
+          {classificationOpen && (
+            <ClassificationChangePanel
+              embedded
+              resourceType="report"
+              resourceId={r.id}
+              classification={r.classification}
+              onRequestStart={() => {
+                setClassificationNotice('');
+                setClassificationRefreshError('');
+              }}
+              onRequestAccepted={(message) => {
+                setClassificationNotice(message);
+                classificationDialog.current?.close();
+              }}
+              onRefreshFailure={setClassificationRefreshError}
+            />
+          )}
+        </div>
+      </dialog>
+    </section>
+  );
   return (
     <div className={`report-workspace report-workspace-${stage}`}>
-      {stage !== 'draft' && classificationNotice && (
+      {!preparingReview && stage !== 'draft' && classificationNotice && (
         <p className="notice" role="status">
           {classificationNotice}
         </p>
       )}
-      {stage !== 'draft' && classificationRefreshError && (
+      {!preparingReview && stage !== 'draft' && classificationRefreshError && (
         <p className="error" role="alert">
           {classificationRefreshError}
         </p>
@@ -798,7 +856,7 @@ export function ReportPanel({
       <QueryState query={q}>
         {r && (
           <>
-            {!readOnly && (stage !== 'draft' || !rev) && (
+            {!readOnly && !preparingReview && (stage !== 'draft' || !rev) && (
               <section aria-label="보고서 기밀 등급">
                 <ClassificationBadge classification={r.classification} />
                 <ClassificationNotice classification={r.classification} />
@@ -900,66 +958,7 @@ export function ReportPanel({
                         닫기
                       </button>
                     </div>
-                    {!readOnly && stage === 'draft' && (
-                      <section className="panel report-support-panel" aria-label="보고서 기밀 등급">
-                        <header className="panel-head">
-                          <h3>기밀 등급</h3>
-                          <button
-                            type="button"
-                            className="text-button"
-                            aria-label="기밀 등급 변경 요청"
-                            onClick={() => {
-                              setClassificationOpen(true);
-                              classificationDialog.current?.showModal();
-                            }}
-                          >
-                            변경
-                          </button>
-                        </header>
-                        <ClassificationBadge classification={r.classification} />
-                        <ClassificationNotice classification={r.classification} />
-                        {classificationNotice && <p role="status">{classificationNotice}</p>}
-                        {classificationRefreshError && (
-                          <p role="alert">{classificationRefreshError}</p>
-                        )}
-                        <dialog
-                          ref={classificationDialog}
-                          onClose={() => setClassificationOpen(false)}
-                          className="flow-dialog draft-task-dialog"
-                          aria-label="기밀 등급 변경 요청"
-                        >
-                          <div className="dialog-heading">
-                            <h2>기밀 등급 변경 요청</h2>
-                            <button
-                              type="button"
-                              className="secondary"
-                              onClick={() => classificationDialog.current?.close()}
-                            >
-                              닫기
-                            </button>
-                          </div>
-                          <div className="stack">
-                            {classificationOpen && (
-                              <ClassificationChangePanel
-                                embedded
-                                resourceType="report"
-                                resourceId={r.id}
-                                classification={r.classification}
-                                onRequestStart={() => {
-                                  setClassificationNotice('');
-                                  setClassificationRefreshError('');
-                                }}
-                                onRequestAccepted={(message) => {
-                                  setClassificationNotice(message);
-                                  classificationDialog.current?.close();
-                                }}
-                                onRefreshFailure={setClassificationRefreshError}
-                              />
-                            )}
-                          </div>
-                        </dialog>
-                      </section>
-                    )}
+                    {!readOnly && stage === 'draft' && classificationCard}
                     {editing && !readOnly ? (
                       <div ref={setFollowupHost} className="draft-followup-host" />
                     ) : (
@@ -1024,68 +1023,55 @@ export function ReportPanel({
               </>
             )}
             {!readOnly && (stage === 'review-request' || (isPrivate && stage !== 'draft')) && (
-              <Panel title={isPrivate ? '개인 보고서 완료' : panelTitle} action={closeButton}>
-                <section className="report-stage-section">
-                  {rev && isPrivate ? (
-                    <PersonalCompletion report={r} revision={rev} editing={!!editing} />
-                  ) : rev ? (
-                    <>
-                      <div className="report-stage-summary">
-                        <strong>{rev.title}</strong>
-                        <span>{rev.display_label || `v${rev.version_no}`}</span>
-                        <p className="muted">
-                          {companyOwned
-                            ? '회사 내부 검토용 PDF를 준비하고 독립 검토자를 지정합니다.'
-                            : '검토·승인·전달에 사용할 보고서와 대상별 PDF를 준비합니다.'}
-                        </p>
-                      </div>
-                      <ReviewPreparation
-                        key={rev.id}
-                        report={r}
-                        revision={rev}
-                        companyOwned={companyOwned}
-                        onFixFollowups={() => openFollowupEditor(onStageChange, openReportEditor)}
-                      />
-                    </>
-                  ) : (
-                    <Empty text="검토를 요청할 정식 보고서 버전이 없습니다." />
-                  )}
-                </section>
-              </Panel>
-            )}
-            {stage === 'review' && !isPrivate && !readOnly && (
-              <Panel title={panelTitle} action={closeButton}>
-                <section className="report-stage-section">
-                  <div className="report-stage-summary">
-                    <strong>{rev?.title || '보고서 검토'}</strong>
-                    {rev && <span>{rev.display_label || `v${rev.version_no}`}</span>}
-                    <p>
-                      작성자는 본인 보고서를 승인하거나 반려할 수 없습니다. 실제 검토와 결정은
-                      배정된 검토자의 검토 대기함에서 진행합니다.
-                    </p>
-                  </div>
-                  <p>
-                    {r.reviewer_assignment?.pending_review_id
-                      ? '검토 요청이 접수되었습니다. 검토 결과는 서버의 업무 상태를 다시 조회해 확인하세요.'
-                      : r.reviewer_assignment?.reviewer_id
-                        ? '검토자가 지정되어 있습니다. 현재 대기 중인 검토 요청은 없습니다.'
-                        : '독립 검토자가 지정되지 않았습니다. 이전 단계에서 검토 요청을 준비하세요.'}
-                  </p>
-                  <a className="text-button" href="/review">
-                    검토 대기함 열기 →
-                  </a>
-                </section>
-              </Panel>
+              <>
+                {stage === 'review-request' && <ReportProgress personal={isPrivate} current={2} />}
+                <Panel
+                  title={
+                    isPrivate
+                      ? '개인 보고서 완료'
+                      : rev
+                        ? rev.title + ' · ' + (rev.display_label || 'v' + rev.version_no)
+                        : panelTitle
+                  }
+                  action={isPrivate ? closeButton : undefined}
+                >
+                  <section className="report-stage-section">
+                    {rev && isPrivate ? (
+                      <PersonalCompletion report={r} revision={rev} editing={!!editing} />
+                    ) : rev ? (
+                      <>
+                        <ReviewPreparation
+                          onRequested={() => onStageChange?.('delivery')}
+                          key={rev.id}
+                          report={r}
+                          revision={rev}
+                          onFixFollowups={() => openFollowupEditor(onStageChange, openReportEditor)}
+                        />
+                      </>
+                    ) : (
+                      <Empty text="검토를 요청할 정식 보고서 버전이 없습니다." />
+                    )}
+                  </section>
+                </Panel>
+              </>
             )}
             {stage === 'delivery' && !isPrivate && !readOnly && (
-              <Panel title={panelTitle} action={closeButton}>
-                <section className="report-stage-section">
-                  <p className="muted">
-                    Gmail 접수, 수신 확인, 외부 저장 결과와 복구 상태를 각각 확인합니다.
-                  </p>
-                  {extras?.(r) || <Empty text="연결된 전달 및 보존 이력이 없습니다." />}
-                </section>
-              </Panel>
+              <>
+                <ReportProgress personal={false} current={3} />
+                <Panel title={panelTitle} action={closeButton}>
+                  <section className="report-stage-section">
+                    {r.reviewer_assignment?.pending_review_id && (
+                      <p role="status">
+                        <strong>검토 대기 중</strong> · 검토자가 승인하면 전달할 수 있어요.
+                      </p>
+                    )}
+                    <p className="muted">
+                      Gmail 접수, 수신 확인, 외부 저장 결과와 복구 상태를 각각 확인합니다.
+                    </p>
+                    {extras?.(r) || <Empty text="연결된 전달 및 보존 이력이 없습니다." />}
+                  </section>
+                </Panel>
+              </>
             )}
           </>
         )}
@@ -2192,12 +2178,12 @@ export function ReportEditor({
 function ReviewPreparation({
   report,
   revision,
-  companyOwned,
+  onRequested,
   onFixFollowups,
 }: {
   report: Report;
   revision: Revision;
-  companyOwned: boolean;
+  onRequested: () => void;
   onFixFollowups: () => void;
 }) {
   const practice = useFlowPracticeNavigation();
@@ -2206,15 +2192,14 @@ function ReviewPreparation({
   const activeRunId = workflowQuery.data?.active_run_id || '';
   const activeRun = useApi('getRun', { path: { run_id: activeRunId } }, Boolean(activeRunId));
   const action = useAction();
-  const [reviewer, setReviewer] = useState(report.reviewer_assignment?.reviewer_id || '');
+  const [assignedPerson, setAssignedPerson] = useState<{ id: string; name: string }>();
+  const [changingReviewer, setChangingReviewer] = useState(false);
   const currentReport = reportQuery.data || report;
   const outputPolicyAllows = canPrepareReviewOutput(currentReport.classification);
   const canDownloadOutput = canDownloadClassifiedFile(currentReport.classification);
-  const outputs = useApi('listOutputs', { path: { revision_id: revision.id } }, outputPolicyAllows);
   const assignment = currentReport.reviewer_assignment;
   const assignedReviewerId = assignment?.reviewer_id || '';
   const reviewRequestPending = Boolean(assignment?.pending_review_id);
-  const reviewOutputs = outputs.data?.items || [];
   const outputPolicyMessage =
     currentReport.classification.effective_classification === 'L3'
       ? 'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'
@@ -2226,13 +2211,20 @@ function ReviewPreparation({
       ? '등급 확인이 끝날 때까지 기존 PDF 다운로드가 제한됩니다.'
       : currentReport.classification.effective_classification === 'L3'
         ? 'L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.'
-        : 'L2 내부용 PDF는 검토용으로 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.'
+        : '현재 보고서는 내부용이라 PDF를 다운로드할 수 없어요.'
     : null;
-  const outputsReady =
-    outputPolicyAllows && reviewOutputs.length > 0 && reviewOutputs.every((output) => output.file);
   const reviewFollowups =
     revision.body && 'followups' in revision.body ? revision.body.followups : [];
-  const reviewerReady = Boolean(assignedReviewerId && reviewer === assignedReviewerId);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const reviewerReady = Boolean(assignedReviewerId) && !changingReviewer;
+  useEffect(() => {
+    if (restoreFocus.current && reviewerReady && !action.busy) {
+      changeButton.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [reviewerReady, action.busy]);
+  const reviewerName = assignedPerson?.id === assignedReviewerId ? assignedPerson.name : '';
   const reviewStateChecking =
     workflowQuery.isPending || (Boolean(activeRunId) && activeRun.isPending);
   const canRequestForActiveRun =
@@ -2251,7 +2243,6 @@ function ReviewPreparation({
     followups: reviewFollowups,
     outputPolicyAllows,
     reviewerReady,
-    outputsReady,
     requestPending: reviewRequestPending,
     stateChecking: reviewStateChecking,
     workflowQueryFailed,
@@ -2291,37 +2282,7 @@ function ReviewPreparation({
                 popover: {
                   title: '1. 검토자를 지정하세요',
                   description:
-                    'Flow 실습 계정의 검토자 닉네임은 "검토자_실습"입니다. 이 닉네임을 검색해 결과를 선택한 뒤 검토자 지정 버튼을 누르세요.',
-                  side: 'right' as const,
-                },
-              },
-              {
-                element: '#flow-practice-reviewer-assign',
-                advanceOn: 'click',
-                popover: {
-                  title: '검토자를 지정하세요',
-                  description:
-                    '검색 결과에서 "검토자_실습"을 선택한 뒤 이 버튼을 눌러 실제 보고서에 지정합니다.',
-                  side: 'right' as const,
-                },
-              },
-              {
-                element: '#flow-practice-pdf-prepare',
-                advanceOn: 'click',
-                popover: {
-                  title: '2. 검토용 PDF를 준비하세요',
-                  description:
-                    'PDF 준비를 눌러 작업을 접수합니다. 준비된 파일이 목록에 나타날 때까지 기다린 뒤 다음 단계로 진행하세요.',
-                  side: 'right' as const,
-                },
-              },
-              {
-                element: '#flow-practice-pdf-output',
-                waitForElement: 3000,
-                popover: {
-                  title: '준비된 PDF를 확인하세요',
-                  description:
-                    'PDF 준비가 끝나면 파일이 이 목록에 표시됩니다. 파일을 확인한 뒤 다음으로 진행하세요.',
+                    'Flow 실습 계정의 검토자 닉네임은 "검토자_실습"입니다. 검색 결과에서 닉네임 옆의 ‘검토자로 지정’을 누르세요.',
                   side: 'right' as const,
                 },
               },
@@ -2329,7 +2290,7 @@ function ReviewPreparation({
                 element: '#flow-practice-review-request',
                 advanceOn: 'click',
                 popover: {
-                  title: '3. 실제 검토 요청을 보내세요',
+                  title: '2. 실제 검토 요청을 보내세요',
                   description:
                     '요청 버튼이 활성화되면 누릅니다. 접수 뒤 상단의 검토 역할로 전환하면 검토 대기함에 이 보고서가 나타납니다.',
                   side: 'top' as const,
@@ -2338,7 +2299,7 @@ function ReviewPreparation({
               {
                 element: '#flow-practice-role-reviewer',
                 popover: {
-                  title: '4. 검토자로 이동하세요',
+                  title: '3. 검토자로 이동하세요',
                   description:
                     '요청이 접수된 뒤에 검토 역할을 선택합니다. 검토자는 보고서와 근거를 확인한 다음 승인 또는 반려를 직접 결정합니다.',
                   side: 'bottom' as const,
@@ -2347,8 +2308,10 @@ function ReviewPreparation({
             ],
     [practice?.reviewerReady, reviewBodyReady],
   );
-  let requestStatus = 'PDF를 준비하면 검토를 요청할 수 있습니다.';
-  if (reviewRequestPending) {
+  let requestStatus = '지정한 검토자에게 요청을 보냅니다.';
+  if (changingReviewer && reviewRequestPending) {
+    requestStatus = '새 검토자를 지정하기 전까지 기존 요청이 유지돼요.';
+  } else if (reviewRequestPending) {
     requestStatus = '검토 요청이 접수되어 검토자 응답을 기다리고 있습니다.';
   } else if (reviewStateChecking) {
     requestStatus = '현재 업무가 검토 요청을 받을 수 있는지 확인하고 있습니다.';
@@ -2370,21 +2333,96 @@ function ReviewPreparation({
         ? `후속 업무 ${unresolvedFollowupCount}건의 담당자와 증빙 조건을 확정해야 검토를 요청할 수 있습니다.`
         : '보고서의 확정 정보를 확인한 뒤 검토를 요청할 수 있습니다.';
   } else if (!reviewerReady) {
-    requestStatus = reviewer
-      ? '선택한 검토자를 먼저 지정해 주세요.'
-      : '독립 검토자를 찾아 지정해 주세요.';
-  } else if (outputs.isPending) {
-    requestStatus = 'PDF 준비 상태를 확인하고 있습니다.';
-  } else if (outputsReady) {
-    requestStatus = '준비가 완료되었습니다. 독립 검토 요청을 보낼 수 있습니다.';
-  } else if (reviewOutputs.length) {
-    requestStatus = '사용 가능한 PDF가 준비되면 검토를 요청할 수 있습니다.';
+    requestStatus = '닉네임을 검색하고 ‘검토자로 지정’을 눌러 주세요.';
+  } else if (reviewerName) {
+    requestStatus = reviewerName + ' 님에게 검토를 요청합니다.';
   }
-
+  const preparation = useRef<ReturnType<typeof ensureReviewOutputs> | null>(null);
+  const [pdfError, setPdfError] = useState<unknown>(null);
+  const [pdfStatus, setPdfStatus] = useState('확인 중');
+  const preparePdf = useCallback(
+    async (signal: AbortSignal) => {
+      setPdfError(null);
+      setPdfStatus('확인 중');
+      try {
+        const files = await ensureReviewOutputs(revision, signal, () => setPdfStatus('생성 중'));
+        signal.throwIfAborted();
+        setPdfStatus('준비됨');
+        return files;
+      } catch (error) {
+        if (!signal.aborted) setPdfStatus('준비 실패');
+        throw error;
+      }
+    },
+    [revision],
+  );
+  const prepareAssigned =
+    Boolean(assignedReviewerId) &&
+    reviewBodyReady &&
+    outputPolicyAllows &&
+    !reviewRequestPending &&
+    canRequestForActiveRun;
   useEffect(() => {
-    setReviewer(assignedReviewerId);
-  }, [assignedReviewerId]);
-
+    setPdfError(null);
+    if (!prepareAssigned) return;
+    const controller = new AbortController();
+    const task = preparePdf(controller.signal);
+    preparation.current = task;
+    task
+      .catch((error) => {
+        if (!controller.signal.aborted) setPdfError(error);
+      })
+      .finally(() => {
+        if (preparation.current === task) preparation.current = null;
+      });
+    return () => controller.abort();
+  }, [prepareAssigned, preparePdf]);
+  const operation = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState('');
+  useEffect(() => () => operation.current?.abort(), []);
+  async function sendReview() {
+    const controller = new AbortController();
+    operation.current = controller;
+    const { signal } = controller;
+    try {
+      setProgress('요청 준비 중…');
+      setPdfError(null);
+      const prepared = await (preparation.current ?? preparePdf(signal));
+      signal.throwIfAborted();
+      const path = { report_id: report.id };
+      const latest = await call('getReport', { path, signal });
+      signal.throwIfAborted();
+      if (
+        latest.latest_revision_id !== revision.id ||
+        latest.reviewer_assignment?.reviewer_id !== assignedReviewerId ||
+        latest.reviewer_assignment.pending_review_id ||
+        !canPrepareReviewOutput(latest.classification)
+      ) {
+        await reportQuery.refetch();
+        throw new ApiError('보고서 상태가 변경됐어요. 버전과 검토자를 다시 확인해 주세요.');
+      }
+      setProgress('검토 요청 보내는 중…');
+      const result = await call('requestReview', {
+        path,
+        body: { expected_revision_id: revision.id, output_ids: prepared.map((item) => item.id) },
+      });
+      await reportQuery.refetch();
+      if (!signal.aborted) onRequested();
+      return result;
+    } finally {
+      operation.current = null;
+      setProgress('');
+    }
+  }
+  const pdfLabel = reviewRequestPending
+    ? '준비됨'
+    : !outputPolicyAllows
+      ? '준비 불가'
+      : !assignedReviewerId
+        ? '검토자를 지정하면 PDF 생성이 시작돼요.'
+        : prepareAssigned
+          ? pdfStatus
+          : '준비 대기 중';
   return (
     <section className="review-preparation" aria-label="독립 검토 요청 준비">
       <FlowPracticeGuide
@@ -2393,177 +2431,113 @@ function ReviewPreparation({
         steps={practiceSteps}
         label="검토 요청 실습 안내 다시 보기"
       />
-      <ol className="review-preparation-steps">
-        <li className="review-preparation-step">
-          <div className="review-preparation-step-heading">
-            <span className="review-preparation-index" aria-hidden="true">
-              1
-            </span>
-            <div className="review-preparation-step-title">
-              <h3>검토자 지정</h3>
-              <p>보고서를 확인할 독립 검토자를 선택합니다.</p>
-            </div>
-            <span className="review-preparation-state" data-complete={reviewerReady}>
-              {reviewerReady ? '지정됨' : '필요'}
-            </span>
-          </div>
-          <div className="review-preparation-step-content">
-            <div className="review-preparation-picker" id="flow-practice-reviewer-picker">
-              <ReviewerPicker selectedId={reviewer} onSelect={setReviewer} />
-            </div>
-            <button
-              id="flow-practice-reviewer-assign"
-              type="button"
-              className="secondary"
-              disabled={!reviewer || reviewer === assignedReviewerId || action.busy}
-              onClick={() =>
-                void action.run(async () => {
-                  const result = await call('setReviewer', {
-                    path: { report_id: report.id },
-                    body: { reviewer_id: reviewer, expected_revision_id: revision.id },
-                  });
-                  const refreshed = await reportQuery.refetch({ throwOnError: true });
-                  setReviewer(refreshed.data?.reviewer_assignment?.reviewer_id || '');
-                  return result;
-                })
-              }
-            >
-              검토자 지정
-            </button>
-          </div>
-        </li>
-
-        <li className="review-preparation-step">
-          <div className="review-preparation-step-heading">
-            <span className="review-preparation-index" aria-hidden="true">
-              2
-            </span>
-            <div className="review-preparation-step-title">
-              <h3>검토용 PDF</h3>
-              <p>검토할 버전의 PDF를 준비하고 파일을 확인합니다.</p>
-            </div>
-            <span className="review-preparation-state" data-complete={outputsReady}>
-              {outputs.isPending ? '확인 중' : outputsReady ? '준비됨' : '필요'}
-            </span>
-          </div>
-          <div className="review-preparation-step-content">
-            <button
-              id="flow-practice-pdf-prepare"
-              type="button"
-              className="secondary"
-              disabled={action.busy || !outputPolicyAllows}
-              onClick={() =>
-                void action.run(
-                  async () => {
-                    const job = await call('prepareOutputs', {
-                      path: { revision_id: revision.id },
-                      body: {
-                        expected_revision_id: revision.id,
-                        ...(revision.document ? { purpose: 'review' } : {}),
-                      },
+      <div className="review-field">
+        <strong>검토자</strong>
+        <div className="review-preparation-picker" id="flow-practice-reviewer-picker">
+          {reviewerReady ? (
+            <>
+              <div className="row reviewer-choice">
+                <strong>{reviewerName || '검토자 지정 완료'}</strong>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={action.busy}
+                  ref={changeButton}
+                  onClick={() => {
+                    restoreFocus.current = true;
+                    setChangingReviewer(true);
+                  }}
+                >
+                  검토자 변경
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {reviewRequestPending && <p>검토자를 변경하면 기존 검토 요청이 취소돼요.</p>}
+              <ReviewerPicker
+                reportId={currentReport.id}
+                onCancelChange={changingReviewer ? () => setChangingReviewer(false) : undefined}
+                selectedId={assignedReviewerId}
+                busy={action.busy}
+                onSelect={(id, name) =>
+                  void action.run(async () => {
+                    const result = await call('setReviewer', {
+                      path: { report_id: report.id },
+                      body: { reviewer_id: id, expected_revision_id: revision.id },
                     });
-                    void outputs.refetch();
-                    return job;
-                  },
-                  'PDF 준비 작업을 접수했습니다. 준비된 파일을 확인하세요.',
-                  { invalidateQueries: false },
-                )
-              }
-            >
-              {companyOwned ? '내부 검토용 PDF 준비' : '전달용 PDF 준비'}
-            </button>
-            {!outputPolicyAllows && <p role="status">{outputPolicyMessage}</p>}
-            <section
-              className="review-preparation-outputs"
-              id="flow-practice-pdf-output"
-              aria-label="준비된 PDF 목록"
-            >
-              {!canDownloadOutput && outputDownloadMessage && (
-                <p role="status">{outputDownloadMessage}</p>
-              )}
-              <QueryState query={outputs}>
-                {reviewOutputs.length && canDownloadOutput
-                  ? reviewOutputs.map((output) => (
-                      <div className="review-preparation-output" key={output.id}>
-                        <span className="review-preparation-audience">
-                          대상 {output.audience_key}
-                        </span>
-                        {output.file ? (
-                          <FileButton file={output.file} />
-                        ) : (
-                          <span className="muted">PDF 준비 필요</span>
-                        )}
-                      </div>
-                    ))
-                  : outputPolicyAllows &&
-                    canDownloadOutput && <p className="muted">아직 준비된 PDF가 없습니다.</p>}
-              </QueryState>
-            </section>
-          </div>
-        </li>
-
-        <li className="review-preparation-step">
-          <div className="review-preparation-step-heading">
-            <span className="review-preparation-index" aria-hidden="true">
-              3
-            </span>
-            <div className="review-preparation-step-title">
-              <h3>독립 검토 요청</h3>
-              <p>요청을 보내면 지정된 검토자의 대기함에 등록됩니다.</p>
-            </div>
-            <span className="review-preparation-state" data-complete={canRequestReview}>
-              {reviewRequestPending
-                ? '접수됨'
-                : workflowQueryFailed
-                  ? '확인 필요'
-                  : workCannotBeReviewed
-                    ? '요청 불가'
-                    : !reviewBodyReady
-                      ? '본문 확인'
-                      : canRequestReview
-                        ? '요청 가능'
-                        : '준비 중'}
-            </span>
-          </div>
-          <div className="review-preparation-step-content">
-            <p className="review-preparation-guidance" role="status">
-              {requestStatus}
-            </p>
-            {!reviewBodyReady && (
-              <button
-                id="flow-practice-review-body-fix"
-                type="button"
-                className="secondary"
-                onClick={onFixFollowups}
+                    const refreshed = await reportQuery.refetch({ throwOnError: true });
+                    if (refreshed.data?.reviewer_assignment?.reviewer_id === id) {
+                      restoreFocus.current = true;
+                      setAssignedPerson({ id, name });
+                      setChangingReviewer(false);
+                    }
+                    return result;
+                  }, '')
+                }
+              />
+            </>
+          )}
+        </div>
+      </div>
+      <div className="review-field">
+        <strong>검토용 PDF</strong>
+        <div>
+          <span className="review-pdf-status" role="status">
+            {(pdfLabel === '확인 중' || pdfLabel === '생성 중' || pdfLabel === '준비됨') && (
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                후속 업무 수정하기
-              </button>
+                {pdfLabel === '준비됨' ? (
+                  <path d="m3 8 3.3 3.3L13 4.7" />
+                ) : (
+                  <g className="review-pdf-spinner">
+                    <circle cx="8" cy="8" r="6" opacity=".2" />
+                    <path d="M8 2a6 6 0 0 1 6 6" />
+                  </g>
+                )}
+              </svg>
             )}
-            <button
-              id="flow-practice-review-request"
-              type="button"
-              disabled={action.busy || !outputPolicyAllows || !canRequestReview}
-              onClick={() =>
-                void action.run(async () => {
-                  const result = await call('requestReview', {
-                    path: { report_id: report.id },
-                    body: {
-                      expected_revision_id: revision.id,
-                      output_ids: reviewOutputs.map((output) => output.id),
-                    },
-                  });
-                  await reportQuery.refetch({ throwOnError: true });
-                  return result;
-                }, '검토 요청을 서버에 등록했습니다.')
-              }
-            >
-              {reviewRequestPending ? '검토 요청 접수됨' : '검토 요청 보내기'}
-            </button>
-          </div>
-        </li>
-      </ol>
-
-      <Result error={action.error} notice={action.notice} />
+            {pdfLabel}
+          </span>
+          {outputDownloadMessage && (
+            <p className="muted review-download-note">{outputDownloadMessage}</p>
+          )}
+        </div>
+      </div>
+      <div className="review-send">
+        <p className="review-preparation-guidance" role="status">
+          {progress || requestStatus}
+        </p>
+        {!reviewBodyReady && (
+          <button
+            id="flow-practice-review-body-fix"
+            type="button"
+            className="secondary"
+            onClick={onFixFollowups}
+          >
+            후속 업무 수정하기
+          </button>
+        )}
+        <button
+          id="flow-practice-review-request"
+          aria-busy={Boolean(progress)}
+          type="button"
+          disabled={action.busy || !outputPolicyAllows || !canRequestReview}
+          onClick={() => void action.run(sendReview, '')}
+        >
+          {reviewRequestPending ? '검토 요청 접수됨' : progress || '검토 요청 보내기'}
+        </button>
+      </div>
+      <Result error={action.error || pdfError} notice={action.notice} />
     </section>
   );
 }

@@ -30,7 +30,6 @@ const readyForReview = {
   hasBody: true,
   outputPolicyAllows: true,
   reviewerReady: true,
-  outputsReady: true,
   requestPending: false,
   stateChecking: false,
   workflowQueryFailed: false,

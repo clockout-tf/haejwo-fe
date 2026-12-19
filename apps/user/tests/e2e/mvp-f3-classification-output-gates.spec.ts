@@ -496,7 +496,7 @@ test('L3 검토 준비는 이미 만들어진 보고서 PDF 다운로드도 막�
   await expect(
     page.getByText('L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: /독립 검토 요청|검토 요청 보내기/ }),
   ).toBeDisabled();
@@ -546,7 +546,7 @@ test('미확정 L2 보고서는 검토 PDF 준비와 기존 PDF 다운로드를 
   await expect(
     page.getByText('등급 확인이 완료되기 전에는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: /독립 검토 요청|검토 요청 보내기/ }),
   ).toBeDisabled();
@@ -560,11 +560,9 @@ test('확인된 L2 보고서는 내부 PDF 준비를 허용하고 기존 PDF 다
   await mockL3ClassificationApi(page, false, false, false, false, true);
   await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
 
-  await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toHaveCount(0);
   await expect(
-    page.getByText(
-      'L2 내부용 PDF는 검토용으로 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.',
-    ),
+    page.getByText('현재 보고서는 내부용이라 PDF를 다운로드할 수 없어요.'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });

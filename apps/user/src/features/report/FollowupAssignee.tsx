@@ -21,27 +21,22 @@ export function FollowupAssignee({
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const nickname = input.trim().normalize('NFC');
-  const self = !!search && search.toLowerCase() === own.data?.nickname?.toLowerCase();
   const lookup = useApi(
-    'lookupReviewer',
-    { query: { nickname: search } },
-    !!own.data?.nickname && !!search && !self,
+    'searchReviewers',
+    { query: { nickname: search, role: 'followup_assignee', report_id: reportId } },
+    Boolean(own.data?.nickname && search),
   );
-  const match =
-    self && user ? { user_id: user.id, nickname: own.data?.nickname || search } : lookup.data;
+  const matches =
+    search === nickname && !lookup.isFetching && !lookup.error ? lookup.data?.items : undefined;
   const audience = useApi(
     'getReport',
     { path: { report_id: reportId }, query: { audience: 'nicknames' } },
-    !!match && !self,
+    Boolean(matches?.some((person) => person.user_id !== user?.id)),
   );
-  const email = self
-    ? user?.email
-    : audience.data?.recipient_nicknames?.find((person) => person.nickname === match?.nickname)
-        ?.email;
   const canSearch = !!own.data?.nickname && nickname.length >= 2 && nickname.length <= 30;
   function find() {
-    if (!canSearch) return;
-    if (nickname === search && !self) void lookup.refetch();
+    if (!canSearch || lookup.isFetching) return;
+    if (nickname === search) void lookup.refetch();
     else setSearch(nickname);
   }
   return (
@@ -50,7 +45,7 @@ export function FollowupAssignee({
         <label>
           담당자 닉네임
           <input
-            placeholder="정확한 닉네임"
+            placeholder="닉네임 2자 이상"
             value={input}
             maxLength={30}
             onChange={(e) => {
@@ -78,27 +73,42 @@ export function FollowupAssignee({
       {own.error && <ErrorState error={own.error} />}
       {search && lookup.isFetching && <p role="status">담당자를 찾고 있습니다.</p>}
       {search &&
-        !self &&
         lookup.error &&
         (lookup.error instanceof ApiError && lookup.error.status === 404 ? (
           <p role="status">일치하는 닉네임이 없습니다.</p>
         ) : (
           <ErrorState error={lookup.error} />
         ))}
-      {search && match && !lookup.isFetching && !lookup.error && (
-        <button
-          className="secondary draft-assignee-match"
-          type="button"
-          onClick={() => {
-            onSelect(match.user_id, match.nickname);
-            setSearch('');
-            setInput('');
-          }}
-        >
-          <strong>{match.nickname}</strong>
-          {email && <small>{email}</small>}
-        </button>
+      {matches?.length === 0 && (
+        <p className="nickname-search-error" role="status">
+          일치하는 담당자가 없어요. 회사 미소속이라면 닉네임 전체를 입력해 주세요.
+        </p>
       )}
+      {matches?.map((match) => {
+        const self = match.user_id === user?.id;
+        const email = self
+          ? user?.email
+          : audience.data?.recipient_nicknames?.find((person) => person.nickname === match.nickname)
+              ?.email;
+        return (
+          <button
+            key={match.user_id}
+            className="secondary draft-assignee-match"
+            type="button"
+            onClick={() => {
+              onSelect(match.user_id, match.nickname);
+              setSearch('');
+              setInput('');
+            }}
+          >
+            <strong>
+              {match.nickname}
+              {self ? ' (나)' : ''}
+            </strong>
+            {email && <small>{email}</small>}
+          </button>
+        );
+      })}
       {selected && (
         <div className="draft-assignee-selected">
           <strong>{label || '담당자 지정됨'}</strong>

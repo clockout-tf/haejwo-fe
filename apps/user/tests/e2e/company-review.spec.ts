@@ -394,18 +394,17 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
       throw error;
     }
     await reviewerName.fill(nickname);
-    await page.getByRole('button', { name: '정확한 닉네임으로 찾기' }).click();
+    await page.getByRole('button', { name: '검토자 검색' }).click();
     await page.getByRole('button', { name: '이 검토자 선택' }).click();
     const assigning = responseFrom(page, 'PUT', `/reports/${reportId}/reviewer`);
-    await page.getByRole('button', { name: '독립 검토자 지정' }).click();
+    const preparing = responseFrom(page, 'POST', `/report-revisions/${revision.id}/outputs`);
+    await page.getByRole('button', { name: '검토자로 지정' }).click();
     const assigned = await assigning;
     expect(assigned.status()).toBe(200);
     expect(assigned.request().postDataJSON()).toMatchObject({
       reviewer_id: reviewer.id,
       expected_revision_id: revision.id,
     });
-    const preparing = responseFrom(page, 'POST', `/report-revisions/${revision.id}/outputs`);
-    await page.getByRole('button', { name: '내부 검토용 PDF 준비' }).click();
     expect((await preparing).status()).toBe(202);
     const output = await until(
       async () => {
@@ -421,7 +420,7 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
     if (!output.file) throw new Error('고정 PDF 파일 참조가 없습니다.');
     await page.reload();
     const requesting = responseFrom(page, 'POST', `/reports/${reportId}/review-requests`);
-    await page.getByRole('button', { name: '독립 검토 요청' }).click();
+    await page.getByRole('button', { name: '검토 요청 보내기' }).click();
     const requested = await requesting;
     expect(requested.status()).toBe(201);
     const review = ((await requested.json()) as { data: ReviewSummary }).data;

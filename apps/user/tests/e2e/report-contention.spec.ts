@@ -487,7 +487,6 @@ test.describe
 
     test('새 정식 버전으로 PDF를 다시 준비해 독립 검토를 다시 요청한다', async ({ browser }) => {
       test.setTimeout(150_000);
-      await page.getByRole('button', { name: '다음: 검토 요청 준비 →', exact: true }).click();
       const outputResponsePromise = page.waitForResponse((response) => {
         const url = new URL(response.url());
         return (
@@ -495,10 +494,9 @@ test.describe
           url.pathname === `/api/v1/report-revisions/${revisionId}/outputs`
         );
       });
-      await page.getByRole('button', { name: '전달용 PDF 준비' }).click();
+      await page.getByRole('button', { name: '다음: 검토자 지정 →', exact: true }).click();
       const outputResponse = await outputResponsePromise;
       expect(outputResponse.status()).toBe(202);
-      await expect(page.getByText('PDF 준비 작업을 접수했습니다.', { exact: false })).toBeVisible();
       const request = page.getByRole('button', { name: '검토 요청 보내기', exact: true });
       const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:3000';
       await expect

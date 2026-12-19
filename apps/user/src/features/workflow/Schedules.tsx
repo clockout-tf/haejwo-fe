@@ -18,6 +18,7 @@ import {
   companyScheduleTemplateSupportMessage,
   isCompanyScheduleTemplateSupported,
 } from './company-schedule';
+import { ScheduleDialog } from './ScheduleDialog';
 import { scheduleTemplateChange } from './scheduleTemplate';
 import {
   mergeEnabledPersonalTemplates,
@@ -36,25 +37,16 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
   const [form, setForm] = useState(false);
   const [editing, setEditing] = useState('');
   return (
-    <Panel title="정기 보고" sub="매일 · 매주 · 매월">
-      <button type="submit" onClick={() => setForm(!form)}>
-        {form ? '닫기' : '일정 등록'}
-      </button>
+    <Panel
+      title="정기 보고"
+      action={
+        <button type="button" onClick={() => setForm(true)}>
+          일정 등록
+        </button>
+      }
+    >
       {form && (
-        <SchemaForm
-          op="createSchedule"
-          initial={{
-            frequency: 'weekly',
-            timezone,
-            local_time: '09:00',
-            weekday: 0,
-            period_rule: {},
-            defaults,
-            enabled: true,
-          }}
-          onSuccess={() => setForm(false)}
-          label="정기 일정 저장"
-        />
+        <ScheduleDialog defaults={defaults} timezone={timezone} onClose={() => setForm(false)} />
       )}
       {dashboard.data && <CompanyScheduleForm dashboard={dashboard.data} timezone={timezone} />}
       <QueryState query={q}>
@@ -73,8 +65,8 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
             <div className="item" key={s.id}>
               {companyScope && <strong>{company?.company.name ?? '회사'} 일정</strong>}
               <p>
-                {s.config.frequency} · {s.config.local_time} · {s.config.timezone} ·{' '}
-                {s.config.enabled ? '활성' : '비활성'}
+                {{ daily: '매일', weekly: '매주', monthly: '매월' }[s.config.frequency]} ·{' '}
+                {s.config.local_time} · {s.config.timezone} · {s.config.enabled ? '활성' : '비활성'}
               </p>
               <button
                 type="submit"

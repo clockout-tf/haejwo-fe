@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.22.3 (commit 9d66f793445858ee37b1adaff6e954da11d08b95). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.22.3 (working tree SHA 6a01cca0f12075f00d38d6016bd736172ed1e64fcb2959f9de7afa8f5100ffa2). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -62,6 +62,82 @@ export const contract: Contract<OperationId> = {
       "idempotency": false,
       "responseSchema": {
         "$ref": "#/components/schemas/ReviewerLookup"
+      },
+      "uiErrorAction": "429는 Retry-After 이후 다시 시도하고, 503은 제한 저장소의 일시 장애로 구분해 안내한다."
+    },
+    "searchReviewers": {
+      "method": "GET",
+      "path": "/reviewers/search",
+      "summary": "searchReviewers",
+      "pathParams": [],
+      "queryParams": [
+        {
+          "name": "nickname",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 30
+          }
+        },
+        {
+          "name": "role",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "reviewer",
+              "followup_assignee"
+            ],
+            "default": "reviewer"
+          }
+        },
+        {
+          "name": "report_id",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "company_id",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "org_id",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "body": {},
+      "contentType": "",
+      "responseType": "application/json",
+      "csrf": false,
+      "idempotency": false,
+      "responseSchema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/ReviewerLookup"
+            }
+          }
+        }
       },
       "uiErrorAction": "429는 Retry-After 이후 다시 시도하고, 503은 제한 저장소의 일시 장애로 구분해 안내한다."
     },

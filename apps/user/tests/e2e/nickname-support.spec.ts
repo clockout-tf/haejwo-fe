@@ -33,7 +33,7 @@ test('닉네임을 저장하면 다른 회원이 정확히 찾을 수 있고 내
     await other.goto('/mypage?section=report');
     const picker = other.getByLabel('검토자 닉네임').first();
     await picker.fill(nickname);
-    await other.getByRole('button', { name: '정확한 닉네임으로 찾기' }).first().click();
+    await other.getByRole('button', { name: '검토자 검색' }).first().click();
     await other.getByRole('button', { name: '이 검토자 선택' }).first().click();
     await expect(other.getByRole('button', { name: '선택됨' }).first()).toBeVisible();
 

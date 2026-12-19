@@ -1439,3 +1439,186 @@ summary {
 .receipt-record dt {
   color: var(--secondary-text);
 }
+.flow-dialog.schedule-dialog {
+  padding: 0;
+  overflow: hidden;
+  width: min(560px, calc(100vw - 28px));
+  border-radius: 16px;
+}
+.schedule-dialog .schedule-form {
+  --schedule-inset: clamp(16px, 4vw, 26px);
+  max-height: min(90dvh, 820px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+}
+.schedule-form > header {
+  padding: 20px var(--schedule-inset) 16px;
+  border-bottom: 1px solid var(--line);
+}
+.schedule-form > header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.schedule-form > header p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--primary);
+}
+.schedule-scroll {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--schedule-inset);
+  scroll-padding-block: 14px;
+}
+.schedule-fields {
+  display: grid;
+  gap: 14px;
+  padding-block: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.schedule-form .schedule-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.schedule-row:has(> label:only-child),
+.schedule-row:has(> label:nth-child(2):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.schedule-fields :is(label, input, select, fieldset) {
+  min-width: 0;
+  max-width: 100%;
+}
+.schedule-fields .schedule-check,
+.schedule-modes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.schedule-modes {
+  gap: 18px;
+}
+.schedule-form .schedule-section,
+.schedule-recipients {
+  border-top: 1px solid var(--line);
+}
+.schedule-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+.schedule-section > summary::-webkit-details-marker {
+  display: none;
+}
+.schedule-section > summary span {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--secondary-text);
+}
+.schedule-section > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--secondary-text);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 4px 4px;
+}
+.schedule-section[open] > summary::after {
+  transform: rotate(225deg);
+  margin-block: 4px 0;
+}
+.schedule-section .schedule-fields {
+  padding-top: 0;
+}
+.schedule-section .schedule-fields > fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.schedule-section .schedule-fields > fieldset > legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+:is(.schedule-dialog, .review-preparation-picker) .reviewer-picker-controls {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+:is(.schedule-dialog, .review-preparation-picker) .reviewer-picker-controls label {
+  margin: 0;
+}
+:is(.schedule-dialog, .review-preparation-picker) .reviewer-picker-controls :is(input, button) {
+  height: 44px;
+  margin: 0;
+}
+.schedule-recipients > .panel.report-support-panel {
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+  border: none;
+  background: transparent;
+}
+.schedule-recipients .report-support-panel > .panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+.schedule-recipients .report-support-panel > .panel-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.schedule-recipients .report-support-panel > p.muted {
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.schedule-form > footer {
+  border-top: 1px solid var(--line);
+  padding: 14px var(--schedule-inset);
+  max-height: 30dvh;
+  overflow: auto;
+}
+@media (max-width: 480px) {
+  .schedule-form .schedule-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .schedule-row > label:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .schedule-form > header {
+    padding-block: 14px;
+  }
+  .schedule-form > footer .dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+body:has(.schedule-dialog[open]) .desk-effects-walker {
+  visibility: hidden;
+}
+.schedule-recipients > details > summary {
+  color: var(--primary);
+  font-size: 13px;
+  cursor: pointer;
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+.schedule-form .schedule-recipients .draft-task-dialog footer {
+  position: static;
+}
+
+p.nickname-search-error {
+  color: var(--error);
+}
