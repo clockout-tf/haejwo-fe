@@ -152,13 +152,21 @@ export function InputRoleAssignments({
           }),
         onRefresh,
       );
-    }, '자료 역할 연결을 저장했습니다.');
+    }, '자료 역할을 저장했어요.');
   }
 
+  const requiredCount = roles.filter((role) => role.required).length;
+  const hasFiles = inputs.some((input) => input.status === 'valid');
   return (
-    <section aria-label="자료 역할 연결">
-      <h3>자료 역할 연결</h3>
-      <p>유효한 기존 입력을 역할에 연결하세요. AI는 역할을 추정하지 않습니다.</p>
+    <section className="role-map" aria-label="자료 역할 연결">
+      <header>
+        <h3>자료 역할 연결</h3>
+        {requiredCount > 0 && (
+          <span role="status">
+            필수 {requiredCount - missingRequired.length}/{requiredCount}
+          </span>
+        )}
+      </header>
       {roles.map((role) => {
         const roleName = inputRoleName(role);
         const roleLabel = inputRoleLabel(roleName);
@@ -171,58 +179,57 @@ export function InputRoleAssignments({
         );
         return (
           <div key={role.id}>
-            <label>
-              {roleLabel} {role.required ? '(필수)' : '(선택)'}
-              <select
-                aria-label={roleLabel}
-                value={selectedInputId}
-                disabled={!canEditRoleSelection(editable, action.busy)}
-                onChange={(event) => saveRoleSelection(role.id, event.currentTarget.value || null)}
-              >
-                <option value="">역할 연결 해제</option>
-                {roleInputs.map((input) => (
-                  <option
-                    key={input.id}
-                    value={input.id}
-                    disabled={
-                      (assignedSources.has(input.id) && input.role_id !== role.id) ||
-                      (input.status !== 'valid' && input.role_id !== role.id)
-                    }
-                  >
-                    {input.client_filename || input.source_kind}
-                    {input.status !== 'valid' ? ` (${input.status})` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p role="status">{selected.length}개 자료 연결</p>
-            {selected.length > 0 && (
-              <button
-                type="button"
-                disabled={!canEditRoleSelection(editable, action.busy)}
-                onClick={() => saveRoleSelection(role.id, null)}
-              >
-                이 역할의 입력 연결 해제
-              </button>
-            )}
+            <div className="role-line">
+              <span>
+                {roleName}
+                {!role.required && ' (선택)'}
+              </span>
+              {!roleInputs.length ? (
+                <small>미연결</small>
+              ) : (
+                <select
+                  aria-label={roleLabel}
+                  value={selectedInputId}
+                  disabled={!canEditRoleSelection(editable, action.busy)}
+                  onChange={(event) =>
+                    saveRoleSelection(role.id, event.currentTarget.value || null)
+                  }
+                >
+                  <option value="">{selected.length ? '연결 해제' : '파일 선택'}</option>
+                  {roleInputs.map((input) => (
+                    <option
+                      key={input.id}
+                      value={input.id}
+                      disabled={
+                        (assignedSources.has(input.id) && input.role_id !== role.id) ||
+                        (input.status !== 'valid' && input.role_id !== role.id)
+                      }
+                    >
+                      {input.client_filename || input.source_kind}
+                      {input.status !== 'valid' ? ` (${input.status})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {selected.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="이 역할의 입력 연결 해제"
+                  className="text-button"
+                  disabled={!canEditRoleSelection(editable, action.busy)}
+                  onClick={() => saveRoleSelection(role.id, null)}
+                >
+                  해제
+                </button>
+              )}
+            </div>
             {role.guidance && <p>{role.guidance}</p>}
-            {role.required && !selected.length && (
-              <p role="status">필수 역할입니다. 기존 유효 입력을 연결하세요.</p>
-            )}
           </div>
         );
       })}
-      {missingRequired.length > 0 && (
-        <p role="status">
-          누락된 필수 역할: {missingRequired.map((role) => role.display_name || role.id).join(', ')}
-        </p>
-      )}
-      {readiness ? (
-        <p role="status">서버가 입력 준비 상태를 확인했습니다.</p>
-      ) : (
-        <p role="alert">
-          서버가 입력 준비 상태를 차단했습니다. 필수 역할과 입력 상태를 확인하세요.
-        </p>
+      {!hasFiles && editable && <small>파일을 올리거나 자동 수집한 뒤 연결해 주세요.</small>}
+      {!readiness && !missingRequired.length && (
+        <small role="status">연결한 자료의 준비 상태를 확인해 주세요.</small>
       )}
       <Result error={action.error} notice={action.notice} />
     </section>

@@ -1,0 +1,87 @@
+.prepare-list .compact-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--secondary-text);
+}
+.prepare-list
+  .compact-status:is([data-state="blocked"], [data-state="failed"], [data-state="unknown"]) {
+  color: var(--error);
+}
+.prepare-list .compact-status[data-state="running"] {
+  color: var(--primary);
+}
+.prepare-list :is(.other-jobs, .compact-job > details, .file-status) > summary,
+.compact-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  width: 100%;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  color: var(--secondary-text);
+}
+.compact-line {
+  cursor: default;
+}
+.prepare-list
+  :is(.other-jobs, .compact-job > details, .file-status)
+  > summary::-webkit-details-marker {
+  display: none;
+}
+.prepare-list :is(.other-jobs, .compact-job > details, .file-status) > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 4px 3px auto;
+}
+.prepare-list :is(.other-jobs, .compact-job > details, .file-status)[open] > summary::after {
+  transform: rotate(225deg);
+  margin-block: 3px 0;
+}
+.prepare-list .prepare-jobs .other-jobs > summary {
+  min-height: 44px;
+}
+.prepare-list .other-jobs h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.prepare-list .item:has(.inline-processing, .file-status) {
+  gap: 3px;
+}
+
+.compact-job {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.compact-job + .compact-job {
+  border-top: 1px solid var(--line);
+}
+.prepare-list .prepare-jobs .compact-job > details > summary {
+  min-height: 44px;
+}
+.compact-job p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 4px 0;
+}
+.compact-job .job-error {
+  color: var(--error);
+}
+.compact-job .job-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.prepare-list > .prepare-jobs:has(.other-jobs) {
+  position: relative;
+  z-index: 21;
+  background: var(--surface);
+}

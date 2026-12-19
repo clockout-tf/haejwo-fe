@@ -72,6 +72,9 @@ export async function addDirectInput(
         : 'PDF, DOCX, TXT 파일만 선택하세요. 스캔 PDF OCR은 지원하지 않습니다.',
     );
   if (!initialClassification) throw new ApiError('자료의 기밀 등급을 선택하세요.');
+  if (existing) {
+    await call('resolveInput', { path: { input_id: existing.id }, body: { action: 'retry' } });
+  }
   const input =
     existing ||
     (await call('selectInput', {

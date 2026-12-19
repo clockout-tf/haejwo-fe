@@ -117,10 +117,10 @@ describe('자료 역할 연결', () => {
       makeInput('input-b', null),
     ]);
 
-    expect(markup).toContain('<label>요약 자료 (필수)<select aria-label="요약 자료"');
+    expect(markup).toContain('<span>요약</span><select aria-label="요약 자료"');
     expect(markup).toContain('input-a.csv');
     expect(markup).toContain('input-b.csv');
-    expect(markup).toContain('<option value="">역할 연결 해제</option>');
+    expect(markup).toContain('<option value="">연결 해제</option>');
     expect(markup).not.toContain('type="checkbox"');
   });
 
@@ -135,7 +135,7 @@ describe('자료 역할 연결', () => {
     expect(markup).toContain('aria-label="참고 자료"');
     expect(markup).toContain('input-a.csv');
     expect(markup).toContain('input-b.csv');
-    expect(markup.match(/1개 자료 연결/g)).toHaveLength(2);
+    expect(markup.match(/selected=""/g)).toHaveLength(2);
   });
 
   test('409 stale 상태는 오류를 유지하고 갱신하지 않는다', async () => {

@@ -83,7 +83,7 @@ test('직접 자료의 최초 업로드와 재확보에는 서버에 고정된 �
   expect(api).toHaveBeenNthCalledWith(2, 'reserveUpload', { body: reservation });
 
   api.mockReset();
-  api.mockRejectedValueOnce(failure);
+  api.mockResolvedValueOnce(existing).mockRejectedValueOnce(failure);
   await expect(
     addDirectInput('run', file, {
       companyOwner,
@@ -91,15 +91,19 @@ test('직접 자료의 최초 업로드와 재확보에는 서버에 고정된 �
       initialClassification: 'L2',
     }),
   ).rejects.toBe(failure);
-  expect(api).toHaveBeenCalledExactlyOnceWith('reserveUpload', { body: reservation });
+  expect(api).toHaveBeenNthCalledWith(1, 'resolveInput', {
+    path: { input_id: 'input' },
+    body: { action: 'retry' },
+  });
+  expect(api).toHaveBeenNthCalledWith(2, 'reserveUpload', { body: reservation });
 
   api.mockReset();
-  api.mockRejectedValueOnce(failure);
+  api.mockResolvedValueOnce(existing).mockRejectedValueOnce(failure);
   await expect(
     addDirectInput('personal-run', file, { existing, initialClassification: 'L1' }),
   ).rejects.toBe(failure);
-  const request = api.mock.calls[0]?.[1];
-  expect(api.mock.calls[0]?.[0]).toBe('reserveUpload');
+  const request = api.mock.calls[1]?.[1];
+  expect(api.mock.calls[1]?.[0]).toBe('reserveUpload');
   expect(request?.body).toMatchObject({ run_id: 'personal-run', input_id: 'input' });
   expect(request?.body).not.toHaveProperty('owner');
 });

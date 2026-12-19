@@ -498,11 +498,9 @@ async function produceReport(
   await page
     .getByLabel(/직접 자료 입력/)
     .setInputFiles({ name: filename, mimeType: 'text/plain', buffer: bytes });
-  await page.getByRole('checkbox', { name: /선택 자료를 보고서 생성/ }).check();
+  await page.getByRole('checkbox', { name: /보고서 생성·검수용 파일 전송 동의/ }).check();
   if (companyId)
-    await expect(
-      page.getByText('이 업무에 올린 파일은 회사 소유 자료로 저장됩니다.'),
-    ).toBeVisible();
+    await expect(page.getByText('이 업무에 올린 파일은 회사 소유 자료로 저장돼요.')).toBeVisible();
   const selecting = observe(page, 'POST', `/runs/${run.id}/inputs`);
   const reserving = observe(page, 'POST', '/uploads');
   await page.getByRole('button', { name: '선택 파일 전송 (1)', exact: true }).click();
@@ -735,10 +733,10 @@ async function finalizePersonalBackupReport(
     .getByRole('combobox', { name: '계산 자료 역할', exact: true })
     .selectOption(fixture.role);
   await page.getByLabel(/직접 자료 입력/).setInputFiles(fixture.input);
-  await page.getByRole('checkbox', { name: /선택 자료를 보고서 생성/ }).check();
+  await page.getByRole('checkbox', { name: /보고서 생성·검수용 파일 전송 동의/ }).check();
   await page.getByRole('button', { name: '선택 파일 전송 (1)', exact: true }).click();
   await expect(
-    page.getByText('업로드 연결 요청을 접수했습니다. 본문 추출 상태를 확인하세요.'),
+    page.getByText('파일 전송을 접수했어요. 본문 추출 상태를 확인해 주세요.'),
   ).toBeVisible();
   await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
   const reportId = await until(
