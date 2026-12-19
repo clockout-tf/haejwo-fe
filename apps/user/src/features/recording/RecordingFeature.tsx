@@ -6,8 +6,8 @@ import type { RecordingInput } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { records, remove, save, sha256 } from '@/shared/browser/storage';
 import { Result } from '@/shared/ui';
-import { ClassificationChoice } from '@/shared/ui/ClassificationChoice';
-import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
+import { RecorderControls } from './RecorderControls';
+import { RecordingOptions } from './RecordingOptions';
 
 const CHUNK_MS = 5000;
 const MAX_DURATION = 120 * 60 * 1000;
@@ -442,24 +442,13 @@ export function RecordingPanel({
   }
   return (
     <div className="stack">
-      <label>
-        녹음 모드
-        <select
-          value={mode}
-          disabled={recording || finishing || starting}
-          onChange={(e) => setMode(e.target.value === 'meeting' ? 'meeting' : 'personal')}
-        >
-          <option value="personal">개인</option>
-          <option value="meeting">회의</option>
-        </select>
-      </label>
-      <ClassificationChoice
-        label="녹음 자료 기밀 등급"
-        value={initialClassification}
-        disabled={recording || starting || finishing}
-        onChange={setInitialClassification}
+      <RecordingOptions
+        mode={mode}
+        level={initialClassification}
+        disabled={recording || finishing || starting}
+        onMode={setMode}
+        onLevel={setInitialClassification}
       />
-      <p className="muted">전사 결과도 같은 등급을 상속합니다. {classificationPolicyGuidance}</p>
       <label>
         <input
           type="checkbox"
@@ -469,41 +458,24 @@ export function RecordingPanel({
         />
         녹음·서버 전송 및 음성 처리에 동의
       </label>
-      <div className="row">
-        <button
-          type="submit"
-          disabled={
-            recording ||
-            finishing ||
-            starting ||
-            !consent ||
-            !initialClassification ||
-            !device ||
-            action.busy
-          }
-          onClick={() => void action.run(start, '')}
-        >
-          녹음 시작
-        </button>
-        <button
-          type="submit"
-          className="secondary"
-          disabled={!recording}
-          onClick={() => {
-            if (recorder.current?.state === 'recording') recorder.current.stop();
-          }}
-        >
-          녹음 종료
-        </button>
-      </div>
+      <RecorderControls
+        stream={recording ? stream.current : null}
+        disabled={
+          finishing || starting || !consent || !initialClassification || !device || action.busy
+        }
+        onStart={() => void action.run(start, '')}
+        onStop={() => {
+          if (recorder.current?.state === 'recording') recorder.current.stop();
+        }}
+      />
       <p role="status">
         {finishing
           ? '녹음을 저장하고 전사를 요청하는 중입니다.'
           : recording
             ? '● 녹음 중 · 5초 단위 저장/전송'
             : starting
-              ? '녹음 시작 대기 중 · 입력 방식을 해제하거나 화면을 접으면 취소됩니다.'
-              : note || '브라우저 종료 후 녹음은 계속되지 않습니다.'}
+              ? '녹음 시작 대기 중 · 선택 해제나 홈 이동 시 취소돼요.'
+              : note || '창을 닫으면 녹음이 멈춰요.'}
       </p>
       {recovery.map((m) => (
         <div className="item" key={m.recordingId}>

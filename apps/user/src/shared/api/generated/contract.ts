@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.3 (commit 752f9e9c08d8b07c60ab9981db5792ef9d3dede5). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.22.3 (commit b81ff1cf8b44bdbcca6687ab90700fe8d22a8509). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -1722,7 +1722,20 @@ export const contract: Contract<OperationId> = {
       "pathParams": [
         "report_id"
       ],
-      "queryParams": [],
+      "queryParams": [
+        {
+          "name": "audience",
+          "in": "query",
+          "required": false,
+          "description": "현재 보고서의 전달 대상 중 표시 가능한 닉네임을 함께 조회합니다.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "nicknames"
+            ]
+          }
+        }
+      ],
       "body": {},
       "contentType": "",
       "responseType": "application/json",
@@ -7328,6 +7341,16 @@ export const contract: Contract<OperationId> = {
     "SelectionClosed": {
       "type": "object",
       "properties": {
+        "excluded_recording_input_ids": {
+          "description": "이번 선택에서 제외할 녹음 입력 ID 목록. 생략하면 기존 선택을 유지한다.",
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
         "input_modes": {
           "type": "array",
           "items": {
@@ -9118,6 +9141,27 @@ export const contract: Contract<OperationId> = {
         },
         "classification": {
           "$ref": "#/components/schemas/ClassificationSummary"
+        },
+        "recipient_nicknames": {
+          "description": "작성 권한 범위에 속하는 현재 전달 대상만 제공하는 표시용 정보입니다.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "email",
+              "nickname"
+            ],
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "nickname": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false,

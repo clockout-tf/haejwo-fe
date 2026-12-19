@@ -170,7 +170,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     if (!(await recordingMode.isChecked())) await recordingMode.check();
     await page
       .getByRole('group', { name: '녹음 자료 기밀 등급', exact: true })
-      .getByText(/^L2/)
+      .getByText('내부용', { exact: true })
       .click();
     await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
     const started = page.waitForResponse(
@@ -236,6 +236,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
       .toBeGreaterThan(audioCountBeforeNavigation);
 
     await page.getByRole('button', { name: '녹음 종료' }).click();
+    await page.getByRole('button', { name: '종료하고 저장' }).click();
     const recoveryButton = page.getByRole('button', { name: '저장 구간 복구' });
     await expect(recoveryButton).toBeVisible();
     const localAudioKeysBeforeReload = await localRecordKeys(page, userId, 'audio');
@@ -360,7 +361,7 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
       if (!(await recordingMode.isChecked())) await recordingMode.check();
       await page
         .getByRole('group', { name: '녹음 자료 기밀 등급', exact: true })
-        .getByText(/^L2/)
+        .getByText('내부용', { exact: true })
         .click();
       await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
       const started = page.waitForResponse(
@@ -434,6 +435,7 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
       await page.getByRole('button', { name: /초안 작성/ }).click();
       await expect(page.getByRole('button', { name: '녹음 종료' })).toBeVisible();
       await page.getByRole('button', { name: '녹음 종료' }).click();
+      await page.getByRole('button', { name: '종료하고 저장' }).click();
       expect(blockedChunkUploads).toBeGreaterThan(0);
     } finally {
       releaseInitialSettings();

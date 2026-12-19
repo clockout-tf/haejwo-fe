@@ -246,7 +246,7 @@ test('담당자 재배정 직후에는 재개만 가능하고 입력 수정은 �
   await openResumeUi(page);
 
   await expect(page.getByRole('button', { name: '회사 업무 재개' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '입력 선택 종료' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '자료 선택 완료' })).toHaveCount(0);
   await expect(page.getByLabel(/파일 선택/)).toHaveCount(0);
 });
 
@@ -308,10 +308,10 @@ test('입력 종료 알림은 관련 없는 대시보드 조회를 기다리지 
   );
 
   try {
-    await page.getByRole('button', { name: '입력 선택 종료', exact: true }).click();
+    await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
     expect((await completion).status()).toBe(200);
     await expect(page.getByText(/선택 종료를 요청했습니다/)).toBeVisible();
-    await expect(page.getByRole('button', { name: '입력 선택 종료', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '자료 선택 완료', exact: true })).toHaveCount(0);
     expect(ui.getRunReads()).toBeGreaterThan(runReadsBeforeClose);
     expect(ui.getDashboardReads()).toBe(dashboardReadsBeforeClose);
     expect(ui.isDashboardRefreshHeld()).toBe(true);

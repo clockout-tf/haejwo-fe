@@ -532,6 +532,12 @@ function Main() {
       );
     }
   }
+  function returnToDesk() {
+    const url = new URL(window.location.href);
+    for (const key of ['view', 'panel', 'id', 'stage', 'modes']) url.searchParams.delete(key);
+    window.history.pushState({}, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
   const close = () => {
     if (window.history.state?.workdeskPanel === true) {
       window.history.back();
@@ -953,7 +959,7 @@ function Main() {
                   runId={retainedRun.id}
                   onInputModesChange={rememberInputModes}
                   onReport={(id, modes) => choose({ kind: 'report', id, modes })}
-                  onClose={close}
+                  onClose={returnToDesk}
                   onRecordingChange={(active) => handleRecordingChange(retainedRun.id, active)}
                 />
               </div>
@@ -1029,7 +1035,7 @@ function Main() {
                   otherRecording={!!recordingId && recordingId !== selection.id}
                   onInputModesChange={rememberInputModes}
                   onReport={(id, modes) => choose({ kind: 'report', id, modes })}
-                  onClose={close}
+                  onClose={returnToDesk}
                   onRecordingChange={(active) => handleRecordingChange(selection.id, active)}
                 />
               </div>

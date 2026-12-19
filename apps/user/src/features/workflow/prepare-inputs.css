@@ -1,0 +1,456 @@
+.workdesk .panel:has(> .prepare-workspace) {
+  box-shadow: none;
+  border-radius: var(--button-radius);
+}
+.workdesk .panel .run-summary {
+  gap: 8px 16px;
+  margin-block: 0 var(--spacing);
+}
+.run-summary strong {
+  color: var(--error);
+}
+.workdesk .run-summary .status[data-state="collecting"],
+.workdesk .prepare-jobs .status[data-state="unknown"] {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--secondary-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.workdesk .prepare-jobs .status[data-state="unknown"]::before {
+  content: none;
+}
+.workdesk .prepare-list .status[data-state="failed"] {
+  border: 0;
+  border-radius: 4px;
+  padding: 2px 8px;
+}
+.workdesk .prepare-list .status[data-state="failed"]::before {
+  content: none;
+}
+.prepare-workspace {
+  container-type: inline-size;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  margin-top: var(--spacing);
+}
+.prepare-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(1.5 * var(--spacing));
+  padding-block: var(--spacing);
+  border-block: 1px solid var(--line);
+}
+.prepare-columns :is(h3, p) {
+  margin: 0;
+}
+.prepare-columns h3 {
+  font-size: 18px;
+  line-height: 1.5;
+}
+.prepare-source,
+.prepare-list,
+.prepare-jobs {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--spacing);
+  overflow-wrap: anywhere;
+}
+.prepare-source .stack > label {
+  margin: 0;
+  font-weight: 600;
+}
+.prepare-source .run-modes {
+  margin: 0;
+  gap: 12px;
+}
+.prepare-source .run-modes label {
+  flex: 1 1 100%;
+  align-items: baseline;
+  margin: 0;
+}
+.prepare-source .level-choice label {
+  display: block;
+  width: 100%;
+}
+.prepare-source .run-modes label:only-child {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.prepare-source .run-modes small {
+  font-size: 13px;
+  color: var(--secondary-text);
+}
+.prepare-source .stack {
+  gap: 12px;
+}
+.prepare-source .level-choice > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.2rem), 1fr));
+}
+.prepare-source .level-choice span {
+  width: 100%;
+  padding: 10px 4px;
+  text-align: center;
+  font-size: 14px;
+  border-radius: var(--button-radius);
+}
+.prepare-list .item .error {
+  border: 0;
+  border-radius: 0;
+  border-inline-start: 3px solid var(--error);
+  padding: 10px 12px;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.prepare-actions button {
+  min-height: 44px;
+}
+.prepare-columns .row > button {
+  min-height: 42px;
+}
+.prepare-list > .item,
+.prepare-jobs > .item {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  display: grid;
+  gap: 12px;
+}
+.prepare-list > .item + .item,
+.prepare-jobs {
+  border-top: 1px solid var(--line);
+  padding-top: var(--spacing);
+}
+.prepare-jobs h3 {
+  font-size: 15px;
+  color: var(--text);
+}
+.prepare-jobs summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--primary);
+  font-weight: 600;
+  padding-block: 4px;
+}
+.prepare-jobs,
+.prepare-source p[role="status"] {
+  color: var(--secondary-text);
+  font-size: 14px;
+}
+.prepare-workspace summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.prepare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing);
+  padding-top: var(--spacing);
+}
+.prepare-actions:empty {
+  display: none;
+}
+.prepare-actions .selection-submit {
+  display: flex;
+  flex: 1 1 28rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.prepare-actions .selection-submit p {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: var(--secondary-text);
+  font-size: 14px;
+}
+.workdesk .prepare-actions button.end-work {
+  margin: 0;
+  color: var(--error);
+  border-color: currentColor;
+  background: var(--surface);
+}
+.workdesk .prepare-actions button.end-work:disabled {
+  color: var(--secondary-text);
+  border-color: var(--line);
+}
+.workdesk .prepare-actions button.end-work:hover:not(:disabled) {
+  background: var(--error);
+  color: var(--surface);
+}
+@container (min-width: 760px) {
+  .prepare-actions:has(.selection-submit) .end-work {
+    order: -1;
+  }
+  .prepare-columns:has(.prepare-source) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .prepare-source + .prepare-list {
+    padding-inline-start: calc(1.5 * var(--spacing));
+    border-inline-start: 1px solid var(--line);
+  }
+}
+@container (max-width: 759px) {
+  .prepare-columns[data-attention="true"] .prepare-list {
+    order: -1;
+  }
+  .prepare-source {
+    border-block: 1px solid var(--line);
+    padding-block: var(--spacing);
+  }
+  .prepare-columns:has(.prepare-source) {
+    border: 0;
+    padding-block: 0;
+  }
+  .prepare-workspace .selection-submit button {
+    width: 100%;
+  }
+}
+
+.recording-options {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+.recording-headings,
+.recording-help,
+.recording-choices {
+  display: contents;
+}
+.recording-options .recording-headings > span {
+  font-weight: 650;
+}
+.recording-help .text-button {
+  display: inline-flex;
+  justify-content: flex-end;
+  text-align: right;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--primary);
+}
+.recording-help svg {
+  flex-shrink: 0;
+}
+.recording-choices .level-choice legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.recording-choices .level-choice {
+  align-self: stretch;
+}
+.recording-choices .level-choice > div {
+  grid-template-columns: 1fr;
+  grid-auto-rows: 1fr;
+  height: 100%;
+  gap: 6px;
+}
+.recording-choices .level-choice label span {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 4px;
+  min-height: 42px;
+}
+.recording-options .recording-policy,
+.prepare-source .stack > p[role="status"] {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--secondary-text);
+}
+.recording-help .policy-bubble {
+  position: absolute;
+  grid-column: 1 / -1;
+  grid-row: 2 / 4;
+  inset: 4px 0 auto;
+  max-height: calc(100% - 4px);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  z-index: 21;
+  background: var(--surface);
+  border: 1px solid var(--primary);
+  border-radius: var(--button-radius);
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: var(--elevation);
+}
+.recording-help .policy-bubble p {
+  min-height: 0;
+  overflow: auto;
+}
+.policy-bubble::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 10px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border-top: 1px solid var(--primary);
+  border-left: 1px solid var(--primary);
+  background: var(--surface);
+}
+.voice-controls {
+  display: grid;
+  gap: var(--spacing);
+  justify-items: center;
+}
+.voice-controls canvas {
+  width: 100%;
+  height: 48px;
+  color: var(--primary);
+}
+.voice-controls .idle-wave {
+  background:
+    radial-gradient(circle, var(--secondary-text) 1px, transparent 1.6px) center / 6px 4px repeat-x;
+  opacity: 0.55;
+}
+.prepare-columns .voice-controls > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 154px;
+  min-height: 48px;
+  border-radius: 24px;
+}
+.voice-controls button.voice-stop {
+  color: var(--error);
+  background: var(--surface);
+  border: 1px solid currentColor;
+}
+.voice-controls .voice-stop svg {
+  fill: currentColor;
+}
+.voice-controls dialog {
+  margin: auto;
+  width: min(360px, 90vw);
+  padding: 22px;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+}
+.voice-controls dialog::backdrop {
+  background: rgb(18 12 35 / 40%);
+}
+.prepare-workspace .voice-controls dialog p {
+  margin-block: 12px 20px;
+  line-height: 1.6;
+}
+.voice-controls dialog .row {
+  justify-content: flex-end;
+}
+.prepare-list .row input.include-recording {
+  margin-inline-start: auto;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--primary);
+}
+.prepare-list > .item + .item {
+  border-radius: 0;
+}
+.workdesk .desk-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.workdesk .run-progress {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 20px;
+  align-items: center;
+  color: var(--secondary-text);
+  container-type: inline-size;
+}
+.run-progress li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.run-progress li:last-child {
+  flex: 0 0 auto;
+}
+.run-progress li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  margin: 0 14px 0 6px;
+}
+.workdesk .run-progress li span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+.run-progress strong {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.run-progress [aria-current="step"] {
+  color: var(--primary);
+}
+.run-progress [aria-current="step"] strong {
+  font-weight: 750;
+}
+.workdesk .run-progress li[aria-current="step"] span {
+  background: var(--primary);
+  color: var(--surface);
+  border-color: var(--primary);
+  font-weight: 700;
+}
+@container (max-width: 580px) {
+  .run-progress li,
+  .run-progress li:last-child {
+    flex: 1;
+    flex-direction: column;
+    position: relative;
+    gap: 5px;
+  }
+  .run-progress li:not(:last-child)::after {
+    position: absolute;
+    top: 14px;
+    left: calc(50% + 18px);
+    width: calc(100% - 36px);
+    margin: 0;
+  }
+  .run-progress strong {
+    font-size: 13px;
+    white-space: normal;
+    word-break: keep-all;
+    text-align: center;
+  }
+}

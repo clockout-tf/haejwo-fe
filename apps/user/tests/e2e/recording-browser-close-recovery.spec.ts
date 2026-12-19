@@ -183,7 +183,12 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
     const restoredIdentity = await page.request.get(new URL('/api/v1/me', base).toString());
     expect(restoredIdentity.status()).toBe(200);
     expect(assertVirtualActor('author', (await restoredIdentity.json()).data)).toBe(authorId);
-    await page.getByRole('button', { name: '진행 중인 업무 열기 →' }).click();
+    await page.getByRole('button', { name: '업무 목록 보기 →' }).click();
+    await expect(page).toHaveURL(/view=active/);
+    await page
+      .getByRole('region', { name: '진행 중인 업무 목록' })
+      .getByRole('button', { name: '업무 열기', exact: true })
+      .click();
     await page.getByRole('checkbox', { name: '녹음', exact: true }).check();
     const recoveryButton = page.getByRole('button', { name: '저장 구간 복구' });
     await expect(recoveryButton).toBeVisible();

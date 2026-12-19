@@ -423,7 +423,7 @@ test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요
     input_ids: [],
     expected_state_version: 4,
   });
-  const closeSelectionButton = page.getByRole('button', { name: '입력 선택 종료', exact: true });
+  const closeSelectionButton = page.getByRole('button', { name: '자료 선택 완료', exact: true });
   await expect(closeSelectionButton).toBeEnabled();
   await expect(page.getByText('아직 선택하지 않은 필수 자료 역할 ledger')).toBeVisible();
   await closeSelectionButton.click();

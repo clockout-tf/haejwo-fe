@@ -109,7 +109,7 @@ test('D04-03 기업 업데이트의 공식 목록 제외·범위 입력과 실�
     await expect(
       page.getByText('업로드 연결 요청을 접수했습니다.', { exact: false }),
     ).toBeVisible();
-    await page.getByRole('button', { name: '입력 선택 종료' }).click();
+    await page.getByRole('button', { name: '자료 선택 완료' }).click();
     const id = await until(
       async () =>
         (await actor.call<Workflow>('GET', `/workflows/${workflow.id}`)).latest_report_id ||
