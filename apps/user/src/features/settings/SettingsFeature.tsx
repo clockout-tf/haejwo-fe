@@ -432,12 +432,10 @@ function AbsenceEditor({
   const [absenceType, setAbsenceType] = useState(absence?.absence_type || 'vacation');
   const [start, setStart] = useState(absence ? localDateTimeValue(absence.start_at, zone) : '');
   const [end, setEnd] = useState(absence ? localDateTimeValue(absence.end_at, zone) : '');
-  const [startIso, setStartIso] = useState('');
-  const [endIso, setEndIso] = useState('');
   const startCandidates = start ? localDateTimeCandidates(start, zone) : [];
   const endCandidates = end ? localDateTimeCandidates(end, zone) : [];
-  const startInstant = resolveInput(startIso, startCandidates);
-  const endInstant = resolveInput(endIso, endCandidates);
+  const startInstant = startCandidates.length === 1 ? startCandidates[0].instant : undefined;
+  const endInstant = endCandidates.length === 1 ? endCandidates[0].instant : undefined;
   const instantRangeValid =
     !!startInstant && !!endInstant && Date.parse(startInstant) < Date.parse(endInstant);
 
@@ -481,29 +479,17 @@ function AbsenceEditor({
           )}
         </select>
       </label>
-      <p className="muted">입력 시간대: {zone}</p>
+      {zone !== timezone && <p className="muted">입력 시간대: {zone}</p>}
       <label>
         시작 시각
         <input
           type="datetime-local"
           value={start}
-          required={!startIso}
-          onChange={(event) => {
-            setStart(event.target.value);
-            setStartIso('');
-          }}
+          required
+          onChange={(event) => setStart(event.target.value)}
         />
       </label>
-      <label>
-        시작 시각 직접 입력 (ISO 8601, UTC offset 포함)
-        <input
-          type="text"
-          placeholder="2026-11-28T00:00:00Z"
-          value={startIso}
-          onChange={(event) => setStartIso(event.target.value)}
-        />
-      </label>
-      {!startIso && start && startCandidates.length !== 1 && (
+      {start && startCandidates.length !== 1 && (
         <p className="error" role="alert">
           {startCandidates.length === 0
             ? '이 시간대에 존재하지 않는 시각입니다. 다른 시각을 선택하세요.'
@@ -515,23 +501,11 @@ function AbsenceEditor({
         <input
           type="datetime-local"
           value={end}
-          required={!endIso}
-          onChange={(event) => {
-            setEnd(event.target.value);
-            setEndIso('');
-          }}
+          required
+          onChange={(event) => setEnd(event.target.value)}
         />
       </label>
-      <label>
-        종료 시각 직접 입력 (ISO 8601, UTC offset 포함)
-        <input
-          type="text"
-          placeholder="2026-11-28T00:00:00Z"
-          value={endIso}
-          onChange={(event) => setEndIso(event.target.value)}
-        />
-      </label>
-      {!endIso && end && endCandidates.length !== 1 && (
+      {end && endCandidates.length !== 1 && (
         <p className="error" role="alert">
           {endCandidates.length === 0
             ? '이 시간대에 존재하지 않는 시각입니다. 다른 시각을 선택하세요.'
@@ -543,7 +517,6 @@ function AbsenceEditor({
           종료 시각은 시작 시각보다 뒤여야 합니다.
         </p>
       )}
-      <p className="muted">부재 사유나 의료 정보는 입력하지 않습니다.</p>
       <Result error={action.error} notice={action.notice} />
       <button type="submit" disabled={action.busy || !instantRangeValid}>
         {absence ? '부재 기간 변경 저장' : '부재 기간 등록'}
@@ -552,28 +525,15 @@ function AbsenceEditor({
   );
 }
 
-function resolveInput(value: string, candidates: { instant: string }[]): string | undefined {
-  if (value) {
-    if (!/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(Date.parse(value)))
-      return undefined;
-    return value;
-  }
-  return candidates.length === 1 ? candidates[0].instant : undefined;
-}
-
 export function Absences() {
   const user = useSession();
   const q = useApi('listAbsences');
   const action = useAction();
   const [editing, setEditing] = useState('');
+  const timezone = user?.timezone || 'Asia/Seoul';
   return (
-    <Panel title="부재 기간">
-      <p className="muted">
-        정상은 유효 부재가 없는 상태입니다. 종일 휴가·연차·월차는 해당 날짜 시작부터 다음 날 시작
-        전까지, 반차는 실제 부재 시간만 등록합니다. 휴가 유형만 저장하고 민감한 사유는 수집하지
-        않습니다.
-      </p>
-      <AbsenceEditor timezone={user?.timezone || 'Asia/Seoul'} />
+    <Panel title="내 휴가 일정" sub={`입력 시간대: ${timezone}`}>
+      <AbsenceEditor timezone={timezone} />
       <QueryState query={q}>
         {q.data?.items.map((a) => (
           <div key={a.id} className="item">
@@ -603,7 +563,7 @@ export function Absences() {
             {editing === a.id && (
               <AbsenceEditor
                 key={`${a.id}:${a.start_at}:${a.end_at}:${a.absence_type}`}
-                timezone={a.timezone}
+                timezone={timezone}
                 absence={a}
                 onDone={() => setEditing('')}
               />
@@ -618,7 +578,7 @@ export function Absences() {
 export function Confirmations() {
   const q = useApi('listConfirmations');
   return (
-    <Panel title="내 확인 기록">
+    <Panel title="내 알림">
       <QueryState query={q}>
         {q.data?.items.map((c) => (
           <div className="item" key={c.id}>

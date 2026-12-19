@@ -4,7 +4,7 @@ export type ClassificationLevel = ClassificationSummary['current_classification'
 
 export const classificationLevels: readonly ClassificationLevel[] = ['L1', 'L2', 'L3'];
 
-const levelNames: Record<ClassificationLevel, string> = {
+export const levelNames: Record<ClassificationLevel, string> = {
   L1: '일반',
   L2: '내부용',
   L3: '기밀',

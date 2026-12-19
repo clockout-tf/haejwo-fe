@@ -173,8 +173,7 @@ function ActiveRun({
 
             <div className="active-run-footer">
               <small>
-                보고 기간 <DateTime value={run.data.period_start} /> –{' '}
-                <DateTime value={run.data.period_end} />
+                마감일 {run.data.deadline_at ? <DateTime value={run.data.deadline_at} /> : '미설정'}
               </small>
               <button type="button" className="active-run-open" onClick={() => onOpen(id)}>
                 업무 열기

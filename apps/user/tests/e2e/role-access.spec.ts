@@ -48,7 +48,7 @@ test.describe('팀 밖 사용자', () => {
       received.getByRole('list', { name: '받은 보고서 목록' }).getByRole('listitem'),
     ).toHaveCount(0);
     await page.goto('/review');
-    await expect(page.getByRole('heading', { name: '내게 배정된 검토' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /보고서 검토/ })).toBeVisible();
     await expect(page.getByText('현재 배정된 검토가 없습니다.')).toBeVisible();
   });
 

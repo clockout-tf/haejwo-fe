@@ -4,6 +4,7 @@ export { DeskCardResizeHandle } from './DeskCardResizeHandle';
 export { DeskEffects } from './DeskEffects';
 export type { DeskCardId, DeskCardSize } from './Personalization';
 export {
+  Modal,
   Preferences,
   ThemePicker,
   useDeskLayout,

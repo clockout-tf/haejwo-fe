@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { ClassificationRequestsPanel } from '@/features/classification';
 import { ReviewDetail } from '@/features/review';
-import { useApi } from '@/shared/api/hooks';
-import { Empty, Panel, QueryState, Status } from '@/shared/ui';
+import { useApi, usePagedApi } from '@/shared/api/hooks';
+import { Empty, QueryState, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { MemberSessionGate } from '../member-session-gate';
 
@@ -15,7 +15,31 @@ function AssignedReviews() {
   const dashboard = useApi('getDashboard');
   const user = useSession();
   const practice = useFlowPracticeNavigation();
+  const requests = usePagedApi('listClassificationRequests', { query: { status: 'pending' } });
+  const [selection, select] = useState<number | null>(null);
   const hasReviews = (dashboard.data?.review_pending.length || 0) > 0;
+  const active =
+    selection ??
+    (practice?.role !== 'reviewer' && dashboard.data && !hasReviews && requests.data?.items.length
+      ? 1
+      : 0);
+  useEffect(() => {
+    if (selection === null && dashboard.data && requests.data) select(active);
+  }, [selection, dashboard.data, requests.data, active]);
+  const tabs = [
+    {
+      label: '보고서 검토',
+      count: dashboard.data?.review_pending.length,
+      failed: dashboard.isError,
+    },
+    {
+      label: '기밀 등급 승인',
+      count:
+        requests.data &&
+        String(requests.data.items.length) + (requests.data.next_cursor ? '+' : ''),
+      failed: requests.isError,
+    },
+  ];
   const reviewSteps = useMemo(
     () =>
       hasReviews
@@ -69,15 +93,45 @@ function AssignedReviews() {
     <>
       <div className="workspace-heading">
         <div>
-          <p className="eyebrow">내가 맡은 검토</p>
           <h1>검토 대기함</h1>
-          <p className="muted">요청 근거를 확인하고 승인 또는 수정 의견을 남깁니다.</p>
         </div>
       </div>
-      <div className="review-columns">
-        <Panel
-          title="내게 배정된 검토"
-          sub={dashboard.data && `${dashboard.data.review_pending.length}건`}
+      <section className="panel review-inbox">
+        <div className="report-editor-tabs" role="tablist" aria-label="검토 유형">
+          {tabs.map(({ label, count, failed }, index) => (
+            <button
+              type="button"
+              role="tab"
+              key={label}
+              id={`review-tab-${index}`}
+              aria-controls={`review-panel-${index}`}
+              tabIndex={index === active ? 0 : -1}
+              aria-selected={index === active}
+              onClick={() => select(index)}
+              onKeyDown={(event) => {
+                const next =
+                  event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? 1
+                      : ['ArrowLeft', 'ArrowRight'].includes(event.key)
+                        ? 1 - index
+                        : null;
+                if (next === null) return;
+                event.preventDefault();
+                select(next);
+                document.getElementById(`review-tab-${next}`)?.focus();
+              }}
+            >
+              {label} <span>{failed ? '조회 실패' : count}</span>
+            </button>
+          ))}
+        </div>
+        <div
+          role="tabpanel"
+          id="review-panel-0"
+          aria-labelledby="review-tab-0"
+          hidden={active !== 0}
         >
           <QueryState query={dashboard}>
             <ul className="review-queue" id="flow-practice-review-queue">
@@ -119,7 +173,7 @@ function AssignedReviews() {
               ) : (
                 <Empty text="현재 배정된 검토가 없습니다." />
               ))}
-            {practice?.role === 'reviewer' && (
+            {active === 0 && practice?.role === 'reviewer' && (
               <FlowPracticeGuide
                 enabled
                 tourId={
@@ -134,9 +188,16 @@ function AssignedReviews() {
               />
             )}
           </QueryState>
-        </Panel>
-        <ClassificationRequestsPanel />
-      </div>
+        </div>
+        <div
+          role="tabpanel"
+          id="review-panel-1"
+          aria-labelledby="review-tab-1"
+          hidden={active !== 1}
+        >
+          <ClassificationRequestsPanel query={requests} />
+        </div>
+      </section>
     </>
   );
 }

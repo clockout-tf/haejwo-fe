@@ -477,7 +477,7 @@ test.describe
         const dashboard = (await dashboardResponse.json()) as { data?: Dashboard };
         expect(Array.isArray(dashboard.data?.review_pending)).toBe(true);
         expect(dashboard.data?.review_pending.map((item) => item.title)).not.toContain(title);
-        await expect(review.getByRole('heading', { name: '내게 배정된 검토' })).toBeVisible();
+        await expect(review.getByRole('tab', { name: /보고서 검토/ })).toBeVisible();
         await expect(review.getByRole('status')).toHaveCount(0);
         await expect(review.getByRole('link', { name: title, exact: true })).toHaveCount(0);
       } finally {
