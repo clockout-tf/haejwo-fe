@@ -1,5 +1,6 @@
 'use client';
 import './prepare-inputs.css';
+import './draft-focus.css';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
@@ -17,11 +18,13 @@ import type {
   Workflow,
 } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
-import { AiErrorGuidance, Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { CompanyLibraryInput, CompanyReadOnly } from './CompanyLibraryInput';
 import { InputRoleAssignments } from './InputRoleAssignments';
 import { InputRoleSourceMappings, inputRoleMappingsForStart } from './InputRoleSourceMappings';
+import { groupInputJobs, InputJobDetails, ProcessingJobs } from './ProcessingJobs';
+import { celebrateReportOpen } from './reportConfetti';
 import { sourceClassificationLabel } from './source-classification';
 import {
   companyWorkIsWritable,
@@ -817,7 +820,12 @@ export function RunPanel({
   const jobs = useApi('listRunJobs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
   const [inputSelectionRefreshing, setInputSelectionRefreshing] = useState(false);
-  const [inputSelectionNotice, setInputSelectionNotice] = useState('');
+  const [selectionToastRun, setSelectionToastRun] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectionToastRun) return;
+    const timer = window.setTimeout(() => setSelectionToastRun(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [selectionToastRun]);
   const [inputSelectionRefreshError, setInputSelectionRefreshError] = useState<Error | null>(null);
   const [chosen, setChosen] = useState<StartInput['input_modes']>();
   const allowedModes = q.data?.input_modes;
@@ -840,15 +848,37 @@ export function RunPanel({
     companyWorkIsWritable(companyMembership.company.status, companyMembership.membership.active);
   const calculationRoles = q.data?.calculation_input_roles;
   const [recording, setRecording] = useState(false);
-  const [omittedRecordings, setOmittedRecordings] = useState<string[]>([]);
-  const hasRecordings = inputs.data?.items.some((item) => item.source_kind === 'recording');
+  const [omittedInputs, setOmittedInputs] = useState<string[]>([]);
+
   const recordingsOnly = inputs.data?.items.length
     ? inputs.data.items.every((item) => item.source_kind === 'recording')
     : selectedModes.length === 1 && selectedModes[0] === 'recording';
+  const groupedJobs = groupInputJobs(inputs.data?.items ?? [], jobs.data?.items ?? []);
+  const jobProps = {
+    onCheck: () =>
+      void action.run(
+        async () => {
+          await Promise.all([
+            jobs.refetch({ throwOnError: true }),
+            inputs.refetch({ throwOnError: true }),
+            q.refetch({ throwOnError: true }),
+          ]);
+        },
+        '최신 처리 상태를 확인했어요.',
+        { invalidateQueries: false },
+      ),
+    inputs: inputs.data?.items ?? [],
+    busy: action.busy,
+    onRetry: (jobId: string) =>
+      void action.run(
+        () => call('retryJob', { path: { job_id: jobId }, body: {} }),
+        '실패한 작업의 복구를 요청했어요.',
+      ),
+  };
   const noneSelected =
-    hasRecordings &&
+    !!inputs.data?.items.length &&
     !inputs.data?.items.some(
-      (item) => item.status !== 'excluded' && !omittedRecordings.includes(item.id),
+      (item) => item.status !== 'excluded' && !omittedInputs.includes(item.id),
     ) &&
     !selectedModes.includes('automatic');
   const requiresResume =
@@ -873,13 +903,8 @@ export function RunPanel({
     inputs.data?.items.filter((input) => input.status !== 'excluded').map((input) => input.role_id),
   );
   const availableRoles = calculationRoles?.filter((role) => !assignedRoles.has(role.id));
-  const requiredRoles = availableRoles?.filter((role) => role.required) ?? [];
+
   const failedInputs = inputs.data?.items.filter((item) => item.status === 'failed') ?? [];
-  const unconfirmedRecordings = new Set(
-    failedInputs
-      .filter((item) => item.source_kind === 'recording' && item.error?.code === 'RESULT_UNKNOWN')
-      .map((item) => item.recording_id),
-  );
   const working =
     jobs.data?.items.filter((job) => ['pending', 'running'].includes(job.status)) ?? [];
   const transcribing =
@@ -898,19 +923,30 @@ export function RunPanel({
       : checking
         ? '보고서 검수 중'
         : null;
+  const reportId = workflow.data?.latest_report_id;
+  const draftState = q.data?.status;
+  const draftReady = draftState === 'editing' && reportId;
+  const showDraft =
+    !!(draftReady || draftState === 'generating' || draftState === 'checking') &&
+    !canResumeCompanyRun &&
+    !recording &&
+    !q.data?.error &&
+    !workflow.isError &&
+    !jobs.isError &&
+    !inputs.isError &&
+    !inputs.data?.items.some((item) => item.status === 'failed') &&
+    !jobs.data?.items.some(
+      (job) =>
+        job.error || ['failed', 'blocked', 'unknown', 'paused', 'retry_wait'].includes(job.status),
+    );
   async function closeInputSelection() {
     if (noneSelected || !selectedModes.length || recording || inputSelectionRefreshing) return;
     const excludedIds =
       inputs.data?.items
-        .filter(
-          (item) =>
-            item.source_kind === 'recording' &&
-            item.status !== 'excluded' &&
-            omittedRecordings.includes(item.id),
-        )
+        .filter((item) => item.status !== 'excluded' && omittedInputs.includes(item.id))
         .map((item) => item.id) ?? [];
     setInputSelectionRefreshing(true);
-    setInputSelectionNotice('');
+    setSelectionToastRun(null);
     setInputSelectionRefreshError(null);
     try {
       const accepted = await action.run(
@@ -919,7 +955,7 @@ export function RunPanel({
             path: { run_id: runId },
             body: {
               input_modes: selectedModes,
-              ...(excludedIds.length ? { excluded_recording_input_ids: excludedIds } : {}),
+              ...(excludedIds.length ? { excluded_input_ids: excludedIds } : {}),
             },
           }),
         '',
@@ -933,17 +969,12 @@ export function RunPanel({
         inputs.refetch({ throwOnError: true }),
         jobs.refetch({ throwOnError: true }),
       ]);
-      setInputSelectionNotice(
-        '선택 종료를 요청했습니다. 전체 선택 입력이 유효해지면 서버가 자동 생성합니다.',
-      );
+      setSelectionToastRun(runId);
     } catch (error) {
       setInputSelectionRefreshError(
-        new Error(
-          '입력 종료 요청은 접수됐지만 최신 상태를 다시 불러오지 못했습니다. 다시 조회하세요.',
-          {
-            cause: error,
-          },
-        ),
+        new Error('자료 선택을 마쳤지만 최신 상태를 불러오지 못했어요. 다시 조회해 주세요.', {
+          cause: error,
+        }),
       );
     } finally {
       setInputSelectionRefreshing(false);
@@ -959,7 +990,7 @@ export function RunPanel({
   }
   return (
     <Panel
-      title="자료 준비"
+      title={showDraft ? '초안 작성' : '자료 준비'}
       action={
         <button
           type="button"
@@ -994,289 +1025,348 @@ export function RunPanel({
               />
             )}
             <RunProgress run={q.data} />
-            <div className="row run-summary">
-              <Status value={q.data.status} />
-              {failedInputs.length > 0 && <strong>확인 필요 {failedInputs.length}건</strong>}
-              {q.data.input_selection_closed_at && <span>자료 선택 완료</span>}
-              {q.data.input_ready ? (
-                <span>자료 준비 완료</span>
-              ) : (
-                q.data.selection_finalized_at && <span>목록 확정 · 자료 준비 미완료</span>
-              )}
-            </div>
-            {progress && (
-              <p role="status" className="processing-banner">
-                <strong>{progress}</strong> · 처리가 끝나면 업무를 종료할 수 있어요.
-              </p>
-            )}
-            {q.data.error && (
-              <div className="error">
-                {getSafeErrorMessage(q.data.error.code, q.data.error.message)} · {q.data.error.code}
-              </div>
-            )}
-            {canResumeCompanyRun && (
-              <button
-                type="submit"
-                disabled={action.busy}
-                onClick={() => {
-                  const run = q.data;
-                  const expectedAssignmentEpoch = run?.assignment_epoch;
-                  if (!run || expectedAssignmentEpoch === undefined) return;
-                  void action.run(
-                    () =>
-                      call('resumeCompanyRun', {
-                        path: { run_id: runId },
-                        body: {
-                          expected_state_version: run.state_version,
-                          expected_assignment_epoch: expectedAssignmentEpoch,
-                        },
-                      }),
-                    '회사 업무 재개를 요청했습니다. 최신 상태를 확인하세요.',
-                  );
-                }}
-              >
-                회사 업무 재개
-              </button>
-            )}
-            <div className="prepare-workspace">
-              <div className="prepare-columns" data-attention={failedInputs.length > 0}>
-                {editable && (
-                  <section className="prepare-source">
-                    <h3>입력 방식</h3>
-                    <div className="run-modes">
-                      {modes
-                        .filter((mode) => allowedModes?.includes(mode.id))
-                        .map((m) => (
-                          <label key={m.id}>
-                            <input
-                              type="checkbox"
-                              aria-label={m.label}
-                              checked={selectedModes.includes(m.id)}
-                              disabled={recording || allowedModes?.length === 1}
-                              onChange={(event) =>
-                                setChosen(
-                                  event.target.checked
-                                    ? [...selectedModes, m.id]
-                                    : selectedModes.filter((id) => id !== m.id),
-                                )
-                              }
-                            />
-                            <span>
-                              <strong>{m.label}</strong>
-                              <small>
-                                {m.id === 'recording'
-                                  ? '녹음 종료 후 자동으로 전사해요.'
-                                  : m.id === 'automatic'
-                                    ? '연결한 폴더에서 조건에 맞는 자료만 가져와요.'
-                                    : '이 기기에서 파일을 선택해 올려요. 폴더는 자동으로 수집하지 않아요.'}
-                              </small>
-                            </span>
-                          </label>
-                        ))}
-                    </div>
-                    {!selectedModes.length && (
-                      <p role="alert">이 업무에 사용할 입력 방식을 하나 이상 선택하세요.</p>
-                    )}
-                    {selectedModes.includes('recording') && otherRecording && (
-                      <p role="status">다른 업무의 녹음을 마친 후 이 업무에서 녹음할 수 있어요.</p>
-                    )}
-                    {selectedModes.includes('recording') && !otherRecording && (
-                      <RecordingPanel
-                        key={selectedModes.join(',')}
-                        runId={runId}
-                        onRecordingChange={handleRecordingChange}
-                      />
-                    )}
-                    {selectedModes.includes('direct') && (!calculationRoles || inputs.data) && (
-                      <DirectUpload
-                        runId={runId}
-                        allowStructured={!!actorScope && !companyContext}
-                        roles={availableRoles}
-                        companyOwner={companyOwner}
-                        inputCount={
-                          inputs.data?.items.filter((i) => i.status !== 'excluded').length || 0
-                        }
-                      />
-                    )}
-                    {companyContext && selectedModes.includes('direct') && (
-                      <CompanyLibraryInput
-                        runId={runId}
-                        context={companyContext}
-                        roles={availableRoles}
-                      />
-                    )}
-                    {selectedModes.includes('automatic') && (
-                      <p>
-                        등록된 소스의 서버 수집 및 PC 명령 처리 상태를 확인하세요. 검색 0건은 범위
-                        변경 또는 자료 추가가 필요합니다.
-                      </p>
-                    )}
-                    {requiredRoles.length > 0 && (
-                      <p>
-                        아직 선택하지 않은 필수 자료 역할{' '}
-                        {requiredRoles.map((role) => role.id).join(', ')}
-                      </p>
-                    )}
-                  </section>
-                )}
-                <section className="prepare-list">
-                  <h3>{recordingsOnly ? '보고서에 넣을 녹음' : '보고서에 넣을 자료'}</h3>
-                  <InputList
-                    omittedRecordings={omittedRecordings}
-                    selectionBusy={inputSelectionRefreshing || action.busy}
-                    onRecordingToggle={(id, included) =>
-                      setOmittedRecordings((ids) =>
-                        included ? ids.filter((value) => value !== id) : [...ids, id],
-                      )
-                    }
-                    runId={runId}
-                    editable={editable}
-                    allowStructured={!!actorScope && !companyContext}
-                    roles={calculationRoles}
-                    companyOwner={companyOwner}
-                  />
-                  {calculationRoles && inputs.data && q.data && (
-                    <InputRoleAssignments
-                      runId={runId}
-                      stateVersion={q.data.state_version}
-                      roles={calculationRoles}
-                      inputs={inputs.data.items}
-                      readiness={q.data.input_ready}
-                      editable={editable}
-                      onRefresh={async () => {
-                        await Promise.all([
-                          q.refetch({ throwOnError: true }),
-                          inputs.refetch({ throwOnError: true }),
-                        ]);
-                      }}
+            {showDraft ? (
+              <div className="draft-focus" data-state={draftState}>
+                {draftReady ? (
+                  <>
+                    <Image
+                      unoptimized
+                      alt=""
+                      width={144}
+                      height={144}
+                      src="/desk-assets/mascots/hooray.webp"
                     />
-                  )}
-                  <section className="prepare-jobs">
-                    <h3>처리 상태와 오류</h3>
-                    <QueryState query={jobs}>
-                      {jobs.data?.items.length === 0 && (
-                        <p className="muted">아직 등록된 작업이 없습니다.</p>
-                      )}
-                      {jobs.data?.items.map((j) => (
-                        <div key={j.id} className="item">
-                          <div className="row">
-                            {j.kind === 'transcribe'
-                              ? '녹음 전사'
-                              : j.kind === 'generate_report'
-                                ? '보고서 생성'
-                                : j.kind === 'check_report'
-                                  ? '보고서 검수'
-                                  : j.kind}{' '}
-                            <Status value={j.status} />
-                          </div>
-                          {j.kind === 'transcribe' &&
-                          j.error?.code === 'RESULT_UNKNOWN' &&
-                          unconfirmedRecordings.has(j.target_id) ? (
-                            <details>
-                              <summary>오류 상세 보기</summary>
-                              <p>
-                                {getSafeErrorMessage(j.error.code, j.error.message)} ·{' '}
-                                {j.error.code}
-                              </p>
-                            </details>
-                          ) : (
-                            j.error && (
-                              <>
-                                <p>{getSafeErrorMessage(j.error.code, j.error.message)}</p>
-                                <AiErrorGuidance code={j.error.code} />
-                              </>
-                            )
-                          )}
-                          {j.error?.retryable &&
-                            j.status !== 'unknown' &&
-                            j.status !== 'succeeded' && (
-                              <button
-                                type="submit"
-                                disabled={action.busy}
-                                onClick={() =>
-                                  void action.run(
-                                    () => call('retryJob', { path: { job_id: j.id }, body: {} }),
-                                    '실패 단계 복구를 접수했습니다.',
-                                  )
-                                }
-                              >
-                                실패 단계 복구
-                              </button>
-                            )}
-                        </div>
-                      ))}
-                    </QueryState>
-                  </section>
-                </section>
-              </div>
-              <div className="prepare-actions">
-                {editable && (
-                  <div className="selection-submit">
-                    <p>
-                      {noneSelected
-                        ? '자료를 하나 이상 선택해 주세요.'
-                        : hasRecordings
-                          ? '체크한 녹음만 포함돼요.'
-                          : '선택한 자료가 준비되면 보고서 작성을 시작해요. 제외한 자료는 사용하지 않아요.'}
-                    </p>
+                    <h3 role="status">완성된 보고서를 확인하세요</h3>
                     <button
-                      type="submit"
-                      disabled={
-                        recording ||
-                        action.busy ||
-                        inputSelectionRefreshing ||
-                        noneSelected ||
-                        !selectedModes.length
-                      }
-                      onClick={() => void closeInputSelection()}
+                      type="button"
+                      id="flow-practice-open-report"
+                      onClick={() => {
+                        onReport(draftReady, selectedModes);
+                        celebrateReportOpen();
+                      }}
                     >
-                      자료 선택 완료
+                      보고서 열기
                     </button>
+                  </>
+                ) : (
+                  <>
+                    <Image
+                      unoptimized
+                      alt=""
+                      width={144}
+                      height={144}
+                      src={
+                        draftState === 'checking'
+                          ? '/desk-assets/mascots/personal.webp'
+                          : '/desk-assets/mascots/working.webp'
+                      }
+                    />
+                    <h3 role="status">
+                      {draftState === 'checking'
+                        ? '보고서를 검수하고 있어요'
+                        : '보고서를 작성하고 있어요'}
+                    </h3>
+                    <span className="draft-pulse" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="row run-summary">
+                  {q.data.status !== 'collecting' && <Status value={q.data.status} />}
+                  {failedInputs.length > 0 && <strong>확인 필요 {failedInputs.length}건</strong>}
+                  {q.data.input_selection_closed_at && <span>자료 선택 완료</span>}
+                  {q.data.input_ready ? (
+                    <span>자료 준비 완료</span>
+                  ) : (
+                    q.data.selection_finalized_at && <span>목록 확정 · 자료 준비 미완료</span>
+                  )}
+                </div>
+                {progress && (
+                  <p role="status" className="processing-banner">
+                    <strong>{progress}</strong> · 처리가 끝나면 업무를 종료할 수 있어요.
+                  </p>
+                )}
+                {q.data.error && (
+                  <div className="error">
+                    {getSafeErrorMessage(q.data.error.code, q.data.error.message)} ·{' '}
+                    {q.data.error.code}
                   </div>
                 )}
-                {workflow.data?.latest_report_id && (
-                  <button
-                    id="flow-practice-open-report"
-                    type="submit"
-                    onClick={() => {
-                      if (workflow.data?.latest_report_id) {
-                        onReport(workflow.data.latest_report_id, selectedModes);
-                      }
-                    }}
-                  >
-                    보고서 열기
-                  </button>
-                )}
-                {!['approved', 'finalized', 'ended'].includes(q.data.status) && (
+                {canResumeCompanyRun && (
                   <button
                     type="submit"
-                    className="danger end-work"
-                    disabled={recording || action.busy || !!progress || !jobs.data || !inputs.data}
+                    disabled={action.busy}
                     onClick={() => {
-                      if (
-                        confirm(
-                          '이 업무를 종료할까요? 진행 중인 작업이 취소되고 이 업무를 이어서 작성할 수 없습니다. 승인된 보고서는 유지됩니다.',
-                        )
-                      )
-                        void action.run(() =>
-                          call('endRun', { path: { run_id: runId }, body: {} }),
-                        );
+                      const run = q.data;
+                      const expectedAssignmentEpoch = run?.assignment_epoch;
+                      if (!run || expectedAssignmentEpoch === undefined) return;
+                      void action.run(
+                        () =>
+                          call('resumeCompanyRun', {
+                            path: { run_id: runId },
+                            body: {
+                              expected_state_version: run.state_version,
+                              expected_assignment_epoch: expectedAssignmentEpoch,
+                            },
+                          }),
+                        '회사 업무 재개를 요청했어요. 최신 상태를 확인해 주세요.',
+                      );
                     }}
                   >
-                    업무 종료
+                    회사 업무 재개
                   </button>
                 )}
-              </div>
-            </div>
+                <div className="prepare-workspace">
+                  <div className="prepare-columns" data-attention={failedInputs.length > 0}>
+                    {editable && (
+                      <section className="prepare-source">
+                        <h3>입력 방식</h3>
+                        <div
+                          className="run-modes"
+                          data-materials={allowedModes?.some((mode) => mode !== 'recording')}
+                        >
+                          {modes
+                            .filter((mode) => allowedModes?.includes(mode.id))
+                            .map((m) => (
+                              <label key={m.id}>
+                                <input
+                                  type="checkbox"
+                                  aria-label={m.label}
+                                  checked={selectedModes.includes(m.id)}
+                                  disabled={recording || allowedModes?.length === 1}
+                                  onChange={(event) =>
+                                    setChosen(
+                                      event.target.checked
+                                        ? [...selectedModes, m.id]
+                                        : selectedModes.filter((id) => id !== m.id),
+                                    )
+                                  }
+                                />
+                                <span>
+                                  <strong>{m.id === 'direct' ? '파일' : m.label}</strong>
+                                  {m.id === 'recording' && (
+                                    <small>녹음 종료 후 자동으로 전사해요.</small>
+                                  )}
+                                </span>
+                              </label>
+                            ))}
+                        </div>
+                        {!selectedModes.length && (
+                          <p role="alert">이 업무에 사용할 입력 방식을 하나 이상 선택하세요.</p>
+                        )}
+                        {selectedModes.includes('recording') && otherRecording && (
+                          <p role="status">
+                            다른 업무의 녹음을 마친 후 이 업무에서 녹음할 수 있어요.
+                          </p>
+                        )}
+                        {selectedModes.includes('recording') && !otherRecording && (
+                          <RecordingPanel
+                            key={selectedModes.join(',')}
+                            runId={runId}
+                            onRecordingChange={handleRecordingChange}
+                          />
+                        )}
+                        {selectedModes.includes('automatic') && (
+                          <details className="collection-filter">
+                            <summary>
+                              수집 조건
+                              {q.data.role_mappings?.length
+                                ? ` · ${q.data.role_mappings.length}개`
+                                : ''}
+                            </summary>
+                            {q.data.role_mappings?.length ? (
+                              q.data.role_mappings.map((mapping) => (
+                                <p key={mapping.role_id}>
+                                  {calculationRoles?.find((role) => role.id === mapping.role_id)
+                                    ?.display_name || mapping.role_id}{' '}
+                                  · 출처 {mapping.source_ids.length}개
+                                  {mapping.title_query && ` · 제목 “${mapping.title_query}”`}
+                                </p>
+                              ))
+                            ) : (
+                              <p>연결한 폴더에서 업무 조건에 맞는 자료를 찾아요.</p>
+                            )}
+                          </details>
+                        )}
+                        {selectedModes.includes('direct') && (!calculationRoles || inputs.data) && (
+                          <DirectUpload
+                            runId={runId}
+                            allowStructured={!!actorScope && !companyContext}
+                            roles={availableRoles}
+                            companyOwner={companyOwner}
+                            inputCount={
+                              inputs.data?.items.filter((i) => i.status !== 'excluded').length || 0
+                            }
+                          />
+                        )}
+                        {companyContext && selectedModes.includes('direct') && (
+                          <CompanyLibraryInput
+                            runId={runId}
+                            context={companyContext}
+                            roles={availableRoles}
+                          />
+                        )}
+                      </section>
+                    )}
+                    <section className="prepare-list">
+                      <h3>{recordingsOnly ? '보고서에 넣을 녹음' : '보고서에 넣을 자료'}</h3>
+                      <InputList
+                        renderProcessing={(id, detailsOnly) => {
+                          const attached = groupedJobs.byInput.get(id);
+                          if (detailsOnly && attached)
+                            return <InputJobDetails {...jobProps} jobs={attached} />;
+                          return (
+                            attached && (
+                              <div className="prepare-jobs inline-processing">
+                                <ProcessingJobs {...jobProps} inline jobs={attached} />
+                              </div>
+                            )
+                          );
+                        }}
+                        emptyMessage={
+                          selectedModes.includes('direct')
+                            ? selectedModes.includes('automatic')
+                              ? '전송하거나 자동 수집한 자료가 여기에 표시돼요.'
+                              : '파일을 전송하면 여기에 표시돼요.'
+                            : selectedModes.includes('automatic')
+                              ? '수집한 자료가 아직 없어요.'
+                              : '선택한 자료가 없어요.'
+                        }
+                        omittedInputs={omittedInputs}
+                        selectionBusy={inputSelectionRefreshing || action.busy}
+                        onInputToggle={(id, included) =>
+                          setOmittedInputs((ids) =>
+                            included ? ids.filter((value) => value !== id) : [...ids, id],
+                          )
+                        }
+                        runId={runId}
+                        editable={editable}
+                        allowStructured={!!actorScope && !companyContext}
+                        roles={calculationRoles}
+                        companyOwner={companyOwner}
+                      />
+                      {calculationRoles && inputs.data && q.data && (
+                        <InputRoleAssignments
+                          runId={runId}
+                          stateVersion={q.data.state_version}
+                          roles={calculationRoles}
+                          inputs={inputs.data.items.filter(
+                            (item) =>
+                              item.status !== 'excluded' && !omittedInputs.includes(item.id),
+                          )}
+                          readiness={q.data.input_ready}
+                          editable={editable}
+                          onRefresh={async () => {
+                            await Promise.all([
+                              q.refetch({ throwOnError: true }),
+                              inputs.refetch({ throwOnError: true }),
+                            ]);
+                          }}
+                        />
+                      )}
+                      {(!jobs.data ||
+                        jobs.isError ||
+                        groupedJobs.other.some((job) => job.status !== 'succeeded')) && (
+                        <section className="prepare-jobs">
+                          <details
+                            className="other-jobs"
+                            open={
+                              jobs.isError ||
+                              groupedJobs.other.some(
+                                (job) => job.kind !== 'collect_document' && !!job.error,
+                              )
+                            }
+                          >
+                            <summary>
+                              <h3>처리 현황</h3>
+                              <span>{groupedJobs.other.length}건</span>
+                            </summary>
+                            <QueryState query={jobs}>
+                              {jobs.data && (
+                                <ProcessingJobs {...jobProps} jobs={groupedJobs.other} />
+                              )}
+                            </QueryState>
+                          </details>
+                        </section>
+                      )}
+                    </section>
+                  </div>
+                  <div className="prepare-actions">
+                    {editable && (
+                      <div className="selection-submit">
+                        {noneSelected && <p>자료를 하나 이상 선택해 주세요.</p>}
+                        <button
+                          type="submit"
+                          disabled={
+                            recording ||
+                            action.busy ||
+                            inputSelectionRefreshing ||
+                            noneSelected ||
+                            !selectedModes.length
+                          }
+                          onClick={() => void closeInputSelection()}
+                        >
+                          자료 선택 완료
+                        </button>
+                      </div>
+                    )}
+                    {workflow.data?.latest_report_id && (
+                      <button
+                        id="flow-practice-open-report"
+                        type="submit"
+                        onClick={() => {
+                          if (workflow.data?.latest_report_id) {
+                            onReport(workflow.data.latest_report_id, selectedModes);
+                          }
+                        }}
+                      >
+                        보고서 열기
+                      </button>
+                    )}
+                    {!['approved', 'finalized', 'ended'].includes(q.data.status) && (
+                      <button
+                        type="submit"
+                        className="danger end-work"
+                        disabled={
+                          recording || action.busy || !!progress || !jobs.data || !inputs.data
+                        }
+                        onClick={() => {
+                          if (
+                            confirm(
+                              '이 업무를 종료할까요? 진행 중인 작업은 취소되고 이어서 작성할 수 없어요. 승인된 보고서는 유지돼요.',
+                            )
+                          )
+                            void action.run(() =>
+                              call('endRun', { path: { run_id: runId }, body: {} }),
+                            );
+                        }}
+                      >
+                        업무 종료
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </>
         )}
       </QueryState>
+      {selectionToastRun === runId && (
+        <div className="toast selection-toast" role="status" aria-atomic="true">
+          자료 선택을 마쳤어요. 자료가 준비되면 보고서를 작성해요.
+        </div>
+      )}
       {inputSelectionRefreshing && (
-        <p role="status">입력 종료 요청을 접수하고 최신 상태를 확인하고 있습니다.</p>
+        <p role="status">자료 선택을 마치고 최신 상태를 확인하고 있어요.</p>
       )}
       <Result
         error={inputSelectionRefreshError || action.error}
-        notice={inputSelectionNotice || action.notice}
+        notice={showDraft ? '' : action.notice}
       />
     </Panel>
   );

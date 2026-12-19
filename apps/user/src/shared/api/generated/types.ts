@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.22.3 (commit b81ff1cf8b44bdbcca6687ab90700fe8d22a8509). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.22.3 (commit 9d66f793445858ee37b1adaff6e954da11d08b95). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -51,7 +51,7 @@ export type InputRoleSelection = { "role_id": Key; "input_ids": Array<string>; "
 export type InputRoleSelectionResult = { "role_id": Key; "selected_input_ids": Array<string>; "changed_inputs": Array<InputItem> };
 export type InputItem = { "id": string; "run_id": string; "source_kind": "drive" | "pc" | "direct" | "recording" | "company_library"; "status": "selected" | "acquiring" | "valid" | "failed" | "excluded"; "classification": ClassificationSummary; "document_version_id": (string) | (null); "company_document_version_id": (string) | (null); "transcript_id": (string) | (null); "error_code": (string) | (null); "source_id": (string) | (null); "external_id": (string) | (null); "upload_id": (string) | (null); "recording_id": (string) | (null); "client_filename": (string) | (null); "excluded_at": (string) | (null); "excluded_by": (string) | (null); "error": (Error) | (null); "role_id"?: Key };
 export type InputAction = { "action": "retry" | "exclude" };
-export type SelectionClosed = { "excluded_recording_input_ids"?: Array<string>; "input_modes": Array<"recording" | "automatic" | "direct"> };
+export type SelectionClosed = { "excluded_input_ids"?: Array<string>; "excluded_recording_input_ids"?: Array<string>; "input_modes": Array<"recording" | "automatic" | "direct"> };
 export type Job = { "id": string; "kind": string; "target_id": string; "status": "pending" | "running" | "retry_wait" | "blocked" | "paused" | "succeeded" | "failed" | "unknown" | "cancelled"; "attempt_count": number; "next_attempt_at": (string) | (null); "error_code": (string) | (null); "result_ref": (string) | (null); "error": (Error) | (null) };
 export type JobRef = { "job_id": string; "status": "pending" | "running" | "retry_wait" | "blocked" | "paused" | "succeeded" | "failed" | "unknown" | "cancelled" };
 export type UploadInput = { "purpose": "input" | "backup" | "pc_result" | "template_registration" | "company_library"; "size_bytes": number; "sha256"?: string; "filename": string; "media_type": string; "target_id"?: string; "run_id"?: string; "input_id"?: string; "owner"?: OwnerRef };

@@ -102,7 +102,10 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
     createdRunId = ((await created.json()).data as { run?: { id?: string } }).run?.id;
     expect(createdRunId, '테스트가 만든 업무 ID를 확인합니다.').toBeTruthy();
     await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
-    await expect(page.locator('#active-panel').getByText('자료 확보 중')).toBeVisible();
+    await expect(page.locator('#active-panel .run-progress [aria-current="step"]')).toContainText(
+      '자료 준비',
+    );
+    await expect(page.locator('#active-panel').getByText('자료 확보 중')).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath('recording-active-workflow.png'),
       fullPage: true,

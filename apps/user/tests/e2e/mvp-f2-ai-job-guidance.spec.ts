@@ -192,7 +192,7 @@ test('비동기 예산·정책 차단 작업은 실제 오류와 안내를 표�
     .getByRole('region', { name: '진행 중인 업무 목록' })
     .getByRole('button', { name: '업무 열기', exact: true })
     .click();
-  const runPanel = page.getByRole('heading', { name: '처리 상태와 오류' }).locator('..');
+  const runPanel = page.getByRole('heading', { name: '처리 현황' }).locator('..');
 
   for (const job of blockedJobs.slice(0, 3)) {
     await expect(runPanel.getByText(job.message)).toBeVisible();

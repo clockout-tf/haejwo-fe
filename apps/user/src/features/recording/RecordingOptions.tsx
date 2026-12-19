@@ -1,90 +1,10 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import type { RecordingInput } from '@/shared/api/generated/types';
 import { ClassificationChoice } from '@/shared/ui/ClassificationChoice';
-import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
+import { ClassificationHelp } from '@/shared/ui/ClassificationHelp';
 
 type Mode = RecordingInput['mode'];
 type Level = RecordingInput['initial_classification'];
-const readingTimeMs = 30_000;
-
-function PolicyHelp() {
-  const id = useId();
-  const anchor = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [reading, setReading] = useState(false);
-  const close = useCallback(() => {
-    setOpen(false);
-    setReading(false);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    function dismissOutside(event: Event) {
-      if (event.target instanceof Node && !anchor.current?.contains(event.target)) close();
-    }
-    function dismissEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      anchor.current?.querySelector('button')?.focus();
-      close();
-    }
-    document.addEventListener('pointerdown', dismissOutside);
-    document.addEventListener('focusin', dismissOutside);
-    document.addEventListener('keydown', dismissEscape);
-    return () => {
-      document.removeEventListener('pointerdown', dismissOutside);
-      document.removeEventListener('focusin', dismissOutside);
-      document.removeEventListener('keydown', dismissEscape);
-    };
-  }, [open, close]);
-
-  useEffect(() => {
-    if (!open || reading) return;
-    const timer = window.setTimeout(close, readingTimeMs);
-    return () => window.clearTimeout(timer);
-  }, [open, reading, close]);
-
-  return (
-    <div className="recording-help" ref={anchor}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        className="text-button"
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        기밀 등급별 처리 기준
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          fill="none"
-          aria-hidden="true"
-        >
-          <use href="/desk-assets/icons.svg#Info" />
-        </svg>
-      </button>
-      {open && (
-        <section
-          className="policy-bubble"
-          id={id}
-          aria-label="기밀 등급 안내"
-          onFocus={() => setReading(true)}
-          onBlur={() => setReading(false)}
-          onPointerEnter={(event) => {
-            if (event.pointerType === 'mouse') setReading(true);
-          }}
-          onPointerLeave={(event) => setReading(event.currentTarget.matches(':focus-within'))}
-        >
-          <p>전사 결과도 같은 등급을 상속합니다. {classificationPolicyGuidance}</p>
-        </section>
-      )}
-    </div>
-  );
-}
-
 interface RecordingOptionsProps {
   mode: Mode;
   level: Level | '';
@@ -105,7 +25,7 @@ export function RecordingOptions({
     <div className="recording-options">
       <div className="recording-headings">
         <span>녹음 모드</span>
-        <PolicyHelp />
+        <ClassificationHelp scope="전사 결과도 같은 등급을 상속합니다." />
       </div>
       <div className="recording-choices">
         <fieldset

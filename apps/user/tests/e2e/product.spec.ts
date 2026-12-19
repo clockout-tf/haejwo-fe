@@ -144,13 +144,13 @@ test.describe('실제 통합 환경 · 작성자', () => {
       await page.getByLabel('직접 자료 입력').setInputFiles('tests/fixtures/report.txt');
       await page
         .getByRole('group', { name: '자료 기밀 등급', exact: true })
-        .getByText(/^L1/)
+        .getByText('일반', { exact: true })
         .click();
-      await page.getByLabel('선택 자료를 보고서').check();
+      await page.getByLabel('보고서 생성·검수용 파일 전송 동의').check();
       await page.getByRole('button', { name: /선택 파일 전송/ }).click();
       await expect(page.getByText('report.txt').first()).toBeVisible();
       await page.getByRole('button', { name: '자료 선택 완료' }).click();
-      await expect(page.getByText(/선택 종료를 요청했습니다/)).toBeVisible();
+      await expect(page.getByText(/자료 선택을 마쳤어요/)).toBeVisible();
 
       const openReport = page.getByRole('button', { name: '보고서 열기' });
       await expect(openReport).toBeVisible({ timeout: 120_000 });
