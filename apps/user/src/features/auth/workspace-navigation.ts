@@ -8,6 +8,7 @@ export type WorkspaceDestination =
   | 'evidence'
   | 'absences'
   | 'mypage'
+  | 'companyAdmin'
   | 'admin';
 
 type WorkspaceLink = {
@@ -56,12 +57,19 @@ const destinations = {
     icon: 'UserRound',
     href: '/mypage?section=profile',
   },
+  companyAdmin: {
+    id: 'companyAdmin',
+    label: '회사 관리자',
+    icon: 'Building2',
+    href: '/admin?view=company',
+  },
   admin: { id: 'admin', label: '팀 관리자', icon: 'Settings2', href: '/admin' },
 } satisfies Record<WorkspaceDestination, WorkspaceLink>;
 
 export function getWorkspaceNavigation(
   includeAdmin: boolean,
   hasActiveRun = false,
+  includeCompanyAdmin = false,
 ): WorkspaceNavigationEntry[] {
   const entries: WorkspaceNavigationEntry[] = [
     {
@@ -82,7 +90,9 @@ export function getWorkspaceNavigation(
     { kind: 'group', title: '개인', links: [destinations.mypage, destinations.absences] },
   ];
 
-  return includeAdmin ? [...entries, { kind: 'link', link: destinations.admin }] : entries;
+  if (includeAdmin) entries.push({ kind: 'link', link: destinations.admin });
+  if (includeCompanyAdmin) entries.push({ kind: 'link', link: destinations.companyAdmin });
+  return entries;
 }
 
 export function workspaceView(params: URLSearchParams, hash: string): string | null {

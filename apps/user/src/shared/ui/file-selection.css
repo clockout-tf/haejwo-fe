@@ -1,0 +1,39 @@
+.file-selection {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+.file-selection input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-selection:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.file-selection:has(:disabled) {
+  opacity: 0.65;
+}
+.file-selection-label {
+  color: var(--primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.file-selection-name {
+  color: var(--secondary-text);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}

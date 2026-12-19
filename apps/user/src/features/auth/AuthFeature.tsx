@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 import { workspaceView } from '@/features/auth/workspace-navigation';
+import { adminScope } from '@/features/company-admin/admin-scope';
 import { DeskEffects } from '@/features/personalization';
 import { call, onSessionExpired, resetApi } from '@/shared/api/client';
 import type { LoginStart, User } from '@/shared/api/generated/types';
@@ -204,7 +205,9 @@ export function SessionGate({
 
       const params = new URLSearchParams(window.location.search);
       setActiveView(
-        workspaceView(params, window.location.hash) || (params.has('panel') ? 'active' : ''),
+        pathname.startsWith('/admin')
+          ? params.get('view') || ''
+          : workspaceView(params, window.location.hash) || (params.has('panel') ? 'active' : ''),
       );
     };
     syncView();
@@ -589,24 +592,33 @@ export function SessionGate({
     window.history.pushState({}, '', targetUrl);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
+  const { companyMode, independent, companies } = adminScope(
+    user.admin_org_ids ?? [],
+    dashboard.data?.company_contexts,
+    activeView,
+  );
+
   function destinationIsCurrent(id: WorkspaceDestination) {
     if (id === 'evidence' || id === 'library') return pathname === '/' && activeView === id;
     if (id === 'desk') return pathname === '/' && !activeView;
     if (id === 'active' || id === 'checklist' || id === 'history' || id === 'absences')
       return pathname === '/' && activeView === id;
     if (id === 'review') return pathname.startsWith('/review');
-    if (id === 'admin') return pathname.startsWith('/admin');
+    if (id === 'admin') return pathname.startsWith('/admin') && !companyMode;
+    if (id === 'companyAdmin') return pathname.startsWith('/admin') && companyMode;
     if (id === 'mypage') return pathname === '/mypage';
     return false;
   }
   const navigationEntries = getWorkspaceNavigation(
-    user.is_org_admin,
+    independent.length > 0,
     !!dashboard.data?.active_run || activeView === 'active',
+    companies.length > 0,
   );
   function renderNavigationLink(
     item: { id: WorkspaceDestination; label: string; icon: string; href: string },
     groupTitle?: string,
   ) {
+    const label = item.label;
     const view =
       item.id === 'evidence' ||
       item.id === 'active' ||
@@ -623,8 +635,8 @@ export function SessionGate({
       <a
         key={item.id}
         href={item.href}
-        title={sidebarOpen ? undefined : item.label}
-        aria-label={item.label}
+        title={sidebarOpen ? undefined : label}
+        aria-label={label}
         aria-current={destinationIsCurrent(item.id) ? 'page' : undefined}
         onClick={(event) => {
           if (groupTitle) {
@@ -635,7 +647,7 @@ export function SessionGate({
         }}
       >
         <NavigationIcon name={item.icon} />
-        <span>{item.label}</span>
+        <span>{label}</span>
       </a>
     );
   }
@@ -692,29 +704,33 @@ export function SessionGate({
               <span>워크스페이스</span>
               <span aria-hidden="true">›</span>
               <strong>
-                {pathname.startsWith('/admin')
-                  ? '팀 관리자'
-                  : pathname.startsWith('/mypage')
-                    ? '마이페이지'
-                    : pathname.startsWith('/review')
-                      ? '검토 대기함'
-                      : activeView === 'active'
-                        ? '진행 중인 업무'
-                        : activeView === 'confirmations'
-                          ? '알림함'
-                          : activeView === 'absences'
-                            ? '휴가 관리'
-                            : activeView === 'calendar'
-                              ? '내 일정 달력'
-                              : activeView === 'checklist'
-                                ? '내 체크리스트'
-                                : activeView === 'history'
-                                  ? '업무 이력'
-                                  : activeView === 'evidence'
-                                    ? '증빙 관리'
-                                    : activeView === 'library'
-                                      ? '보고서 보관함'
-                                      : '업무 데스크'}
+                {pathname.startsWith('/support')
+                  ? '고객 문의'
+                  : pathname.startsWith('/admin')
+                    ? companyMode
+                      ? '회사 관리자'
+                      : '팀 관리자'
+                    : pathname.startsWith('/mypage')
+                      ? '마이페이지'
+                      : pathname.startsWith('/review')
+                        ? '검토 대기함'
+                        : activeView === 'active'
+                          ? '진행 중인 업무'
+                          : activeView === 'confirmations'
+                            ? '알림함'
+                            : activeView === 'absences'
+                              ? '휴가 관리'
+                              : activeView === 'calendar'
+                                ? '내 일정 달력'
+                                : activeView === 'checklist'
+                                  ? '내 체크리스트'
+                                  : activeView === 'history'
+                                    ? '업무 이력'
+                                    : activeView === 'evidence'
+                                      ? '증빙 관리'
+                                      : activeView === 'library'
+                                        ? '보고서 보관함'
+                                        : '업무 데스크'}
               </strong>
             </p>
             <div className="header-actions">

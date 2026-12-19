@@ -92,7 +92,7 @@ test('AT-C11 개인 원본의 지정 버전을 명시 확인하여 회사 사본
     !E2E_RECIPIENT_STATE ||
     process.env.E2E_ALLOW_MUTATIONS !== '1'
   ) {
-    throw new Error('격리 회원·운영 포트, 운영자와 가상 수신자 세션 및 변경 허용을 지정하세요.');
+    throw new Error('격리 회원·운영 포트, 운영자와 가상 수신자 세션 및 변경 허용을 지정합니다.');
   }
   const [baseURL, operatorOrigin] = await Promise.all([
     verifyIsolatedServer(E2E_BASE_URL, HAEJWO_E2E_RUN_ID),
@@ -112,12 +112,18 @@ test('AT-C11 개인 원본의 지정 버전을 명시 확인하여 회사 사본
     );
     const source = await createPersonalDocument(admin, `c11-${nonce}.txt`);
     const page = await context.newPage();
-    await page.goto('/admin');
-    await page.getByRole('combobox', { name: '관리할 회사', exact: true }).selectOption(company.id);
+    await page.goto('/admin?view=company');
+    const picker = page.getByRole('combobox', { name: '관리할 회사', exact: true });
+    const name = page.locator('.admin-company-name');
+    await expect(name.or(picker)).toBeVisible();
+    if (await picker.isVisible()) await picker.selectOption(company.id);
+    else await expect(name).toHaveText(`C11 복제 시험 ${nonce}`);
+    await page.getByRole('button', { name: '자료와 양식' }).click();
     const assets = page.locator('section.panel').filter({
-      has: page.getByRole('heading', { name: '회사 자료·양식·보고서', exact: true }),
+      has: page.getByRole('heading', { name: '회사 자료실', exact: true }),
     });
-    await assets.getByText('내 직접 입력 자료를 회사로 복제', { exact: true }).click();
+    await assets.getByRole('button', { name: '회사 자료 등록', exact: true }).click();
+    await assets.getByRole('button', { name: '개인 자료 복제', exact: true }).click();
     await assets
       .getByRole('combobox', { name: '복제할 개인 자료', exact: true })
       .selectOption(source.id);
