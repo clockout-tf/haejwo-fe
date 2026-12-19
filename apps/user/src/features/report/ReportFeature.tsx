@@ -51,6 +51,7 @@ import {
 } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { keyed } from '@/shared/ui/keys';
+import { ReportProgress } from '@/shared/ui/ReportProgress';
 import { ReviewerPicker } from '@/shared/ui/ReviewerPicker';
 import { BoundDocumentView } from './BoundDocumentView';
 import { CompanyPcOutputPicker } from './CompanyPcOutputPicker';
@@ -663,7 +664,7 @@ export function ReportPanel({
     if (!editing || stage !== 'draft') return;
     const editor = editorRef.current;
     if (!editor) return;
-    (editor.closest('.report-draft-layout') ?? editor).scrollIntoView({
+    (editor.closest('.draft-with-progress') ?? editor).scrollIntoView({
       block: 'start',
       behavior: 'auto',
     });
@@ -816,7 +817,8 @@ export function ReportPanel({
             )}
             {/* Keep the live draft and its autosave interval across workflow stages. */}
             {rev && (stage === 'draft' || editing) && (
-              <div hidden={stage !== 'draft'}>
+              <div className="draft-with-progress" hidden={stage !== 'draft'}>
+                <ReportProgress personal={isPrivate} current={1} />
                 {!readOnly && (
                   <FlowPracticeGuide
                     enabled={stage === 'draft' && practice?.role === 'flow'}

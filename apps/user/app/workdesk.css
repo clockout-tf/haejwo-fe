@@ -3310,7 +3310,7 @@
   display: grid;
   gap: 4px;
 }
-.report-workspace-draft .report-draft-layout {
+.report-workspace-draft .draft-with-progress {
   scroll-margin-top: 76px;
 }
 .draft-task-dialog footer {

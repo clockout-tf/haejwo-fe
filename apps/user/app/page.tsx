@@ -967,6 +967,12 @@ function Main() {
                 <RunPanel
                   key={retainedRun.id}
                   runId={retainedRun.id}
+                  hasDraftNavigation={
+                    showWorkflowNavigation &&
+                    nextStage === 'draft' &&
+                    canMoveNext &&
+                    !reportReadOnly
+                  }
                   onInputModesChange={rememberInputModes}
                   onReport={(id, modes) => choose({ kind: 'report', id, modes })}
                   onClose={returnToDesk}
@@ -1043,6 +1049,12 @@ function Main() {
                   key={selection.id}
                   runId={selection.id}
                   otherRecording={!!recordingId && recordingId !== selection.id}
+                  hasDraftNavigation={
+                    showWorkflowNavigation &&
+                    nextStage === 'draft' &&
+                    canMoveNext &&
+                    !reportReadOnly
+                  }
                   onInputModesChange={rememberInputModes}
                   onReport={(id, modes) => choose({ kind: 'report', id, modes })}
                   onClose={returnToDesk}
@@ -1068,6 +1080,7 @@ function Main() {
                   <button
                     type="button"
                     id={nextStage === 'review-request' ? 'flow-practice-next-stage' : undefined}
+                    data-open-draft={nextStage === 'draft' || undefined}
                     disabled={!canMoveNext}
                     onClick={() => moveWorkflowStage(nextStage)}
                   >
