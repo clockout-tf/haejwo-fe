@@ -210,12 +210,10 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     await expect(page.getByRole('heading', { name: '업무 이력', exact: true })).toBeVisible();
     expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
     await expect(page.locator('#workdesk-history')).toBeVisible();
-    await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
-    await expect(
-      page.getByRole('heading', { name: '받은 보고서·증빙', exact: true }),
-    ).toBeVisible();
+    await page.getByRole('link', { name: '보고서 보관함' }).click();
+    await expect(page.getByRole('heading', { name: '보고서 보관함', exact: true })).toBeVisible();
     expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
-    await expect(page.locator('.library-grid')).toBeVisible();
+    await expect(page.locator('#workdesk-library')).toBeVisible();
     await page.getByRole('button', { name: '달력 열기' }).click();
     await expect(page.getByRole('heading', { name: '내 일정 달력', exact: true })).toBeVisible();
     expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
@@ -401,7 +399,7 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
         .toBeGreaterThan(0);
 
       await page.getByRole('link', { name: '내 체크리스트' }).click();
-      const openRequest = page.getByRole('button', { name: '업무 열기 →' }).first();
+      const openRequest = page.locator('.task-checklist [data-request-id] > button').first();
       await expect(openRequest).toBeVisible();
       const requestDetail = page.waitForResponse(
         (response) =>

@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { workspaceView } from '@/features/auth/workspace-navigation';
 import { DeskEffects } from '@/features/personalization';
 import { call, onSessionExpired, resetApi } from '@/shared/api/client';
 import type { LoginStart, User } from '@/shared/api/generated/types';
@@ -202,7 +203,9 @@ export function SessionGate({
       if (currentPathname !== pathname) return;
 
       const params = new URLSearchParams(window.location.search);
-      setActiveView(params.get('view') || (params.has('panel') ? 'active' : ''));
+      setActiveView(
+        workspaceView(params, window.location.hash) || (params.has('panel') ? 'active' : ''),
+      );
     };
     syncView();
     window.addEventListener('popstate', syncView);
@@ -317,7 +320,7 @@ export function SessionGate({
             popover: {
               title: '역할만 전환하는 실습 계정입니다',
               description:
-                '각 버튼은 같은 Flow 실습 계정의 작성·검토·수신 화면을 전환합니다. 실제 안내는 현재 화면의 버튼과 입력 항목을 따라가며 이어집니다.',
+                '각 버튼은 같은 Flow 실습 계정의 작성·요청함 화면을 전환합니다. 실제 안내는 현재 화면의 버튼과 입력 항목을 따라가며 이어집니다.',
               side: 'bottom',
               align: 'start',
             },
@@ -587,14 +590,9 @@ export function SessionGate({
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
   function destinationIsCurrent(id: WorkspaceDestination) {
+    if (id === 'evidence' || id === 'library') return pathname === '/' && activeView === id;
     if (id === 'desk') return pathname === '/' && !activeView;
-    if (
-      id === 'active' ||
-      id === 'checklist' ||
-      id === 'history' ||
-      id === 'library' ||
-      id === 'absences'
-    )
+    if (id === 'active' || id === 'checklist' || id === 'history' || id === 'absences')
       return pathname === '/' && activeView === id;
     if (id === 'review') return pathname.startsWith('/review');
     if (id === 'admin') return pathname.startsWith('/admin');
@@ -610,6 +608,7 @@ export function SessionGate({
     groupTitle?: string,
   ) {
     const view =
+      item.id === 'evidence' ||
       item.id === 'active' ||
       item.id === 'checklist' ||
       item.id === 'history' ||
@@ -711,9 +710,11 @@ export function SessionGate({
                                 ? '내 체크리스트'
                                 : activeView === 'history'
                                   ? '업무 이력'
-                                  : activeView === 'library'
-                                    ? '받은 보고서·증빙'
-                                    : '업무 데스크'}
+                                  : activeView === 'evidence'
+                                    ? '증빙 관리'
+                                    : activeView === 'library'
+                                      ? '보고서 보관함'
+                                      : '업무 데스크'}
               </strong>
             </p>
             <div className="header-actions">

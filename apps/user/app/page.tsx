@@ -8,8 +8,9 @@ import {
   useState,
 } from 'react';
 import { SessionGate, useSession } from '@/features/auth';
+import { workspaceView } from '@/features/auth/workspace-navigation';
 import { DeliveryOverview, ReceivedReports } from '@/features/delivery';
-import { Documents, PcAgent } from '@/features/document';
+import { PcAgent } from '@/features/document';
 import { EvidenceTasks } from '@/features/evidence';
 import { Backups } from '@/features/lifecycle';
 import {
@@ -20,6 +21,7 @@ import {
   useDeskLayout,
 } from '@/features/personalization';
 import { NotificationCard, RequestList } from '@/features/reminder';
+import { Checklist } from '@/features/reminder/Checklist';
 import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
 import { Absences, Confirmations, Guide } from '@/features/settings';
@@ -29,6 +31,8 @@ import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+
+import { EvidenceManagement, ReportInbox } from './ReportInbox';
 
 type Selection =
   | {
@@ -56,6 +60,7 @@ type WorkdeskView =
   | 'checklist'
   | 'history'
   | 'library'
+  | 'evidence'
   | 'calendar';
 type WorkflowStage = 'inputs' | ReportPanelStage;
 type RunSelection = Extract<Selection, { kind: 'run' }>;
@@ -94,13 +99,14 @@ function isWorkflowStage(value: string | null): value is WorkflowStage {
 }
 
 function workdeskView(): WorkdeskView {
-  const view = new URLSearchParams(window.location.search).get('view');
+  const view = workspaceView(new URLSearchParams(window.location.search), window.location.hash);
   return view === 'active' ||
     view === 'absences' ||
     view === 'confirmations' ||
     view === 'checklist' ||
     view === 'history' ||
     view === 'library' ||
+    view === 'evidence' ||
     view === 'calendar'
     ? view
     : 'desk';
@@ -583,9 +589,12 @@ function Main() {
       ? workflowStage
       : 'draft';
   useEffect(() => {
-    if (activeStageLocation)
-      document.getElementById('active-panel')?.scrollIntoView({ block: 'start', behavior: 'auto' });
-  }, [activeStageLocation]);
+    if (!activeStageLocation) return;
+    const panel = document.getElementById('active-panel');
+    panel?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    if (selection.kind === 'receipt' || selection.kind === 'evidence')
+      panel?.focus({ preventScroll: true });
+  }, [activeStageLocation, selection.kind]);
   if (!view) return <main role="status">화면을 불러오는 중…</main>;
 
   const viewTitle = {
@@ -595,7 +604,8 @@ function Main() {
     confirmations: '알림함',
     checklist: '내 체크리스트',
     history: '업무 이력',
-    library: '받은 보고서·증빙',
+    library: '보고서 보관함',
+    evidence: '증빙 관리',
     calendar: '내 일정 달력',
   }[view];
   const calendarWorkspace = view === 'calendar';
@@ -748,11 +758,11 @@ function Main() {
         {d && (
           <>
             {view === 'checklist' && showBackgroundView && (
-              <RequestList
+              <Checklist
                 items={d.checklist}
                 onOpen={openRequest}
                 openingRequestId={openingRequestId}
-                showAll
+                reviews={d.review_pending}
               />
             )}
             {view === 'calendar' && showBackgroundView && (
@@ -985,7 +995,12 @@ function Main() {
               </div>
             )}
             {showActivePanel && (
-              <div id="active-panel">
+              <div
+                id="active-panel"
+                tabIndex={
+                  selection.kind === 'receipt' || selection.kind === 'evidence' ? -1 : undefined
+                }
+              >
                 {selection.kind === 'review' && (
                   <ReviewDetail key={selection.id} id={selection.id} onDone={close} />
                 )}
@@ -1088,15 +1103,8 @@ function Main() {
                 <History onReport={(id) => choose({ kind: 'report', id })} />
               </div>
             )}
-            {selection.kind !== 'review' && view === 'library' && (
-              <div className="grid library-grid" id="workdesk-library">
-                <ReceivedReports />
-                <EvidenceTasks />
-                <div className="full">
-                  <Documents onReport={(id) => choose({ kind: 'report', id })} />
-                </div>
-              </div>
-            )}
+            {selection.kind !== 'review' && view === 'library' && <ReportInbox />}
+            {selection.kind !== 'review' && view === 'evidence' && <EvidenceManagement />}
           </>
         )}
       </QueryState>

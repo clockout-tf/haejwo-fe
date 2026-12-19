@@ -15,11 +15,8 @@ async function openMain(page: Page) {
 }
 
 async function openReceived(page: Page) {
-  await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
-  const panel = page
-    .getByRole('heading', { name: '받은 보고서', exact: true })
-    .locator('..')
-    .locator('..');
+  await page.getByRole('link', { name: '보고서 보관함' }).click();
+  const panel = page.locator('#workdesk-library');
   await expect(panel.getByRole('status')).toHaveCount(0);
   return panel;
 }
@@ -157,6 +154,6 @@ test.describe('수신자', () => {
       .getByRole('listitem')
       .first();
     await expect(first).toBeVisible();
-    await expect(first).toContainText(/확인 필요|수신 확인 완료/);
+    await expect(first).toContainText(/확인 대기|열람 기록됨|수신 확인 완료/);
   });
 });

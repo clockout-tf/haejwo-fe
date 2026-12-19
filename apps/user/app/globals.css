@@ -759,10 +759,6 @@ label.mode-option {
   padding: 1px 6px;
   font-size: 11px;
 }
-.checklist-settings {
-  font-size: 11px;
-  margin-top: 6px;
-}
 .checklist-entry > button {
   align-self: center;
   white-space: nowrap;

@@ -4,6 +4,7 @@ import { call } from '@/shared/api/client';
 import type { JobRef } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { Result } from '@/shared/ui';
+import { CompletionToast } from '@/shared/ui/CompletionToast';
 
 function progressing(status: JobRef['status'] | undefined) {
   return status === 'pending' || status === 'running' || status === 'retry_wait';
@@ -61,28 +62,6 @@ export function useBackupJob(revisionId: string, operation: 'listBackups' | 'lis
   };
 }
 
-function BackupCompletionToast({ label }: { label: string }) {
-  const toast = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = toast.current;
-    if (!element) return;
-    element.showPopover();
-    const timer = window.setTimeout(() => element.hidePopover(), 4000);
-    return () => window.clearTimeout(timer);
-  }, []);
-  return (
-    <div
-      ref={toast}
-      popover="manual"
-      className="toast selection-toast backup-completion"
-      role="status"
-      aria-atomic="true"
-    >
-      {label} 완료
-    </div>
-  );
-}
-
 export function BackupJobStatus({
   task,
   label,
@@ -111,7 +90,7 @@ export function BackupJobStatus({
         {label} 실패 · 다시 시도해 주세요.
       </p>
     );
-  if (task.complete) return <BackupCompletionToast label={label} />;
+  if (task.complete) return <CompletionToast label={label + ' 완료'} />;
   if (!task.busy) return null;
   return (
     <p className="backup-job-status" role="status">
