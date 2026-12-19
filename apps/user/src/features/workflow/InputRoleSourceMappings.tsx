@@ -63,7 +63,10 @@ export function InputRoleSourceMappings({
   return (
     <section aria-label="자료 역할별 자동 수집">
       <h3>자료 역할별 자동 수집</h3>
-      <p>선택한 폴더를 양식의 자료 역할에 연결합니다. 파일별 역할 연결은 서버가 확인합니다.</p>
+      <p>
+        선택한 폴더를 자료 역할에 연결하세요. 같은 폴더에 여러 파일이 있다면 역할별 제목 조건으로
+        구분하세요.
+      </p>
       {roles.map((role) => {
         const mapping = value.find((item) => item.role_id === role.id);
         const roleName = role.display_name || role.id;

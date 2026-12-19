@@ -97,3 +97,31 @@ test('추가 권한 취소는 기존 계정과 연동 상태를 유지하고 다
   ).toHaveCount(0);
   await expect(page.getByText('Google 계정')).toBeVisible();
 });
+
+test('Google 연동 장애는 내부 진단 정보 없이 로그인 재시도 방법을 안내한다', async ({ page }) => {
+  await page.route('**/api/v1/**', (route) => {
+    if (!route.request().url().endsWith('/auth/google/start')) {
+      return route.fulfill({ status: 401, json: { detail: '로그인이 필요합니다.' } });
+    }
+    return route.fulfill({
+      status: 503,
+      json: {
+        error: {
+          code: 'INTEGRATION_UNAVAILABLE',
+          message: '요청 조건을 확인하세요.',
+          request_id: requestId,
+          retryable: true,
+          origin: 'backend',
+          resolution_owner: 'user',
+          stage: 'other',
+          external_result: 'not_applicable',
+        },
+      },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Google 로그인' }).click();
+  const notice = page.getByRole('alert').filter({ hasText: '지금은 Google에 연결할 수 없어요.' });
+  await expect(notice).toContainText('잠시 후 다시 로그인해 주세요.');
+  await expect(notice).not.toContainText(/INTEGRATION_UNAVAILABLE|해결 담당|요청 ID/);
+});

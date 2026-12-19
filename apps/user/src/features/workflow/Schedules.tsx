@@ -330,8 +330,8 @@ function ScheduleTemplateSelection({
         </label>
         {hasUnsupportedTemplates && (
           <p id="schedule-template-support-note" role="note">
-            공용 DOCX와 서버가 none 또는 declarative로 표시한 flow_v2 직접 입력 양식만 예약할 수
-            있습니다. 계산 모드가 없거나 domain인 양식은 선택과 저장을 차단합니다.
+            선택한 양식의 예약 정보를 확인하세요. 자료를 자동으로 수집하려면 입력 출처와 자료 역할을
+            연결하세요.
           </p>
         )}
         {isCompanyFlow && hasCompanyFlowScopeSchema && (
