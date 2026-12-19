@@ -42,9 +42,10 @@ export function TemplateRegistrationPanel({
   const [source, setSource] = useState<File>();
   const [id, setId] = useState('');
   const action = useAction();
-  const entries = usePagedApi('listTemplateRegistrations', {
-    query: { company_id: companyId, limit: 50 },
-  });
+  const query = companyId
+    ? { owner_kind: 'company', company_id: companyId, limit: 50 }
+    : { limit: 50 };
+  const entries = usePagedApi('listTemplateRegistrations', { query });
   const supported = !!source && /\.(docx|pdf)$/i.test(source.name);
 
   return (

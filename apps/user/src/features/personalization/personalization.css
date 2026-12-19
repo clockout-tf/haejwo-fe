@@ -798,8 +798,7 @@ body:has(#active-panel .report-workspace-draft .flow-document) .desk-effects {
   width: 52px;
   height: 52px;
   transform: none;
-  pointer-events: none;
-  cursor: default;
+  cursor: pointer;
 }
 .desk-effects-flock {
   position: absolute;
@@ -1012,4 +1011,61 @@ body:has(#active-panel .report-workspace-draft .flow-document) .desk-effects {
   min-width: 0;
   overflow-wrap: anywhere;
   word-break: keep-all;
+}
+
+.personalization-dialog:has(.bigo-profile) {
+  width: min(450px, calc(100vw - 28px));
+}
+.bigo-identity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 5vw, 30px);
+  padding: 14px;
+  border-radius: var(--button-radius);
+  background: var(--selection-bg);
+}
+.bigo-profile .bigo-identity img {
+  width: clamp(84px, 26vw, 124px);
+  height: auto;
+  object-fit: contain;
+}
+.bigo-identity p {
+  margin: 0;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 650;
+}
+.bigo-identity h3 {
+  margin: 4px 0 0;
+  font-size: 30px;
+  line-height: 1.3;
+}
+.bigo-identity small {
+  font-size: 16px;
+  font-weight: 500;
+}
+.bigo-profile dl {
+  margin: 10px 0 0;
+}
+.bigo-profile dl div {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  gap: 10px;
+  padding: 13px 4px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.bigo-profile dl div + div {
+  border-top: 1px solid var(--line);
+}
+.bigo-profile dt {
+  color: var(--secondary-text);
+}
+.bigo-profile dd {
+  margin: 0;
+  font-weight: 600;
+}
+.bigo-profile dl div:last-child dd {
+  color: var(--primary);
 }

@@ -212,10 +212,10 @@ test('마스코트 8종은 선택·새로고침 복원·끄기가 유지된다',
     }
     const lastMascot = order[order.length - 1].id;
 
-    // 동작 줄이기에서는 정지 화면이고 키보드 조작 대상에서 빠진다.
+    // 동작을 줄여도 정지된 마스코트의 소개를 열 수 있다.
     await expect(walker(page)).toHaveClass(/is-still/);
-    await expect(walker(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(walker(page)).toHaveAttribute('tabindex', '-1');
+    await expect(walker(page)).toHaveAttribute('aria-disabled', 'false');
+    await expect(walker(page)).toHaveAttribute('tabindex', '0');
 
     await enabled().uncheck();
     await expect(walker(page)).toHaveCount(0);
@@ -231,6 +231,26 @@ test('마스코트 8종은 선택·새로고침 복원·끄기가 유지된다',
     settings = await openScreenSettings(page);
     await expect(enabled()).toBeChecked();
     await expect(walker(page)).toHaveAttribute('src', mascotSource(lastMascot));
+  } finally {
+    await context.close();
+  }
+});
+
+test('비고 소개는 마스코트를 연속 10번 눌렀을 때 열린다', async ({ browser }) => {
+  const base = await verifyIsolatedServer(baseURL || '', runId);
+  const context = await openContext(browser, base, authorState || '', { reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await dismissReminders(page);
+    await page.goto('/');
+    const mascot = walker(page);
+    const profile = page.getByRole('dialog', { name: '마스코트 소개' });
+    await mascot.click({ clickCount: 9 });
+    await expect(profile).toHaveCount(0);
+    await mascot.click();
+    await expect(profile).toContainText('콘스탄틴 18세');
+    await page.keyboard.press('Escape');
+    await expect(profile).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -256,7 +276,7 @@ test('동작 줄이기가 꺼져 있으면 일시 정지 설정으로만 마스�
 
     await paused().check();
     await expect(walker(page)).toHaveClass(/is-still/);
-    await expect(walker(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(walker(page)).toHaveAttribute('aria-disabled', 'false');
     await page.reload();
     settings = await openScreenSettings(page);
     await expect(paused()).toBeChecked();

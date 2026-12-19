@@ -1452,6 +1452,10 @@ body:has(.review-preparation) .desk-effects-walker {
   font-weight: 650;
 }
 
+.desk-template-select > span {
+  flex: 0 0 6em;
+}
+
 .desk-template-select select {
   font-size: 15px;
   color: var(--text);
