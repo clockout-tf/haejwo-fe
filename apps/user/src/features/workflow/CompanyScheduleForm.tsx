@@ -2,9 +2,14 @@
 
 import { useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
-import type { Dashboard, ScheduleInput, ScopeValues } from '@/shared/api/generated/types';
-import { useAction } from '@/shared/api/hooks';
-import { Result } from '@/shared/ui';
+import type {
+  Dashboard,
+  InputRoleMapping,
+  ScheduleInput,
+  ScopeValues,
+} from '@/shared/api/generated/types';
+import { useAction, usePagedApi } from '@/shared/api/hooks';
+import { PageMore, QueryState, Result } from '@/shared/ui';
 import {
   companyScheduleConfig,
   companyScheduleTemplateSupportMessage,
@@ -12,6 +17,7 @@ import {
   type ScheduleMutationIdentity,
   scheduleMutationIdentity,
 } from './company-schedule';
+import { InputRoleSourceMappings, inputRoleMappingsForStart } from './InputRoleSourceMappings';
 import {
   companyWorkIsWritable,
   scopeFields,
@@ -46,6 +52,13 @@ export function CompanyScheduleForm({
   const [localTime, setLocalTime] = useState('09:00');
   const [weekday, setWeekday] = useState(0);
   const [monthDay, setMonthDay] = useState(1);
+  const [sourceIds, setSourceIds] = useState<string[]>([]);
+  const [roleMappings, setRoleMappings] = useState<InputRoleMapping[]>([]);
+  const sources = usePagedApi('listSources', { query: { limit: 100 } }, !!companyId);
+  const availableSources =
+    sources.data?.items.filter(
+      (source) => source.purpose === 'input' && source.status === 'active',
+    ) ?? [];
   const [scopeValuesByTemplate, setScopeValuesByTemplate] = useState<Record<string, ScopeValues>>(
     {},
   );
@@ -109,6 +122,16 @@ export function CompanyScheduleForm({
             context,
             template.id,
             isFlowTemplate ? (normalizedScopeValues ?? {}) : undefined,
+            sourceIds.length
+              ? {
+                  sourceIds,
+                  roleMappings: inputRoleMappingsForStart(
+                    template.input_roles ?? [],
+                    sourceIds,
+                    roleMappings,
+                  ),
+                }
+              : undefined,
           );
           const request = scheduleMutationIdentity(body, requestIdentity.current);
           requestIdentity.current = request;
@@ -120,8 +143,8 @@ export function CompanyScheduleForm({
         }}
       >
         <p id="company-schedule-template-support-note" role="note">
-          공용 DOCX와 서버가 none 또는 declarative로 표시한 flow_v2 직접 입력 양식만 예약할 수
-          있습니다. 계산 모드가 없거나 domain인 양식은 선택과 저장을 차단합니다.
+          공용 DOCX와 계산 모드가 확인된 flow_v2 직접 입력 양식을 예약할 수 있습니다. 계산 모드가
+          없는 양식은 선택과 저장을 차단합니다.
         </p>
         <label>
           일정 소유 회사
@@ -132,6 +155,8 @@ export function CompanyScheduleForm({
               setCompanyId(event.target.value);
               setTeamId('');
               setTemplateId('');
+              setSourceIds([]);
+              setRoleMappings([]);
             }}
           >
             <option value="">회사를 선택하세요</option>
@@ -183,6 +208,45 @@ export function CompanyScheduleForm({
                 idPrefix="company-schedule-scope"
               />
             )}
+            <details open={sourceIds.length > 0}>
+              <summary>자동 수집 출처</summary>
+              <QueryState query={sources}>
+                {availableSources.map((source) => (
+                  <label className="schedule-check" key={source.id}>
+                    <input
+                      type="checkbox"
+                      checked={sourceIds.includes(source.id)}
+                      onChange={(event) => {
+                        const ids = event.target.checked
+                          ? [...sourceIds, source.id]
+                          : sourceIds.filter((id) => id !== source.id);
+                        setSourceIds(ids);
+                        setRoleMappings((previous) =>
+                          previous.flatMap((mapping) => {
+                            const source_ids = mapping.source_ids.filter((id) => ids.includes(id));
+                            return source_ids.length ? [{ ...mapping, source_ids }] : [];
+                          }),
+                        );
+                      }}
+                    />
+                    {source.kind === 'drive' ? 'Google Drive' : 'PC'} · {source.locator}
+                  </label>
+                ))}
+                {!availableSources.length && !sources.hasNextPage && (
+                  <p>마이페이지의 연결과 자료에서 입력 폴더를 먼저 등록하세요.</p>
+                )}
+                {sources.hasNextPage && <PageMore query={sources} />}
+              </QueryState>
+              {template && sourceIds.length > 0 && (
+                <InputRoleSourceMappings
+                  roles={template.input_roles ?? []}
+                  sources={availableSources}
+                  selectedSourceIds={sourceIds}
+                  value={roleMappings}
+                  onChange={setRoleMappings}
+                />
+              )}
+            </details>
             {isFlowTemplate && !hasFlowScopeSchema && (
               <p role="status">
                 양식의 업무 범위 조건을 화면에서 검증할 수 없어 예약을 차단했습니다.

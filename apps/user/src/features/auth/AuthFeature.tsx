@@ -15,7 +15,7 @@ import {
 import { workspaceView } from '@/features/auth/workspace-navigation';
 import { adminScope } from '@/features/company-admin/admin-scope';
 import { DeskEffects } from '@/features/personalization';
-import { call, onSessionExpired, resetApi } from '@/shared/api/client';
+import { ApiError, call, onSessionExpired, resetApi } from '@/shared/api/client';
 import type { LoginStart, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { deviceId } from '@/shared/browser/storage';
@@ -505,7 +505,16 @@ export function SessionGate({
                 </label>
               ))}
             </details>
-            <Result error={action.error} notice="" />
+            {action.error instanceof ApiError &&
+            action.error.info?.code === 'INTEGRATION_UNAVAILABLE' ? (
+              <div className="error" role="alert">
+                <ThemeMascot />
+                <strong>지금은 Google에 연결할 수 없어요.</strong>
+                <p>잠시 후 다시 로그인해 주세요. 문제가 계속되면 고객 문의를 이용해 주세요.</p>
+              </div>
+            ) : (
+              <Result error={action.error} notice="" />
+            )}
             {query.error &&
               !(
                 query.error instanceof Error &&

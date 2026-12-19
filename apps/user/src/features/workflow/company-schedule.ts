@@ -1,6 +1,7 @@
 import type {
   Company,
   CompanyScheduleReassign,
+  InputRoleMapping,
   Schedule,
   ScheduleInput,
   ScopeValues,
@@ -28,7 +29,9 @@ export function isCompanyScheduleTemplateSupported(
   if (template.definition_format === 'docx_v1') return true;
   return (
     template.definition_format === 'flow_v2' &&
-    (template.calculation_mode === 'none' || template.calculation_mode === 'declarative')
+    (template.calculation_mode === 'none' ||
+      template.calculation_mode === 'declarative' ||
+      template.calculation_mode === 'domain')
   );
 }
 
@@ -41,9 +44,6 @@ export function companyScheduleTemplateSupportMessage(
   if (template.definition_format !== 'flow_v2') {
     return '서버가 양식 형식을 제공하지 않아 회사 정기 일정 등록을 차단했습니다.';
   }
-  if (template.calculation_mode === 'domain') {
-    return 'domain 계산 모드는 회사 정기 일정에서 지원하지 않습니다.';
-  }
   if (template.calculation_mode) {
     return '서버가 반환한 계산 모드는 회사 정기 일정에서 지원하지 않습니다.';
   }
@@ -55,19 +55,20 @@ export function companyScheduleConfig(
   context: Extract<WorkContext, { kind: 'company' }>,
   templateId: string,
   scopeValues?: ScopeValues,
+  automaticInputs?: { sourceIds: string[]; roleMappings: InputRoleMapping[] },
 ): ScheduleInput {
   return {
     ...timing,
     defaults: {
       work_context: context,
       template_id: templateId,
-      input_modes: ['direct'],
-      input_source_ids: [],
+      input_modes: automaticInputs?.sourceIds.length ? ['automatic'] : ['direct'],
+      input_source_ids: automaticInputs?.sourceIds ?? [],
       output_source_ids: [],
       recipients: [],
       ...(scopeValues !== undefined
         ? {
-            role_mappings: [],
+            role_mappings: automaticInputs?.roleMappings ?? [],
             completion_policy: 'independent_review' as const,
             scope_values: scopeValues,
           }
