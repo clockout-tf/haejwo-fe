@@ -138,35 +138,38 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       }
 
       await page.goto('/');
-      await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
-      const panel = page
-        .getByRole('heading', { name: '수신 보고서', exact: true })
-        .locator('..')
-        .locator('..');
-      // 같은 제목의 수신 보고서가 여러 개일 수 있으므로 상세의 승인 버전 식별자로 이 시험의 승인본을 고른다.
+      await page.getByRole('link', { name: '보고서 보관함' }).click();
       const target = report as NonNullable<typeof report>;
-      const rows = panel.locator('.item').filter({
-        has: page.getByRole('button', { name: target.title, exact: true }),
-      });
-      const detail = panel.locator('.subtle').filter({
-        has: page.getByRole('heading', { name: target.title, level: 3 }),
-      });
-      const revision = detail.locator('details.diagnostic-details code');
-      // 목록을 불러오기 전에 세면 0개가 되므로 첫 항목이 보일 때까지 기다린다.
+      const rows = page
+        .getByRole('list', { name: '받은 보고서 목록' })
+        .getByRole('button', { name: target.title });
+      const detail = page.getByRole('dialog', { name: target.title });
       await expect(rows.first()).toBeVisible();
       const rowCount = await rows.count();
       let row = -1;
-      for (let index = 0; index < rowCount && row < 0; index += 1) {
-        await rows.nth(index).getByRole('button', { name: target.title, exact: true }).click();
-        await expect(revision).toHaveCount(1);
-        if ((await revision.textContent())?.trim() === target.revision_id) row = index;
+      // 같은 제목이 존재할 수 있어 상세 조회 응답에서 승인본을 식별한다.
+      for (let index = 0; index < rowCount; index++) {
+        const response = page.waitForResponse(
+          (r) =>
+            r.request().method() === 'GET' &&
+            /\/received-reports\/[^/]+$/.test(new URL(r.url()).pathname),
+        );
+        await rows.nth(index).click();
+        const selected = (await (await response).json()).data;
+        if (
+          selected.revision_id === target.revision_id &&
+          selected.recipient_id === target.recipient_id
+        ) {
+          row = index;
+          break;
+        }
+        await page.keyboard.press('Escape');
       }
-      expect(row, '화면 수신 목록에 이 시험의 승인본이 있어야 합니다.').toBeGreaterThanOrEqual(0);
-
-      const confirm = detail.getByRole('button', { name: '확인했습니다' });
+      expect(row).toBeGreaterThanOrEqual(0);
+      const confirm = detail.getByRole('button', { name: '수신 확인', exact: true });
+      await expect(detail.locator('.receipt-record')).toBeVisible();
       if (target.confirmed_at) {
-        // 같은 스택에서 다시 실행하면 이미 확인된 상태다. 재확인 없이 확인 상태 표시만 검증한다.
-        await expect(confirm).toBeDisabled();
+        await expect(confirm).toHaveCount(0);
       } else {
         await expect(confirm).toBeEnabled();
         const response = page.waitForResponse(
@@ -176,10 +179,11 @@ test.describe('승인한 업무의 전달과 증빙', () => {
         );
         await confirm.click();
         expect((await response).ok()).toBe(true);
-        await expect(confirm).toBeDisabled();
+        await expect(confirm).toHaveCount(0);
       }
+      await expect(detail.locator('.receipt-record time').last()).toBeVisible();
+      await page.keyboard.press('Escape');
       await expect(rows.nth(row)).toContainText('수신 확인 완료');
-      await expect(detail.locator('.receipt-record')).not.toContainText('미확인');
     } finally {
       await context.close();
     }
@@ -250,13 +254,10 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       const taskBefore = await getEvidenceTask(page, '결과 설명으로 증빙');
       expect(taskBefore.status).toBe('waiting');
       await page.goto('/');
-      await page.getByRole('link', { name: '받은 보고서·증빙' }).click();
-      const panel = page
-        .getByRole('heading', { name: '후속 업무 증빙' })
-        .locator('..')
-        .locator('..');
+      await page.getByRole('link', { name: '증빙 관리' }).click();
+      const panel = page.locator('#workdesk-evidence');
       await panel.getByRole('button', { name: '결과 설명으로 증빙' }).click();
-      await panel.getByLabel('설명', { exact: true }).fill('승인된 업무의 결과를 전달했습니다.');
+      await panel.getByLabel(/완료 내용/).fill('승인된 업무의 결과를 전달했습니다.');
       const response = page.waitForResponse(
         (r) => r.request().method() === 'POST' && r.url().endsWith('/submissions'),
       );
@@ -266,10 +267,10 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       expect(taskResponse.ok()).toBe(true);
       expect((await taskResponse.json()).data.status).toBe('satisfied');
       const satisfiedTaskRow = panel
-        .locator('.item')
+        .locator('.resource-list-entry')
         .filter({ hasText: '결과 설명으로 증빙' })
         .first();
-      await expect(satisfiedTaskRow.getByText('충족', { exact: true })).toBeVisible();
+      await expect(satisfiedTaskRow.getByText('완료', { exact: true })).toBeVisible();
       // 입력란(textarea)에 남은 같은 문구와 구분해 제출 결과 문단만 확인한다.
       await expect(
         panel.locator('p').filter({ hasText: '승인된 업무의 결과를 전달했습니다.' }),
@@ -292,15 +293,10 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       expect(taskBefore.assignee_id).toBe(assigneeUser.id);
       expect(taskBefore.status).toBe('waiting');
       await submitter.goto('/');
-      await submitter.getByRole('link', { name: '받은 보고서·증빙' }).click();
-      const submitPanel = submitter
-        .getByRole('heading', { name: '후속 업무 증빙' })
-        .locator('..')
-        .locator('..');
+      await submitter.getByRole('link', { name: '증빙 관리' }).click();
+      const submitPanel = submitter.locator('#workdesk-evidence');
       await submitPanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
-      await submitPanel
-        .getByLabel('설명', { exact: true })
-        .fill('격리 업무의 증빙 자료를 제출했습니다.');
+      await submitPanel.getByLabel(/완료 내용/).fill('격리 업무의 증빙 자료를 제출했습니다.');
       const submissionResponse = submitter.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
@@ -324,14 +320,11 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       expect(judgeTask.judge_id).toBe(judgeUser.id);
       expect(judgeTask.assignee_id).toBe(assigneeUser.id);
       await judge.goto('/');
-      await judge.getByRole('link', { name: '받은 보고서·증빙' }).click();
-      const judgePanel = judge
-        .getByRole('heading', { name: '후속 업무 증빙' })
-        .locator('..')
-        .locator('..');
+      await judge.getByRole('link', { name: '증빙 관리' }).click();
+      const judgePanel = judge.locator('#workdesk-evidence');
       await judgePanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
       const submission = judgePanel
-        .locator('.item')
+        .locator('.evidence-submission')
         .filter({ hasText: '격리 업무의 증빙 자료를 제출했습니다.' })
         .last();
       await expect(
@@ -345,23 +338,20 @@ test.describe('승인한 업무의 전달과 증빙', () => {
           /\/evidence-tasks\/[^/]+\/decisions$/.test(response.url()),
       );
       judge.once('dialog', (dialog) => dialog.accept());
-      await submission.getByRole('button', { name: '독립 증빙 판정' }).click();
+      await submission.getByRole('button', { name: '제출 증빙 판정' }).click();
       expect((await decisionResponse).ok()).toBe(true);
       const decidedTaskResponse = await judge.request.get(taskUrl);
       expect(decidedTaskResponse.ok()).toBe(true);
       expect((await decidedTaskResponse.json()).data.status).toBe('satisfied');
       await judge.reload();
-      await judge.getByRole('link', { name: '받은 보고서·증빙' }).click();
-      const refreshedPanel = judge
-        .getByRole('heading', { name: '후속 업무 증빙' })
-        .locator('..')
-        .locator('..');
+      await judge.getByRole('link', { name: '증빙 관리' }).click();
+      const refreshedPanel = judge.locator('#workdesk-evidence');
       await refreshedPanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
       const decidedTaskRow = refreshedPanel
-        .locator('.item')
+        .locator('.resource-list-entry')
         .filter({ hasText: '격리 E2E 독립 증빙 판정' })
         .first();
-      await expect(decidedTaskRow.getByText('충족', { exact: true })).toBeVisible();
+      await expect(decidedTaskRow.getByText('완료', { exact: true })).toBeVisible();
     } finally {
       await assigneeContext.close();
       await judgeContext.close();

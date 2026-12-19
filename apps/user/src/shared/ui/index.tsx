@@ -180,6 +180,30 @@ export function DownloadIcon() {
   );
 }
 
+export function DownloadButton({
+  label,
+  busy = false,
+  onClick,
+}: {
+  label: string;
+  busy?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className="secondary file-download-button"
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      aria-busy={busy}
+      onClick={onClick}
+    >
+      {busy ? <span aria-hidden="true" className="loading-dot" /> : <DownloadIcon />}
+    </button>
+  );
+}
+
 export function FileButton({
   file,
   iconOnly = false,
@@ -187,20 +211,22 @@ export function FileButton({
   file: { id: string; filename: string } | null;
   iconOnly?: boolean;
 }) {
-  return file ? (
-    <button
-      className="secondary"
-      type="button"
-      aria-label={iconOnly ? `다운로드 · ${file.filename}` : undefined}
-      title={iconOnly ? `${file.filename} 다운로드` : undefined}
+  if (!file) return <span>파일 접근 불가</span>;
+  const button = (
+    <DownloadButton
+      label={`다운로드 · ${file.filename}`}
       onClick={() =>
         void download(file).catch(() => alert('파일 접근 권한 및 보존 상태를 확인하세요.'))
       }
-    >
-      {iconOnly ? <DownloadIcon /> : `다운로드 · ${file.filename}`}
-    </button>
+    />
+  );
+  return iconOnly ? (
+    button
   ) : (
-    <span>파일 접근 불가</span>
+    <span className="file-download-row">
+      <span>{file.filename}</span>
+      {button}
+    </span>
   );
 }
 export function Empty({ text = '항목이 없습니다.' }: { text?: string }) {

@@ -1,12 +1,14 @@
 'use client';
 import type { DriveStep } from 'driver.js';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
+import { Modal } from '@/features/personalization';
 import { call } from '@/shared/api/client';
 import type { EvidenceCondition, EvidenceSubmit, EvidenceTask } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
+import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 
 const ruleNames: Record<EvidenceCondition['rule_key'], string> = {
@@ -17,13 +19,13 @@ const ruleNames: Record<EvidenceCondition['rule_key'], string> = {
 };
 
 const evidenceStatusLabels: Record<EvidenceTask['status'], string> = {
-  waiting: '증빙 제출 대기',
+  waiting: '제출 대기',
   validating: '자동 확인 중',
-  in_review: '독립 판정 대기',
+  in_review: '검토 대기',
   satisfied: '완료',
   unsatisfied: '보완 필요',
   unverified: '확인 불가',
-  cancelled: '취소됨',
+  cancelled: '취소',
 };
 
 function EvidenceStatus({ value }: { value: EvidenceTask['status'] }) {
@@ -34,18 +36,36 @@ function EvidenceStatus({ value }: { value: EvidenceTask['status'] }) {
   );
 }
 
-export function EvidenceTasks({ initialId }: { initialId?: string }) {
+export function EvidenceTasks({
+  initialId,
+  inbox = false,
+}: {
+  initialId?: string;
+  inbox?: boolean;
+}) {
+  const hasDraft = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  function closeTask() {
+    if (hasDraft.current) setConfirmDiscard(true);
+    else setId('');
+  }
   const q = usePagedApi('listEvidence');
-  const receivedReports = usePagedApi('listReceivedReports');
   const [id, setId] = useState(initialId || '');
   const practice = useFlowPracticeNavigation();
+  const receivedReports = usePagedApi('listReceivedReports', {}, practice?.role === 'recipient');
   const user = useSession();
   const timezone = user?.timezone;
+  const range = useHistoryRange(timezone);
+  const searching = useHistoryPages(inbox && range.active, q);
+  const visibleItems =
+    q.data?.items.filter(
+      (task) => !range.active || (task.deadline_at && range.includes(task.deadline_at)),
+    ) ?? [];
   const hasTasks = Boolean(q.data?.items.length);
   const hasRecipientReports = Boolean(receivedReports.data?.items.length);
   const practiceTask = q.data?.items.find((task) => task.id === id) || q.data?.items[0];
   const isPracticeAssignee = practiceTask?.assignee_id === user?.id;
-  const selectedIsListed = q.data?.items.some((task) => task.id === id) ?? false;
+  const selected = q.data?.items.find((task) => task.id === id);
   const evidencePracticeSteps: DriveStep[] = hasTasks
     ? [
         {
@@ -132,8 +152,9 @@ export function EvidenceTasks({ initialId }: { initialId?: string }) {
           },
         },
       ];
-  return (
-    <Panel title="후속 업무 증빙" sub="해야 할 일, 마감, 제출·판정 상태를 확인합니다.">
+  const content = (
+    <>
+      {inbox && <HistoryRange label="제출 마감" active={range.active} onApply={range.setRange} />}
       <QueryState query={q}>
         {practice?.role === 'recipient' && q.data && (hasTasks || hasRecipientReports) && (
           <FlowPracticeGuide
@@ -144,13 +165,14 @@ export function EvidenceTasks({ initialId }: { initialId?: string }) {
           />
         )}
         <ul className="resource-list" aria-label="후속 업무 증빙 목록">
-          {q.data?.items.map((task, index) => (
+          {visibleItems.map((task, index) => (
             <li key={task.id}>
               <button
                 id={index === 0 ? 'flow-practice-evidence-first' : undefined}
                 type="button"
                 className="resource-list-entry"
-                aria-pressed={id === task.id}
+                aria-haspopup={inbox ? 'dialog' : undefined}
+                aria-pressed={inbox ? undefined : id === task.id}
                 aria-expanded={id === task.id}
                 aria-controls={id === task.id ? 'flow-practice-evidence-detail' : undefined}
                 onClick={() => setId((current) => (current === task.id ? '' : task.id))}
@@ -160,26 +182,34 @@ export function EvidenceTasks({ initialId }: { initialId?: string }) {
                   <small>
                     <EvidenceStatus value={task.status} />
                   </small>
-                  <small>
+                  <small className="submission-deadline">
                     {task.deadline_at ? (
                       <>
-                        마감 · <DateTime value={task.deadline_at} timezone={timezone} />
+                        {inbox ? '제출 마감' : '마감'} ·{' '}
+                        <DateTime value={task.deadline_at} timezone={timezone} />
                       </>
                     ) : (
                       '마감일 미지정'
                     )}
                   </small>
                 </span>
-                <span className="resource-list-action" aria-hidden="true">
-                  {id === task.id ? '선택됨' : '열기'}
-                </span>
+                {!inbox && (
+                  <span className="resource-list-action" aria-hidden="true">
+                    {id === task.id ? '선택됨' : '열기'}
+                  </span>
+                )}
               </button>
-              {id === task.id && <EvidenceDetail key={id} id={id} />}
+              {!inbox && id === task.id && <EvidenceDetail key={id} id={id} inbox={false} />}
             </li>
           ))}
         </ul>
-        {!q.data?.items.length &&
-          (practice?.role === 'recipient' ? (
+        {!searching &&
+          !visibleItems.length &&
+          (range.active ? (
+            <p className="history-empty muted" role="status">
+              이 기간에 제출 마감인 증빙이 없습니다.
+            </p>
+          ) : practice?.role === 'recipient' ? (
             <section className="flow-practice-review-empty" id="flow-practice-evidence-empty">
               <h3>후속 증빙 요청이 아직 없습니다</h3>
               <p>
@@ -197,13 +227,72 @@ export function EvidenceTasks({ initialId }: { initialId?: string }) {
           ) : (
             <Empty text="확인할 후속 업무 증빙이 없습니다." />
           ))}
-        <PageMore query={q} />
+        {searching ? <p role="status">조회 중…</p> : <PageMore query={q} />}
       </QueryState>
-      {id && q.data && !selectedIsListed && <EvidenceDetail key={id} id={id} />}
+      {inbox ? (
+        <>
+          <Modal
+            open={Boolean(id)}
+            title={selected?.conditions.description || '증빙 요청'}
+            onClose={closeTask}
+          >
+            {id && (
+              <EvidenceDetail
+                key={id}
+                id={id}
+                inbox
+                onDraftChange={(dirty) => {
+                  hasDraft.current = dirty;
+                }}
+              />
+            )}
+          </Modal>
+          <Modal
+            open={confirmDiscard}
+            title="작성 중인 증빙이 있습니다"
+            onClose={() => setConfirmDiscard(false)}
+          >
+            <p>창을 닫으면 입력한 내용이 사라집니다.</p>
+            <div className="row">
+              <button type="button" onClick={() => setConfirmDiscard(false)}>
+                계속 작성
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  hasDraft.current = false;
+                  setConfirmDiscard(false);
+                  setId('');
+                }}
+              >
+                입력 내용 버리기
+              </button>
+            </div>
+          </Modal>
+        </>
+      ) : (
+        id && q.data && !selected && <EvidenceDetail key={id} id={id} inbox={false} />
+      )}
+    </>
+  );
+  return inbox ? (
+    content
+  ) : (
+    <Panel title="후속 업무 증빙" sub="해야 할 일, 마감, 제출·판정 상태를 확인합니다.">
+      {content}
     </Panel>
   );
 }
-function EvidenceDetail({ id }: { id: string }) {
+function EvidenceDetail({
+  id,
+  inbox,
+  onDraftChange,
+}: {
+  id: string;
+  inbox: boolean;
+  onDraftChange?: (dirty: boolean) => void;
+}) {
   const q = useApi('getEvidence', { path: { task_id: id } });
   const submissions = usePagedApi('listEvidenceSubmissions', { path: { task_id: id } });
   const practice = useFlowPracticeNavigation();
@@ -214,6 +303,43 @@ function EvidenceDetail({ id }: { id: string }) {
   const [values, setValues] = useState<EvidenceSubmit['values']>({});
   const timezone = user?.timezone;
   const t = q.data;
+  const params = t?.conditions.rule_parameters;
+  const canSubmit =
+    !!user && user.id === t?.assignee_id && !['satisfied', 'cancelled'].includes(t.status);
+  const submitButton = (
+    <button
+      id="flow-practice-evidence-submit-button"
+      disabled={action.busy}
+      type="submit"
+      form="flow-practice-evidence-submit"
+    >
+      {action.busy ? '제출 중…' : '증빙 제출'}
+    </button>
+  );
+  const optionalFields = t && (
+    <>
+      {t.conditions.allow_links && (
+        <label>
+          관련 링크{' '}
+          {inbox && (params && 'require_link' in params && params.require_link ? '*' : '(선택)')}{' '}
+          <small>링크는 한 줄에 하나씩 입력합니다.</small>
+          <textarea value={links} onChange={(e) => setLinks(e.target.value)} />
+        </label>
+      )}
+      <label>
+        완료 내용{' '}
+        {inbox &&
+          (params && 'require_description' in params && params.require_description
+            ? '*'
+            : '(선택)')}
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="완료한 내용과 결과를 적어 주세요."
+        />
+      </label>
+    </>
+  );
   return (
     <QueryState query={q}>
       {t && (
@@ -237,59 +363,71 @@ function EvidenceDetail({ id }: { id: string }) {
               {t.deadline_at ? <DateTime value={t.deadline_at} timezone={timezone} /> : '기한 없음'}
             </dd>
           </dl>
-          <p className="evidence-next-step" role="status">
-            {user?.id === t.assignee_id && !['satisfied', 'cancelled'].includes(t.status)
-              ? '아래 항목을 작성해 증빙을 제출하세요.'
-              : user?.id === t.judge_id && t.status !== 'satisfied' && t.status !== 'cancelled'
-                ? '제출된 자료를 확인하고 판정하세요.'
-                : '제출 기록과 현재 판정 상태를 확인할 수 있습니다.'}
-          </p>
-          {user?.id === t.assignee_id && !['satisfied', 'cancelled'].includes(t.status) && (
+          {!inbox && canSubmit && (
+            <p className="evidence-next-step" role="status">
+              아래 항목을 작성해 증빙을 제출하세요.
+            </p>
+          )}
+          {!canSubmit &&
+            user?.id === t.judge_id &&
+            !['satisfied', 'cancelled'].includes(t.status) && (
+              <p className="evidence-next-step" role="status">
+                제출된 자료를 확인하고 판정하세요.
+              </p>
+            )}
+          {canSubmit && (
             <form
               id="flow-practice-evidence-submit"
               className="evidence-submit-form"
+              onChange={(event) =>
+                onDraftChange?.(
+                  Array.from(
+                    event.currentTarget.querySelectorAll<
+                      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+                    >('input,select,textarea'),
+                  ).some((field) => !!field.value),
+                )
+              }
               onSubmit={(e) => {
                 e.preventDefault();
-                void action.run(
-                  () =>
-                    call('submitEvidence', {
-                      path: { task_id: id },
-                      body: {
-                        approval_id: t.approval_id,
-                        links: links
-                          .split('\n')
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                        description,
-                        values,
-                      },
-                    }),
-                  '증빙을 제출했습니다. 판정 상태를 확인하세요.',
-                );
+                void action
+                  .run(
+                    () =>
+                      call('submitEvidence', {
+                        path: { task_id: id },
+                        body: {
+                          approval_id: t.approval_id,
+                          links: links
+                            .split('\n')
+                            .map((s) => s.trim())
+                            .filter(Boolean),
+                          description,
+                          values,
+                        },
+                      }),
+                    '증빙을 제출했습니다. 판정 상태를 확인하세요.',
+                  )
+                  .then((result) => {
+                    if (result) onDraftChange?.(false);
+                  });
               }}
             >
-              <h4>증빙 제출</h4>
-              <p className="muted">필수 항목을 채우고 제출하면 판정 상태가 여기에 표시됩니다.</p>
-              {t.conditions.allow_links && (
-                <label>
-                  관련 링크 <small>링크는 한 줄에 하나씩 입력합니다.</small>
-                  <textarea value={links} onChange={(e) => setLinks(e.target.value)} />
-                </label>
+              {!inbox && <h4>증빙 제출</h4>}
+              {!inbox && (
+                <p className="muted">필수 항목을 채우고 제출하면 판정 상태가 여기에 표시됩니다.</p>
               )}
-              <label>
-                완료 내용
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="완료한 내용과 결과를 적어 주세요."
-                />
-              </label>
+              {!inbox && optionalFields}
               {t.conditions.required_information.length > 0 && (
                 <section
                   className="evidence-required-fields"
                   aria-labelledby="evidence-required-title"
                 >
-                  <h5 id="evidence-required-title">추가로 필요한 정보</h5>
+                  <h5
+                    className={inbox ? 'visually-hidden' : undefined}
+                    id="evidence-required-title"
+                  >
+                    추가로 필요한 정보
+                  </h5>
                   <div className="evidence-field-list">
                     {t.conditions.required_information.map((field) => {
                       const fieldId = `evidence-${id}-${field.key}`;
@@ -349,13 +487,8 @@ function EvidenceDetail({ id }: { id: string }) {
                   </div>
                 </section>
               )}
-              <button
-                id="flow-practice-evidence-submit-button"
-                disabled={action.busy}
-                type="submit"
-              >
-                {action.busy ? '제출 중…' : '증빙 제출'}
-              </button>
+              {inbox && optionalFields}
+              {!inbox && submitButton}
             </form>
           )}
           {practice?.role === 'recipient' &&
@@ -375,29 +508,41 @@ function EvidenceDetail({ id }: { id: string }) {
                 </button>
               </div>
             )}
-          <section className="evidence-submissions" aria-labelledby="evidence-submissions-title">
-            <h4 id="evidence-submissions-title">제출 기록</h4>
-            <QueryState query={submissions}>
-              <ol className="evidence-submission-list">
-                {submissions.data?.items.map((submission) => (
-                  <li className="evidence-submission" key={submission.id}>
-                    <div className="evidence-submission-heading">
-                      <h5>제출한 증빙</h5>
-                      <DateTime value={submission.submitted_at} timezone={timezone} />
-                    </div>
-                    <p>{submission.description || '추가 설명 없음'}</p>
-                    {submission.links.length > 0 && (
-                      <div>
-                        <strong>관련 링크</strong>
-                        <ul className="evidence-submission-links">
-                          {submission.links.map((link) => (
-                            <li key={link}>{link}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {Object.entries(submission.values).length > 0 && (
+          {(!inbox ||
+            !submissions.data ||
+            submissions.isError ||
+            submissions.data.items.length > 0) && (
+            <section className="evidence-submissions" aria-label="제출 기록">
+              {!inbox && <h4>제출 기록</h4>}
+              <QueryState query={submissions}>
+                <ol className="evidence-submission-list">
+                  {submissions.data?.items.map((submission) => (
+                    <li className="evidence-submission" key={submission.id}>
                       <dl className="evidence-submission-values">
+                        <div>
+                          <dt>제출 일시</dt>
+                          <dd>
+                            <DateTime value={submission.submitted_at} timezone={timezone} />
+                          </dd>
+                        </div>
+                        {submission.description && (
+                          <div>
+                            <dt>완료 내용</dt>
+                            <dd>{submission.description}</dd>
+                          </div>
+                        )}
+                        {submission.links.length > 0 && (
+                          <div>
+                            <dt>관련 링크</dt>
+                            <dd>
+                              <ul className="evidence-submission-links">
+                                {submission.links.map((link) => (
+                                  <li key={link}>{link}</li>
+                                ))}
+                              </ul>
+                            </dd>
+                          </div>
+                        )}
                         {Object.entries(submission.values).map(([key, value]) => (
                           <div key={key}>
                             <dt>
@@ -414,34 +559,35 @@ function EvidenceDetail({ id }: { id: string }) {
                           </div>
                         ))}
                       </dl>
-                    )}
-                    {user?.id === t.judge_id &&
-                      user.id !== t.assignee_id &&
-                      user.id !== submission.submitted_by && (
-                        <div className="evidence-judgment">
-                          <SchemaForm
-                            op="judgeEvidence"
-                            path={{ task_id: id }}
-                            initial={{
-                              submission_id: submission.id,
-                              outcome: 'unverified',
-                              reason: '',
-                            }}
-                            label="제출 증빙 판정"
-                            confirm
-                          />
-                        </div>
-                      )}
-                  </li>
-                ))}
-                {!submissions.data?.items.length && (
-                  <li className="muted">아직 제출된 증빙이 없습니다.</li>
-                )}
-              </ol>
-              <PageMore query={submissions} />
-            </QueryState>
-          </section>
+                      {user?.id === t.judge_id &&
+                        user.id !== t.assignee_id &&
+                        user.id !== submission.submitted_by && (
+                          <div className="evidence-judgment">
+                            <SchemaForm
+                              op="judgeEvidence"
+                              path={{ task_id: id }}
+                              initial={{
+                                submission_id: submission.id,
+                                outcome: 'unverified',
+                                reason: '',
+                              }}
+                              label="제출 증빙 판정"
+                              confirm
+                            />
+                          </div>
+                        )}
+                    </li>
+                  ))}
+                  {!submissions.data?.items.length && (
+                    <li className="muted">아직 제출된 증빙이 없습니다.</li>
+                  )}
+                </ol>
+                <PageMore query={submissions} />
+              </QueryState>
+            </section>
+          )}
           <Result error={action.error} notice={action.notice} />
+          {inbox && canSubmit && <footer className="evidence-footer">{submitButton}</footer>}
         </section>
       )}
     </QueryState>

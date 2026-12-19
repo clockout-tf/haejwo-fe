@@ -49,6 +49,19 @@ export function HistoryRange({
 }) {
   const [draft, setDraft] = useState(emptyRange);
   const invalid = Boolean(draft.start && draft.end && draft.start > draft.end);
+  function dateField(key: keyof Range, hint: string) {
+    return (
+      <div className="history-date-field">
+        <input
+          type="date"
+          aria-label={label + (key === 'start' ? ' 시작 날짜' : ' 종료 날짜')}
+          value={draft[key]}
+          onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+        />
+        {!draft[key] && <span aria-hidden="true">{hint}</span>}
+      </div>
+    );
+  }
   return (
     <form
       className="history-range"
@@ -59,19 +72,9 @@ export function HistoryRange({
       }}
     >
       <div className="history-dates">
-        <input
-          type="date"
-          aria-label={label + ' 시작 날짜'}
-          value={draft.start}
-          onChange={(event) => setDraft({ ...draft, start: event.target.value })}
-        />
+        {dateField('start', '시작일')}
         <span aria-hidden="true">–</span>
-        <input
-          type="date"
-          aria-label={label + ' 종료 날짜'}
-          value={draft.end}
-          onChange={(event) => setDraft({ ...draft, end: event.target.value })}
-        />
+        {dateField('end', '종료일')}
       </div>
       <div className="history-range-actions">
         {(active || draft.start || draft.end) && (

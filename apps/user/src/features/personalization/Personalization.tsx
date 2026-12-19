@@ -51,12 +51,14 @@ export function Modal({
   onClose,
   title,
   children,
+  iconClose = false,
   wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  iconClose?: boolean;
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -72,13 +74,31 @@ export function Modal({
       ref={ref}
       className={`personalization-dialog${wide ? ' personalization-dialog--wide' : ''}`}
       aria-labelledby={titleId}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClose={onClose}
     >
       <div className="personalization-dialog-head">
         <h2 id={titleId}>{title}</h2>
         <button type="button" className="quiet" onClick={onClose} aria-label={`${title} 닫기`}>
-          닫기
+          {iconClose ? (
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            >
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          ) : (
+            '닫기'
+          )}
         </button>
       </div>
       {children}

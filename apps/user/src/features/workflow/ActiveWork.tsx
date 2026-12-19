@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useSession } from '@/features/auth';
 import type { Run, Workflow } from '@/shared/api/generated/types';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
@@ -30,6 +31,8 @@ function RecipientRows({
 }
 
 function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) {
+  const audience = useRef<HTMLDialogElement>(null);
+  const openedAt = useRef(0);
   const privateOnly = run.completion_policy === 'private_finalize';
   const reportId = workflow?.latest_report_id ?? '';
   const hasDraft = run.status === 'editing' || run.status === 'review_pending';
@@ -48,7 +51,9 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
   function pendingCard(title: string, audience: string) {
     return (
       <>
-        <h3 className="active-title-muted">{title}</h3>
+        <h3 className="active-title-muted" aria-live="polite">
+          {title}
+        </h3>
         {modes}
         <span className="audience-label">{privateOnly ? '개인 보관 · 전달 없음' : audience}</span>
       </>
@@ -56,10 +61,18 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
   }
   if (!hasDraft) return pendingCard('제목이 없어요', '전달 대상: 미정');
   if (reportId && report.isFetching) return pendingCard('제목 확인 중…', '전달 대상 확인 중…');
+  if (reportId && report.isError && workflow?.id === run.workflow_id)
+    return (
+      <>
+        {pendingCard('제목 확인 불가', '전달 대상: 확인 불가')}
+        <button type="button" className="text-button" onClick={() => void report.refetch()}>
+          보고서 다시 조회
+        </button>
+      </>
+    );
   const revision = report.data?.current_revision;
   if (
     !reportId ||
-    report.isError ||
     !revision ||
     revision.access_mode === 'projected' ||
     report.data?.workflow_id !== run.workflow_id ||
@@ -97,7 +110,13 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
           <button
             type="button"
             className="text-button audience-trigger"
-            popoverTarget={audienceId}
+            aria-controls={audienceId}
+            onClick={() => {
+              const dialog = audience.current;
+              if (!dialog || dialog.open) return;
+              openedAt.current = performance.now();
+              dialog.showModal();
+            }}
             aria-haspopup="dialog"
           >
             전달 예정 ·{' '}
@@ -118,20 +137,29 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
               <path d="m9 18 6-6-6-6" />
             </svg>
           </button>
-          <div
+          <dialog
+            ref={audience}
             className="delivery-audience"
             id={audienceId}
-            popover="auto"
-            role="dialog"
-            aria-label="전달 대상"
+            onPointerUp={(event) => {
+              if (
+                event.target !== event.currentTarget ||
+                performance.now() - openedAt.current < 250
+              )
+                return;
+              const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+              const { clientX, clientY } = event;
+              if (clientX < left || clientX > right || clientY < top || clientY > bottom)
+                event.currentTarget.close();
+            }}
+            aria-labelledby={`${audienceId}-title`}
           >
             <div className="panel-head">
-              <h3>전달 대상</h3>
+              <h3 id={`${audienceId}-title`}>전달 대상</h3>
               <button
                 type="button"
                 className="text-button"
-                popoverTarget={audienceId}
-                popoverTargetAction="hide"
+                onClick={() => audience.current?.close()}
               >
                 닫기
               </button>
@@ -139,7 +167,7 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
             <strong>{title || '제목이 없어요'}</strong>
             <RecipientRows names={names} label="받는 사람" people={to} />
             <RecipientRows names={names} label="참조" people={cc} />
-          </div>
+          </dialog>
         </>
       ) : (
         <span className="audience-label">전달 대상: 미정</span>
@@ -270,15 +298,18 @@ export function ActiveWork({ onOpen }: OpenRun) {
         ))}
       </div>
       <QueryState query={list}>
-        {!runs.size && list.data && !list.hasNextPage && <p>진행 중인 업무가 없습니다.</p>}
+        {!runs.size && list.data && !list.hasNextPage && (
+          <p role="status">진행 중인 업무가 없습니다.</p>
+        )}
       </QueryState>
       {list.hasNextPage && (
         <button
           type="button"
-          disabled={list.isFetchingNextPage}
+          disabled={list.isFetching}
+          aria-busy={list.isFetchingNextPage}
           onClick={() => void list.fetchNextPage()}
         >
-          이전 업무 더 확인하기
+          {list.isFetchingNextPage ? '불러오는 중…' : '이전 업무 더 확인하기'}
         </button>
       )}
     </section>
