@@ -175,7 +175,12 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: '진행 중인 업무 열기' }).click();
+  await page.getByRole('button', { name: '업무 목록 보기' }).click();
+  await expect(page).toHaveURL(/view=active/);
+  await page
+    .getByRole('region', { name: '진행 중인 업무 목록' })
+    .getByRole('button', { name: '업무 열기', exact: true })
+    .click();
   await expect(page.getByRole('group', { name: '자료 기밀 등급', exact: true })).toBeVisible();
   const policy = page.getByText('선택한 등급은 파일과 추출 결과에 적용됩니다.', { exact: false });
   await expect(policy).toContainText('데이터 미보존 증빙과 보호 값 검사');

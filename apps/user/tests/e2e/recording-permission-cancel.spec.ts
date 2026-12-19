@@ -194,9 +194,14 @@ test('마이크 권한 대기 중 입력 해제와 화면 접기는 늦은 스�
     expect(recordingRequests).toEqual([]);
     expect(await page.evaluate(() => window.microphoneProbe.recorderStarts)).toBe(0);
 
-    const reopenRun = page.getByRole('button', { name: /진행 중인 업무 열기/ });
+    const reopenRun = page.getByRole('button', { name: /업무 목록 보기/ });
     await expect(reopenRun).toBeVisible();
     await reopenRun.click();
+    await expect(page).toHaveURL(/view=active/);
+    await page
+      .getByRole('region', { name: '진행 중인 업무 목록' })
+      .getByRole('button', { name: '업무 열기', exact: true })
+      .click();
     const restartedMode = page.getByRole('checkbox', { name: '녹음', exact: true });
     if (!(await restartedMode.isChecked())) await restartedMode.check();
     const restartedConsent = page.getByRole('checkbox', {

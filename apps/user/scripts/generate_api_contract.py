@@ -246,7 +246,7 @@ def generate(source, include_operator=False):
         else f'(commit {revision})'
     )
     header = (
-        f'// Generated from haejwo-docs openapi.yaml v{doc["info"]["version"]} '
+        f'// Generated from {metadata.get("repository", "haejwo-docs")} openapi.yaml v{doc["info"]["version"]} '
         f'{source_revision}. Do not edit.'
     )
     contract = build_contract(doc, include_operator)

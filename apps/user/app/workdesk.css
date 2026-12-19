@@ -1532,7 +1532,9 @@
   outline-offset: 2px;
 }
 
-.desk-card:where([data-card="work"]) > .panel {
+.desk-work-stack > .panel {
+  margin: 0;
+  position: relative;
   border-color: color-mix(in srgb, var(--primary) 20%, var(--line));
   background: color-mix(in srgb, var(--primary) 9%, var(--surface));
 }
@@ -1544,7 +1546,9 @@
 .desk-work-mascot {
   width: 74px;
   height: 74px;
-  margin: -4px 0 -45px;
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
   object-fit: contain;
   pointer-events: none;
 }
@@ -1597,9 +1601,10 @@
 }
 
 .desk-template-select select {
+  flex: 1 1 180px;
   width: auto;
   max-width: 100%;
-  min-width: 180px;
+  min-width: 0;
   background: var(--surface);
 }
 
@@ -3086,14 +3091,57 @@
 .workdesk .end-work {
   margin-top: 16px;
 }
-.workdesk .active-work {
-  margin-bottom: 16px;
+.desk-card[data-card="work"] .active-work {
+  margin-top: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+}
+.active-work .text-button {
+  margin-left: auto;
+  color: var(--primary);
+}
+.desk-work-stack .desk-start-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.desk-work-stack .desk-start-actions button:last-child {
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+}
+.desk-card[data-card="work"] :is(button, a, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.desk-work-stack .desk-start-links {
+  min-height: 74px;
+  padding-right: 78px;
+}
+.end-work-help {
+  font-size: 14px;
+  color: var(--secondary-text);
+}
+.end-work-help summary {
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 4px;
 }
 .workdesk .active-work p {
-  margin-block: 10px;
+  font-size: 14px;
+  margin-block: 8px;
+  word-break: keep-all;
 }
-.workdesk .active-work .primary-wide {
+.workdesk .desk-start-actions .primary-wide {
+  flex: 1 1 145px;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
   margin-top: 0;
+  width: auto;
 }
 .workdesk .active-run-card p {
   margin: 0;
@@ -3101,4 +3149,49 @@
 }
 .workdesk .active-run-card button {
   margin-top: 4px;
+}
+
+.active-run-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.delivery-audience {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.delivery-audience summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--primary);
+}
+.audience-group {
+  display: grid;
+  grid-template-columns: 4.8em minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--secondary-text);
+}
+.audience-group + .audience-group {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.audience-group ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.audience-group li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.audience-group strong {
+  color: var(--text);
+}
+.audience-label {
+  color: var(--secondary-text);
+  font-size: 14px;
+  font-weight: 400;
 }
