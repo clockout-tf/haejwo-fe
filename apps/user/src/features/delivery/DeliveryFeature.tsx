@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { ApiError, call, NETWORK_FAILURE_MESSAGE } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
-import type { Report } from '@/shared/api/generated/types';
+import type { Approval, Report } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, FileButton, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
@@ -80,39 +80,80 @@ export function DeliveryOverview({ report }: { report: Report }) {
   );
 }
 
-export function DeliveryHistory({ report }: { report: Report }) {
+export function DeliveryHistory({
+  report,
+  approvals,
+}: {
+  report: Report;
+  approvals: readonly Approval[];
+}) {
   const timezone = useSession()?.timezone;
-  const path = { report_id: report.id };
-  const query = usePagedApi('listApprovals', { path });
-  const approvals = query.data?.items ?? [];
+  const [selected, setSelected] = useState(0);
+  const index = Math.min(selected, approvals.length - 1);
+  const approval = approvals[index];
+  const current = report.current_revision?.id === approval?.revision_id;
   const revisions = usePagedApi(
     'listReportRevisions',
-    { path, query: { limit: 100 } },
-    approvals.some((item) => item.revision_id !== report.latest_revision_id),
+    { path: { report_id: report.id }, query: { limit: 100 } },
+    !!approval && !current,
   );
-  const names = recipientNames(report);
+  const version = current
+    ? report.current_revision
+    : revisions.data?.items.find((item) => item.id === approval?.revision_id);
+  if (!approval) return null;
+  const start = Math.max(0, Math.min(index - 2, approvals.length - 5));
   return (
     <section className="workflow-run-history" aria-label="승인 및 전달 이력">
-      <h3>승인 및 전달 이력</h3>
-      <QueryState query={{ ...query, error: deliveryReadError(query.error) }}>
-        {!approvals.length && <Empty text="아직 승인된 보고서가 없어요." />}
-        {approvals.map((approval) => {
-          const revision =
-            report.current_revision?.id === approval.revision_id
-              ? report.current_revision
-              : revisions.data?.items.find((item) => item.id === approval.revision_id);
-          return (
-            <article className="delivery-history-entry" key={approval.id}>
-              <p className="delivery-approved-at">
-                {revision ? revision.display_label || `v${revision.version_no}` : '이전 버전'} ·
-                승인 · <DateTime value={approval.approved_at} timezone={timezone} />
-              </p>
-              <Delivery id={approval.id} names={names} />
-            </article>
-          );
-        })}
-        <PageMore query={query} />
-      </QueryState>
+      <article className="approval-record">
+        <header className="approval-heading">
+          <h3>승인 및 전달 이력</h3>
+          <div className="approval-caption" aria-live="polite">
+            <strong>
+              {version ? version.display_label || `v${version.version_no}` : '이전 버전'}
+            </strong>
+            <span>승인</span>
+            <DateTime value={approval.approved_at} timezone={timezone} />
+          </div>
+        </header>
+        <Delivery key={approval.id} id={approval.id} names={recipientNames(report)} history />
+      </article>
+      {approvals.length > 1 && (
+        <nav className="approval-pages" aria-label="승인 이력 페이지">
+          <button
+            type="button"
+            className="quiet"
+            aria-label="이전 이력"
+            disabled={!index}
+            onClick={() => setSelected(index - 1)}
+          >
+            ‹
+          </button>
+          {approvals.slice(start, start + 5).map((item, offset) => {
+            const page = start + offset;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={`${page + 1}페이지`}
+                aria-current={page === index ? 'page' : undefined}
+                className={page === index ? undefined : 'quiet'}
+                onClick={() => setSelected(page)}
+              >
+                {page + 1}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="quiet"
+            aria-label="다음 이력"
+            disabled={index === approvals.length - 1}
+            onClick={() => setSelected(index + 1)}
+          >
+            ›
+          </button>
+        </nav>
+      )}
     </section>
   );
 }
@@ -200,7 +241,15 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
   );
 }
 
-function Delivery({ id, names }: { id: string; names: ReadonlyMap<string, string> }) {
+function Delivery({
+  id,
+  names,
+  history = false,
+}: {
+  id: string;
+  names: ReadonlyMap<string, string>;
+  history?: boolean;
+}) {
   const query = useApi('getDelivery', { path: { approval_id: id } });
   const singleEmailStatus =
     query.data?.messages.length === 1 &&
@@ -241,6 +290,12 @@ function Delivery({ id, names }: { id: string; names: ReadonlyMap<string, string
                 </p>
               )}
               <EffectRecovery jobId={message.job_id} status={message.status} />
+              {history && message.recipients.length > 0 && (
+                <div className="receipt-columns">
+                  <span>수신자</span>
+                  <span>상태</span>
+                </div>
+              )}
               <ul className="delivery-recipient-list">
                 {message.recipients.map((recipient) => (
                   <li key={recipient.id} className="delivery-recipient-entry">
