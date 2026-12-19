@@ -65,7 +65,7 @@ type MascotGesture = {
 };
 
 const interactionObstacleSelector =
-  '.app-header, .app-sidebar.is-open, .workspace-heading, .panel-head, button, a, input, select, textarea, summary, [role="button"]';
+  '.app-header, .app-sidebar.is-open, .workspace-heading, .panel-head, .desk-work-mascot, button, a, input, select, textarea, summary, [role="button"]';
 
 function interactionObstacles() {
   return [...document.querySelectorAll<HTMLElement>(interactionObstacleSelector)]

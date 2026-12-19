@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.3 (commit 752f9e9c08d8b07c60ab9981db5792ef9d3dede5). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.22.3 (commit fc7856cb54e8738fbf097a4b56c264a72dd641f7). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -80,7 +80,7 @@ export type ReportSection = { "tables"?: Array<{ "headers": Array<string>; "rows
 export type Followup = { "action_key": string; "description": string; "assignee_id": (string) | (null); "deadline_at": (string) | (null); "conditions": (EvidenceCondition) | (null); "judge_id": (string) | (null); "assignee_candidates"?: Array<string>; "deadline_candidate"?: (string) | (null); "condition_candidate"?: (string) | (null); "source_refs"?: Array<SourceRef> };
 export type DeliveryConfig = { "recipients": Array<RecipientInput>; "attachment_ref_ids": Array<string>; "output_format": "pdf"; "output_source_ids": Array<string> };
 export type Revision = { "id": string; "report_id": string; "version_no": number; "display_label": (string) | (null); "title": string; "body": (LegacyReportBody) | (TemplateDataV2) | (null); "delivery_config": DeliveryConfig; "parent_revision_id": (string) | (null); "expires_at": string; "actor_scope"?: ActorScope; "template_id"?: (string) | (null); "completion_policy"?: CompletionPolicy; "access_mode"?: "editor" | "projected"; "document"?: (BoundDocument) | (null); "recalculation_blocked_reason"?: "source_unavailable" };
-export type Report = { "id": string; "workflow_id": string; "latest_revision_id": (string) | (null); "current_revision": (Revision) | (null); "state_version": number; "reviewer_assignment": (ReviewerAssignment) | (null); "classification": ClassificationSummary };
+export type Report = { "id": string; "workflow_id": string; "latest_revision_id": (string) | (null); "current_revision": (Revision) | (null); "state_version": number; "reviewer_assignment": (ReviewerAssignment) | (null); "classification": ClassificationSummary; "recipient_nicknames"?: Array<{ "email": string; "nickname": string }> };
 export type EditStart = { "expected_revision_id": string; "observed_review_id": (string) | (null); "observed_approval_id": (string) | (null) };
 export type EditSession = { "id": string; "report_id": string; "base_revision_id": string; "status": "editing" | "awaiting_choice" | "waiting_slot" | "committed" | "cancelled" | "expired"; "draft_version": number; "dirty": boolean; "heartbeat_expires_at": (string) | (null); "approval_conflict_id": (string) | (null); "draft": (EditDraft) | (null); "document"?: (BoundDocument) | (null) };
 export type EditDraft = (LegacyEditDraft) | (EditDraftV2);
@@ -369,7 +369,7 @@ export interface Operations {
   finishRecording: { path: { "recording_id": string }; query: Record<string, never>; body: FinishRecording; data: Recording };
   interruptRecording: { path: { "recording_id": string }; query: Record<string, never>; body: Empty; data: Recording };
   getTranscript: { path: { "transcript_id": string }; query: Record<string, never>; body: undefined; data: Transcript };
-  getReport: { path: { "report_id": string }; query: Record<string, never>; body: undefined; data: Report };
+  getReport: { path: { "report_id": string }; query: { "audience"?: "nicknames" }; body: undefined; data: Report };
   listReportRevisions: { path: { "report_id": string }; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: RevisionList };
   getRevision: { path: { "revision_id": string }; query: Record<string, never>; body: undefined; data: Revision };
   diffReport: { path: { "report_id": string }; query: { "left_id": string; "right_id": string }; body: undefined; data: VersionDiff };
