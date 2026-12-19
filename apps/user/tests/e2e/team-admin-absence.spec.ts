@@ -141,6 +141,7 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
         response.request().method() === 'GET',
     );
     await admin.page.goto('/admin');
+    await admin.page.getByRole('button', { name: '구성원·부재' }).click();
     await expect(admin.page.getByRole('heading', { name: '팀 구성원·부재 관리' })).toBeVisible();
     const members = await (await membersResponse).json();
     const memberIds = new Set(
@@ -173,7 +174,10 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
         confirmation.user_id,
       );
     }
-    await expect(admin.page.getByRole('heading', { name: '알림 확인과 사실 정정' })).toBeVisible();
+    await admin.page.getByRole('button', { name: '업무 확인 현황' }).click();
+    await expect(
+      admin.page.getByRole('heading', { name: '구성원별 업무 확인 기록' }),
+    ).toBeVisible();
     const confirmationList = admin.page.getByRole('list', {
       name: '알림 확인 기록',
     });
@@ -187,18 +191,22 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
       [confirmationFixture.confirmationIds[1], 'unconfirmed'],
       [confirmationFixture.confirmationIds[2], 'excluded'],
     ] as const) {
-      const confirmation = confirmationItems.find((item) => item.id === confirmationId);
-      expect(confirmation?.opportunity_at).toBeTruthy();
+      const recordIndex = confirmationItems.findIndex((item) => item.id === confirmationId);
+      expect(recordIndex).toBeGreaterThanOrEqual(0);
+      const confirmation = confirmationItems[recordIndex];
+      expect(confirmation.opportunity_at).toBeTruthy();
       const opportunityLabel = await admin.page.evaluate(
         (opportunityAt) => new Date(opportunityAt).toLocaleString('ko-KR'),
-        confirmation?.opportunity_at || '',
+        confirmation.opportunity_at || '',
       );
-      const row = confirmationList.locator('li').filter({ hasText: opportunityLabel });
-      await expect(row).toHaveCount(1);
-      await row.getByText('사실 정정', { exact: true }).click();
-      await row.getByLabel(/요청별 사용자 확인/).selectOption(classification);
+      const row = confirmationList.getByRole('listitem').nth(recordIndex);
+      await expect(row).not.toContainText('확인 가능 시각');
+      await row.getByRole('button', { name: '정정', exact: true }).click();
+      const dialog = row.getByRole('dialog', { name: '업무 확인 기록 정정' });
+      await expect(dialog).toContainText(opportunityLabel);
+      await dialog.getByLabel('변경할 상태').selectOption(classification);
       const correctionReason = correctionReasonById.get(confirmationId) || '';
-      await row.getByLabel('사유').fill(correctionReason);
+      await dialog.getByLabel('사유').fill(correctionReason);
       const decisionResponse = admin.page.waitForResponse(
         (response) =>
           response
@@ -208,11 +216,11 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
             ) && response.request().method() === 'POST',
       );
       admin.page.once('dialog', (dialog) => dialog.accept());
-      await row.getByRole('button', { name: '정정 기록 저장' }).click();
+      await dialog.getByRole('button', { name: '정정 기록 저장' }).click();
       const decision = await decisionResponse;
       expect(decision.status()).toBe(200);
       expect((await decision.json()).data.classification).toBe(classification);
-      await expect(row.locator(`[data-state="${classification}"]`)).toBeVisible();
+      await expect(row.locator(`[data-classification="${classification}"]`)).toBeVisible();
     }
 
     const finalConfirmationsResponse = await admin.context.request.get(
@@ -253,12 +261,14 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     }
     expect(correctionAudits).toHaveLength(correctionReasonById.size);
 
+    await admin.page.getByRole('button', { name: '구성원·부재' }).click();
     const authorChoice = admin.page.getByRole('button', {
-      name: new RegExp(authorUserId),
+      name: new RegExp(
+        members.data.items.find((item: { user_id: string }) => item.user_id === authorUserId)
+          .email ?? authorUserId,
+      ),
     });
-    if ((await authorChoice.getAttribute('aria-pressed')) !== 'true') {
-      await authorChoice.click();
-    }
+    await authorChoice.click();
     const absences = await (await absencesResponse).json();
     const absenceItems = absences.data.items as Array<{ id: string }>;
     const createdAbsenceIndex = absenceItems.findIndex(
@@ -277,14 +287,15 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     const correctedAbsenceType =
       originalAbsenceType === 'annual_leave' ? 'half_day' : 'annual_leave';
     await entry.getByText('부재 기간 정정', { exact: true }).click();
-    await entry.getByLabel('부재 유형').selectOption(correctedAbsenceType);
+    const correctionDialog = admin.page.getByRole('dialog', { name: '부재 기간 정정' });
+    await correctionDialog.getByLabel('부재 유형').selectOption(correctedAbsenceType);
     const correction = admin.page.waitForResponse(
       (response) =>
         response.url().includes(`/users/${authorUserId}/absences/${createdAbsenceId}`) &&
         response.request().method() === 'PATCH',
     );
     admin.page.once('dialog', (dialog) => dialog.accept());
-    await entry.getByRole('button', { name: '부재 정정 저장' }).click();
+    await correctionDialog.getByRole('button', { name: '부재 정정 저장' }).click();
     expect((await correction).ok()).toBe(true);
     await expect(entry.locator('strong')).toHaveText(absenceLabels[correctedAbsenceType]);
 

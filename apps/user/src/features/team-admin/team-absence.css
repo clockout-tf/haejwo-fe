@@ -1,116 +1,123 @@
 .team-absence-workspace {
   display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(min(240px, 35%), 0.75fr) minmax(0, 1.5fr);
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: minmax(200px, 32%) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
 }
-.team-absence-member-list,
-.team-absence-periods {
-  min-width: 0;
-}
-.team-absence-member-list h3,
-.team-absence-periods h3 {
-  margin: 0 0 12px;
-}
-.team-absence-member-list ul,
-.team-absence-periods ul {
-  display: grid;
-  min-width: 0;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.team-absence-member-list li,
-.team-absence-periods li {
+.team-absence-member-list {
+  border-right: 1px solid var(--line);
+  padding: 18px 16px 0 0;
   min-width: 0;
 }
-.team-absence-member {
-  display: grid;
+.team-absence-member-list ul {
+  margin-top: 12px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.team-absence-member-list li + li,
+.team-absence-periods li + li {
+  border-top: 1px solid var(--line);
+}
+.team-absence-member-list .team-absence-member {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   width: 100%;
-  min-width: 0;
-  gap: 5px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
   text-align: left;
-  cursor: pointer;
+  padding: 16px 10px;
+  gap: 8px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
 }
-.team-absence-member.is-selected {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 15%, transparent);
-}
-.team-absence-member:focus-visible {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
-}
-.team-absence-member-name {
-  font-weight: 750;
+.team-absence-member strong {
   overflow-wrap: anywhere;
 }
 .team-absence-member small {
+  white-space: nowrap;
+}
+.team-absence-member-list .team-absence-member:is(:hover, [aria-pressed="true"]) {
+  background: var(--selection-bg);
+  color: var(--text);
+}
+.team-absence-member-list .team-absence-member[aria-pressed="true"] {
+  border-color: var(--primary);
+}
+.team-absence-member-list .team-absence-member:focus-visible {
+  outline-offset: -2px;
+}
+.team-absence-periods {
+  min-width: 0;
+  padding: 18px 0 0 24px;
+  scroll-margin-top: 80px;
+}
+.team-absence-periods .team-back {
+  display: none;
+}
+.team-absence-periods > small {
+  display: block;
+  margin: 4px 0 14px;
   overflow-wrap: anywhere;
-  color: var(--secondary-text);
-  font-size: 11px;
 }
-.team-absence-exclusion {
-  width: fit-content;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
-  color: var(--primary);
-  font-size: 12px;
-  font-weight: 700;
-}
-.team-absence-exclusion.is-excluded {
-  background: color-mix(in srgb, #b44a50 11%, var(--surface));
-  color: #9e3c43;
+.team-member-alerts {
+  padding: 14px 0;
+  margin-bottom: 16px;
+  border-block: 1px solid var(--line);
 }
 .team-absence-entry {
-  display: grid;
-  min-width: 0;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-}
-.team-absence-entry-heading {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 12px;
+  padding: 12px 0;
 }
 .team-absence-entry-heading p {
   margin: 5px 0 2px;
   overflow-wrap: anywhere;
 }
-.team-absence-entry-heading small {
-  color: var(--secondary-text);
-  font-size: 12px;
-  overflow-wrap: anywhere;
+.team-absence-entry-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-.team-absence-entry :where(input:not([type="checkbox"]), select, textarea) {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-}
-.team-absence-entry details > summary {
-  color: var(--primary);
-  font-weight: 700;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.team-absence-entry details .stack {
-  margin-top: 12px;
-}
-@media (max-width: 760px) {
+@container (max-width: 650px) {
   .team-absence-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
+    display: block;
   }
+  .team-absence-member-list {
+    padding: 14px 0 0;
+    border: 0;
+  }
+  .team-absence-periods {
+    padding: 14px 0 0;
+  }
+  .team-absence-periods .team-back {
+    display: inline-flex;
+    margin-bottom: 16px;
+  }
+  .team-absence-workspace[data-detail="true"] .team-absence-member-list,
+  .team-absence-workspace[data-detail="false"] .team-absence-periods {
+    display: none;
+  }
+}
+.team-member-alerts .row {
+  margin: 0;
+  min-height: 44px;
+}
+.team-member-alerts .muted {
+  margin: 0 0 10px;
+  word-break: keep-all;
+}
+.team-alert-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.team-alert-change input {
+  min-height: 44px;
+}
+.team-alert-change label {
+  margin: 0;
+  min-width: 0;
 }

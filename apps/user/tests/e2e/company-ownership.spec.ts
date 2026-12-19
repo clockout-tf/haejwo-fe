@@ -405,7 +405,7 @@ async function openCompanyScopedPage(
     { timeout: dashboardTimeout },
   );
   try {
-    await page.goto(path);
+    await page.goto(path === '/admin' ? '/admin?view=company' : path);
 
     const [userResult, dashboardResult] = await Promise.all([userResponse, dashboardResponse]);
     expect(userResult.status()).toBe(200);
@@ -421,9 +421,13 @@ async function openCompanyScopedPage(
       membership: { active: true, is_admin: isAdmin },
     });
 
-    if (path === '/admin')
-      await expect(page.getByLabel('관리할 회사')).toBeVisible({ timeout: 30_000 });
-    else
+    if (path === '/admin') {
+      const picker = page.getByRole('combobox', { name: '관리할 회사' });
+      const name = page.locator('.admin-company-name');
+      await expect(picker.or(name)).toBeVisible({ timeout: 30000 });
+      if (await picker.isVisible()) await picker.selectOption(companyId);
+      else await expect(name).toHaveText(company.company.name);
+    } else
       await expect(page.getByText('회사 일정 등록', { exact: true })).toBeVisible({
         timeout: 30_000,
       });
@@ -500,7 +504,9 @@ async function produceReport(
     .setInputFiles({ name: filename, mimeType: 'text/plain', buffer: bytes });
   await page.getByRole('checkbox', { name: /보고서 생성·검수용 파일 전송 동의/ }).check();
   if (companyId)
-    await expect(page.getByText('이 업무에 올린 파일은 회사 소유 자료로 저장돼요.')).toBeVisible();
+    await expect(
+      page.getByText('이 업무에 올린 파일은 회사 소유 자료로 저장됩니다.'),
+    ).toBeVisible();
   const selecting = observe(page, 'POST', `/runs/${run.id}/inputs`);
   const reserving = observe(page, 'POST', '/uploads');
   await page.getByRole('button', { name: '선택 파일 전송 (1)', exact: true }).click();
@@ -600,10 +606,10 @@ async function restoreForm(
     throw new Error('백업 구성 파일이 없습니다.');
   if (!company) expect(ready.pdf).toBeNull();
   await form
-    .getByLabel('구조화 JSON (필수)', { exact: true })
+    .getByLabel(company ? '구조화 JSON (필수)' : '보고서 내용 (JSON) (필수)', { exact: true })
     .setInputFiles(await downloadedFile(actor, ready.json_file));
   await form
-    .getByLabel('서명 목록 (필수)', { exact: true })
+    .getByLabel(company ? '서명 목록 (필수)' : '서명 파일 (Manifest) (필수)', { exact: true })
     .setInputFiles(await downloadedFile(actor, ready.manifest));
   if (ready.pdf)
     await form
@@ -613,7 +619,13 @@ async function restoreForm(
   const restoring = observe(page, 'POST', '/backups/import-v2');
   await form
     .getByRole('button', {
-      name: mode === 'keep_existing' ? '서명 백업 검증' : '서명 백업 복원',
+      name: company
+        ? mode === 'keep_existing'
+          ? '서명 백업 검증'
+          : '서명 백업 복원'
+        : mode === 'keep_existing'
+          ? '검증만 하기'
+          : '보고서 복원',
       exact: true,
     })
     .click();
@@ -627,7 +639,7 @@ async function restoreForm(
 
 function previousCalendarWeek(reportDate: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(reportDate);
-  if (!match) throw new Error('개인 백업 보고 기준일 형식을 확인하세요.');
+  if (!match) throw new Error('개인 백업 보고 기준일 형식을 확인합니다.');
   const [, year, month, day] = match;
   const reportDay = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
   if (reportDay.toISOString().slice(0, 10) !== reportDate)
@@ -736,7 +748,7 @@ async function finalizePersonalBackupReport(
   await page.getByRole('checkbox', { name: /보고서 생성·검수용 파일 전송 동의/ }).check();
   await page.getByRole('button', { name: '선택 파일 전송 (1)', exact: true }).click();
   await expect(
-    page.getByText('파일 전송을 접수했어요. 본문 추출 상태를 확인해 주세요.'),
+    page.getByText('파일 전송을 접수했습니다. 본문 추출 상태를 확인하시기 바랍니다.'),
   ).toBeVisible();
   await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
   const reportId = await until(
@@ -819,27 +831,30 @@ test('AT-C06/16 회사 직접 자료와 개인 직접 자료는 분리되고 서
       false,
       90_000,
     );
-    await ownerPage.getByLabel('관리할 회사').selectOption(company.id);
-    await expect(ownerPage.getByRole('list', { name: '최근 업무 상태별 건수' })).toContainText(
-      '작성 중 1건',
-    );
+    await ownerPage.getByRole('button', { name: '업무와 일정' }).click();
+    await expect(ownerPage.getByRole('table', { name: '회사 업무 목록' })).toContainText('작성 중');
     const summary = await owner.call<CompanyWorkSummary>(
       'GET',
       `/admin/companies/${company.id}/work-summary?start_at=2020-01-01T00:00:00Z&end_at=2100-01-01T00:00:00Z`,
     );
     expect(summary.counts_by_status).toEqual({ editing: 1 });
-    await ownerPage.getByText('보고서 서명 백업', { exact: true }).click();
+    await ownerPage.getByRole('button', { name: '자료와 양식' }).click();
+    await ownerPage
+      .locator('.company-asset')
+      .filter({ has: ownerPage.getByText('보고서', { exact: true }) })
+      .first()
+      .getByRole('button', { name: '관리', exact: true })
+      .click();
+    const assetDialog = ownerPage.getByRole('dialog', { name: '보고서 관리' });
+    await assetDialog.getByText('보고서 서명 백업', { exact: true }).click();
     const preparing = observe(ownerPage, 'POST', `/report-revisions/${work.revision.id}/backups`);
     await ownerPage.getByRole('button', { name: '복구용 백업 준비', exact: true }).click();
     const requested = await preparing;
     expect(requested.status()).toBe(202);
     const job = ((await requested.json()) as { data: JobRef }).data;
-    const companySummary = ownerPage.getByText(`${company.name} 서명 백업 복원`, { exact: true });
-    await companySummary.click();
-    const companyForm = ownerPage
-      .locator('details')
-      .filter({ has: companySummary })
-      .locator('form');
+    await assetDialog.getByRole('button', { name: '보고서 관리 닫기' }).click();
+    await ownerPage.getByRole('button', { name: '회사 백업 복원', exact: true }).click();
+    const companyForm = ownerPage.getByRole('dialog', { name: '회사 백업 복원' }).locator('form');
     const verified = await restoreForm(
       ownerPage,
       companyForm,
@@ -863,7 +878,7 @@ test('AT-C06/16 회사 직접 자료와 개인 직접 자료는 분리되고 서
       202,
     );
     await peerPage.goto('/mypage?section=retention');
-    const personalSummary = peerPage.getByText('개인 서명 백업 복원', { exact: true });
+    const personalSummary = peerPage.getByText('내 보고서 복원', { exact: true });
     await personalSummary.click();
     const personalForm = peerPage
       .locator('details')
@@ -928,20 +943,25 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
     true,
     90_000,
   );
-  await ownerPage.getByLabel('관리할 회사').selectOption(company.id);
-  await expect(ownerPage.getByRole('heading', { name: '팀 단어집' })).toBeVisible();
-  await ownerPage.getByText('팀 등록', { exact: true }).click();
+  const teamAdminLink = ownerPage
+    .getByRole('navigation', { name: '주 메뉴' })
+    .getByRole('link', { name: '팀 관리자', exact: true });
+  await expect(teamAdminLink).toBeVisible();
+  await expect(ownerPage.getByRole('heading', { name: '단어집', exact: true })).toHaveCount(0);
+  await ownerPage.getByRole('button', { name: '팀 등록', exact: true }).click();
+  const registration = ownerPage.getByRole('dialog', { name: '팀 등록' });
   const teamName = `회사 신규 팀 ${nonce}`;
-  await ownerPage.getByLabel('팀 이름', { exact: true }).fill(teamName);
-  await ownerPage.getByLabel('첫 팀 관리자').selectOption(owner.id);
+  await registration.getByLabel('팀 이름', { exact: true }).fill(teamName);
+  await registration.getByLabel('첫 팀 관리자').selectOption(owner.id);
   const creating = observe(ownerPage, 'POST', teamPath);
   await ownerPage.getByRole('button', { name: '회사 팀 등록', exact: true }).click();
   const created = await creating;
   expect(created.status()).toBe(201);
   const team = ((await created.json()) as { data: CompanyTeam }).data;
 
-  await ownerPage.getByText('기존 독립 팀 편입', { exact: true }).click();
-  await ownerPage.getByLabel('편입할 독립 팀').selectOption(independent.id);
+  await ownerPage.getByRole('button', { name: '독립 팀 편입', exact: true }).click();
+  const attachDialog = ownerPage.getByRole('dialog', { name: '독립 팀 편입' });
+  await attachDialog.getByLabel('편입할 독립 팀').selectOption(independent.id);
   const attaching = observe(ownerPage, 'POST', `${teamPath}/attach`, 45_000);
   await ownerPage.getByRole('button', { name: '선택 팀 편입', exact: true }).click();
   const attached = await attaching;
@@ -969,7 +989,9 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
     },
     { timeout: 45_000 },
   );
-  await expect(ownerPage.getByText(`${independentName} · 활성`, { exact: true })).toBeVisible();
+  await expect(
+    ownerPage.locator('summary.company-team-line').filter({ hasText: independentName }),
+  ).toContainText('활성');
   if (!currentDashboard) throw new Error('편입 후 회사 범위를 확인하지 못했습니다.');
   const ownerUser = await owner.call<User>('GET', '/me');
   const companyTeamIds = new Set(
@@ -979,11 +1001,9 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
     (teamId) => !companyTeamIds.has(teamId),
   );
   expect(remainingIndependentTeamIds).not.toContain(independent.id);
-  await expect(ownerPage.getByRole('heading', { name: '팀 단어집' })).toHaveCount(
-    remainingIndependentTeamIds.length ? 1 : 0,
-  );
+  await expect(teamAdminLink).toHaveCount(remainingIndependentTeamIds.length ? 1 : 0);
 
-  const teamSummary = ownerPage.getByText(`${teamName} · 활성`, { exact: true });
+  const teamSummary = ownerPage.locator('summary.company-team-line').filter({ hasText: teamName });
   await teamSummary.click();
   const details = ownerPage.locator('details').filter({ has: teamSummary });
   await details.getByLabel('팀 구성원 이메일').fill(peerEmail);
@@ -1139,7 +1159,9 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
     }),
     contentType: 'application/json',
   });
-  await expect(ownerPage.getByText(`${teamName} · 종료`, { exact: true })).toBeVisible({
+  await expect(
+    ownerPage.locator('.company-team-line.muted').filter({ hasText: teamName }),
+  ).toContainText('종료', {
     timeout: 15_000,
   });
   await testInfo.attach('company-team-evidence', {
@@ -1205,9 +1227,8 @@ test('AT-C07 회사 일정은 소속 해제로 중지되고 재배정 후 담당
     testInfo,
     true,
   );
-  await ownerPage.getByLabel('관리할 회사').selectOption(company.id);
   const people = ownerPage.locator('section.panel').filter({
-    has: ownerPage.getByRole('heading', { name: '회사 소속과 권한', exact: true }),
+    has: ownerPage.getByRole('heading', { name: '구성원 목록', exact: true }),
   });
   const roster = await owner.call<CompanyMemberList>(
     'GET',
@@ -1238,7 +1259,11 @@ test('AT-C07 회사 일정은 소속 해제로 중지되고 재배정 후 담당
     { timeout: 30_000 },
   );
   const withdrawing = observe(ownerPage, 'PUT', memberRoute);
-  await member.getByRole('button', { name: '소속 해제', exact: true }).click();
+  await member.getByRole('button', { name: '권한 변경', exact: true }).click();
+  await ownerPage
+    .getByRole('dialog', { name: '권한 변경' })
+    .getByRole('button', { name: '소속 해제', exact: true })
+    .click();
   expect((await withdrawing).ok()).toBe(true);
   const refreshedDashboardResponse = await refreshedCompanyDashboard;
   const refreshedDashboard = (await refreshedDashboardResponse.json()) as { data: Dashboard };
@@ -1249,10 +1274,15 @@ test('AT-C07 회사 일정은 소속 해제로 중지되고 재배정 후 담당
   const refreshedCompanyRevision = refreshedCompany.company.revision;
   expect(refreshedCompanyRevision).toBeGreaterThan(initialCompanyRevision);
   expect((await peer.api.get(`/api/v1/schedules/${scheduleId}/occurrences`)).status()).toBe(404);
+  await ownerPage.getByRole('button', { name: '업무와 일정' }).click();
   const schedules = ownerPage.locator('section.panel').filter({
     has: ownerPage.getByRole('heading', { name: '회사 정기 일정', exact: true }),
   });
-  await expect(schedules.getByText(/시작 시각.*중지/)).toBeVisible();
+  await schedules
+    .locator('.company-schedule')
+    .filter({ hasText: '중지' })
+    .getByRole('button', { name: '담당자 재배정', exact: true, disabled: false })
+    .click();
   await schedules.getByLabel('새 일정 담당자').selectOption(owner.id);
   const assigning = observe(
     ownerPage,
@@ -1387,7 +1417,7 @@ if (process.env.E2E_COMPANY_PC_OUTPUT === '1') {
     expect(requested.status()).toBe(201);
     const review = ((await requested.json()) as { data: ReviewSummary }).data;
     expect(review.output_ids).toEqual([output.id]);
-    await ownerPage.goto('/admin');
+    await ownerPage.goto('/admin?view=company');
 
     await peerPage.goto('/review');
     await peerPage.getByRole('link', { name: review.title, exact: true }).click();

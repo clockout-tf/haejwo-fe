@@ -19,7 +19,7 @@ function requireManagedCompany(
 ): Company {
   const scope = contexts?.find((item) => item.company.id === companyId);
   if (!scope?.membership.active || !scope.membership.is_admin)
-    throw new Error('회사의 현재 관리자 권한을 확인하세요.');
+    throw new Error('회사의 현재 관리자 권한을 확인합니다.');
   return scope.company;
 }
 
