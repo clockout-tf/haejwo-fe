@@ -159,16 +159,45 @@ const labels: Record<string, string> = {
   expired: '만료',
   released: '해제',
 };
-export function FileButton({ file }: { file: { id: string; filename: string } | null }) {
+export function DownloadIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {/* Lucide Download — public/lucide-LICENSE.txt */}
+      <path d="M12 15V3" />
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="m7 10 5 5 5-5" />
+    </svg>
+  );
+}
+
+export function FileButton({
+  file,
+  iconOnly = false,
+}: {
+  file: { id: string; filename: string } | null;
+  iconOnly?: boolean;
+}) {
   return file ? (
     <button
       className="secondary"
       type="button"
+      aria-label={iconOnly ? `다운로드 · ${file.filename}` : undefined}
+      title={iconOnly ? `${file.filename} 다운로드` : undefined}
       onClick={() =>
         void download(file).catch(() => alert('파일 접근 권한 및 보존 상태를 확인하세요.'))
       }
     >
-      다운로드 · {file.filename}
+      {iconOnly ? <DownloadIcon /> : `다운로드 · ${file.filename}`}
     </button>
   ) : (
     <span>파일 접근 불가</span>

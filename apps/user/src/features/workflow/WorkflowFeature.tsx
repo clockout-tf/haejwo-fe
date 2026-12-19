@@ -4,6 +4,7 @@ import './draft-focus.css';
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
+import { DeliveryHistory } from '@/features/delivery';
 import { DirectUpload, InputList } from '@/features/document';
 import { RecordingPanel } from '@/features/recording';
 import { call } from '@/shared/api/client';
@@ -1417,7 +1418,12 @@ function WorkflowHistoryEntry({
           {expanded ? '실행 이력 닫기' : '실행 이력 보기'}
         </button>
       </div>
-      {expanded && <RunHistory workflow={workflow} onRun={onRun} />}
+      {expanded && (
+        <div id={`workflow-runs-${workflow.id}`} className="workflow-history-details">
+          <RunHistory workflow={workflow} onRun={onRun} />
+          {report.data && <DeliveryHistory report={report.data} />}
+        </div>
+      )}
     </article>
   );
 }
@@ -1426,11 +1432,7 @@ function RunHistory({ workflow, onRun }: { workflow: Workflow; onRun: (id: strin
   const q = useApi('listRuns', { path: { workflow_id: workflow.id } });
   const runs = q.data?.items || [];
   return (
-    <section
-      id={`workflow-runs-${workflow.id}`}
-      className="workflow-run-history"
-      aria-label="선택한 업무의 실행 이력"
-    >
+    <section className="workflow-run-history" aria-label="선택한 업무의 실행 이력">
       <h3>작성 실행 이력</h3>
       <QueryState query={q}>
         <ol className="workflow-run-list">

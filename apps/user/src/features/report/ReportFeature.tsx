@@ -783,6 +783,7 @@ export function ReportPanel({
   }
 
   const preparingReview = stage === 'review-request' && !isPrivate;
+  const deliveryStage = stage === 'delivery' && !isPrivate && !readOnly;
   const classificationCard = r && !readOnly && (
     <section className="panel report-support-panel" aria-label="보고서 기밀 등급">
       <header className="panel-head">
@@ -843,12 +844,12 @@ export function ReportPanel({
   );
   return (
     <div className={`report-workspace report-workspace-${stage}`}>
-      {!preparingReview && stage !== 'draft' && classificationNotice && (
+      {!deliveryStage && !preparingReview && stage !== 'draft' && classificationNotice && (
         <p className="notice" role="status">
           {classificationNotice}
         </p>
       )}
-      {!preparingReview && stage !== 'draft' && classificationRefreshError && (
+      {!deliveryStage && !preparingReview && stage !== 'draft' && classificationRefreshError && (
         <p className="error" role="alert">
           {classificationRefreshError}
         </p>
@@ -856,23 +857,26 @@ export function ReportPanel({
       <QueryState query={q}>
         {r && (
           <>
-            {!readOnly && !preparingReview && (stage !== 'draft' || !rev) && (
-              <section aria-label="보고서 기밀 등급">
-                <ClassificationBadge classification={r.classification} />
-                <ClassificationNotice classification={r.classification} />
-                <ClassificationChangePanel
-                  resourceType="report"
-                  resourceId={r.id}
-                  classification={r.classification}
-                  onRequestStart={() => {
-                    setClassificationNotice('');
-                    setClassificationRefreshError('');
-                  }}
-                  onRequestAccepted={setClassificationNotice}
-                  onRefreshFailure={setClassificationRefreshError}
-                />
-              </section>
-            )}
+            {!readOnly &&
+              stage !== 'delivery' &&
+              !preparingReview &&
+              (stage !== 'draft' || !rev) && (
+                <section aria-label="보고서 기밀 등급">
+                  <ClassificationBadge classification={r.classification} />
+                  <ClassificationNotice classification={r.classification} />
+                  <ClassificationChangePanel
+                    resourceType="report"
+                    resourceId={r.id}
+                    classification={r.classification}
+                    onRequestStart={() => {
+                      setClassificationNotice('');
+                      setClassificationRefreshError('');
+                    }}
+                    onRequestAccepted={setClassificationNotice}
+                    onRefreshFailure={setClassificationRefreshError}
+                  />
+                </section>
+              )}
             {/* Keep the live draft and its autosave interval across workflow stages. */}
             {rev && (stage === 'draft' || editing) && (
               <div className="draft-with-progress" hidden={stage !== 'draft'}>
@@ -1055,19 +1059,25 @@ export function ReportPanel({
                 </Panel>
               </>
             )}
-            {stage === 'delivery' && !isPrivate && !readOnly && (
+            {deliveryStage && (
               <>
                 <ReportProgress personal={false} current={3} />
-                <Panel title={panelTitle} action={closeButton}>
+                <Panel
+                  title={
+                    rev
+                      ? rev.title + ' · ' + (rev.display_label || 'v' + rev.version_no)
+                      : panelTitle
+                  }
+                  action={
+                    r.reviewer_assignment?.pending_review_id && (
+                      <div className="delivery-wait" role="status">
+                        <strong>검토 대기 중</strong>
+                        <small> · 승인 후 전달 가능</small>
+                      </div>
+                    )
+                  }
+                >
                   <section className="report-stage-section">
-                    {r.reviewer_assignment?.pending_review_id && (
-                      <p role="status">
-                        <strong>검토 대기 중</strong> · 검토자가 승인하면 전달할 수 있어요.
-                      </p>
-                    )}
-                    <p className="muted">
-                      Gmail 접수, 수신 확인, 외부 저장 결과와 복구 상태를 각각 확인합니다.
-                    </p>
                     {extras?.(r) || <Empty text="연결된 전달 및 보존 이력이 없습니다." />}
                   </section>
                 </Panel>

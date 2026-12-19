@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { SessionGate, useSession } from '@/features/auth';
-import { DeliveryHistory, ReceivedReports } from '@/features/delivery';
+import { DeliveryOverview, ReceivedReports } from '@/features/delivery';
 import { Documents, PcAgent } from '@/features/document';
 import { EvidenceTasks } from '@/features/evidence';
 import { Backups } from '@/features/lifecycle';
@@ -136,6 +136,7 @@ function Main() {
   const inputModesByRun = useRef(new Map<string, StartInput['input_modes']>());
   const preferReportOnOpen = useRef(false);
   const [view, setView] = useState<WorkdeskView | null>(null);
+  const [deliveryNav, setDeliveryNav] = useState<HTMLElement | null>(null);
   const [schedule, setSchedule] = useState<string | null>(null);
   const [scheduleSaved, setScheduleSaved] = useState(false);
   useEffect(() => {
@@ -546,15 +547,13 @@ function Main() {
       window.history.back();
       return;
     }
-    setSelection({ kind: 'none' });
-    setRetainedReportId(null);
-    if (!recordingRunId.current) setRetainedRun(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('panel');
     url.searchParams.delete('id');
     url.searchParams.delete('modes');
     url.searchParams.delete('stage');
     window.history.replaceState({}, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate'));
   };
   const d = dashboard.data;
   const sources = useApi('listSources', { query: { limit: 100 } });
@@ -971,8 +970,15 @@ function Main() {
                   onClose={close}
                   extras={(r) => (
                     <>
-                      <DeliveryHistory reportId={r.id} />
-                      {r.latest_revision_id && <Backups revisionId={r.latest_revision_id} />}
+                      <DeliveryOverview report={r} key={r.latest_revision_id} />
+                      {r.latest_revision_id && (
+                        <Backups
+                          key={r.latest_revision_id}
+                          revisionId={r.latest_revision_id}
+                          inDialog
+                          navigation={deliveryNav}
+                        />
+                      )}
                     </>
                   )}
                 />
@@ -1039,7 +1045,11 @@ function Main() {
               </div>
             )}
             {showWorkflowNavigation && workflowStage && !reportReadOnly && (
-              <nav className="workflow-stage-navigation" aria-label="업무 단계 이동">
+              <nav
+                ref={workflowStage === 'delivery' ? setDeliveryNav : undefined}
+                className="workflow-stage-navigation"
+                aria-label="업무 단계 이동"
+              >
                 {previousStage ? (
                   <button
                     type="button"
