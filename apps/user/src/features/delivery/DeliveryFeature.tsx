@@ -3,46 +3,114 @@
 import type { DriveStep } from 'driver.js';
 import { useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
-import { ClassificationBadge, ClassificationNotice } from '@/features/classification';
-import { ApiError, call } from '@/shared/api/client';
+import { ApiError, call, NETWORK_FAILURE_MESSAGE } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
+import type { Report } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, FileButton, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { reconciliationState } from './reconciliation';
 
-export function DeliveryHistory({ reportId }: { reportId: string }) {
+function deliveryReadError(error: unknown): unknown {
+  if (error instanceof ApiError && error.message === NETWORK_FAILURE_MESSAGE) {
+    return new Error('조회하지 못했어요.\n연결을 확인해 주세요.');
+  }
+  return error;
+}
+
+function recipientLabel(email: string, names: ReadonlyMap<string, string>): string {
+  const nickname = names.get(email.toLowerCase());
+  return nickname ? `${nickname} · ${email}` : email;
+}
+
+function recipientNames(report: Report) {
+  return new Map(
+    report.recipient_nicknames?.map(({ email, nickname }) => [email.toLowerCase(), nickname]),
+  );
+}
+
+export function DeliveryOverview({ report }: { report: Report }) {
   const timezone = useSession()?.timezone;
-  const report = useApi('getReport', { path: { report_id: reportId } });
-  const query = usePagedApi('listApprovals', { path: { report_id: reportId } });
-  return (
-    <section className="delivery-history" aria-labelledby={`delivery-history-title-${reportId}`}>
-      <div className="delivery-section-heading">
-        <div>
-          <p className="eyebrow">보고서 상태</p>
-          <h3 id={`delivery-history-title-${reportId}`}>전달 결과</h3>
-        </div>
-        <p className="muted">승인, 이메일 접수, 수신 확인을 각각 확인합니다.</p>
-      </div>
-      <QueryState query={report}>
-        {report.data && (
-          <div className="item">
-            <p>현재 보고서 기밀 등급</p>
-            <ClassificationBadge classification={report.data.classification} />
-            <ClassificationNotice classification={report.data.classification} />
-          </div>
+  const pending = Boolean(report.reviewer_assignment?.pending_review_id);
+  const query = usePagedApi('listApprovals', { path: { report_id: report.id } }, !pending);
+  const names = recipientNames(report);
+  if (pending) {
+    const recipients = report.current_revision?.delivery_config?.recipients ?? [];
+    return (
+      <section className="delivery-planned">
+        <h3>전달 예정 대상 · {recipients.length}명</h3>
+        {recipients.length ? (
+          <ul className="delivery-recipient-list">
+            {recipients.map((person) => (
+              <li className="delivery-recipient-entry" key={person.address_kind + person.email}>
+                <span>{person.address_kind === 'cc' ? '참조' : '받는 사람'}</span>
+                <strong>{recipientLabel(person.email, names)}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Empty text="등록된 전달 대상이 없어요." />
         )}
-      </QueryState>
-      <QueryState query={query}>
-        {query.data?.items.map((approval) => (
-          <article className="delivery-history-entry" key={approval.id}>
-            <p className="delivery-approved-at">
-              승인 완료 · <DateTime value={approval.approved_at} timezone={timezone} />
-            </p>
-            <Delivery id={approval.id} />
-          </article>
-        ))}
-        {!query.data?.items.length && <Empty text="승인 기록이 없습니다." />}
+      </section>
+    );
+  }
+  const current = query.data?.items
+    .filter((approval) => approval.revision_id === report.latest_revision_id)
+    .sort((a, b) => Date.parse(b.approved_at) - Date.parse(a.approved_at))[0];
+  return (
+    <QueryState query={{ ...query, error: deliveryReadError(query.error) }}>
+      <section className="delivery-history">
+        <div className="delivery-result-heading">
+          <h3>전달 결과</h3>
+          {current && (
+            <span className="delivery-approved-at">
+              승인 · <DateTime value={current.approved_at} timezone={timezone} />
+            </span>
+          )}
+        </div>
+        {current ? (
+          <Delivery id={current.id} names={names} />
+        ) : query.hasNextPage ? (
+          <PageMore query={query} />
+        ) : (
+          <Empty text="현재 버전의 승인 내역이 없어요. 이전 단계에서 검토 요청을 확인하세요." />
+        )}
+      </section>
+    </QueryState>
+  );
+}
+
+export function DeliveryHistory({ report }: { report: Report }) {
+  const timezone = useSession()?.timezone;
+  const path = { report_id: report.id };
+  const query = usePagedApi('listApprovals', { path });
+  const approvals = query.data?.items ?? [];
+  const revisions = usePagedApi(
+    'listReportRevisions',
+    { path, query: { limit: 100 } },
+    approvals.some((item) => item.revision_id !== report.latest_revision_id),
+  );
+  const names = recipientNames(report);
+  return (
+    <section className="workflow-run-history" aria-label="승인 및 전달 이력">
+      <h3>승인 및 전달 이력</h3>
+      <QueryState query={{ ...query, error: deliveryReadError(query.error) }}>
+        {!approvals.length && <Empty text="아직 승인된 보고서가 없어요." />}
+        {approvals.map((approval) => {
+          const revision =
+            report.current_revision?.id === approval.revision_id
+              ? report.current_revision
+              : revisions.data?.items.find((item) => item.id === approval.revision_id);
+          return (
+            <article className="delivery-history-entry" key={approval.id}>
+              <p className="delivery-approved-at">
+                {revision ? revision.display_label || `v${revision.version_no}` : '이전 버전'} ·
+                승인 · <DateTime value={approval.approved_at} timezone={timezone} />
+              </p>
+              <Delivery id={approval.id} names={names} />
+            </article>
+          );
+        })}
         <PageMore query={query} />
       </QueryState>
     </section>
@@ -132,40 +200,44 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
   );
 }
 
-function Delivery({ id }: { id: string }) {
+function Delivery({ id, names }: { id: string; names: ReadonlyMap<string, string> }) {
   const query = useApi('getDelivery', { path: { approval_id: id } });
-  const timezone = useSession()?.timezone;
+  const singleEmailStatus =
+    query.data?.messages.length === 1 &&
+    !query.data.storage.length &&
+    query.data.messages[0].status === query.data.aggregate_status;
   return (
-    <QueryState query={query}>
+    <QueryState query={{ ...query, error: deliveryReadError(query.error) }}>
       {query.data && (
         <section className="delivery-detail" aria-label="전달 진행 상태">
-          <div className="delivery-aggregate">
-            <div>
-              <h4>이메일 및 파일 전달</h4>
-              <p className="muted">
-                {query.data.aggregate_status === 'accepted'
-                  ? '이메일 전달이 접수되었습니다. 수신 확인은 아래 수신 상태에서 확인하세요.'
-                  : query.data.aggregate_status === 'partial'
-                    ? '일부 전달 결과가 다릅니다. 각 항목의 상태를 확인하세요.'
-                    : query.data.aggregate_status === 'unknown'
-                      ? '전달 결과를 확인할 수 없습니다. 자동으로 다시 보내지 않습니다.'
-                      : query.data.aggregate_status === 'failed' ||
-                          query.data.aggregate_status === 'blocked'
-                        ? '전달이 완료되지 않았습니다. 실패한 항목의 안내를 확인하세요.'
-                        : '전달 결과를 확인하고 있습니다.'}
-              </p>
-            </div>
-            <Status value={query.data.aggregate_status} />
-          </div>
-          {query.data.messages.map((message) => (
-            <section className="delivery-channel" key={message.id}>
-              <div className="delivery-channel-heading">
-                <h5>이메일 전달</h5>
-                <Status value={message.status} />
+          {!singleEmailStatus && (
+            <div className="delivery-aggregate">
+              <div>
+                <h4>이메일 및 파일 전달</h4>
+                <p className="muted">
+                  {query.data.aggregate_status === 'accepted'
+                    ? '전달이 접수됐어요.'
+                    : query.data.aggregate_status === 'partial'
+                      ? '일부 항목만 처리됐어요. 아래에서 항목별 상태를 확인해 주세요.'
+                      : query.data.aggregate_status === 'unknown'
+                        ? '전달 결과를 확인할 수 없습니다. 자동으로 다시 보내지 않습니다.'
+                        : query.data.aggregate_status === 'failed' ||
+                            query.data.aggregate_status === 'blocked'
+                          ? '전달이 완료되지 않았습니다. 실패한 항목의 안내를 확인하세요.'
+                          : '전달 결과를 확인하고 있습니다.'}
+                </p>
               </div>
+              <Status value={query.data.aggregate_status} />
+            </div>
+          )}
+          {query.data.messages.map((message) => (
+            <section className="delivery-channel" aria-label="이메일 전달" key={message.id}>
+              {message.status !== 'accepted' && <Status value={message.status} />}
               {message.status === 'unknown' && (
                 <p className="delivery-status-note">
-                  접수 여부가 불명확합니다. 자동 재발송하지 않습니다.
+                  접수 여부를 확인하지 못했어요.
+                  <br />
+                  자동으로 다시 보내지 않아요.
                 </p>
               )}
               <EffectRecovery jobId={message.job_id} status={message.status} />
@@ -173,30 +245,15 @@ function Delivery({ id }: { id: string }) {
                 {message.recipients.map((recipient) => (
                   <li key={recipient.id} className="delivery-recipient-entry">
                     <div className="delivery-recipient-main">
-                      <strong>{recipient.email}</strong>
-                      <span>{recipient.accepted_at ? '이메일 전달 접수' : '이메일 접수 대기'}</span>
+                      <strong>{recipientLabel(recipient.email, names)}</strong>
+                      <span data-unavailable={!recipient.registered_at_delivery}>
+                        {!recipient.registered_at_delivery
+                          ? '불가'
+                          : recipient.confirmed_at
+                            ? '확인 완료'
+                            : '대기'}
+                      </span>
                     </div>
-                    <p>
-                      {recipient.registered_at_delivery
-                        ? recipient.confirmed_at
-                          ? '수신 확인 완료'
-                          : recipient.viewed_at
-                            ? '열람 완료 · 수신 확인 필요'
-                            : '열람 및 수신 확인 필요'
-                        : '서비스 안에서 열람·수신 확인을 기록할 수 없는 주소'}
-                      {recipient.confirmed_at && (
-                        <>
-                          {' '}
-                          · <DateTime value={recipient.confirmed_at} timezone={timezone} />
-                        </>
-                      )}
-                      {!recipient.confirmed_at && recipient.viewed_at && (
-                        <>
-                          {' '}
-                          · <DateTime value={recipient.viewed_at} timezone={timezone} />
-                        </>
-                      )}
-                    </p>
                   </li>
                 ))}
               </ul>
@@ -346,7 +403,7 @@ export function ReceivedReports({ initialId }: { initialId?: string }) {
                       ? '수신 확인 완료'
                       : report.viewed_at
                         ? '열람 기록됨 · 수신 확인 필요'
-                        : '열람 및 수신 확인 필요'}
+                        : '열람·수신 확인 대기'}
                   </small>
                   <small>
                     보존 기한 · <DateTime value={report.expires_at} timezone={timezone} />

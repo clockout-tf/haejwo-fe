@@ -7,6 +7,8 @@ import { isRecord, validate } from './schema';
 
 type Meta = OperationMeta;
 export const operations: Record<OperationId, Meta> = contract.operations;
+export const NETWORK_FAILURE_MESSAGE =
+  '네트워크 연결을 확인하세요. 처리 결과를 확인하기 전에는 변경 요청을 반복하지 마세요.';
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -183,7 +185,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
       }
       const message = status
         ? `서비스 응답 오류 (${status}). 최신 상태를 확인하세요.`
-        : '네트워크 연결을 확인하세요. 처리 결과를 확인하기 전에는 변경 요청을 반복하지 마세요.';
+        : NETWORK_FAILURE_MESSAGE;
       throw new ApiError(message, undefined, status);
     }
     throw new ApiError('요청 처리 중 오류가 발생했습니다.');
