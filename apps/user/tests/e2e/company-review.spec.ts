@@ -278,7 +278,7 @@ test('AT-C05 회사 담당자가 고정 PDF를 요청하고 지정 검토자가 
       company_document_version_id: material.version_id,
     });
     const completing = responseFrom(page, 'POST', `/runs/${run.id}/input-selection/complete`);
-    await page.getByRole('button', { name: '입력 선택 종료', exact: true }).click();
+    await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
     expect((await completing).ok()).toBe(true);
     const reportId = await until(
       async () => {

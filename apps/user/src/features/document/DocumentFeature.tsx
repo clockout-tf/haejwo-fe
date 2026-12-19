@@ -172,6 +172,9 @@ export function DirectUpload({
   );
 }
 export function InputList({
+  omittedRecordings,
+  onRecordingToggle,
+  selectionBusy,
   runId,
   editable,
   allowStructured = false,
@@ -180,18 +183,26 @@ export function InputList({
 }: {
   runId: string;
   editable: boolean;
+  omittedRecordings: readonly string[];
+  onRecordingToggle: (id: string, included: boolean) => void;
+  selectionBusy: boolean;
   allowStructured?: boolean;
   roles?: InputRole[];
   companyOwner?: CompanyInputOwner;
 }) {
   const query = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
+  const recordings = query.data?.items.filter((item) => item.source_kind === 'recording') ?? [];
   const [retryClassifications, setRetryClassifications] = useState<
     Record<string, ClassificationSummary['current_classification'] | ''>
   >({});
   return (
     <QueryState query={query}>
       {query.data?.items.map((item) => {
+        const isRecording = item.source_kind === 'recording';
+        const numberedRecording = isRecording && recordings.length > 1;
+        const included = item.status !== 'excluded' && !omittedRecordings.includes(item.id);
+        const recordingLabel = numberedRecording ? `녹음 자료 ${recordings.indexOf(item) + 1}` : '';
         const role = roles?.find((entry) => entry.id === item.role_id);
         const fileExtensions = role
           ? calculationFileExtensions(role).join(',')
@@ -202,7 +213,8 @@ export function InputList({
           <div className="item" key={item.id}>
             <div className="row">
               <strong>
-                {item.client_filename ||
+                {recordingLabel ||
+                  item.client_filename ||
                   item.external_id ||
                   {
                     recording: '녹음 자료',
@@ -213,15 +225,33 @@ export function InputList({
                   }[item.source_kind]}
               </strong>
               {item.role_id && <span>자료 역할 {item.role_id}</span>}
-              <Status value={item.status} />
+              {(!isRecording || item.status !== 'valid') && <Status value={item.status} />}
+              {isRecording && (
+                <input
+                  type="checkbox"
+                  className="include-recording"
+                  aria-label={`${recordingLabel || '녹음 자료'} 보고서에 포함`}
+                  checked={included}
+                  disabled={
+                    !editable ||
+                    selectionBusy ||
+                    action.busy ||
+                    !['valid', 'failed'].includes(item.status)
+                  }
+                  onChange={(e) => onRecordingToggle(item.id, e.target.checked)}
+                />
+              )}
             </div>
             {item.error && (
               <p className="error">
-                {getSafeErrorMessage(item.error.code, item.error.message)} · {item.error.code}
+                {getSafeErrorMessage(item.error.code, item.error.message)}
+                {(item.source_kind !== 'recording' || item.error.code !== 'RESULT_UNKNOWN') && (
+                  <> · {item.error.code}</>
+                )}
               </p>
             )}
             {item.transcript_id && <TranscriptView id={item.transcript_id} />}
-            {editable && item.status === 'failed' && (
+            {editable && included && item.status === 'failed' && (
               <div className="row">
                 {item.source_kind === 'direct' ? (
                   <div className="stack">
@@ -281,27 +311,29 @@ export function InputList({
                     {item.source_kind === 'recording' ? '다시 전사하기' : '자료 다시 가져오기'}
                   </button>
                 )}
-                <button
-                  type="submit"
-                  className="secondary"
-                  disabled={action.busy}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        '이 자료를 보고서에서 뺄까요? 제외한 자료는 보고서 작성에 사용되지 않습니다.',
-                      )
-                    )
-                      void action.run(() =>
-                        call('resolveInput', {
-                          path: { input_id: item.id },
-                          body: { action: 'exclude' },
-                        }),
-                      );
-                  }}
-                >
-                  보고서에서 제외
-                </button>
               </div>
+            )}
+            {editable && !isRecording && item.status === 'failed' && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={action.busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      '이 자료를 보고서에서 뺄까요? 제외한 자료는 보고서 작성에 사용되지 않습니다.',
+                    )
+                  )
+                    void action.run(() =>
+                      call('resolveInput', {
+                        path: { input_id: item.id },
+                        body: { action: 'exclude' },
+                      }),
+                    );
+                }}
+              >
+                보고서에서 제외
+              </button>
             )}
           </div>
         );

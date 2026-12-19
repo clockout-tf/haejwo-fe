@@ -111,7 +111,10 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
     const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
     if (!(await recordingMode.isChecked())) await recordingMode.check();
     await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
-    await page.getByRole('group', { name: '녹음 자료 기밀 등급' }).getByText(/^L1/).click();
+    await page
+      .getByRole('group', { name: '녹음 자료 기밀 등급' })
+      .getByText('일반', { exact: true })
+      .click();
     const startButton = page.getByRole('button', { name: '녹음 시작' });
     await startButton.click();
 
@@ -168,6 +171,7 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
         new URL(response.url()).pathname === `/api/v1/recordings/${createdRecordingId}/finish`,
     );
     await page.getByRole('button', { name: '녹음 종료' }).click();
+    await page.getByRole('button', { name: '종료하고 저장' }).click();
     expect((await finish).ok()).toBe(true);
     const recordingResponse = await page.request.get(
       `${base}/api/v1/recordings/${createdRecordingId}`,

@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.22.3 (commit fc7856cb54e8738fbf097a4b56c264a72dd641f7). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.22.3 (commit b81ff1cf8b44bdbcca6687ab90700fe8d22a8509). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -7341,6 +7341,16 @@ export const contract: Contract<OperationId> = {
     "SelectionClosed": {
       "type": "object",
       "properties": {
+        "excluded_recording_input_ids": {
+          "description": "이번 선택에서 제외할 녹음 입력 ID 목록. 생략하면 기존 선택을 유지한다.",
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
         "input_modes": {
           "type": "array",
           "items": {
