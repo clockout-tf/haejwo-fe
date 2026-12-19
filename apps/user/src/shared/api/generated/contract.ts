@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.22.3 (working tree SHA 6a01cca0f12075f00d38d6016bd736172ed1e64fcb2959f9de7afa8f5100ffa2). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.22.3 (working tree SHA 865805dd657d332479a4e3ae1bed75aac312926edb087526a3b76dd25d38f882). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -22052,6 +22052,32 @@ export const contract: Contract<OperationId> = {
             "expired",
             "owner_confirmed"
           ]
+        },
+        "resource_title": {
+          "description": "현재 열람 가능한 문서명 또는 보고서 최신 버전 제목",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requester_name": {
+          "description": "등급 변경 요청자의 닉네임 또는 표시 이름",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "request_reason": {
+          "description": "요청자가 제출한 등급 변경 사유",
+          "type": "string"
         },
         "can_decide": {
           "type": "boolean",

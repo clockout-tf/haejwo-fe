@@ -591,8 +591,8 @@ function Main() {
   const viewTitle = {
     desk: '업무 데스크',
     active: '진행 중인 업무',
-    absences: '부재 기간',
-    confirmations: '확인 기록',
+    absences: '휴가 관리',
+    confirmations: '알림함',
     checklist: '내 체크리스트',
     history: '업무 이력',
     library: '받은 보고서·증빙',

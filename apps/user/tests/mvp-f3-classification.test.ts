@@ -37,14 +37,11 @@ test('정상 확인된 동일 등급은 중복 표현하지 않는다', () => {
 
 test('서버 변경 모드마다 본인 확인·독립 승인·불가 행동을 구분한다', () => {
   expect(classificationChangePresentation('owner_confirmation')).toEqual({
-    title: '본인 확인으로 등급 변경',
-    description: '서버가 본인 확인 경로를 허용했습니다. 확인 후 등급이 즉시 적용됩니다.',
-    actionLabel: '본인 확인 후 변경',
+    actionLabel: '직접 변경',
     canSubmit: true,
   });
   expect(classificationChangePresentation('independent_review')).toMatchObject({
-    title: '독립 승인으로 등급 변경',
-    actionLabel: '독립 등급 변경 요청',
+    actionLabel: '변경 요청',
     canSubmit: true,
   });
   expect(classificationChangePresentation('unavailable')).toMatchObject({
@@ -70,9 +67,10 @@ test('본인 확인 모드는 명시 체크 전 제출 버튼을 비활성화하
     }),
   );
 
-  expect(ownerMarkup).toContain('본인 확인으로 이 자료의 기밀 등급만 변경');
-  expect(ownerMarkup).toMatch(/<button[^>]*disabled=""[^>]*>본인 확인 후 변경<\/button>/);
+  expect(ownerMarkup).not.toContain('<h3>');
+  expect(ownerMarkup).toContain('이 자료의 기밀 등급만 변경합니다.');
+  expect(ownerMarkup).toMatch(/<button[^>]*disabled=""[^>]*>직접 변경<\/button>/);
   expect(unavailableMarkup).toContain('현재 등급 변경 불가');
-  expect(unavailableMarkup).not.toContain('본인 확인 후 변경');
-  expect(unavailableMarkup).not.toContain('독립 등급 변경 요청');
+  expect(unavailableMarkup).not.toContain('직접 변경');
+  expect(unavailableMarkup).not.toContain('변경 요청');
 });

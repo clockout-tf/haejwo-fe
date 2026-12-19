@@ -5,6 +5,7 @@ export type WorkspaceDestination =
   | 'review'
   | 'history'
   | 'library'
+  | 'absences'
   | 'mypage'
   | 'admin';
 
@@ -41,6 +42,7 @@ const destinations = {
     icon: 'MailOpen',
     href: '/?view=library',
   },
+  absences: { id: 'absences', label: '휴가 관리', icon: 'CalendarClock', href: '/?view=absences' },
   mypage: {
     id: 'mypage',
     label: '마이페이지',
@@ -65,6 +67,7 @@ export function getWorkspaceNavigation(
         destinations.review,
         destinations.history,
         destinations.library,
+        destinations.absences,
       ],
     },
     { kind: 'link', link: destinations.mypage },

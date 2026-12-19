@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.22.3 (working tree SHA 6a01cca0f12075f00d38d6016bd736172ed1e64fcb2959f9de7afa8f5100ffa2). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.22.3 (working tree SHA 865805dd657d332479a4e3ae1bed75aac312926edb087526a3b76dd25d38f882). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -295,7 +295,7 @@ export type SourceClassificationDefault = { "source_id": string; "scope_type": "
 export type ClassificationRequestInput = { "target_classification": "L1" | "L2" | "L3"; "owner_only_read"?: boolean; "sole_viewer_user_id"?: (string) | (null); "expected_policy_version": number; "owner_confirmation"?: boolean; "reason": string };
 export type ClassificationDecisionInput = { "decision": "approve" | "reject"; "reason": string; "expected_policy_version": number };
 export type ClassificationPreview = { "change_mode": "owner_confirmation" | "independent_review" | "unavailable"; "current_classification": "L1" | "L2" | "L3"; "effective_classification": "L1" | "L2" | "L3"; "owner_only_read": boolean; "sole_viewer_user_id": (string) | (null); "policy_version": number; "affected_report_count": number; "access_loss_user_count": number; "decision_due_at": (string) | (null) };
-export type ClassificationRequest = { "id": string; "resource_type": "document" | "report"; "resource_id": string; "requested_classification": "L1" | "L2" | "L3"; "current_classification": "L1" | "L2" | "L3"; "effective_classification": "L1" | "L2" | "L3"; "status": "pending" | "approved" | "rejected" | "expired" | "owner_confirmed"; "can_decide": boolean; "policy_version": number; "decision_due_at": (string) | (null); "effective_at": (string) | (null) };
+export type ClassificationRequest = { "id": string; "resource_type": "document" | "report"; "resource_id": string; "requested_classification": "L1" | "L2" | "L3"; "current_classification": "L1" | "L2" | "L3"; "effective_classification": "L1" | "L2" | "L3"; "status": "pending" | "approved" | "rejected" | "expired" | "owner_confirmed"; "resource_title"?: (string) | (null); "requester_name"?: (string) | (null); "request_reason"?: string; "can_decide": boolean; "policy_version": number; "decision_due_at": (string) | (null); "effective_at": (string) | (null) };
 export type ClassificationRequestList = { "items": Array<ClassificationRequest>; "next_cursor": (string) | (null) };
 export interface Operations {
   getMyNickname: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Nickname };

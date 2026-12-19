@@ -610,20 +610,3 @@
 .prepare-list .item .error details summary {
   cursor: pointer;
 }
-.toast.selection-toast {
-  position: fixed;
-  z-index: 100;
-  top: calc(72px + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 12px 18px;
-  background: var(--primary);
-  color: var(--on-brand, white);
-  border-radius: var(--button-radius);
-  font-size: 14px;
-  line-height: 1.6;
-  word-break: keep-all;
-  pointer-events: none;
-}
