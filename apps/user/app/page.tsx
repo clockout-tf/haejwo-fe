@@ -23,7 +23,7 @@ import { NotificationCard, RequestList } from '@/features/reminder';
 import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
 import { Absences, Confirmations, Guide } from '@/features/settings';
-import { History, NewWorkflow, RecentWork, RunPanel, Schedules } from '@/features/workflow';
+import { History, NewWorkflow, RecentWork, RunPanel, ScheduleDialog } from '@/features/workflow';
 import { ActiveWork } from '@/features/workflow/ActiveWork';
 import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
@@ -63,7 +63,7 @@ type RunSelection = Extract<Selection, { kind: 'run' }>;
 const workflowStageTitles: Record<WorkflowStage, string> = {
   inputs: '자료 준비',
   draft: '보고서 작성',
-  'review-request': '검토 요청 준비',
+  'review-request': '검토자 지정',
   review: '독립 검토',
   delivery: '전달·확인',
 };
@@ -71,7 +71,7 @@ const workflowStageTitles: Record<WorkflowStage, string> = {
 const workflowStageDescriptions: Record<WorkflowStage, string> = {
   inputs: '선택한 입력의 수집과 생성 작업 상태를 확인합니다.',
   draft: '보고서 본문과 AI 검수 후보, 버전 이력을 함께 확인합니다.',
-  'review-request': '독립 검토자와 전달용 PDF를 준비합니다.',
+  'review-request': '검토자를 지정한 뒤 검토 요청을 보내세요.',
   review: '승인과 반려는 작성자가 아닌 배정된 검토자가 진행합니다.',
   delivery: '발송 접수, 수신 확인, 외부 저장 결과를 확인합니다.',
 };
@@ -136,7 +136,13 @@ function Main() {
   const inputModesByRun = useRef(new Map<string, StartInput['input_modes']>());
   const preferReportOnOpen = useRef(false);
   const [view, setView] = useState<WorkdeskView | null>(null);
-  const [schedule, setSchedule] = useState(false);
+  const [schedule, setSchedule] = useState<string | null>(null);
+  const [scheduleSaved, setScheduleSaved] = useState(false);
+  useEffect(() => {
+    if (!scheduleSaved) return;
+    const timer = setTimeout(() => setScheduleSaved(false), 3500);
+    return () => clearTimeout(timer);
+  }, [scheduleSaved]);
   const [openingRequestId, setOpeningRequestId] = useState<string | null>(null);
   const [guideActive, setGuideActive] = useState(false);
   const [guideStep, setGuideStep] = useState(1);
@@ -409,6 +415,7 @@ function Main() {
         if (restoredKind === 'run' || restoredKind === 'request') restoredStage = 'inputs';
         else if (restoredKind === 'review') restoredStage = 'review';
         else if (
+          (restoredKind === 'report' && restoredStage === 'review') ||
           restoredKind === 'receipt' ||
           restoredKind === 'evidence' ||
           restoredKind === 'backup'
@@ -620,12 +627,12 @@ function Main() {
     draft: 'inputs',
     'review-request': 'draft',
     review: 'review-request',
-    delivery: 'review',
+    delivery: 'review-request',
   };
   const nextStages: Record<WorkflowStage, WorkflowStage | null> = {
     inputs: 'draft',
     draft: 'review-request',
-    'review-request': 'review',
+    'review-request': 'delivery',
     review: 'delivery',
     delivery: null,
   };
@@ -768,7 +775,6 @@ function Main() {
               <>
                 <div className={`dashboard-grid${editingLayout ? ' is-layout-editing' : ''}`}>
                   {cardOrder
-                    .filter((id) => id !== 'recent' || Boolean(d.active_run))
                     .filter(
                       (id) =>
                         !deskLayout.hidden.includes(id) ||
@@ -796,11 +802,15 @@ function Main() {
                         {id === 'work' && (
                           <NewWorkflow
                             dashboard={d}
-                            onSchedule={() => setSchedule((value) => !value)}
+                            onSchedule={(id) => setSchedule(id ?? '')}
                             onStart={(id, modes) => choose({ kind: 'run', id, modes })}
                           />
                         )}
-                        {id === 'recent' && <RecentWork />}
+                        {id === 'recent' && (
+                          <RecentWork
+                            onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
+                          />
+                        )}
                         {id === 'checklist' && (
                           <RequestList
                             items={d.checklist}
@@ -908,9 +918,18 @@ function Main() {
                       </section>
                     ))}
                 </div>
-                {schedule && (
-                  <Schedules
-                    defaults={d.defaults}
+                {scheduleSaved && (
+                  <div className="toast selection-toast" role="status">
+                    정기 보고 일정을 등록했어요.
+                  </div>
+                )}
+                {schedule !== null && (
+                  <ScheduleDialog
+                    onClose={(saved) => {
+                      setSchedule(null);
+                      setScheduleSaved(saved);
+                    }}
+                    defaults={schedule ? { ...d.defaults, template_id: schedule } : d.defaults}
                     timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
                   />
                 )}
@@ -947,7 +966,6 @@ function Main() {
                   key={reportPanelId}
                   reportId={reportPanelId}
                   readOnly={reportReadOnly}
-                  companyOwned={reportOwner?.kind === 'company'}
                   stage={reportPanelStage}
                   onStageChange={moveWorkflowStage}
                   onClose={close}
@@ -1034,17 +1052,20 @@ function Main() {
                 ) : (
                   <span aria-hidden="true" />
                 )}
-                {nextStage && (
-                  <button
-                    type="button"
-                    id={nextStage === 'review-request' ? 'flow-practice-next-stage' : undefined}
-                    data-open-draft={nextStage === 'draft' || undefined}
-                    disabled={!canMoveNext}
-                    onClick={() => moveWorkflowStage(nextStage)}
-                  >
-                    다음: {stageTitle(nextStage)} →
-                  </button>
-                )}
+                {nextStage &&
+                  (workflowStage !== 'review-request' ||
+                    selectedReportRun.data?.status !== 'editing' ||
+                    !!selectedReport.data?.reviewer_assignment?.pending_review_id) && (
+                    <button
+                      type="button"
+                      id={nextStage === 'review-request' ? 'flow-practice-next-stage' : undefined}
+                      data-open-draft={nextStage === 'draft' || undefined}
+                      disabled={!canMoveNext}
+                      onClick={() => moveWorkflowStage(nextStage)}
+                    >
+                      다음: {stageTitle(nextStage)} →
+                    </button>
+                  )}
               </nav>
             )}
             {view === 'confirmations' && <Confirmations />}

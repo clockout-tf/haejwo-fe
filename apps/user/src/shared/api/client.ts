@@ -17,6 +17,14 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+export class ResponseFormatError extends ApiError {
+  constructor(
+    public operation: OperationId,
+    public requestId: string,
+  ) {
+    super(`서버 데이터 형식이 계약과 다릅니다. 요청 ID: ${requestId}`);
+  }
+}
 export class StaleResponseError extends ApiError {
   constructor() {
     super('이전 상태 응답입니다. 최신 상태를 다시 조회하세요.');
@@ -144,8 +152,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
       latestVersion = Math.max(latestVersion, envelope.state_version);
     }
     const errors = validate(m.responseSchema, envelope.data);
-    if (errors.length)
-      throw new ApiError(`서버 데이터 형식이 계약과 다릅니다. 요청 ID: ${envelope.request_id}`);
+    if (errors.length) throw new ResponseFormatError(op, envelope.request_id);
     if (op === 'getMe' && isRecord(envelope.data) && typeof envelope.data.id === 'string') {
       if (sessionUserId && sessionUserId !== envelope.data.id) {
         resetApi();

@@ -187,7 +187,7 @@ function ActiveRun({
   );
 }
 
-export function ActiveWork({ onOpen }: { onOpen: (id: string) => void }) {
+function useActiveRuns() {
   const user = useSession();
   const dashboard = useApi('getDashboard');
   const list = usePagedApi('listWorkflows', { query: { limit: 100 } });
@@ -201,6 +201,68 @@ export function ActiveWork({ onOpen }: { onOpen: (id: string) => void }) {
     )
       runs.set(item.active_run_id, item);
   }
+  return { runs, list };
+}
+
+type OpenRun = { onOpen: (id: string) => void };
+
+function RecentRow({ id, workflow, onOpen }: OpenRun & { id: string; workflow?: Workflow }) {
+  const run = useApi('getRun', { path: { run_id: id } });
+  const reportId = workflow?.latest_report_id;
+  const report = useApi(
+    'getReport',
+    { path: { report_id: reportId ?? '' } },
+    !!reportId &&
+      run.data?.workflow_id === workflow?.id &&
+      ['editing', 'review_pending'].includes(run.data?.status ?? ''),
+  );
+  const revision = report.data?.current_revision;
+  const title =
+    revision &&
+    revision.access_mode !== 'projected' &&
+    report.data?.workflow_id === run.data?.workflow_id &&
+    report.data?.latest_revision_id === revision.id &&
+    revision.report_id === reportId
+      ? revision.title?.trim()
+      : undefined;
+  return (
+    <QueryState query={run}>
+      {run.data && (
+        <button type="button" className="recent-entry" onClick={() => onOpen(id)}>
+          <span>
+            {title || (report.isFetching ? '제목 확인 중…' : '제목이 없어요')}
+            <small>
+              보고 시작일 · <DateTime value={run.data.period_start} />
+            </small>
+          </span>
+          <Status value={run.data.status} />
+        </button>
+      )}
+    </QueryState>
+  );
+}
+
+export function RecentEntries({ onOpen }: OpenRun) {
+  const { runs, list } = useActiveRuns();
+  const recent = Array.from(runs)
+    .sort(
+      ([, a], [, b]) =>
+        (b ? Date.parse(b.created_at) : Infinity) - (a ? Date.parse(a.created_at) : Infinity),
+    )
+    .slice(0, 3);
+  return (
+    <>
+      <QueryState query={list}>{null}</QueryState>
+      {recent.map(([id, workflow]) => (
+        <RecentRow key={id} id={id} workflow={workflow} onOpen={onOpen} />
+      ))}
+      {list.data && !recent.length && <p>진행 중인 업무가 없어요.</p>}
+    </>
+  );
+}
+
+export function ActiveWork({ onOpen }: OpenRun) {
+  const { runs, list } = useActiveRuns();
   return (
     <section className="stack" aria-label="진행 중인 업무 목록">
       <div className="active-run-grid">

@@ -10,7 +10,6 @@ type ReviewPreparationInput = {
   followups: readonly Followup[];
   outputPolicyAllows: boolean;
   reviewerReady: boolean;
-  outputsReady: boolean;
   requestPending: boolean;
   stateChecking: boolean;
   workflowQueryFailed: boolean;
@@ -58,7 +57,6 @@ export function reviewRequestPreparation(input: ReviewPreparationInput) {
       bodyReady &&
       input.outputPolicyAllows &&
       input.reviewerReady &&
-      input.outputsReady &&
       !input.requestPending &&
       !input.stateChecking &&
       !input.workflowQueryFailed &&

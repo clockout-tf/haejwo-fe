@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ApiError, download, StaleResponseError } from '@/shared/api/client';
+import { ApiError, download, ResponseFormatError, StaleResponseError } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { ThemeMascot } from '@/shared/theme/ThemeProvider';
@@ -12,6 +12,41 @@ export function AiErrorGuidance({ code }: { code: string }) {
   return guidance ? <p className="muted">{guidance}</p> : null;
 }
 
+function responseFailureTitle(error: ResponseFormatError): string {
+  switch (error.operation) {
+    case 'commitEdit':
+      return '정식 버전이 저장됐는지 확인할 수 없어요.';
+    case 'saveDraft':
+      return '초안이 임시 저장됐는지 확인할 수 없어요.';
+    case 'requestRecheck':
+      return '임시본 재검수 요청이 접수됐는지 확인할 수 없어요.';
+    case 'cancelEdit':
+      return '수정이 취소됐는지 확인할 수 없어요.';
+    case 'prepareOutputs':
+      return 'PDF 준비 상태를 확인하지 못했어요.';
+    case 'setReviewer':
+      return '검토자 지정 결과를 확인하지 못했어요.';
+    case 'requestReview':
+      return '검토 요청 상태를 확인하지 못했어요.';
+    default:
+      return '서버 응답을 확인하지 못했어요.';
+  }
+}
+
+function responseFailureGuidance(error: ResponseFormatError): string {
+  switch (error.operation) {
+    case 'commitEdit':
+      return '다시 확정하기 전에 버전 이력에서 방금 수정한 내용이 저장됐는지 확인해 주세요.';
+    case 'saveDraft':
+    case 'cancelEdit':
+      return '수정한 내용이 사라질 수 있어요. 화면을 닫기 전에 변경한 내용을 따로 복사해 두세요.';
+    case 'requestRecheck':
+      return '다시 요청하기 전에 AI 검수 후보에 새 결과가 있는지 확인해 주세요.';
+    default:
+      return '이미 처리됐을 수 있어요. 다시 요청하기 전에 화면을 새로고침해 상태를 확인해 주세요.';
+  }
+}
+
 export function ErrorState({ error }: { error: unknown }) {
   if (!error) return null;
   const info = error instanceof ApiError ? error.info : undefined;
@@ -19,14 +54,22 @@ export function ErrorState({ error }: { error: unknown }) {
     <div className="error" role="alert">
       <ThemeMascot />
       <strong>
-        {info
-          ? getSafeErrorMessage(info.code, info.message)
-          : error instanceof Error
-            ? error.message
-            : typeof error === 'string'
-              ? error
-              : '오류가 발생했습니다.'}
+        {error instanceof ResponseFormatError
+          ? responseFailureTitle(error)
+          : info
+            ? getSafeErrorMessage(info.code, info.message)
+            : error instanceof Error
+              ? error.message
+              : typeof error === 'string'
+                ? error
+                : '오류가 발생했습니다.'}
       </strong>
+      {error instanceof ResponseFormatError && (
+        <>
+          <p className="muted">{responseFailureGuidance(error)}</p>
+          <small>요청 ID {error.requestId}</small>
+        </>
+      )}
       {info && <AiErrorGuidance code={info.code} />}
       {info && (
         <small>

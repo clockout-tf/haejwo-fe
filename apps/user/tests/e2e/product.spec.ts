@@ -215,15 +215,13 @@ test.describe('실제 통합 환경 · 작성자', () => {
       ).toContain(recipientEmail);
       await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
-      await page.getByRole('button', { name: '다음: 검토 요청 준비 →', exact: true }).click();
+      await page.getByRole('button', { name: '다음: 검토자 지정 →', exact: true }).click();
 
       const preparation = page.getByRole('region', { name: '독립 검토 요청 준비', exact: true });
       const picker = preparation.getByRole('group', { name: '검토자 찾기', exact: true });
       await picker.getByLabel('검토자 닉네임').fill(reviewerNickname);
-      await picker.getByRole('button', { name: '정확한 닉네임으로 찾기' }).click();
-      await picker.getByRole('button', { name: '이 검토자 선택' }).click();
-      await preparation.getByRole('button', { name: '검토자 지정', exact: true }).click();
-      await preparation.getByRole('button', { name: '전달용 PDF 준비', exact: true }).click();
+      await picker.getByRole('button', { name: '검토자 검색' }).click();
+      await picker.getByRole('button', { name: '검토자로 지정' }).click();
       const requestReview = preparation.getByRole('button', {
         name: '검토 요청 보내기',
         exact: true,

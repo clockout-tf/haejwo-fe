@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.22.3 (commit 9d66f793445858ee37b1adaff6e954da11d08b95). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.22.3 (working tree SHA 6a01cca0f12075f00d38d6016bd736172ed1e64fcb2959f9de7afa8f5100ffa2). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -301,6 +301,7 @@ export interface Operations {
   getMyNickname: { path: Record<string, never>; query: Record<string, never>; body: undefined; data: Nickname };
   updateMyNickname: { path: Record<string, never>; query: Record<string, never>; body: NicknameInput; data: Nickname };
   lookupReviewer: { path: Record<string, never>; query: { "nickname": string }; body: undefined; data: ReviewerLookup };
+  searchReviewers: { path: Record<string, never>; query: { "nickname": string; "role"?: "reviewer" | "followup_assignee"; "report_id"?: string; "company_id"?: string; "org_id"?: string }; body: undefined; data: { "items": Array<ReviewerLookup> } };
   listMyTemplates: { path: Record<string, never>; query: { "cursor"?: string; "limit"?: number }; body: undefined; data: TemplateList };
   createMyTemplate: { path: Record<string, never>; query: Record<string, never>; body: FormData; data: PersonalTemplate };
   createMyTemplateVersion: { path: { "template_id": string }; query: Record<string, never>; body: FormData; data: PersonalTemplate };

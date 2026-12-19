@@ -262,6 +262,18 @@ class ReviewFlowApi {
     const path = url.pathname;
     const method = request.method();
     const reply = async (data: unknown, csrf = false) => route.fulfill(this.envelope(data, csrf));
+    if (path === '/api/v1/jobs/' + jobId && method === 'GET')
+      return reply({
+        id: jobId,
+        kind: 'prepare_outputs',
+        target_id: nextRevisionId,
+        status: 'succeeded',
+        attempt_count: 1,
+        next_attempt_at: null,
+        error_code: null,
+        result_ref: null,
+        error: null,
+      });
     const defaults: ReportDefaults = {
       recipients: [],
       input_source_ids: [],
@@ -448,8 +460,10 @@ class ReviewFlowApi {
     if (path === `/api/v1/reports/${reportId}/approvals` && method === 'GET') {
       return reply({ items: [], next_cursor: null });
     }
-    if (path === '/api/v1/reviewers/lookup' && method === 'GET') {
-      return reply({ user_id: reviewerId, nickname: url.searchParams.get('nickname') });
+    if (path === '/api/v1/reviewers/search' && method === 'GET') {
+      return reply({
+        items: [{ user_id: reviewerId, nickname: url.searchParams.get('nickname') }],
+      });
     }
     if (path === `/api/v1/reports/${reportId}/edits` && method === 'POST') {
       if (this.failStartEdit)
@@ -966,25 +980,21 @@ test.describe('후속 업무 확정 화면 흐름', () => {
 
       await expect(page.getByRole('heading', { name: '후속 업무 확정 보고서' })).toBeVisible();
       await expect.poll(() => api.reportReads).toBeGreaterThan(1);
-      await expect(page.getByRole('button', { name: /다음: 검토 요청 준비/ })).toBeEnabled();
+      await expect(page.getByRole('button', { name: /다음: 검토자 지정/ })).toBeEnabled();
       expect(api.report.current_revision?.id).toBe(nextRevisionId);
       expect(api.confirmedDraft?.body.followups[0]).not.toHaveProperty('assignee_candidates');
       expect(api.confirmedDraft?.body.followups[0]).not.toHaveProperty('deadline_candidate');
       expect(api.confirmedDraft?.body.followups[0]).not.toHaveProperty('condition_candidate');
 
-      await page.getByRole('button', { name: /다음: 검토 요청 준비/ }).click();
+      await page.getByRole('button', { name: /다음: 검토자 지정/ }).click();
       await page.getByLabel('검토자 닉네임', { exact: true }).fill(persona.reviewerNickname);
-      await page.getByRole('button', { name: '정확한 닉네임으로 찾기', exact: true }).click();
-      await page.getByRole('button', { name: '이 검토자 선택', exact: true }).click();
-      await page.getByRole('button', { name: '검토자 지정', exact: true }).click();
-      await page.getByRole('button', { name: '전달용 PDF 준비', exact: true }).click();
-      await expect(page.getByText('검토용 보고서.pdf')).toBeVisible();
+      await page.getByRole('button', { name: '검토자 검색', exact: true }).click();
+      await page.getByRole('button', { name: '검토자로 지정', exact: true }).click();
+      await expect.poll(() => api.outputPrepareAttempts).toBe(1);
       await expect(requestButton).toBeEnabled();
       await requestButton.click();
 
-      await expect(
-        page.getByText('검토 요청이 접수되어 검토자 응답을 기다리고 있습니다.'),
-      ).toBeVisible();
+      await expect(page.getByText('검토 대기 중')).toBeVisible();
       expect(api.requestReviewBodies).toEqual([
         { expected_revision_id: nextRevisionId, output_ids: [outputId] },
       ]);
@@ -1013,7 +1023,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await page.route('**/api/v1/**', (route) => api.handle(route));
     await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
 
-    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: '검토 요청 보내기', exact: true }),
     ).toBeDisabled();
@@ -1021,7 +1031,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.',
       { exact: true },
     );
-    await expect(policyGuidance).toHaveCount(2);
+    await expect(policyGuidance).toHaveCount(1);
     await expect(policyGuidance.first()).toBeVisible();
     expect(api.requestReviewBodies).toHaveLength(0);
   });
@@ -1048,7 +1058,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await page.route('**/api/v1/**', (route) => api.handle(route));
     await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
 
-    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: '검토 요청 보내기', exact: true }),
     ).toBeDisabled();
@@ -1057,7 +1067,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
         '등급 확인이 완료되기 전에는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.',
         { exact: true },
       ),
-    ).toHaveCount(2);
+    ).toHaveCount(1);
     await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
     expect(api.outputReads).toBe(0);
     expect(api.outputPrepareAttempts).toBe(0);
@@ -1086,46 +1096,29 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await page.route('**/api/v1/**', (route) => api.handle(route));
     await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
 
-    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toHaveCount(0);
     await expect(
-      page.getByText(
-        'L2 내부용 PDF는 검토용으로 준비할 수 있지만 파일 다운로드는 허용되지 않습니다.',
-      ),
+      page.getByText('현재 보고서는 내부용이라 PDF를 다운로드할 수 없어요.'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
-    await expect.poll(() => api.outputReads).toBeGreaterThan(0);
+    expect(api.outputReads).toBe(0);
     expect(api.outputPrepareAttempts).toBe(0);
     expect(api.requestReviewBodies).toHaveLength(0);
   });
 
-  test('PDF 준비 202 응답은 대시보드 재조회와 분리하고 출력 목록을 갱신한다', async ({ page }) => {
+  test('검토자 지정만으로 PDF를 준비하고 요청은 보내지 않는다', async ({ page }) => {
     const api = new ReviewFlowApi(personas[0]);
-    await page.addInitScript(() => {
-      Object.defineProperty(window, 'EventSource', {
-        configurable: true,
-        value: class extends EventTarget {
-          static readonly CONNECTING = 0;
-          static readonly OPEN = 1;
-          static readonly CLOSED = 2;
-          readonly readyState = 1;
-          close() {}
-        },
-      });
+    api.report.current_revision = makeRevision(revisionId, 1, '주간 운영 보고서', {
+      ...invalidFollowupBody(),
+      followups: [],
     });
     await page.route('**/api/v1/**', (route) => api.handle(route));
-    await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
-    await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toBeEnabled();
-    const initialOutputReads = api.outputReads;
-    api.holdDashboardRefresh = true;
-
-    await page.getByRole('button', { name: '전달용 PDF 준비', exact: true }).click();
-
-    await expect(
-      page.getByText('PDF 준비 작업을 접수했습니다. 준비된 파일을 확인하세요.'),
-    ).toBeVisible();
-    await expect.poll(() => api.outputReads).toBeGreaterThan(initialOutputReads);
-    await expect(page.getByText('검토용 보고서.pdf')).toBeVisible();
-    api.releaseHeldDashboardRefresh();
+    await page.goto('/?panel=report&id=' + reportId + '&stage=review-request');
+    await page.getByLabel('검토자 닉네임', { exact: true }).fill(personas[0].reviewerNickname);
+    await page.getByRole('button', { name: '검토자 검색', exact: true }).click();
+    await page.getByRole('button', { name: '검토자로 지정', exact: true }).click();
+    await expect.poll(() => api.outputPrepareAttempts).toBe(1);
+    expect(api.requestReviewBodies).toHaveLength(0);
   });
 
   test('재검수 요청 202 응답은 대시보드 재조회를 기다리지 않고 접수 상태를 보여준다', async ({
@@ -1221,6 +1214,6 @@ test.describe('후속 업무 확정 화면 흐름', () => {
 
     await page.getByRole('button', { name: '다시 조회', exact: true }).click();
     await expect(page.getByRole('heading', { name: '재조회 실패 보고서' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /다음: 검토 요청 준비/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /다음: 검토자 지정/ })).toBeEnabled();
   });
 });

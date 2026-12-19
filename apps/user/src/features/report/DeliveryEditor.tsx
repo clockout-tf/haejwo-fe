@@ -10,11 +10,13 @@ export function DeliveryEditor({
   value,
   sections,
   disabled,
+  showReapprovalNotice = true,
   onChange,
 }: {
   value: DeliveryConfig;
   sections: Pick<ReportSection, 'id' | 'title'>[];
   disabled: boolean;
+  showReapprovalNotice?: boolean;
   onChange: (value: DeliveryConfig) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -185,7 +187,9 @@ export function DeliveryEditor({
                 </div>
               </fieldset>
 
-              <p className="muted">전달 대상을 변경하면 재승인이 필요합니다.</p>
+              {showReapprovalNotice && (
+                <p className="muted">전달 대상을 변경하면 재승인이 필요합니다.</p>
+              )}
             </fieldset>
             <footer>
               {!adding && (
