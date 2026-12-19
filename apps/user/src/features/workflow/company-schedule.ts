@@ -11,6 +11,18 @@ import type {
 
 export type ScheduleMutationIdentity = { payload: string; key: string };
 
+export function previousReportingMonth(now: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(now);
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  const previous = new Date(Date.UTC(year, month - 2, 1));
+  return previous.toISOString().slice(0, 7);
+}
+
 export function scheduleMutationIdentity(
   payload: unknown,
   previous: ScheduleMutationIdentity | null,

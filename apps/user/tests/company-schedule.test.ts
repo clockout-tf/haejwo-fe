@@ -4,6 +4,7 @@ import {
   companyScheduleReassignment,
   companyScheduleTemplateSupportMessage,
   isCompanyScheduleTemplateSupported,
+  previousReportingMonth,
   scheduleMutationIdentity,
 } from '@/features/workflow/company-schedule';
 import type { Schedule, Template } from '@/shared/api/generated/types';
@@ -22,6 +23,11 @@ const schedule: Schedule = {
   schedule_version: 3,
   config: companyScheduleConfig(config, context, 'template-a'),
 };
+
+test('월간 보고 기준월은 일정 시간대의 직전 달을 사용한다', () => {
+  expect(previousReportingMonth(new Date('2026-12-31T16:00:00Z'), 'Asia/Seoul')).toBe('2026-12');
+  expect(previousReportingMonth(new Date('2026-12-31T16:00:00Z'), 'UTC')).toBe('2026-11');
+});
 
 test('회사 일정은 등록 시 선택한 회사와 팀·공용 양식·직접 입력을 고정한다', () => {
   expect(schedule.config).toEqual({
@@ -79,6 +85,30 @@ test('flow_v2 회사 일정 요청은 직접 입력·빈 역할 매핑·검증�
     recipients: [],
     completion_policy: 'independent_review',
     scope_values: { report_date: '2026-12-18' },
+  });
+});
+
+test('한 입력 폴더의 두 파일을 각 역할의 제목 조건으로 구분해 예약한다', () => {
+  const mappings = [
+    { role_id: 'finops_billing_raw', source_ids: ['pc-folder'], title_query: 'finops_billing_raw' },
+    {
+      role_id: 'finops_cost_mart_daily',
+      source_ids: ['pc-folder'],
+      title_query: 'finops_cost_mart_daily',
+    },
+  ];
+  const result = companyScheduleConfig(
+    config,
+    context,
+    'finops',
+    {},
+    { sourceIds: ['pc-folder'], roleMappings: mappings },
+  );
+  expect(result.defaults).toMatchObject({
+    input_modes: ['automatic'],
+    input_source_ids: ['pc-folder'],
+    role_mappings: mappings,
+    completion_policy: 'independent_review',
   });
 });
 

@@ -14,6 +14,7 @@ import {
   companyScheduleConfig,
   companyScheduleTemplateSupportMessage,
   isCompanyScheduleTemplateSupported,
+  previousReportingMonth,
   type ScheduleMutationIdentity,
   scheduleMutationIdentity,
 } from './company-schedule';
@@ -77,7 +78,14 @@ export function CompanyScheduleForm({
   const flowFields = isFlowTemplate ? scopeFields(template?.editor_definition?.scope_schema) : [];
   const hasFlowScopeSchema =
     isFlowTemplate && scopeSchemaIsRepresentable(template?.editor_definition?.scope_schema);
-  const scopeValues = template ? (scopeValuesByTemplate[template.id] ?? {}) : {};
+  const savedScopeValues = template ? (scopeValuesByTemplate[template.id] ?? {}) : {};
+  const scopeValues =
+    frequency === 'monthly' &&
+    template?.calculation_mode === 'domain' &&
+    flowFields.some((field) => field.id === 'month') &&
+    savedScopeValues.month === undefined
+      ? { ...savedScopeValues, month: previousReportingMonth(new Date(), timezone) }
+      : savedScopeValues;
   const normalizedScopeValues = scopeValuesForStart(flowFields, scopeValues);
   const scopeReady = !isFlowTemplate || (hasFlowScopeSchema && normalizedScopeValues !== undefined);
   const supportMessage = template
@@ -143,8 +151,8 @@ export function CompanyScheduleForm({
         }}
       >
         <p id="company-schedule-template-support-note" role="note">
-          공용 DOCX와 계산 모드가 확인된 flow_v2 직접 입력 양식을 예약할 수 있습니다. 계산 모드가
-          없는 양식은 선택과 저장을 차단합니다.
+          공용 양식으로 정기 보고를 예약할 수 있습니다. 등록한 폴더를 선택하고 자료 역할에 연결하면
+          예약 시각에 자료를 자동으로 수집합니다.
         </p>
         <label>
           일정 소유 회사
