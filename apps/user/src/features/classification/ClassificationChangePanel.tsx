@@ -83,6 +83,7 @@ export function ClassificationChangePanel({
   resourceType,
   resourceId,
   classification,
+  embedded = false,
   onRequestStart,
   onRequestAccepted,
   onRefreshFailure,
@@ -90,6 +91,7 @@ export function ClassificationChangePanel({
   resourceType: ResourceType;
   resourceId: string;
   classification: ClassificationSummary;
+  embedded?: boolean;
   onRequestStart?: () => void;
   onRequestAccepted?: (message: string) => void;
   onRefreshFailure?: (message: string) => void;
@@ -104,8 +106,8 @@ export function ClassificationChangePanel({
   const [refreshError, setRefreshError] = useState('');
   const changeMode = preview?.change_mode;
 
-  async function previewChange() {
-    if (!target) throw new ApiError('변경할 기밀 등급을 선택하세요.');
+  async function previewChange(selected = target) {
+    if (!selected) throw new ApiError('변경할 기밀 등급을 선택하세요.');
     setPreview(undefined);
     await action.run(
       async () => {
@@ -113,11 +115,11 @@ export function ClassificationChangePanel({
           const result = await previewClassification(
             resourceType,
             resourceId,
-            target,
+            selected,
             classification,
           );
           setPreview(result);
-          setPreviewTarget(target);
+          setPreviewTarget(selected);
         } catch (error) {
           if (error instanceof ApiError && error.status === 409) {
             await refreshClassificationSource(queryClient, resourceType, resourceId, () => {
@@ -175,10 +177,32 @@ export function ClassificationChangePanel({
       },
     );
     if (!accepted) throw requestError ?? new ApiError('요청에 실패했습니다.');
-    const acceptedMessage = '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.';
+    const acceptedMessage = embedded
+      ? accepted.status === 'owner_confirmed'
+        ? '본인 확인이 완료됐습니다. 등급을 갱신합니다.'
+        : '승인 대기 중입니다. 승인 전까지 현재 등급이 유지됩니다.'
+      : '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.';
     onRequestAccepted?.(acceptedMessage);
     setReason('');
     try {
+      if (embedded && resourceType === 'report' && accepted.status === 'owner_confirmed') {
+        // A reassessment job can briefly deny reads. Never retry the mutation.
+        const updated = await queryClient.fetchQuery({
+          queryKey: ['getReport', { report_id: resourceId }, {}],
+          queryFn: ({ signal }) => call('getReport', { path: { report_id: resourceId }, signal }),
+          staleTime: 0,
+          retry: (attempt, error) =>
+            attempt < 5 &&
+            error instanceof ApiError &&
+            error.info?.code === 'CLASSIFICATION_DENIED',
+          retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 3000),
+        });
+        onRequestAccepted?.(
+          updated.classification.effective_classification === target
+            ? '기밀 등급을 변경했습니다.'
+            : '변경 요청이 접수됐습니다. 적용 상태를 확인하세요.',
+        );
+      }
       await refreshClassificationSource(
         queryClient,
         resourceType,
@@ -197,11 +221,11 @@ export function ClassificationChangePanel({
     }
   }
 
-  return (
-    <details className="subtle">
-      <summary>기밀 등급 변경 요청</summary>
+  const fields = (
+    <>
       <p className="muted">
-        서버가 권한과 입력 상속 정책을 판정합니다. 하향 변경은 승인 전까지 현재 등급을 유지합니다.
+        권한과 원본 자료 등급에 따라 변경 범위가 달라집니다. 승인이 필요한 경우 승인 전까지 현재
+        등급을 유지합니다.
       </p>
       <p>현재 적용 등급 · {classificationLabel(classification.effective_classification)}</p>
       <ClassificationLevelSelect
@@ -210,19 +234,26 @@ export function ClassificationChangePanel({
         disabled={action.busy}
         onChange={(value) => {
           setTarget(value);
+          if (embedded && value && value !== classification.current_classification)
+            void previewChange(value);
           setPreview(undefined);
           setPreviewTarget(undefined);
           setRefreshError('');
         }}
       />
-      <button
-        type="button"
-        className="secondary"
-        disabled={!target || action.busy}
-        onClick={() => void previewChange()}
-      >
-        영향 미리보기
-      </button>
+      {!embedded && (
+        <button
+          type="button"
+          className="secondary"
+          disabled={!target || action.busy}
+          onClick={() => void previewChange()}
+        >
+          영향 미리보기
+        </button>
+      )}
+      {embedded && target === classification.current_classification && (
+        <p role="status">이미 적용된 등급입니다.</p>
+      )}
       {preview && previewTarget === target && (
         <div className="item" role="status">
           <p>
@@ -250,9 +281,28 @@ export function ClassificationChangePanel({
         />
       </label>
       <Result
-        error={refreshError || (changeMode ? undefined : action.error)}
+        error={
+          embedded &&
+          action.error instanceof ApiError &&
+          action.error.info?.code === 'CLASSIFICATION_DENIED'
+            ? '권한 또는 원본 자료의 등급 제한으로 변경할 수 없습니다. 현재 등급을 유지합니다.'
+            : refreshError || (changeMode ? undefined : action.error)
+        }
         notice={action.notice}
       />
+      {embedded && !preview && (
+        <button
+          type="button"
+          disabled={!target || action.busy || target === classification.current_classification}
+          onClick={() => void previewChange()}
+        >
+          {action.busy
+            ? '변경 가능 여부 확인 중…'
+            : action.error
+              ? '변경 가능 여부 다시 확인'
+              : '등급 변경'}
+        </button>
+      )}
       {preview && previewTarget === target && changeMode && (
         <ClassificationChangeModeDecision
           key={`${resourceType}:${resourceId}:${target}:${preview.policy_version}:${changeMode}`}
@@ -270,6 +320,14 @@ export function ClassificationChangePanel({
       {preview && previewTarget === target && !changeMode && (
         <p role="alert">서버가 변경 방식을 반환하지 않았습니다. 요청을 제출할 수 없습니다.</p>
       )}
+    </>
+  );
+  return embedded ? (
+    fields
+  ) : (
+    <details className="subtle">
+      <summary>기밀 등급 변경 요청</summary>
+      {fields}
     </details>
   );
 }

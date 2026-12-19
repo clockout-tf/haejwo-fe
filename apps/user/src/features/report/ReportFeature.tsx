@@ -2,7 +2,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DriveStep } from 'driver.js';
 import {
-  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -12,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import {
   ClassificationBadge,
@@ -51,12 +51,14 @@ import {
 } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { keyed } from '@/shared/ui/keys';
+import { ReportProgress } from '@/shared/ui/ReportProgress';
 import { ReviewerPicker } from '@/shared/ui/ReviewerPicker';
 import { BoundDocumentView } from './BoundDocumentView';
 import { CompanyPcOutputPicker } from './CompanyPcOutputPicker';
 import { canDownloadClassifiedFile } from './classification-output-policy';
 import { canSelectCompanyPcOutput, selectCompanyPcOutput } from './company-report-pc-output';
 import { DeliveryEditor } from './DeliveryEditor';
+import { DraftSource, sourceLocation } from './DraftSource';
 import { FollowupsEditor } from './FollowupsEditor';
 import { makeEditableFlow } from './flow-document-edit';
 import { PersonalCompletion } from './PersonalCompletion';
@@ -96,7 +98,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     popover: {
       title: '전달 대상을 설정하세요',
       description:
-        '전달 대상 탭으로 이동해 Flow 수신자를 지정합니다. 대상 변경 뒤에는 새 검토와 승인이 필요합니다.',
+        '전달 대상 옆의 추가를 눌러 Flow 수신자를 지정합니다. 대상 변경 뒤에는 새 검토와 승인이 필요합니다.',
       side: 'bottom' as const,
     },
   },
@@ -104,8 +106,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '#flow-practice-delivery-editor',
     popover: {
       title: '실습 수신자를 지정하세요',
-      description:
-        '전달 대상이 없으면 ‘전달 대상 추가’를 눌러 recipient@example.test를 입력합니다. 이미 있으면 주소를 확인하고, 공개할 보고서 항목을 선택하세요.',
+      description: '이메일을 입력하고 공개할 보고서 항목을 선택하세요.',
       side: 'right' as const,
     },
   },
@@ -126,16 +127,6 @@ const reportDraftPracticeSteps: DriveStep[] = [
       description:
         '보고서에서 전달해도 되는 항목을 선택합니다. 원문 근거와 내부 메모는 공개 범위에 포함하지 않아도 됩니다.',
       side: 'right' as const,
-    },
-  },
-  {
-    element: '[data-flow-practice="followups-tab"]',
-    advanceOn: 'click',
-    popover: {
-      title: '후속 업무를 준비하세요',
-      description:
-        '증빙 제출까지 실습하려면 후속 업무를 추가하고 담당자를 Flow 수신자로 지정합니다.',
-      side: 'bottom' as const,
     },
   },
   {
@@ -210,17 +201,16 @@ const reportEditorPracticeSteps = reportDraftPracticeSteps.slice(1);
 function createReportPracticeSteps({
   editing,
   hasDelivery,
-  hasRecipient,
   hasFollowup,
   hasEvidenceCondition,
 }: {
   editing: boolean;
   hasDelivery: boolean;
-  hasRecipient: boolean;
   hasFollowup: boolean;
   hasEvidenceCondition: boolean;
 }): DriveStep[] {
-  const steps = [...(editing ? reportEditorPracticeSteps : reportDraftPracticeSteps)];
+  if (!editing) return [...reportDraftPracticeSteps];
+  const steps = [...reportEditorPracticeSteps];
   const deliveryTargets = new Set([
     '[data-flow-practice="delivery-tab"]',
     '#flow-practice-delivery-editor',
@@ -235,20 +225,20 @@ function createReportPracticeSteps({
     );
   }
 
-  if (hasDelivery && !hasRecipient) {
-    const emailStep = steps.findIndex((step) => step.element === '#flow-practice-recipient-email');
-    steps.splice(emailStep, 0, {
-      element: '#flow-practice-add-recipient',
-      advanceOn: 'click',
-      popover: {
-        title: '실습 수신자를 추가하세요',
-        description:
-          '전달 대상 추가를 눌러 빈 입력 행을 만듭니다. 다음 단계에서 Flow 수신자 이메일을 입력합니다.',
-        side: 'right',
+  if (hasDelivery)
+    steps.splice(
+      steps.findIndex((step) => step.element === '[data-flow-practice="followups-panel"]'),
+      0,
+      {
+        element: '#apply-draft-recipients',
+        advanceOn: 'click',
+        popover: {
+          title: '전달 대상을 적용하세요',
+          description: '초안에 전달 대상을 반영합니다.',
+          side: 'top',
+        },
       },
-    });
-  }
-
+    );
   if (!hasFollowup) {
     const keyStep = steps.findIndex((step) => step.element === '#flow-practice-followup-key');
     steps.splice(keyStep, 0, {
@@ -262,6 +252,34 @@ function createReportPracticeSteps({
     });
   }
 
+  if (hasFollowup) {
+    steps.splice(
+      steps.findIndex((step) => step.element === '#flow-practice-followup-key'),
+      0,
+      {
+        element: '#flow-practice-followup-edit',
+        advanceOn: 'click',
+        popover: {
+          title: '후속 업무를 여세요',
+          description: '첫 업무 옆의 수정을 누르세요.',
+          side: 'left',
+        },
+      },
+    );
+  }
+  steps.splice(
+    steps.findIndex((step) => step.element === '#flow-practice-save-draft'),
+    0,
+    {
+      element: '#flow-practice-apply-followup',
+      advanceOn: 'click',
+      popover: {
+        title: '후속 업무를 반영하세요',
+        description: '입력한 내용을 초안에 반영합니다.',
+        side: 'top',
+      },
+    },
+  );
   if (!hasEvidenceCondition) {
     const conditionStep = steps.findIndex(
       (step) => step.element === '#flow-practice-followup-condition',
@@ -291,7 +309,7 @@ const findingKindLabels: Record<Finding['kind'], string> = {
   sensitive_warning: '보호 정보 확인 필요',
 };
 
-function DocumentEvidence({ source }: { source: SourceRef }) {
+function DocumentEvidence({ source, draft }: { source: SourceRef; draft?: boolean }) {
   const [open, setOpen] = useState(false);
   const query = useQuery({
     queryKey: ['documentEvidence', source.version_id],
@@ -319,14 +337,15 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
   return (
     <div>
       <button type="button" className="secondary" onClick={() => setOpen((value) => !value)}>
-        {open ? '근거 닫기' : '허용 원본 열기'}
+        {open ? '근거 닫기' : draft ? '원본 확인' : '허용 원본 열기'}
       </button>
       {open && (
         <QueryState query={query}>
           {query.data && (
             <div>
               <p>
-                {query.data.title} · v{query.data.version.version_no} · {source.locator}
+                {query.data.title} · v{query.data.version.version_no} ·{' '}
+                {draft ? sourceLocation(source.locator) : source.locator}
               </p>
               <ClassificationBadge classification={query.data.classification} />
               <ClassificationNotice classification={query.data.classification} />
@@ -346,10 +365,20 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
                 </p>
               ) : (
                 <>
+                  {draft && query.data.version.file && (
+                    <DraftSource
+                      key={query.data.version.file.id}
+                      file={query.data.version.file}
+                      locator={source.locator}
+                    />
+                  )}
                   <FileButton file={query.data.version.file} />
-                  <p className="muted">
-                    원본 다운로드로 읽기 전용 근거를 확인하세요. 자동 위치 이동은 지원하지 않습니다.
-                  </p>
+                  {!draft && (
+                    <p className="muted">
+                      원본 다운로드로 읽기 전용 근거를 확인하세요. 자동 위치 이동은 지원하지
+                      않습니다.
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -360,9 +389,11 @@ function DocumentEvidence({ source }: { source: SourceRef }) {
   );
 }
 export function EvidenceRefs({
+  draft = false,
   refs,
   summary = `원문 근거 ${refs.length}개`,
 }: {
+  draft?: boolean;
   refs: SourceRef[];
   summary?: string;
 }) {
@@ -371,11 +402,19 @@ export function EvidenceRefs({
       <summary>{summary}</summary>
       {keyed(refs).map(({ value: r, key }) => (
         <div className="item" key={key}>
-          {r.kind} · {r.locator} · {r.version_id}
+          {draft ? (
+            <strong>
+              {r.kind === 'transcript' ? '녹음' : '문서'} · {sourceLocation(r.locator)}
+            </strong>
+          ) : (
+            <>
+              {r.kind} · {r.locator} · {r.version_id}
+            </>
+          )}
           {r.kind === 'transcript' ? (
             <TranscriptView id={r.version_id} />
           ) : (
-            <DocumentEvidence source={r} />
+            <DocumentEvidence source={r} draft={draft} />
           )}
         </div>
       ))}
@@ -603,6 +642,10 @@ export function ReportPanel({
   const [classificationNotice, setClassificationNotice] = useState('');
   const [classificationRefreshError, setClassificationRefreshError] = useState('');
   const [editorInitialSection, setEditorInitialSection] = useState<ReportEditorSection>('body');
+  const [classificationOpen, setClassificationOpen] = useState(false);
+  const classificationDialog = useRef<HTMLDialogElement>(null);
+  const [deliveryHost, setDeliveryHost] = useState<HTMLDivElement | null>(null);
+  const [followupHost, setFollowupHost] = useState<HTMLDivElement | null>(null);
   const [draftRailOpen, setDraftRailOpen] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
   const draftRailToggleRef = useRef<HTMLButtonElement>(null);
@@ -621,14 +664,17 @@ export function ReportPanel({
     if (!editing || stage !== 'draft') return;
     const editor = editorRef.current;
     if (!editor) return;
-    editor.scrollIntoView({ block: 'start', behavior: 'auto' });
+    (editor.closest('.draft-with-progress') ?? editor).scrollIntoView({
+      block: 'start',
+      behavior: 'auto',
+    });
     editor.focus({ preventScroll: true });
   }, [editing, stage]);
   useEffect(() => {
     if (!draftRailOpen || stage !== 'draft') return;
     draftRailCloseRef.current?.focus();
     const handleDrawerKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
         closeDraftRail();
         return;
       }
@@ -665,15 +711,51 @@ export function ReportPanel({
         aria-expanded={draftRailOpen}
         onClick={() => setDraftRailOpen(true)}
       >
-        전달·확인 패널
+        {stage === 'draft' ? (
+          <>
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M4 5h16M4 12h16M4 19h16" />
+            </svg>
+            요약 패널
+          </>
+        ) : (
+          '전달·확인 패널'
+        )}
       </button>
+      {stage === 'draft' && !editing && rev?.body && !readOnly && (
+        <button
+          id="flow-practice-report-edit"
+          type="button"
+          disabled={action.busy}
+          aria-busy={action.busy}
+          onClick={() => openReportEditor('body')}
+        >
+          {action.busy ? '편집 화면 여는 중…' : '보고서 수정'}
+        </button>
+      )}
       {closeButton}
     </div>
   );
 
+  function revealFollowups() {
+    if (window.matchMedia('(max-width: 980px)').matches) setDraftRailOpen(true);
+    requestAnimationFrame(() => followupHost?.querySelector('button')?.focus());
+  }
+
   function openReportEditor(section: ReportEditorSection) {
     if (!r || !rev?.body) return;
     setEditorInitialSection(section);
+    if (section === 'followups' && window.matchMedia('(max-width: 980px)').matches)
+      setDraftRailOpen(true);
     void action.run(
       async () => {
         let observedApproval: string | null = null;
@@ -703,12 +785,12 @@ export function ReportPanel({
 
   return (
     <div className={`report-workspace report-workspace-${stage}`}>
-      {classificationNotice && (
+      {stage !== 'draft' && classificationNotice && (
         <p className="notice" role="status">
           {classificationNotice}
         </p>
       )}
-      {classificationRefreshError && (
+      {stage !== 'draft' && classificationRefreshError && (
         <p className="error" role="alert">
           {classificationRefreshError}
         </p>
@@ -716,7 +798,7 @@ export function ReportPanel({
       <QueryState query={q}>
         {r && (
           <>
-            {!readOnly && (
+            {!readOnly && (stage !== 'draft' || !rev) && (
               <section aria-label="보고서 기밀 등급">
                 <ClassificationBadge classification={r.classification} />
                 <ClassificationNotice classification={r.classification} />
@@ -733,16 +815,17 @@ export function ReportPanel({
                 />
               </section>
             )}
-            {rev && stage === 'draft' && (
-              <>
+            {/* Keep the live draft and its autosave interval across workflow stages. */}
+            {rev && (stage === 'draft' || editing) && (
+              <div className="draft-with-progress" hidden={stage !== 'draft'}>
+                <ReportProgress personal={isPrivate} current={1} />
                 {!readOnly && (
                   <FlowPracticeGuide
-                    enabled={practice?.role === 'flow'}
+                    enabled={stage === 'draft' && practice?.role === 'flow'}
                     tourId={`report-draft-${rev.id}`}
                     steps={createReportPracticeSteps({
                       editing: Boolean(editing),
                       hasDelivery: !isPrivate,
-                      hasRecipient: rev.delivery_config.recipients.length > 0,
                       hasFollowup: existingPracticeFollowups.length > 0,
                       hasEvidenceCondition: Boolean(existingPracticeFollowups[0]?.conditions),
                     })}
@@ -752,24 +835,17 @@ export function ReportPanel({
                 <div className="report-draft-layout">
                   <div className="report-draft-main">
                     <Panel
-                      title="보고서 본문"
-                      sub={`${rev.display_label || `v${rev.version_no}`} · 실제 정식 버전`}
+                      title={editing && !readOnly ? '보고서 수정' : '보고서 본문'}
+                      sub={
+                        editing && !readOnly
+                          ? undefined
+                          : `${rev.display_label || `v${rev.version_no}`} · 실제 정식 버전`
+                      }
                       action={reportDraftActions}
                     >
                       <section className="report-document-panel" aria-label="보고서 본문">
                         {(!editing || readOnly) && (
                           <RevisionView revision={rev} showSupportingContent={false} />
-                        )}
-                        {!editing && rev.body && !readOnly && (
-                          <button
-                            id="flow-practice-report-edit"
-                            type="button"
-                            disabled={action.busy}
-                            aria-busy={action.busy}
-                            onClick={() => openReportEditor('body')}
-                          >
-                            {action.busy ? '편집 화면 여는 중…' : '보고서 수정'}
-                          </button>
                         )}
                         {action.busy && (
                           <p role="status" className="muted">
@@ -789,6 +865,9 @@ export function ReportPanel({
                             session={editing}
                             revision={rev}
                             revisionBody={rev.body}
+                            deliveryHost={deliveryHost}
+                            followupHost={followupHost}
+                            revealFollowups={revealFollowups}
                             initialSection={editorInitialSection}
                             editorRef={editorRef}
                             onFinish={() => setEditing(undefined)}
@@ -811,7 +890,7 @@ export function ReportPanel({
                     aria-label="후속 업무, 전달 대상, 원문 근거와 검토 정보"
                   >
                     <div className="report-draft-rail-heading">
-                      <h2>전달·확인</h2>
+                      <h2>요약 패널</h2>
                       <button
                         ref={draftRailCloseRef}
                         type="button"
@@ -821,11 +900,77 @@ export function ReportPanel({
                         닫기
                       </button>
                     </div>
-                    {isPrivate && (
-                      <PersonalCompletion report={r} revision={rev} editing={!!editing} />
+                    {!readOnly && stage === 'draft' && (
+                      <section className="panel report-support-panel" aria-label="보고서 기밀 등급">
+                        <header className="panel-head">
+                          <h3>기밀 등급</h3>
+                          <button
+                            type="button"
+                            className="text-button"
+                            aria-label="기밀 등급 변경 요청"
+                            onClick={() => {
+                              setClassificationOpen(true);
+                              classificationDialog.current?.showModal();
+                            }}
+                          >
+                            변경
+                          </button>
+                        </header>
+                        <ClassificationBadge classification={r.classification} />
+                        <ClassificationNotice classification={r.classification} />
+                        {classificationNotice && <p role="status">{classificationNotice}</p>}
+                        {classificationRefreshError && (
+                          <p role="alert">{classificationRefreshError}</p>
+                        )}
+                        <dialog
+                          ref={classificationDialog}
+                          onClose={() => setClassificationOpen(false)}
+                          className="flow-dialog draft-task-dialog"
+                          aria-label="기밀 등급 변경 요청"
+                        >
+                          <div className="dialog-heading">
+                            <h2>기밀 등급 변경 요청</h2>
+                            <button
+                              type="button"
+                              className="secondary"
+                              onClick={() => classificationDialog.current?.close()}
+                            >
+                              닫기
+                            </button>
+                          </div>
+                          <div className="stack">
+                            {classificationOpen && (
+                              <ClassificationChangePanel
+                                embedded
+                                resourceType="report"
+                                resourceId={r.id}
+                                classification={r.classification}
+                                onRequestStart={() => {
+                                  setClassificationNotice('');
+                                  setClassificationRefreshError('');
+                                }}
+                                onRequestAccepted={(message) => {
+                                  setClassificationNotice(message);
+                                  classificationDialog.current?.close();
+                                }}
+                                onRefreshFailure={setClassificationRefreshError}
+                              />
+                            )}
+                          </div>
+                        </dialog>
+                      </section>
                     )}
-                    <ReportFollowupsPanel followups={rev.body?.followups ?? []} />
-                    <ReportDeliveryPanel revision={rev} />
+                    {editing && !readOnly ? (
+                      <div ref={setFollowupHost} className="draft-followup-host" />
+                    ) : (
+                      <ReportFollowupsPanel followups={rev.body?.followups ?? []} />
+                    )}
+                    {!isPrivate &&
+                      (editing && !readOnly ? (
+                        <div className="draft-followup-host" ref={setDeliveryHost} />
+                      ) : (
+                        <ReportDeliveryPanel revision={rev} />
+                      ))}
                     <section
                       className="panel report-support-panel"
                       aria-labelledby="report-evidence-title"
@@ -835,6 +980,7 @@ export function ReportPanel({
                       </div>
                       {sourceRefs.length ? (
                         <EvidenceRefs
+                          draft
                           refs={sourceRefs}
                           summary={`${sourceRefs.length}개 원본 자료 보기`}
                         />
@@ -853,7 +999,7 @@ export function ReportPanel({
                     />
                   </aside>
                 </div>
-              </>
+              </div>
             )}
             {editing && stage !== 'draft' && (
               <p role="status" className="muted">
@@ -1494,6 +1640,9 @@ export function ReportEditor({
   revision,
   revisionBody,
   initialSection,
+  deliveryHost,
+  followupHost,
+  revealFollowups,
   editorRef,
   onFinish,
 }: {
@@ -1501,6 +1650,9 @@ export function ReportEditor({
   revision: Revision;
   revisionBody: NonNullable<Revision['body']>;
   initialSection: ReportEditorSection;
+  deliveryHost: HTMLDivElement | null;
+  followupHost: HTMLDivElement | null;
+  revealFollowups: () => void;
   editorRef: { current: HTMLDivElement | null };
   onFinish: () => void;
 }) {
@@ -1524,12 +1676,15 @@ export function ReportEditor({
   const conflictRef = useRef(false);
   const failedSnapshot = useRef('');
   const [saveHold, setSaveHold] = useState<'sensitive' | 'unavailable' | null>(null);
-  const [note, setNote] = useState('정식 버전과 임시 저장을 분리합니다.');
+  const [note, setNote] = useState('');
+  const [lastSaved, setLastSaved] = useState('');
   const [error, setError] = useState<unknown>();
   const [conflict, setConflict] = useState(false);
   const [check, setCheck] = useState<{ id: string; version: number }>();
-  const [activeSection, setActiveSection] = useState<ReportEditorSection>(initialSection);
-  const sectionTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  useEffect(() => {
+    if (initialSection === 'followups' && followupHost)
+      followupHost.querySelector('button')?.focus();
+  }, [initialSection, followupHost]);
   const checkJob = useApi('getJob', { path: { job_id: check?.id ?? '' } }, !!check);
   current.current = draft;
   function update(s: EditSession) {
@@ -1565,7 +1720,8 @@ export function ReportEditor({
         policyHold.current = false;
         setSaveHold(null);
         setError(null);
-        setNote(`임시 저장 확인 · ${new Date().toLocaleTimeString('ko-KR')}`);
+        setNote('');
+        setLastSaved(new Date().toLocaleTimeString('ko-KR'));
         return true;
       } catch (e) {
         setError(e);
@@ -1681,17 +1837,6 @@ export function ReportEditor({
     setError(undefined);
     setNote('마지막으로 저장된 내용으로 복원했습니다. 자동 저장을 다시 시작합니다.');
   }, [draft, saveHold]);
-  const showDeliverySection =
-    revision.completion_policy !== 'private_finalize' ||
-    Boolean(flow && canSelectCompanyPcOutput(revision, userId));
-  const editorSections: Array<{
-    id: 'body' | 'followups' | 'delivery';
-    label: string;
-  }> = [
-    { id: 'body', label: '본문' },
-    { id: 'followups', label: '후속 업무' },
-    ...(showDeliverySection ? ([{ id: 'delivery', label: '전달 대상' }] as const) : []),
-  ] as const;
   function updateFollowups(value: Followup[]) {
     setDraft((old) => {
       if ('body_format' in old.body) {
@@ -1699,23 +1844,6 @@ export function ReportEditor({
       }
       return { ...old, body: { ...old.body, followups: value } };
     });
-  }
-  function selectSectionByKey(event: KeyboardEvent<HTMLDivElement>) {
-    const currentIndex = editorSections.findIndex(({ id }) => id === activeSection);
-    const nextIndex =
-      event.key === 'ArrowRight'
-        ? (currentIndex + 1) % editorSections.length
-        : event.key === 'ArrowLeft'
-          ? (currentIndex - 1 + editorSections.length) % editorSections.length
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? editorSections.length - 1
-              : -1;
-    if (nextIndex < 0) return;
-    event.preventDefault();
-    setActiveSection(editorSections[nextIndex].id);
-    sectionTabRefs.current[nextIndex]?.focus();
   }
   const bodyPanelContent = (
     <fieldset
@@ -1761,20 +1889,42 @@ export function ReportEditor({
   return (
     <section
       className="report-editor"
+      onFocusCapture={(event) => {
+        const field = event.target;
+        if (!event.currentTarget.contains(field)) return;
+        if (field === event.currentTarget || field.closest('.report-editor-actions')) return;
+        const footer = event.currentTarget.querySelector('.report-editor-actions');
+        if (footer && field.getBoundingClientRect().bottom > footer.getBoundingClientRect().top) {
+          field.scrollIntoView({ block: 'center', inline: 'nearest' });
+        }
+      }}
       ref={editorRef}
       tabIndex={-1}
       aria-labelledby={`report-editor-heading-${session.id}`}
     >
       <header className="report-editor-heading">
-        <div>
-          <p className="report-editor-kicker">임시본</p>
-          <h3 id={`report-editor-heading-${session.id}`}>보고서 수정</h3>
-        </div>
+        <h3 id={`report-editor-heading-${session.id}`}>
+          <span className="visually-hidden">보고서 수정 </span>기준 버전{' '}
+          {revision.display_label || `v${revision.version_no}`}
+        </h3>
         <div className="report-editor-save-state">
-          <Status value={status} />
-          <span role="status" aria-live="polite">
-            {note}
-          </span>
+          {status === 'editing' && !saveHold && !conflict ? (
+            <span className="draft-save-hint">
+              <button
+                type="button"
+                className="text-button"
+                aria-describedby={`save-tip-${session.id}`}
+              >
+                <Status value={status} />
+              </button>
+              <span role="tooltip" id={`save-tip-${session.id}`}>
+                5초마다 임시 저장합니다.{lastSaved && <small>마지막 저장 {lastSaved}</small>}
+              </span>
+            </span>
+          ) : (
+            <Status value={status} />
+          )}
+          {note && <span role="status">{note}</span>}
         </div>
       </header>
       {saveHold === 'sensitive' && (
@@ -1871,106 +2021,51 @@ export function ReportEditor({
           onChange={(e) => setDraft((old) => ({ ...old, title: e.target.value }))}
         />
       </label>
-      {editorSections.length > 1 && (
-        <div
-          className="report-editor-tabs"
-          role="tablist"
-          aria-label="보고서 편집 영역"
-          onKeyDown={selectSectionByKey}
-        >
-          {editorSections.map(({ id, label }, index) => (
-            <button
-              key={id}
-              ref={(element) => {
-                sectionTabRefs.current[index] = element;
-              }}
-              id={`report-editor-tab-${session.id}-${id}`}
-              data-flow-practice={
-                id === 'delivery'
-                  ? 'delivery-tab'
-                  : id === 'followups'
-                    ? 'followups-tab'
-                    : undefined
-              }
-              type="button"
-              role="tab"
-              aria-selected={activeSection === id}
-              aria-controls={`report-editor-panel-${session.id}-${id}`}
-              tabIndex={activeSection === id ? 0 : -1}
-              onClick={() => setActiveSection(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      <div
-        id={`report-editor-panel-${session.id}-body`}
-        className="report-editor-tab-panel"
-        role="tabpanel"
-        aria-labelledby={`report-editor-tab-${session.id}-body`}
-        hidden={activeSection !== 'body'}
-      >
-        {bodyPanelContent}
-      </div>
-      <div
-        id={`report-editor-panel-${session.id}-followups`}
-        data-flow-practice="followups-panel"
-        className="report-editor-tab-panel"
-        role="tabpanel"
-        aria-labelledby={`report-editor-tab-${session.id}-followups`}
-        hidden={activeSection !== 'followups'}
-      >
-        <FollowupsEditor
-          value={draft.body.followups}
-          disabled={disabled || action.busy}
-          onChange={updateFollowups}
-        />
-      </div>
-      {showDeliverySection && (
-        <div
-          id={`report-editor-panel-${session.id}-delivery`}
-          className="report-editor-tab-panel report-editor-delivery-panel"
-          role="tabpanel"
-          aria-labelledby={`report-editor-tab-${session.id}-delivery`}
-          hidden={activeSection !== 'delivery'}
-        >
-          <fieldset disabled={disabled || action.busy} className="report-editor-fields">
-            <legend className="visually-hidden">전달 대상 설정</legend>
-            <p className="report-editor-section-intro">
-              받는 사람과 공개 범위를 설정합니다. 대상 변경은 재승인이 필요합니다.
-            </p>
-            {flow && canSelectCompanyPcOutput(revision, userId) && (
-              <CompanyPcOutputPicker
-                selected={draft.delivery_config.output_source_ids}
-                onToggle={(sourceId, checked) => {
-                  setDraft((old) => ({
-                    ...old,
-                    delivery_config: selectCompanyPcOutput(old.delivery_config, sourceId, checked),
-                  }));
-                }}
-                onRemoveUnavailable={(sourceIds) => {
-                  setDraft((old) => ({
-                    ...old,
-                    delivery_config: {
-                      ...old.delivery_config,
-                      output_source_ids: old.delivery_config.output_source_ids.filter(
-                        (id) => !sourceIds.includes(id),
-                      ),
-                    },
-                  }));
-                }}
-              />
-            )}
-            {revision.completion_policy !== 'private_finalize' && (
-              <DeliveryEditor
-                value={draft.delivery_config}
-                sections={disclosureItems}
-                onChange={(delivery_config) => setDraft((old) => ({ ...old, delivery_config }))}
-              />
-            )}
-          </fieldset>
-        </div>
+      <div className="report-editor-tab-panel">{bodyPanelContent}</div>
+      {followupHost &&
+        createPortal(
+          <FollowupsEditor
+            reportId={revision.report_id}
+            value={draft.body.followups}
+            disabled={disabled || action.busy}
+            onChange={updateFollowups}
+          />,
+          followupHost,
+        )}
+      {deliveryHost &&
+        revision.completion_policy !== 'private_finalize' &&
+        createPortal(
+          <DeliveryEditor
+            value={draft.delivery_config}
+            sections={disclosureItems}
+            disabled={disabled || action.busy}
+            onChange={(delivery_config) => setDraft((old) => ({ ...old, delivery_config }))}
+          />,
+          deliveryHost,
+        )}
+      {flow && canSelectCompanyPcOutput(revision, userId) && (
+        <fieldset disabled={disabled || action.busy} className="report-editor-fields">
+          <CompanyPcOutputPicker
+            selected={draft.delivery_config.output_source_ids}
+            onToggle={(sourceId, checked) => {
+              setDraft((old) => ({
+                ...old,
+                delivery_config: selectCompanyPcOutput(old.delivery_config, sourceId, checked),
+              }));
+            }}
+            onRemoveUnavailable={(sourceIds) => {
+              setDraft((old) => ({
+                ...old,
+                delivery_config: {
+                  ...old.delivery_config,
+                  output_source_ids: old.delivery_config.output_source_ids.filter(
+                    (id) => !sourceIds.includes(id),
+                  ),
+                },
+              }));
+            }}
+          />
+        </fieldset>
       )}
       {status === 'editing' && (
         <footer className="report-editor-actions">
@@ -2033,7 +2128,7 @@ export function ReportEditor({
                 const { followups: confirmedFollowups, errors: followupErrors } =
                   prepareConfirmedFollowups(current.current.body.followups);
                 if (followupErrors.length) {
-                  setActiveSection('followups');
+                  revealFollowups();
                   throw new ApiError(
                     '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인하세요.',
                   );
@@ -2185,7 +2280,7 @@ function ReviewPreparation({
                 popover: {
                   title: '후속 업무를 먼저 확정하세요',
                   description:
-                    '후속 업무의 담당자와 증빙 조건이 확정되어야 검토 요청을 보낼 수 있습니다. 버튼을 누르면 후속 업무 편집 탭이 바로 열립니다.',
+                    '후속 업무의 담당자와 증빙 조건이 확정되어야 검토 요청을 보낼 수 있습니다. 버튼을 누르면 후속 업무 목록이 열립니다.',
                   side: 'top' as const,
                 },
               },

@@ -18,7 +18,7 @@ const steps = [
   {
     title: '생성·검수',
     text: '입력 자료를 바탕으로 초안을 만들고, 원문 근거와 검수 후보를 확인해 필요한 내용을 직접 고칩니다.',
-    target: '.flow-overview',
+    target: '[data-card="recent"], [data-card="work"]',
   },
   {
     title: '버전·승인',

@@ -218,7 +218,7 @@ export function writeCalendarDecorations(
   }
 }
 
-export const deskCardIds = ['work', 'checklist', 'reviews', 'defaults'] as const;
+export const deskCardIds = ['work', 'recent', 'checklist', 'reviews', 'defaults'] as const;
 export type DeskCardId = (typeof deskCardIds)[number];
 export type DeskCardSize = 'compact' | 'regular' | 'wide';
 export type DeskLayoutScope = 'desktop' | 'mobile';
@@ -236,10 +236,17 @@ export type DeskLayout = {
 };
 export const defaultDeskLayout: DeskLayout = {
   version: 3,
-  order: ['reviews', 'work', 'checklist', 'defaults'],
+  order: ['reviews', 'work', 'recent', 'checklist', 'defaults'],
   hidden: [],
-  sizes: { work: 'regular', checklist: 'regular', reviews: 'regular', defaults: 'regular' },
+  sizes: {
+    work: 'regular',
+    recent: 'regular',
+    checklist: 'regular',
+    reviews: 'regular',
+    defaults: 'regular',
+  },
   dimensions: {
+    recent: { width: null, height: null, anchor: null },
     work: { width: null, height: null, anchor: null },
     checklist: { width: null, height: null, anchor: null },
     reviews: { width: null, height: null, anchor: null },
@@ -276,6 +283,9 @@ export function readDeskLayout(userId: string, scope?: DeskLayoutScope): DeskLay
     if (saved.version === 2) return defaultDeskLayout;
     if (saved.version !== undefined && saved.version !== 3) return defaultDeskLayout;
     const order = Array.isArray(saved.order) ? saved.order.filter(isDeskCardId) : [];
+    if (!order.includes('recent') && order.includes('work')) {
+      order.splice(order.indexOf('work') + 1, 0, 'recent');
+    }
     const uniqueOrder = [...new Set([...order, ...deskCardIds])];
     const hiddenCards = new Set(
       Array.isArray(saved.hidden) ? saved.hidden.filter(isDeskCardId) : [],
