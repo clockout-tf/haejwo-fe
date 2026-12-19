@@ -1085,10 +1085,7 @@ function Main() {
             )}
             {view === 'history' && showBackgroundView && (
               <div id="workdesk-history">
-                <History
-                  onRun={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
-                  onReport={(id) => choose({ kind: 'report', id })}
-                />
+                <History onReport={(id) => choose({ kind: 'report', id })} />
               </div>
             )}
             {selection.kind !== 'review' && view === 'library' && (

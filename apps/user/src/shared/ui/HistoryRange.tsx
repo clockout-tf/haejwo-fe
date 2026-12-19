@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+
+type Range = { start: string; end: string };
+const emptyRange = { start: '', end: '' };
+
+export function useHistoryPages(
+  active: boolean,
+  query: {
+    hasNextPage: boolean;
+    isFetching: boolean;
+    error: unknown;
+    fetchNextPage: () => Promise<unknown>;
+  },
+) {
+  const { hasNextPage, isFetching, error, fetchNextPage } = query;
+  // 목록 API는 커서만 지원하므로 기간 조회 시 뒤쪽 페이지도 검사한다.
+  useEffect(() => {
+    if (active && hasNextPage && !isFetching && !error) void fetchNextPage();
+  }, [active, hasNextPage, isFetching, error, fetchNextPage]);
+
+  return active && hasNextPage && !error;
+}
+
+export function useHistoryRange(timezone: string | undefined) {
+  const [range, setRange] = useState(emptyRange);
+  const active = Boolean(range.start || range.end);
+  const date = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: timezone || 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  function includes(timestamp: string): boolean {
+    if (!active) return true;
+    const day = date.format(new Date(timestamp));
+    return (!range.start || day >= range.start) && (!range.end || day <= range.end);
+  }
+  return { active, includes, setRange, key: range.start + '/' + range.end };
+}
+
+export function HistoryRange({
+  active,
+  label,
+  onApply,
+}: {
+  active: boolean;
+  label: string;
+  onApply: (value: Range) => void;
+}) {
+  const [draft, setDraft] = useState(emptyRange);
+  const invalid = Boolean(draft.start && draft.end && draft.start > draft.end);
+  return (
+    <form
+      className="history-range"
+      aria-label={label + ' 범위'}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!invalid) onApply(draft);
+      }}
+    >
+      <div className="history-dates">
+        <input
+          type="date"
+          aria-label={label + ' 시작 날짜'}
+          value={draft.start}
+          onChange={(event) => setDraft({ ...draft, start: event.target.value })}
+        />
+        <span aria-hidden="true">–</span>
+        <input
+          type="date"
+          aria-label={label + ' 종료 날짜'}
+          value={draft.end}
+          onChange={(event) => setDraft({ ...draft, end: event.target.value })}
+        />
+      </div>
+      <div className="history-range-actions">
+        {(active || draft.start || draft.end) && (
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => {
+              setDraft(emptyRange);
+              onApply(emptyRange);
+            }}
+          >
+            초기화
+          </button>
+        )}
+        <button type="submit" disabled={invalid}>
+          조회
+        </button>
+      </div>
+      {invalid && <span role="alert">종료 날짜는 시작 날짜와 같거나 뒤여야 해요.</span>}
+    </form>
+  );
+}
