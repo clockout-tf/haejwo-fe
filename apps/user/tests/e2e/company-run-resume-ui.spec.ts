@@ -84,7 +84,7 @@ async function openResumeUi(page: Page, options: ResumeUiOptions = {}) {
   });
 
   await page.goto(`/?panel=run&id=${runId}&modes=direct`);
-  await expect(page.getByRole('heading', { name: '작성 업무' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
   return {
     getRunReads: () => runReads,
     getDashboardReads: () => dashboardReads,

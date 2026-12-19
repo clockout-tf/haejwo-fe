@@ -1,6 +1,6 @@
 'use client';
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { DirectUpload, InputList } from '@/features/document';
 import { RecordingPanel } from '@/features/recording';
@@ -260,7 +260,7 @@ export function NewWorkflow({
         />
       }
     >
-      {active ? (
+      {active && (
         <div className="active-work" id="flow-practice-active-work">
           <FlowPracticeGuide
             enabled={practice?.role === 'flow'}
@@ -282,146 +282,147 @@ export function NewWorkflow({
           />
           <div className="row">
             <Status value={active.status} />
-            <small>승인 전 활성 업무 1/1</small>
           </div>
-          <h3>진행 중인 업무가 있어요.</h3>
+
           <p className="muted">
-            기존 업무를 계속 작성하거나 종료한 뒤 새 업무를 시작할 수 있습니다.
+            새 업무를 시작해도 기존 업무는 유지돼요. 기존 업무를 끝내려면 진행 중인 업무 → 업무 열기
+            → 업무 종료를 선택하세요.
           </p>
           <button
             id="flow-practice-open-active-work"
             type="submit"
             className="primary-wide"
-            onClick={() => onStart(active.id, dashboard.defaults.input_modes)}
+            onClick={() => onStart(active.id, active.input_modes)}
           >
             진행 중인 업무 열기 →
           </button>
         </div>
-      ) : (
+      )}
+      {supportsCompanyContext && companies.length > 0 && (
         <>
-          {supportsCompanyContext && companies.length > 0 && (
-            <>
-              <label className="desk-template-select">
-                <span>업무 소유 범위</span>
-                <select
-                  value={selectedCompany?.company.id ?? ''}
-                  onChange={(event) => {
-                    const companyId = event.target.value;
-                    setWorkContext(
-                      companyId
-                        ? { kind: 'company', company_id: companyId, org_id: null }
-                        : { kind: 'personal' },
-                    );
-                    setPrivateCompletion(false);
-                  }}
-                >
-                  <option value="">개인 업무</option>
-                  {companies.map(({ company }) => (
-                    <option key={company.id} value={company.id}>
-                      {company.name}
-                      {company.status === 'admin_vacant' && ' · 읽기 전용'}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {selectedCompany && workContext.kind === 'company' && (
-                <label className="desk-template-select">
-                  <span>회사 팀</span>
-                  <select
-                    value={workContext.org_id ?? ''}
-                    onChange={(event) =>
-                      setWorkContext({ ...workContext, org_id: event.target.value || null })
-                    }
-                  >
-                    <option value="">회사 전체</option>
-                    {selectedCompany.teams
-                      .filter((team) => team.status === 'active')
-                      .map((team) => (
-                        <option key={team.id} value={team.id}>
-                          {team.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
-            </>
-          )}
-          {!scopeWritable && selectedCompany?.company.status === 'admin_vacant' && (
-            <CompanyReadOnly companyId={selectedCompany.company.id} />
-          )}
           <label className="desk-template-select">
-            <span>보고 양식</span>
+            <span>업무 소유 범위</span>
             <select
-              name="report-template"
-              value={selected?.id ?? ''}
-              disabled={!templates.length}
-              onChange={(event) => setTemplate(event.target.value)}
+              value={selectedCompany?.company.id ?? ''}
+              onChange={(event) => {
+                const companyId = event.target.value;
+                setWorkContext(
+                  companyId
+                    ? { kind: 'company', company_id: companyId, org_id: null }
+                    : { kind: 'personal' },
+                );
+                setPrivateCompletion(false);
+              }}
             >
-              {!templates.length && <option value="">사용 가능한 양식 없음</option>}
-              {sharedTemplateOptions.length > 0 && (
-                <optgroup label={`공용 양식 · ${sharedTemplateOptions.length}종`}>
-                  {sharedTemplateOptions.map((item) => (
-                    <option value={item.id} key={item.id}>
-                      {item.title} · v{item.version}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {personalTemplateOptions.length > 0 && (
-                <optgroup label={`내 등록 양식 · ${personalTemplateOptions.length}종`}>
-                  {personalTemplateOptions.map((item) => (
-                    <option value={item.id} key={item.id}>
-                      {item.title} · v{item.version}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {companyTemplateOptions.length > 0 && (
-                <optgroup label={`회사 양식 · ${companyTemplateOptions.length}종`}>
-                  {companyTemplateOptions.map((item) => (
-                    <option value={item.id} key={item.id}>
-                      {item.title} · v{item.version}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
+              <option value="">개인 업무</option>
+              {companies.map(({ company }) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}
+                  {company.status === 'admin_vacant' && ' · 읽기 전용'}
+                </option>
+              ))}
             </select>
           </label>
-          {personalCatalog.isLoading && <p role="status">개인 등록 양식을 확인하고 있습니다.</p>}
-          {personalCatalog.error && <Result error={personalCatalog.error} notice="" />}
-          <div className="desk-start-actions">
-            <button
-              type="button"
-              className="secondary"
-              disabled={!selected || !scopeWritable || directOnly}
-              onClick={(event) => openInputSelection('recording', event.currentTarget)}
-            >
-              녹음으로 시작
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={!selected || !scopeWritable}
-              onClick={(event) => openInputSelection('materials', event.currentTarget)}
-            >
-              자료로 시작
-            </button>
-          </div>
-          <div className="desk-start-links">
-            <a
-              href={`/mypage?section=report&focus=templates${concept ? `&concept=${encodeURIComponent(concept)}` : ''}`}
-            >
-              양식 둘러보기
-            </a>
-            <button type="button" className="text-button" onClick={onSchedule}>
-              정기 보고 설정
-            </button>
-          </div>
-          <p className="muted slot-caption">
-            승인 전 활성 업무 0/1 · 다음 단계에서 입력 방식을 선택합니다.
-          </p>
+          {selectedCompany && workContext.kind === 'company' && (
+            <label className="desk-template-select">
+              <span>회사 팀</span>
+              <select
+                value={workContext.org_id ?? ''}
+                onChange={(event) =>
+                  setWorkContext({ ...workContext, org_id: event.target.value || null })
+                }
+              >
+                <option value="">회사 전체</option>
+                {selectedCompany.teams
+                  .filter((team) => team.status === 'active')
+                  .map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
         </>
       )}
+      {!scopeWritable && selectedCompany?.company.status === 'admin_vacant' && (
+        <CompanyReadOnly companyId={selectedCompany.company.id} />
+      )}
+      <label className="desk-template-select">
+        <span>보고 양식</span>
+        <select
+          name="report-template"
+          value={selected?.id ?? ''}
+          disabled={!templates.length}
+          onChange={(event) => setTemplate(event.target.value)}
+        >
+          {!templates.length && <option value="">사용 가능한 양식 없음</option>}
+          {sharedTemplateOptions.length > 0 && (
+            <optgroup label={`공용 양식 · ${sharedTemplateOptions.length}종`}>
+              {sharedTemplateOptions.map((item) => (
+                <option value={item.id} key={item.id}>
+                  {item.title} · v{item.version}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {personalTemplateOptions.length > 0 && (
+            <optgroup label={`내 등록 양식 · ${personalTemplateOptions.length}종`}>
+              {personalTemplateOptions.map((item) => (
+                <option value={item.id} key={item.id}>
+                  {item.title} · v{item.version}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {companyTemplateOptions.length > 0 && (
+            <optgroup label={`회사 양식 · ${companyTemplateOptions.length}종`}>
+              {companyTemplateOptions.map((item) => (
+                <option value={item.id} key={item.id}>
+                  {item.title} · v{item.version}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </label>
+      {personalCatalog.isLoading && <p role="status">개인 등록 양식을 확인하고 있습니다.</p>}
+      {personalCatalog.error && <Result error={personalCatalog.error} notice="" />}
+      <div className="desk-start-actions">
+        <button
+          type="button"
+          className="secondary"
+          disabled={!selected || !scopeWritable || directOnly}
+          onClick={(event) => openInputSelection('recording', event.currentTarget)}
+        >
+          녹음으로 시작
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!selected || !scopeWritable}
+          onClick={(event) => openInputSelection('materials', event.currentTarget)}
+        >
+          자료로 시작
+        </button>
+      </div>
+      {selected && directOnly && (
+        <small className="mode-limit">
+          {companyWork
+            ? '회사 업무는 이 화면에서 자료로 시작할 수 있어요.'
+            : '이 양식은 파일 입력 전용이에요. 녹음하려면 회의록 등 녹음이 가능한 양식을 선택하세요.'}
+        </small>
+      )}
+      <div className="desk-start-links">
+        <a
+          href={`/mypage?section=report&focus=templates${concept ? `&concept=${encodeURIComponent(concept)}` : ''}`}
+        >
+          양식 둘러보기
+        </a>
+        <button type="button" className="text-button" onClick={onSchedule}>
+          정기 보고 설정
+        </button>
+      </div>
       {selecting && (
         <dialog
           className="flow-dialog"
@@ -737,14 +738,14 @@ export function WorkflowOverview({
 }
 export function RunPanel({
   runId,
-  initialModes,
   onInputModesChange,
   onReport,
   onClose,
   onRecordingChange,
+  otherRecording = false,
 }: {
+  otherRecording?: boolean;
   runId: string;
-  initialModes: StartInput['input_modes'];
   onInputModesChange: (runId: string, modes: StartInput['input_modes']) => void;
   onReport: (id: string, modes: StartInput['input_modes']) => void;
   onClose: () => void;
@@ -764,9 +765,15 @@ export function RunPanel({
   const [inputSelectionRefreshing, setInputSelectionRefreshing] = useState(false);
   const [inputSelectionNotice, setInputSelectionNotice] = useState('');
   const [inputSelectionRefreshError, setInputSelectionRefreshError] = useState<Error | null>(null);
-  const [chosen, setChosen] = useState<StartInput['input_modes']>(
-    initialModes.length ? initialModes : ['direct'],
+  const [chosen, setChosen] = useState<StartInput['input_modes']>();
+  const allowedModes = q.data?.input_modes;
+  const selectedModes = useMemo(
+    () => allowedModes?.filter((mode) => !chosen || chosen.includes(mode)) ?? [],
+    [allowedModes, chosen],
   );
+  useEffect(() => {
+    if (allowedModes) onInputModesChange(runId, selectedModes);
+  }, [runId, allowedModes, selectedModes, onInputModesChange]);
   const actorScope = q.data?.actor_scope;
   const companyContext = actorScope?.context.kind === 'company' ? actorScope.context : undefined;
   const companyOwner = actorScope?.owner.kind === 'company' ? actorScope.owner : undefined;
@@ -778,10 +785,6 @@ export function RunPanel({
     !!companyMembership &&
     companyWorkIsWritable(companyMembership.company.status, companyMembership.membership.active);
   const calculationRoles = q.data?.calculation_input_roles;
-  const directOnly = !!companyContext || !!calculationRoles;
-  useEffect(() => {
-    onInputModesChange(runId, directOnly ? ['direct'] : chosen);
-  }, [runId, chosen, directOnly, onInputModesChange]);
   const [recording, setRecording] = useState(false);
   const requiresResume =
     !!companyContext &&
@@ -806,8 +809,26 @@ export function RunPanel({
   );
   const availableRoles = calculationRoles?.filter((role) => !assignedRoles.has(role.id));
   const requiredRoles = availableRoles?.filter((role) => role.required) ?? [];
-  const selectedModes: StartInput['input_modes'] = directOnly ? ['direct'] : chosen;
+  const working =
+    jobs.data?.items.filter((job) => ['pending', 'running'].includes(job.status)) ?? [];
+  const transcribing =
+    working.some((job) => job.kind === 'transcribe') ||
+    inputs.data?.items.some(
+      (item) => item.source_kind === 'recording' && item.status === 'acquiring',
+    );
+  const generating =
+    q.data?.status === 'generating' || working.some((job) => job.kind === 'generate_report');
+  const checking =
+    q.data?.status === 'checking' || working.some((job) => job.kind === 'check_report');
+  const progress = transcribing
+    ? '녹음 전사 중'
+    : generating
+      ? '보고서 생성 중'
+      : checking
+        ? '보고서 검수 중'
+        : null;
   async function closeInputSelection() {
+    if (!selectedModes.length || recording || inputSelectionRefreshing) return;
     setInputSelectionRefreshing(true);
     setInputSelectionNotice('');
     setInputSelectionRefreshError(null);
@@ -850,10 +871,15 @@ export function RunPanel({
     onRecordingChange(active);
   }
   return (
-    <Panel title="작성 업무" sub="입력 준비 및 진행 상태">
-      <button type="submit" className="secondary" onClick={onClose}>
-        접기
-      </button>
+    <Panel
+      title="자료 준비"
+      sub="입력 방식과 처리 상태"
+      action={
+        <button type="submit" className="secondary" onClick={onClose}>
+          접기
+        </button>
+      }
+    >
       <QueryState query={q}>
         {q.data && (
           <>
@@ -865,12 +891,22 @@ export function RunPanel({
                 label="보고서 작성 실습 안내 다시 보기"
               />
             )}
-            <Status value={q.data.status} />
-            <p>
-              입력 선택: {q.data.input_selection_closed_at ? '종료' : '진행 중'} · 목록 확정:{' '}
-              {q.data.selection_finalized_at ? '완료' : '대기'} · 전체 준비:{' '}
-              {q.data.input_ready ? '예' : '아니오'}
-            </p>
+            <div className="row run-summary">
+              <Status value={q.data.status} />
+              <span>{q.data.input_selection_closed_at ? '자료 선택 완료' : '자료 선택 중'}</span>
+              <span>
+                {q.data.input_ready
+                  ? '자료 준비 완료'
+                  : q.data.selection_finalized_at
+                    ? '목록 확정 · 자료 준비 미완료'
+                    : '목록 확정 전'}
+              </span>
+            </div>
+            {progress && (
+              <p role="status" className="processing-banner">
+                <strong>{progress}</strong> · 처리가 끝나면 업무를 종료할 수 있어요.
+              </p>
+            )}
             {q.data.error && (
               <div className="error">
                 {getSafeErrorMessage(q.data.error.code, q.data.error.message)} · {q.data.error.code}
@@ -903,25 +939,44 @@ export function RunPanel({
             {editable && (
               <>
                 <h3>입력 방식</h3>
-                {!companyContext &&
-                  modes
-                    .filter((mode) => !directOnly || mode.id === 'direct')
+                <div className="run-modes">
+                  {modes
+                    .filter((mode) => allowedModes?.includes(mode.id))
                     .map((m) => (
                       <label key={m.id}>
                         <input
                           type="checkbox"
+                          aria-label={m.label}
                           checked={selectedModes.includes(m.id)}
-                          disabled={recording || directOnly}
-                          onChange={(e) =>
-                            setChosen((old) =>
-                              e.target.checked ? [...old, m.id] : old.filter((x) => x !== m.id),
+                          disabled={recording || allowedModes?.length === 1}
+                          onChange={(event) =>
+                            setChosen(
+                              event.target.checked
+                                ? [...selectedModes, m.id]
+                                : selectedModes.filter((id) => id !== m.id),
                             )
                           }
                         />
-                        {m.label}
+                        <span>
+                          <strong>{m.label}</strong>
+                          <small>
+                            {m.id === 'recording'
+                              ? '마이크로 녹음한 음성을 글로 옮겨요. 녹음 중에는 자료 선택을 마칠 수 없어요.'
+                              : m.id === 'automatic'
+                                ? '연결한 폴더에서 조건에 맞는 자료만 가져와요.'
+                                : '이 기기에서 파일을 선택해 올려요. 폴더는 자동으로 수집하지 않아요.'}
+                          </small>
+                        </span>
                       </label>
                     ))}
-                {selectedModes.includes('recording') && (
+                </div>
+                {!selectedModes.length && (
+                  <p role="alert">이 업무에 사용할 입력 방식을 하나 이상 선택하세요.</p>
+                )}
+                {selectedModes.includes('recording') && otherRecording && (
+                  <p role="status">다른 업무의 녹음을 마친 후 이 업무에서 녹음할 수 있어요.</p>
+                )}
+                {selectedModes.includes('recording') && !otherRecording && (
                   <RecordingPanel
                     key={selectedModes.join(',')}
                     runId={runId}
@@ -939,7 +994,7 @@ export function RunPanel({
                     }
                   />
                 )}
-                {companyContext && (
+                {companyContext && selectedModes.includes('direct') && (
                   <CompanyLibraryInput
                     runId={runId}
                     context={companyContext}
@@ -958,22 +1013,9 @@ export function RunPanel({
                     {requiredRoles.map((role) => role.id).join(', ')}
                   </p>
                 )}
-                <button
-                  type="submit"
-                  disabled={
-                    recording ||
-                    action.busy ||
-                    inputSelectionRefreshing ||
-                    !selectedModes.length ||
-                    requiredRoles.length > 0
-                  }
-                  onClick={() => void closeInputSelection()}
-                >
-                  입력 선택 종료
-                </button>
               </>
             )}
-            <h3>선택한 실제 입력</h3>
+            <h3>보고서에 넣을 자료</h3>
             <InputList
               runId={runId}
               editable={editable}
@@ -997,25 +1039,52 @@ export function RunPanel({
                 }}
               />
             )}
+            {editable && (
+              <div className="selection-submit">
+                <p>
+                  자료 추가를 마치면 선택한 자료가 모두 준비되는 대로 보고서를 작성해요. 제외한
+                  자료는 사용하지 않아요.
+                </p>
+                <button
+                  type="submit"
+                  disabled={
+                    recording || action.busy || inputSelectionRefreshing || !selectedModes.length
+                  }
+                  onClick={() => void closeInputSelection()}
+                >
+                  입력 선택 종료
+                </button>
+              </div>
+            )}
             {workflow.data?.latest_report_id && (
               <button
                 id="flow-practice-open-report"
                 type="submit"
                 onClick={() => {
                   if (workflow.data?.latest_report_id) {
-                    onReport(workflow.data.latest_report_id, chosen);
+                    onReport(workflow.data.latest_report_id, selectedModes);
                   }
                 }}
               >
                 보고서 열기
               </button>
             )}
-            <h3>서버 작업 진행 및 오류</h3>
+            <h3>처리 상태와 오류</h3>
             <QueryState query={jobs}>
+              {jobs.data?.items.length === 0 && (
+                <p className="muted">아직 등록된 작업이 없습니다.</p>
+              )}
               {jobs.data?.items.map((j) => (
                 <div key={j.id} className="item">
                   <div className="row">
-                    {j.kind} <Status value={j.status} />
+                    {j.kind === 'transcribe'
+                      ? '녹음 전사'
+                      : j.kind === 'generate_report'
+                        ? '보고서 생성'
+                        : j.kind === 'check_report'
+                          ? '보고서 검수'
+                          : j.kind}{' '}
+                    <Status value={j.status} />
                   </div>
                   {j.error && (
                     <>
@@ -1043,14 +1112,18 @@ export function RunPanel({
             {!['approved', 'finalized', 'ended'].includes(q.data.status) && (
               <button
                 type="submit"
-                className="danger"
-                disabled={recording || action.busy}
+                className="danger end-work"
+                disabled={recording || action.busy || !!progress || !jobs.data || !inputs.data}
                 onClick={() => {
-                  if (confirm('미승인 작성 실행을 종료할까요? 이미 승인된 작업은 유지됩니다.'))
+                  if (
+                    confirm(
+                      '이 업무를 종료할까요? 진행 중인 작업이 취소되고 이 업무를 이어서 작성할 수 없습니다. 승인된 보고서는 유지됩니다.',
+                    )
+                  )
                     void action.run(() => call('endRun', { path: { run_id: runId }, body: {} }));
                 }}
               >
-                미승인 실행 종료
+                업무 종료
               </button>
             )}
           </>

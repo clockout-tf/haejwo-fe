@@ -71,9 +71,10 @@ export function ReminderSoundSettings() {
 
   return (
     <section aria-label="이 탭의 알림음">
-      <button type="button" className="secondary" onClick={() => void toggleSound()}>
-        {enabled ? '알림음 이 탭에서 끄기' : '알림음 사용 허용'}
-      </button>
+      <label className="row">
+        <input type="checkbox" checked={enabled} onChange={() => void toggleSound()} />이 탭에서
+        알림음 허용 <strong>{enabled ? '켜짐' : '꺼짐'}</strong>
+      </label>
       <p className="muted">화면을 이동한 뒤 첫 조작부터 이 탭의 알림음을 사용할 수 있습니다.</p>
       {error && (
         <p role="alert" className="error">

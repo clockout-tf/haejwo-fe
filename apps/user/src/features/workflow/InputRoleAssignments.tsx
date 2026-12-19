@@ -37,6 +37,10 @@ export function inputRoleName(role: Pick<ApiInputRole, 'id' | 'display_name'>): 
   return role.display_name || role.id;
 }
 
+function inputRoleLabel(roleName: string): string {
+  return roleName.endsWith('자료') ? roleName : `${roleName} 자료`;
+}
+
 export function roleSelectionRequest(roleId: string, inputId: string | null, stateVersion: number) {
   return {
     role_id: roleId,
@@ -130,7 +134,6 @@ export function InputRoleAssignments({
   onRefresh: () => Promise<unknown>;
 }) {
   const action = useAction();
-  const validInputs = inputs.filter((input) => input.status === 'valid');
   const assignedSources = new Set(inputs.filter((input) => input.role_id).map((input) => input.id));
   const missingRequired = roles.filter(
     (role) =>
@@ -158,47 +161,49 @@ export function InputRoleAssignments({
       <p>유효한 기존 입력을 역할에 연결하세요. AI는 역할을 추정하지 않습니다.</p>
       {roles.map((role) => {
         const roleName = inputRoleName(role);
+        const roleLabel = inputRoleLabel(roleName);
         const selected = inputs
           .filter((input) => input.role_id === role.id)
           .map((input) => input.id);
         const selectedInputId = selected.length === 1 ? selected[0] : '';
-        const hasMultipleSelectedInputs = selected.length > 1;
+        const roleInputs = inputs.filter(
+          (input) => input.status === 'valid' || input.role_id === role.id,
+        );
         return (
           <div key={role.id}>
             <label>
-              {roleName} {role.required ? '(필수)' : '(선택)'}
+              {roleLabel} {role.required ? '(필수)' : '(선택)'}
               <select
-                aria-label={`${roleName} 자료`}
+                aria-label={roleLabel}
                 value={selectedInputId}
                 disabled={!canEditRoleSelection(editable, action.busy)}
                 onChange={(event) => saveRoleSelection(role.id, event.currentTarget.value || null)}
               >
                 <option value="">역할 연결 해제</option>
-                {validInputs.map((input) => (
+                {roleInputs.map((input) => (
                   <option
                     key={input.id}
                     value={input.id}
-                    disabled={assignedSources.has(input.id) && input.role_id !== role.id}
+                    disabled={
+                      (assignedSources.has(input.id) && input.role_id !== role.id) ||
+                      (input.status !== 'valid' && input.role_id !== role.id)
+                    }
                   >
                     {input.client_filename || input.source_kind}
+                    {input.status !== 'valid' ? ` (${input.status})` : ''}
                   </option>
                 ))}
               </select>
             </label>
-            {hasMultipleSelectedInputs && (
-              <>
-                <p role="alert">
-                  이 역할에 여러 입력이 연결되어 있습니다. 현재 단일 입력 역할 연결로는 다중 파일을
-                  확정할 수 없습니다.
-                </p>
-                <button
-                  type="button"
-                  disabled={!canEditRoleSelection(editable, action.busy)}
-                  onClick={() => saveRoleSelection(role.id, null)}
-                >
-                  이 역할의 기존 연결 모두 해제
-                </button>
-              </>
+            <p role="status">{selected.length}개 자료 연결</p>
+            {selected.length > 0 && (
+              <button
+                type="button"
+                disabled={!canEditRoleSelection(editable, action.busy)}
+                onClick={() => saveRoleSelection(role.id, null)}
+              >
+                이 역할의 입력 연결 해제
+              </button>
             )}
             {role.guidance && <p>{role.guidance}</p>}
             {role.required && !selected.length && (

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PREFIX = '/api/v1';
-const MOCK_DIR = new URL('.', import.meta.url).pathname;
+const MOCK_DIR = import.meta.dirname;
 const MOCK_CSRF_TOKEN = 'mock-csrf-token';
 
 // 고정 경로(/workflows/active)가 변수 경로(/workflows/{id})보다 먼저 맞도록 변수가 적은 순으로 찾는다.

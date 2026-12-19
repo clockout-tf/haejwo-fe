@@ -7,6 +7,7 @@ test('녹음은 최초 등급과 동의를 요구하고 마이크 거절 시 서
   page,
 }) => {
   let recordingRequests = 0;
+  let completed: unknown;
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
@@ -50,7 +51,7 @@ test('녹음은 최초 등급과 동의를 요구하고 마이크 거절 시 서
           workflow_id: userId,
           kind: 'initial',
           status: 'collecting',
-          input_modes: ['direct'],
+          input_modes: ['recording'],
           period_start: '2026-12-01T00:00:00Z',
           period_end: '2026-12-17T00:00:00Z',
           deadline_at: null,
@@ -77,13 +78,15 @@ test('녹음은 최초 등급과 동의를 요구하고 마이크 거절 시 서
         },
         templates: [],
       });
-    if (path === `/runs/${runId}`)
+    if (path === `/runs/${runId}/input-selection/complete`)
+      completed = route.request().postDataJSON();
+    if (path === `/runs/${runId}` || path === `/runs/${runId}/input-selection/complete`)
       return envelope({
         id: runId,
         workflow_id: userId,
         kind: 'initial',
         status: 'collecting',
-        input_modes: ['direct'],
+        input_modes: ['recording'],
         period_start: '2026-12-01T00:00:00Z',
         period_end: '2026-12-17T00:00:00Z',
         deadline_at: null,
@@ -119,17 +122,31 @@ test('녹음은 최초 등급과 동의를 요구하고 마이크 거절 시 서
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: '진행 중인 업무 열기' }).click();
-  const recordingMode = page.getByRole('checkbox', { name: '녹음' });
-  await recordingMode.check();
+  await expect(page.getByRole('button', { name: '녹음으로 시작' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '자료로 시작' })).toBeVisible();
+  await page.getByRole('link', { name: '진행 중인 업무' }).click();
+  await page.getByRole('button', { name: '업무 열기', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: '업무 데스크' }).click();
+  await expect(page.getByRole('heading', { name: '새 업무' })).toBeVisible();
+  await page.goto(`/?panel=run&id=${runId}&modes=direct`);
+  const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
+  await expect(recordingMode).toBeChecked();
+  await expect(recordingMode).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: '직접 파일 입력' })).toHaveCount(0);
   const policy = page.getByText('전사 결과도 같은 등급을 상속합니다.', { exact: false });
   await expect(policy).toContainText('데이터 미보존 증빙과 보호 값 검사');
   await expect(policy).toContainText('내부 STT와 직접 작성은 허용');
   await expect(policy).toContainText('미확정 L2는 등급 확인 전 외부 AI 처리와 전달을 보류');
   await expect(page.getByRole('button', { name: '녹음 시작' })).toBeDisabled();
-  await page.getByLabel('녹음 자료 기밀 등급').selectOption('L2');
+  await page
+    .getByRole('group', { name: '녹음 자료 기밀 등급', exact: true })
+    .getByText(/^L2/)
+    .click();
   await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
   await page.getByRole('button', { name: '녹음 시작' }).click();
   await expect(page.getByText(/마이크 권한/)).toBeVisible();
   expect(recordingRequests).toBe(0);
+  await page.getByRole('button', { name: '입력 선택 종료' }).click();
+  await expect.poll(() => completed).toEqual({ input_modes: ['recording'] });
 });

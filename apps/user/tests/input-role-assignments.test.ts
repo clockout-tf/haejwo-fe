@@ -98,7 +98,7 @@ describe('자료 역할 연결', () => {
     expect(canEditRoleSelection(true, true)).toBe(false);
   });
 
-  test('공식 PATCH 요청은 역할별 기존 입력 한 건만 전달하고 해제는 빈 목록으로 보낸다', () => {
+  test('공식 PATCH 요청은 역할마다 입력 한 건을 전달하고 해제는 빈 목록으로 보낸다', () => {
     expect(roleSelectionRequest('revenue', 'input-a', 7)).toEqual({
       role_id: 'revenue',
       input_ids: ['input-a'],
@@ -111,26 +111,31 @@ describe('자료 역할 연결', () => {
     });
   });
 
-  test('역할 선택 UI는 단일 입력만 허용하고 명시적 해제 항목을 제공한다', () => {
+  test('한 역할의 입력 선택은 단일 선택 UI로 제공한다', () => {
     const markup = renderInputRoleAssignments([
       makeInput('input-a', 'summary'),
       makeInput('input-b', null),
     ]);
 
-    expect(markup).toContain('aria-label="요약 자료"');
-    expect(markup).toContain('역할 연결 해제');
-    expect(markup).not.toContain('multiple=""');
+    expect(markup).toContain('<label>요약 자료 (필수)<select aria-label="요약 자료"');
+    expect(markup).toContain('input-a.csv');
+    expect(markup).toContain('input-b.csv');
+    expect(markup).toContain('<option value="">역할 연결 해제</option>');
+    expect(markup).not.toContain('type="checkbox"');
   });
 
-  test('이미 여러 입력이 연결된 상태는 경고하고 명시적 전체 해제만 제공한다', () => {
-    const markup = renderInputRoleAssignments([
-      makeInput('input-a', 'summary'),
-      makeInput('input-b', 'summary'),
-    ]);
+  test('서로 다른 역할은 각자 입력 한 건을 연결할 수 있다', () => {
+    const markup = renderInputRoleAssignments(
+      [makeInput('input-a', 'summary'), makeInput('input-b', 'reference')],
+      [apiRole('summary', '요약', true), apiRole('reference', '참고', false)],
+    );
 
-    expect(markup).toContain('다중 파일을 확정할 수 없습니다.');
-    expect(markup).toContain('이 역할의 기존 연결 모두 해제');
-    expect(markup).not.toContain('multiple=""');
+    expect(markup.match(/<select /g)).toHaveLength(2);
+    expect(markup).toContain('aria-label="요약 자료"');
+    expect(markup).toContain('aria-label="참고 자료"');
+    expect(markup).toContain('input-a.csv');
+    expect(markup).toContain('input-b.csv');
+    expect(markup.match(/1개 자료 연결/g)).toHaveLength(2);
   });
 
   test('409 stale 상태는 오류를 유지하고 갱신하지 않는다', async () => {
@@ -238,18 +243,24 @@ function makeInput(id: string, roleId: string | null): InputItem {
   };
 }
 
-function renderInputRoleAssignments(inputs: InputItem[]): string {
-  const role: ApiInputRole = {
-    id: 'summary',
-    display_name: '요약',
+function apiRole(id: string, displayName: string, required: boolean): ApiInputRole {
+  return {
+    id,
+    display_name: displayName,
     formats: ['csv'],
     columns: [],
     key_columns: [],
     time_column: null,
     timezone: 'Asia/Seoul',
     duplicate_policy: 'reject',
-    required: true,
+    required,
   };
+}
+
+function renderInputRoleAssignments(
+  inputs: InputItem[],
+  roles: ApiInputRole[] = [apiRole('summary', '요약', true)],
+): string {
   const queryClient = new QueryClient();
   return renderToStaticMarkup(
     createElement(
@@ -258,7 +269,7 @@ function renderInputRoleAssignments(inputs: InputItem[]): string {
       createElement(InputRoleAssignments, {
         runId: 'run-id',
         stateVersion: 1,
-        roles: [role],
+        roles,
         inputs,
         readiness: false,
         editable: true,

@@ -2899,3 +2899,206 @@
     text-align: left;
   }
 }
+
+.review-columns,
+.active-run-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.review-columns > .panel {
+  margin: 0;
+  min-width: 0;
+}
+.active-run-card,
+.selection-submit {
+  display: grid;
+  gap: 12px;
+}
+.active-run-card button,
+.selection-submit button {
+  justify-self: start;
+}
+.run-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.run-modes label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 220px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 0;
+}
+.run-modes label:has(:checked),
+.processing-banner {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+.run-modes small {
+  display: block;
+  margin-top: 5px;
+  line-height: 1.55;
+}
+.run-modes input {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.processing-banner {
+  padding: 14px 16px;
+  border-inline-start: 4px solid var(--primary);
+  border-radius: 8px;
+}
+.selection-submit {
+  margin-block: 18px;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+}
+.selection-submit p {
+  margin: 0;
+}
+.level-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.level-choice legend {
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+.level-choice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.level-choice label {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+.level-choice input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.level-choice span {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+.level-choice input:focus-visible + span {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+.level-choice input:checked + span {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+.level-choice input:checked + span::before {
+  content: "✓ ";
+}
+.level-choice:disabled {
+  opacity: 0.72;
+}
+.workspace
+  .status:is(
+    [data-state="failed"],
+    [data-state="blocked"],
+    [data-state="rejected"],
+    [data-state="reauth_required"],
+    [data-state="unconfirmed"]
+  ) {
+  background: #ffe5ea;
+  color: #85152d;
+  border: 1px solid #ef9cad;
+}
+.workspace
+  .status:is([data-state="failed"], [data-state="blocked"], [data-state="rejected"])::before {
+  content: "! ";
+  font-weight: 900;
+}
+.workspace .status[data-state="unknown"] {
+  background: #fff0cc;
+  color: #683600;
+  border: 1px solid #d49d42;
+}
+.workspace .status[data-state="unknown"]::before {
+  content: "? ";
+  font-weight: 900;
+}
+.workspace button.danger {
+  color: white;
+  background: #ab1939;
+  border: 1px solid #ab1939;
+  font-weight: 700;
+}
+.workspace button.danger:hover:not(:disabled) {
+  background: #85152d;
+}
+.workspace button.danger:disabled {
+  background: #f7e8ec;
+  color: #753345;
+  border-color: #ce9ba9;
+  opacity: 1;
+  cursor: not-allowed;
+}
+.workdesk .panel .row,
+.workdesk .panel .stack {
+  gap: 12px;
+}
+.header-actions .header-guide-link {
+  white-space: nowrap;
+}
+@media (max-width: 800px) {
+  .review-columns,
+  .active-run-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .level-choice span {
+    padding: 9px 8px;
+  }
+}
+.workdesk .run-summary {
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+.run-summary span:not(.status) {
+  color: var(--muted);
+}
+.run-modes,
+.mode-limit {
+  margin-block: 10px 16px;
+}
+.mode-limit {
+  display: block;
+  line-height: 1.55;
+}
+.workdesk .end-work {
+  margin-top: 16px;
+}
+.workdesk .active-work {
+  margin-bottom: 16px;
+}
+.workdesk .active-work p {
+  margin-block: 10px;
+}
+.workdesk .active-work .primary-wide {
+  margin-top: 0;
+}
+.workdesk .active-run-card p {
+  margin: 0;
+  font-weight: 650;
+}
+.workdesk .active-run-card button {
+  margin-top: 4px;
+}

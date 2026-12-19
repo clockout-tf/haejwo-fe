@@ -91,7 +91,6 @@ export function ThemePicker({ userId }: { userId: string }) {
   const groupName = `desk-theme-${useId()}`;
   const [open, setOpen] = useState(false);
   const { preferences, update } = usePersonalizationPreferences(userId);
-  useEffect(() => setTheme(preferences.theme), [preferences.theme, setTheme]);
   function chooseTheme(value: ThemeName) {
     setTheme(value);
     update({ theme: value });

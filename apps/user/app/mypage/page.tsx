@@ -3,12 +3,10 @@ import { useEffect, useState } from 'react';
 import { GoogleOAuthCancellationNotice, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle } from '@/features/lifecycle';
-import { Preferences } from '@/features/personalization';
-import { ReminderSoundSettings } from '@/features/reminder';
+import { Preferences, ThemePicker } from '@/features/personalization';
+
 import {
-  Absences,
   AccountSettings,
-  Confirmations,
   Integrations,
   type MyPageSection,
   myPageSections,
@@ -98,6 +96,9 @@ function MyPage() {
                 <p className="muted">{user?.email}</p>
               </Panel>
               <NicknameSettings />
+              <AccountSettings section="account" />
+              <AccountSettings section="notifications" />
+              <a href="/?guide=1">업무 가이드 다시 보기</a>
             </>
           )}
           {active === 'report' && (
@@ -111,20 +112,13 @@ function MyPage() {
               </QueryState>
             </>
           )}
-          {active === 'environment' && (
-            <>
-              <AccountSettings section="account" />
-              <Panel title="알림음 사용">
-                <ReminderSoundSettings />
-              </Panel>
-              <AccountSettings section="notifications" />
-              <Panel title="화면과 마스코트">{user && <Preferences userId={user.id} />}</Panel>
-              <details className="settings-disclosure">
-                <summary>확인 기록과 부재 기간</summary>
-                <Confirmations />
-                <Absences />
-              </details>
-            </>
+          {active === 'appearance' && user && (
+            <Panel title="화면 설정">
+              <div className="row">
+                <ThemePicker userId={user.id} />
+                <Preferences userId={user.id} />
+              </div>
+            </Panel>
           )}
           {active === 'connections' && (
             <>

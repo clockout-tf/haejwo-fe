@@ -632,7 +632,7 @@ test('분류 결정의 409 충돌은 재요청 없이 오류로 표시한다', a
         contentType: 'application/json',
         body: JSON.stringify({
           error: {
-            code: 'policy_conflict',
+            code: 'CLASSIFICATION_CONFLICT',
             message: '정책 버전이 변경되었습니다.',
             request_id: requestId,
             retryable: false,
@@ -787,7 +787,7 @@ test('보고서 등급 변경 409는 미리보기를 폐기하고 최신 보고�
           contentType: 'application/json',
           body: JSON.stringify({
             error: {
-              code: 'policy_conflict',
+              code: 'CLASSIFICATION_CONFLICT',
               message: '미리보기 정책 버전이 변경되었습니다.',
               request_id: requestId,
               retryable: false,
@@ -820,7 +820,7 @@ test('보고서 등급 변경 409는 미리보기를 폐기하고 최신 보고�
         contentType: 'application/json',
         body: JSON.stringify({
           error: {
-            code: 'policy_conflict',
+            code: 'CLASSIFICATION_CONFLICT',
             message: '정책 버전이 변경되었습니다.',
             request_id: requestId,
             retryable: false,
