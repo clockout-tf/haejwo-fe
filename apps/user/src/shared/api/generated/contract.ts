@@ -1,4 +1,4 @@
-// Generated from haejwo-docs openapi.yaml v1.22.2 (commit ccff5ecb2ea9af37f6bf8e78aa56801c63f7d374). Do not edit.
+// Generated from haejwo-docs openapi.yaml v1.22.3 (commit 752f9e9c08d8b07c60ab9981db5792ef9d3dede5). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -6177,7 +6177,7 @@ export const contract: Contract<OperationId> = {
         },
         "input_ready": {
           "type": "boolean",
-          "description": "공통 준비 게이트 결과. 역할 정의 양식은 모든 필수 역할의 유효 입력과 전체 유효 입력 1개 이상을 요구한다. 자동 후보가 모호하거나 다중 파일 schema/key 검증이 끝나지 않으면 false다. 선택 역할의 누락·실패·제외는 차단하지 않는다. 역할 정의가 없는 기존 양식은 비제외 전체 선택 입력 준비 규칙을 유지한다. 입력 수집 완료·권한 확인 후 계산되며 생성 snapshot/job 등록 직전에 같은 Run 잠금 아래 다시 계산한다."
+          "description": "공통 준비 게이트 결과. 역할 정의 양식은 모든 필수 역할의 유효 입력과 전체 유효 입력 1개 이상을 요구한다. 자동 후보가 모호하거나 선택 파일의 schema/key 검증이 끝나지 않으면 false다. 선택 역할의 누락·실패·제외는 차단하지 않는다. 역할 정의가 없는 기존 양식은 비제외 전체 선택 입력 준비 규칙을 유지한다. 입력 수집 완료·권한 확인 후 계산되며 생성 snapshot/job 등록 직전에 같은 Run 잠금 아래 다시 계산한다."
         },
         "error": {
           "anyOf": [
@@ -7042,9 +7042,9 @@ export const contract: Contract<OperationId> = {
             "type": "string",
             "format": "uuid"
           },
-          "maxItems": 20,
+          "maxItems": 1,
           "uniqueItems": true,
-          "description": "같은 Run에 이미 저장된 입력 ID의 전체 희망 집합. 빈 목록은 해당 역할 연결만 해제하며 입력 자료를 삭제하거나 제외하지 않는다."
+          "description": "같은 Run의 입력 ID를 역할당 최대 하나 지정한다. 빈 목록은 역할 연결만 해제하며 자료를 삭제하거나 제외하지 않는다."
         },
         "expected_state_version": {
           "type": "integer",
@@ -7073,9 +7073,9 @@ export const contract: Contract<OperationId> = {
             "type": "string",
             "format": "uuid"
           },
-          "maxItems": 20,
+          "maxItems": 1,
           "uniqueItems": true,
-          "description": "교체 후 해당 역할에 연결된 전체 입력 ID"
+          "description": "교체 후 해당 역할에 연결된 입력 ID. 최대 하나."
         },
         "changed_inputs": {
           "type": "array",

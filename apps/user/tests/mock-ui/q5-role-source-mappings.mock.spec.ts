@@ -17,6 +17,7 @@ const sourceId = '33333333-3333-4333-8333-333333333333';
 const requestId = '44444444-4444-4444-8444-444444444444';
 const firstInputId = '77777777-7777-4777-8777-777777777777';
 const secondInputId = '99999999-9999-4999-8999-999999999999';
+const notesInputId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const roles: InputRole[] = [
   {
@@ -95,6 +96,7 @@ test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요
   const inputRoleIds: Record<string, string | null> = {
     [firstInputId]: null,
     [secondInputId]: null,
+    [notesInputId]: null,
   };
   let inputSelectionClosed = false;
   let stateVersion = 1;
@@ -274,7 +276,9 @@ test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요
     }
     if (path === '/runs/66666666-6666-4666-8666-666666666666/inputs' && method === 'GET') {
       const data = {
-        items: [firstInputId, secondInputId].map((id) => makeInput(id, inputRoleIds[id])),
+        items: [firstInputId, secondInputId, notesInputId].map((id) =>
+          makeInput(id, inputRoleIds[id]),
+        ),
         next_cursor: null,
       };
       assertContract(contract.schemas.InputList, data, 'InputList');
@@ -383,38 +387,37 @@ test('자동 수집 시작은 역할별 폴더와 제목 매핑을 계약된 요
     source_ids: [sourceId],
     role_mappings: [{ role_id: 'ledger', source_ids: [sourceId], title_query: '2026 ledger' }],
   });
-  const firstLedgerInput = page.getByRole('checkbox', { name: '원장 자료 ledger-2026.csv' });
-  const secondLedgerInput = page.getByRole('checkbox', { name: '원장 자료 ledger-2025.csv' });
-  await firstLedgerInput.click();
+  const ledgerSelection = page.getByRole('combobox', { name: '원장 자료' });
+  const notesSelection = page.getByRole('combobox', { name: '참고 자료' });
+  await ledgerSelection.selectOption(firstInputId);
   await expect.poll(() => roleSelections).toHaveLength(1);
-  await expect(firstLedgerInput).toBeChecked();
+  await expect(ledgerSelection).toHaveValue(firstInputId);
   expect(roleSelections[0]).toEqual({
     role_id: 'ledger',
     input_ids: [firstInputId],
     expected_state_version: 1,
   });
-  await secondLedgerInput.click();
+  await ledgerSelection.selectOption(secondInputId);
   await expect.poll(() => roleSelections).toHaveLength(2);
-  await expect(firstLedgerInput).toBeChecked();
-  await expect(secondLedgerInput).toBeChecked();
+  await expect(ledgerSelection).toHaveValue(secondInputId);
   expect(roleSelections[1]).toEqual({
     role_id: 'ledger',
-    input_ids: [firstInputId, secondInputId],
+    input_ids: [secondInputId],
     expected_state_version: 2,
   });
-  await expect(page.getByRole('checkbox', { name: '참고 자료 ledger-2026.csv' })).toBeDisabled();
-  await firstLedgerInput.click();
+  await expect(notesSelection.locator(`option[value="${secondInputId}"]`)).toBeDisabled();
+  await notesSelection.selectOption(notesInputId);
   await expect.poll(() => roleSelections).toHaveLength(3);
-  await expect(firstLedgerInput).not.toBeChecked();
-  await expect(secondLedgerInput).toBeChecked();
+  await expect(notesSelection).toHaveValue(notesInputId);
   expect(roleSelections[2]).toEqual({
-    role_id: 'ledger',
-    input_ids: [secondInputId],
+    role_id: 'notes',
+    input_ids: [notesInputId],
     expected_state_version: 3,
   });
-  const clearLedgerRole = page.getByRole('button', { name: '이 역할의 입력 연결 해제' });
+  const clearLedgerRole = page.getByRole('button', { name: '이 역할의 입력 연결 해제' }).first();
   await clearLedgerRole.click();
   await expect.poll(() => roleSelections).toHaveLength(4);
+  await expect(ledgerSelection).toHaveValue('');
   expect(roleSelections[3]).toEqual({
     role_id: 'ledger',
     input_ids: [],
@@ -460,7 +463,12 @@ function makeInput(inputId: string, roleId: string | null): InputItem {
     external_id: null,
     upload_id: null,
     recording_id: null,
-    client_filename: inputId === firstInputId ? 'ledger-2026.csv' : 'ledger-2025.csv',
+    client_filename:
+      inputId === firstInputId
+        ? 'ledger-2026.csv'
+        : inputId === secondInputId
+          ? 'ledger-2025.csv'
+          : 'notes.txt',
     excluded_at: null,
     excluded_by: null,
     error: null,
