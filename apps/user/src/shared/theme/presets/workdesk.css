@@ -905,8 +905,7 @@ dialog.wide {
 .home-block.paired {
   grid-column: auto;
 }
-.home-block .hero,
-.home-block .flow-overview {
+.home-block .hero {
   margin-bottom: 0;
 }
 .desk-list {

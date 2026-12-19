@@ -21,7 +21,7 @@ export type WorkspaceNavigationEntry =
 
 const destinations = {
   desk: { id: 'desk', label: '업무 데스크', icon: 'PanelsTopLeft', href: '/' },
-  active: { id: 'active', label: '진행 중인 업무', icon: 'ListChecks', href: '/?view=active' },
+  active: { id: 'active', label: '진행 중인 업무', icon: 'Clock3', href: '/?view=active' },
   checklist: {
     id: 'checklist',
     label: '내 체크리스트',

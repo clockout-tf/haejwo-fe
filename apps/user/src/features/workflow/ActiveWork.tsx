@@ -35,12 +35,27 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
   const hasDraft = run.status === 'editing' || run.status === 'review_pending';
   const report = useApi(
     'getReport',
-    { path: { report_id: reportId }, query: { audience: 'nicknames' } },
-    hasDraft && !privateOnly && !!reportId && workflow?.id === run.workflow_id,
+    { path: { report_id: reportId }, query: privateOnly ? {} : { audience: 'nicknames' } },
+    hasDraft && !!reportId && workflow?.id === run.workflow_id,
   );
-  if (privateOnly) return <span>개인 보관 · 전달 없음</span>;
-  if (!hasDraft) return <span className="audience-label">전달 대상: 미정</span>;
-  if (reportId && report.isFetching) return <span>전달 대상 확인 중…</span>;
+  const modes = (
+    <p>
+      {run.input_modes
+        .map((mode) => ({ recording: '녹음', automatic: '자동 수집', direct: '파일' })[mode])
+        .join(' · ')}
+    </p>
+  );
+  function pendingCard(title: string, audience: string) {
+    return (
+      <>
+        <h3 className="active-title-muted">{title}</h3>
+        {modes}
+        <span className="audience-label">{privateOnly ? '개인 보관 · 전달 없음' : audience}</span>
+      </>
+    );
+  }
+  if (!hasDraft) return pendingCard('제목이 없어요', '전달 대상: 미정');
+  if (reportId && report.isFetching) return pendingCard('제목 확인 중…', '전달 대상 확인 중…');
   const revision = report.data?.current_revision;
   if (
     !reportId ||
@@ -52,28 +67,80 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
     report.data.latest_revision_id !== revision.id ||
     revision.report_id !== reportId
   ) {
-    return <span>전달 대상: 확인 불가</span>;
+    return pendingCard('제목 확인 불가', '전달 대상: 확인 불가');
   }
+  const title = revision.title?.trim();
+  const heading = (
+    <h3 className={title ? undefined : 'active-title-muted'}>{title || '제목이 없어요'}</h3>
+  );
+  if (privateOnly)
+    return (
+      <>
+        {heading}
+        {modes}
+        <span className="audience-label">개인 보관 · 전달 없음</span>
+      </>
+    );
   const names = new Map(
     report.data.recipient_nicknames?.map(({ email, nickname }) => [email.toLowerCase(), nickname]),
   );
+  const audienceId = `audience-${run.id}`;
   const recipients = revision.delivery_config.recipients;
   const to = recipients.filter((person) => person.address_kind === 'to');
   const cc = recipients.filter((person) => person.address_kind === 'cc');
   return (
     <>
-      <h3>{revision.title}</h3>
+      {heading}
+      {modes}
       {recipients.length ? (
-        <details className="delivery-audience">
-          <summary>
+        <>
+          <button
+            type="button"
+            className="text-button audience-trigger"
+            popoverTarget={audienceId}
+            aria-haspopup="dialog"
+          >
             전달 예정 ·{' '}
             {[to.length ? `받는 사람 ${to.length}명` : '', cc.length ? `참조 ${cc.length}명` : '']
               .filter(Boolean)
               .join(' · ')}
-          </summary>
-          <RecipientRows names={names} label="받는 사람" people={to} />
-          <RecipientRows names={names} label="참조" people={cc} />
-        </details>
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+          <div
+            className="delivery-audience"
+            id={audienceId}
+            popover="auto"
+            role="dialog"
+            aria-label="전달 대상"
+          >
+            <div className="panel-head">
+              <h3>전달 대상</h3>
+              <button
+                type="button"
+                className="text-button"
+                popoverTarget={audienceId}
+                popoverTargetAction="hide"
+              >
+                닫기
+              </button>
+            </div>
+            <strong>{title || '제목이 없어요'}</strong>
+            <RecipientRows names={names} label="받는 사람" people={to} />
+            <RecipientRows names={names} label="참조" people={cc} />
+          </div>
+        </>
       ) : (
         <span className="audience-label">전달 대상: 미정</span>
       )}
@@ -96,27 +163,23 @@ function ActiveRun({
       <QueryState query={run}>
         {run.data && (
           <>
-            <div className="row">
-              <Status value={run.data.status} />
+            <div className="row active-run-heading">
               <strong>
                 {run.data.actor_scope?.owner.kind === 'company' ? '회사' : '개인'} 업무
               </strong>
+              <Status value={run.data.status} />
             </div>
             <DeliveryAudience run={run.data} workflow={workflow} />
-            <p>
-              {run.data.input_modes
-                .map(
-                  (mode) => ({ recording: '녹음', automatic: '자동 수집', direct: '파일' })[mode],
-                )
-                .join(' · ')}
-            </p>
-            <small>
-              보고 기간 <DateTime value={run.data.period_start} /> –{' '}
-              <DateTime value={run.data.period_end} />
-            </small>
-            <button type="button" onClick={() => onOpen(id)}>
-              업무 열기
-            </button>
+
+            <div className="active-run-footer">
+              <small>
+                보고 기간 <DateTime value={run.data.period_start} /> –{' '}
+                <DateTime value={run.data.period_end} />
+              </small>
+              <button type="button" className="active-run-open" onClick={() => onOpen(id)}>
+                업무 열기
+              </button>
+            </div>
           </>
         )}
       </QueryState>

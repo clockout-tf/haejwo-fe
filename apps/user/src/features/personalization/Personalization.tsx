@@ -259,6 +259,7 @@ export function useDeskLayout(userId: string): {
 
 const cardLabels: Record<DeskCardId, string> = {
   work: '새 업무',
+  recent: '최근 업무',
   checklist: '내 체크리스트',
   reviews: '검토 대기 업무',
   defaults: '현재 기본값',
