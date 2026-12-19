@@ -1,0 +1,97 @@
+.prepare-jobs .job-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prepare-jobs .processing-row {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  padding-block: 12px;
+}
+.processing-row + .processing-row {
+  border-top: 1px solid var(--line);
+}
+.prepare-jobs .processing-row:first-child {
+  padding-top: 0;
+}
+.prepare-jobs .job-line,
+.prepare-jobs .job-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.prepare-jobs .job-line > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.prepare-jobs .job-line strong {
+  font-size: 14px;
+  color: var(--text);
+  font-weight: 600;
+}
+.prepare-jobs .job-line > span {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.prepare-jobs
+  .processing-row:is([data-state="failed"], [data-state="blocked"], [data-state="unknown"])
+  .job-line
+  > span {
+  color: var(--error);
+}
+.prepare-jobs .processing-row[data-state="running"] .job-line > span {
+  color: var(--primary);
+}
+.prepare-jobs .processing-row p,
+.prepare-jobs .job-line small,
+.prepare-jobs .job-actions summary {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+.prepare-jobs .job-actions button.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  flex: none;
+  padding: 6px 10px;
+  min-height: 44px;
+  font-size: 13px;
+}
+.prepare-jobs .job-actions details {
+  min-width: 0;
+}
+.prepare-list .inline-processing .job-line strong {
+  font-size: 13px;
+  color: var(--secondary-text);
+}
+.prepare-list > .item > .row:first-child strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prepare-jobs .processing-row p.job-error {
+  color: var(--error);
+  font-weight: 600;
+  padding: 6px 10px;
+  border-inline-start: 3px solid currentColor;
+  overflow-wrap: anywhere;
+}
+
+.prepare-list .inline-processing {
+  border: 0;
+  padding: 0;
+}
+.inline-processing .processing-row:last-child {
+  padding-bottom: 0;
+}
+.prepare-list .item .error {
+  color: var(--error);
+  font-weight: 600;
+}

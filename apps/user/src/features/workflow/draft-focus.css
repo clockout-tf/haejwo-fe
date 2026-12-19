@@ -1,0 +1,121 @@
+.prepare-list .file-issue p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.issue-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.issue-controls details {
+  min-width: 0;
+  font-weight: 400;
+  color: var(--text);
+}
+.issue-controls details[open] {
+  flex-basis: 100%;
+}
+.issue-controls .row {
+  margin-inline-start: auto;
+}
+.issue-controls .row button {
+  font-size: 14px;
+  min-height: 40px;
+}
+.draft-focus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 22px;
+  min-height: clamp(300px, 48vh, 510px);
+  border-top: 1px solid var(--line);
+}
+.draft-focus h3 {
+  font-size: clamp(18px, 2vw, 23px);
+  margin: 0;
+  text-align: center;
+}
+.workdesk .draft-focus button {
+  min-width: 160px;
+  min-height: 48px;
+}
+.draft-focus img {
+  object-fit: contain;
+}
+.draft-pulse {
+  display: flex;
+  gap: 8px;
+  color: var(--primary);
+}
+.draft-pulse i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.workdesk:has(.draft-focus) .workflow-stage-navigation,
+body:has(.draft-focus) .desk-effects {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .draft-pulse i {
+    animation: draft-dot 1.5s ease-in-out infinite;
+  }
+  .draft-pulse i:nth-child(2) {
+    animation-delay: 0.17s;
+  }
+  .draft-pulse i:nth-child(3) {
+    animation-delay: 0.34s;
+  }
+  .draft-focus:not([data-state="editing"]) img {
+    animation: draft-work 2.8s ease-in-out infinite;
+  }
+  .draft-focus[data-state="checking"] img {
+    animation-duration: 4s;
+  }
+}
+@keyframes draft-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+@keyframes draft-work {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.report-confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 101;
+}
+.report-confetti i {
+  position: absolute;
+  top: 27%;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+}
+.report-confetti i:nth-child(3n) {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-confetti {
+    display: none;
+  }
+}

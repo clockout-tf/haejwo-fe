@@ -1,13 +1,13 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   ClassificationBadge,
   ClassificationChangePanel,
   ClassificationNotice,
   canDownloadClassifiedFile,
 } from '@/features/classification';
-import { ApiError, call } from '@/shared/api/client';
+import { call } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   ClassificationSummary,
@@ -28,9 +28,12 @@ import {
   VersionChanges,
 } from '@/shared/ui';
 import { ClassificationChoice } from '@/shared/ui/ClassificationChoice';
-import { classificationPolicyGuidance } from '@/shared/ui/classification-policy';
+import { ClassificationHelp } from '@/shared/ui/ClassificationHelp';
+import { JobStatus } from '@/shared/ui/JobStatus';
+
 import { keyed } from '@/shared/ui/keys';
 import { comparableDocumentVersions, summarizeDocumentImpact } from './documentImpactSummary';
+import { FileTransferAlert, FileTransferError } from './FileTransferError';
 import {
   acceptsCalculationFile,
   addDirectInput,
@@ -42,6 +45,9 @@ type ChangeImpact = NonNullable<Document['change_impacts']>[number];
 
 export { PcAgent, PcFolders } from './PcFolders';
 export { uploadFile } from './upload';
+
+const filePolicy =
+  '일반은 기존 권한과 일반 처리 정책을 적용해요. 내부용은 외부 AI 처리 시 데이터 미보존 증빙과 보호 값 검사가 필요하고 전달 대상이 제한돼요. 기밀은 외부 AI 생성·검수와 외부 반출·출력이 금지돼요. 내부 STT와 직접 작성은 허용해요. 미확정 내부용은 등급 확인 전 외부 AI 처리와 전달을 보류해요.';
 export function DirectUpload({
   runId,
   inputCount,
@@ -76,7 +82,7 @@ export function DirectUpload({
   if (availableRoles?.length === 0) {
     return (
       <div className="stack">
-        <p>추가할 수 있는 계산 자료 역할이 없습니다.</p>
+        <p>추가할 수 있는 계산 자료 역할이 없어요.</p>
         <Result error={action.error} notice={action.notice} />
       </div>
     );
@@ -97,38 +103,90 @@ export function DirectUpload({
             {!selectedRole && <option value="">역할을 선택하세요</option>}
             {availableRoles.map((role) => (
               <option key={role.id} value={role.id}>
-                {role.id}
+                {role.display_name || role.id}
                 {role.required ? ' (필수)' : ''}
               </option>
             ))}
           </select>
         </label>
       )}
-      <ClassificationChoice
-        label="자료 기밀 등급"
-        value={initialClassification}
-        disabled={action.busy}
-        onChange={setInitialClassification}
-      />
-      <p className="muted">
-        선택한 등급은 파일과 추출 결과에 적용됩니다. {classificationPolicyGuidance}
-      </p>
-      <label>
-        직접 자료 입력 (
-        {acceptedExtensions.map((extension) => extension.slice(1).toUpperCase()).join(', ')})
-        <input
-          key={selectedRole?.id ?? 'direct'}
-          type="file"
-          multiple={!roles}
-          disabled={!!roles && !selectedRole}
-          accept={acceptedExtensions.join(',')}
-          onChange={(e) => setFiles(Array.from(e.target.files || []))}
-        />
-      </label>
-      {companyOwner && <p>이 업무에 올린 파일은 회사 소유 자료로 저장됩니다.</p>}
-      <label>
+      <div className="recording-options file-options">
+        <div className="recording-headings">
+          <span>파일 첨부</span>
+          <ClassificationHelp
+            guidance={filePolicy}
+            scope="파일과 추출 결과에 같은 등급을 적용해요."
+          />
+        </div>
+        <div className="recording-choices">
+          <label className="file-picker">
+            <input
+              key={selectedRole?.id ?? 'direct'}
+              type="file"
+              aria-label="직접 자료 입력"
+              multiple={!roles}
+              disabled={!!roles && !selectedRole}
+              accept={acceptedExtensions.join(',')}
+              onChange={(e) => setFiles(Array.from(e.target.files || []))}
+            />
+            <span className="file-pick-action">
+              <svg
+                width="21"
+                height="21"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <use href="/desk-assets/icons.svg#FileUp" />
+              </svg>
+              {files.length ? '파일 다시 선택' : '파일 선택'}
+            </span>
+            <small>
+              {acceptedExtensions.map((extension) => extension.slice(1).toUpperCase()).join(' · ')}
+              {roles && (
+                <>
+                  <br />
+                  역할당 1개
+                </>
+              )}
+            </small>
+          </label>
+          <ClassificationChoice
+            label="자료 기밀 등급"
+            showCode={false}
+            value={initialClassification}
+            disabled={action.busy}
+            onChange={setInitialClassification}
+          />
+        </div>
+      </div>
+      {files.length > 0 && (
+        <div>
+          <strong>전송 전 파일 {files.length}개</strong>
+          <ul className="pending-files" aria-label="전송 전 파일">
+            {files.map((file) => (
+              <li
+                key={JSON.stringify([
+                  file.name,
+                  file.lastModified,
+                  file.size,
+                  file.webkitRelativePath,
+                ])}
+              >
+                <span>{file.name}</span>
+                <small>{Math.ceil(file.size / 1024).toLocaleString('ko-KR')} KB</small>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {companyOwner && <p>이 업무에 올린 파일은 회사 소유 자료로 저장돼요.</p>}
+      <label className="file-consent">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-        선택 자료를 보고서 생성·검수를 위해 서버 및 승인된 외부 AI로 전송하는 데 동의
+        <span>보고서 생성·검수용 파일 전송 동의(서버·승인된 외부 AI)</span>
       </label>
       <button
         type="submit"
@@ -145,7 +203,7 @@ export function DirectUpload({
           const classification = initialClassification;
           if (!classification) return;
           void action.run(async () => {
-            const failures: string[] = [];
+            const failures: FileTransferError['failures'] = [];
             for (const file of files) {
               try {
                 await addDirectInput(runId, file, {
@@ -155,25 +213,31 @@ export function DirectUpload({
                   initialClassification: classification,
                 });
               } catch (e) {
-                failures.push(`${file.name}: ${e instanceof Error ? e.message : '실패'}`);
+                failures.push({ name: file.name, cause: e });
               }
             }
             setFiles([]);
-            if (failures.length) throw new ApiError(failures.join('\n'));
-          }, '업로드 연결 요청을 접수했습니다. 본문 추출 상태를 확인하세요.');
+            if (failures.length) throw new FileTransferError(failures);
+          }, '파일 전송을 접수했어요. 본문 추출 상태를 확인해 주세요.');
         }}
       >
-        선택 파일 전송 ({files.length})
+        선택 파일 전송{files.length > 0 && ` (${files.length})`}
       </button>
       {invalidRoleFile && <p className="error">선택한 역할에 허용된 파일 형식을 확인하세요.</p>}
-      {inputCount + files.length > 20 && <p>선택 자료는 최대 20개입니다.</p>}
-      <Result error={action.error} notice={action.notice} />
+      {inputCount + files.length > 20 && <p>자료는 20개까지 선택할 수 있어요.</p>}
+      {action.error instanceof FileTransferError ? (
+        <FileTransferAlert error={action.error} />
+      ) : (
+        <Result error={action.error} notice={action.notice} />
+      )}
     </div>
   );
 }
 export function InputList({
-  omittedRecordings,
-  onRecordingToggle,
+  renderProcessing,
+  emptyMessage,
+  omittedInputs,
+  onInputToggle,
   selectionBusy,
   runId,
   editable,
@@ -183,8 +247,10 @@ export function InputList({
 }: {
   runId: string;
   editable: boolean;
-  omittedRecordings: readonly string[];
-  onRecordingToggle: (id: string, included: boolean) => void;
+  renderProcessing?: (inputId: string, detailsOnly: boolean) => ReactNode;
+  emptyMessage: string;
+  omittedInputs: readonly string[];
+  onInputToggle: (id: string, included: boolean) => void;
   selectionBusy: boolean;
   allowStructured?: boolean;
   roles?: InputRole[];
@@ -199,146 +265,163 @@ export function InputList({
   return (
     <QueryState query={query}>
       {query.data?.items.map((item) => {
+        const fileError = item.source_kind !== 'recording' && item.error;
+        const processing = renderProcessing?.(item.id, !!fileError);
         const isRecording = item.source_kind === 'recording';
         const numberedRecording = isRecording && recordings.length > 1;
-        const included = item.status !== 'excluded' && !omittedRecordings.includes(item.id);
+        const included = item.status !== 'excluded' && !omittedInputs.includes(item.id);
         const recordingLabel = numberedRecording ? `녹음 자료 ${recordings.indexOf(item) + 1}` : '';
+        const inputLabel =
+          recordingLabel ||
+          item.client_filename ||
+          item.external_id ||
+          {
+            recording: '녹음 자료',
+            direct: '직접 올린 파일',
+            pc: 'PC 폴더',
+            drive: 'Google Drive',
+            company_library: '회사 자료',
+          }[item.source_kind];
         const role = roles?.find((entry) => entry.id === item.role_id);
+        const confirmed = item.classification.confirmation_state === 'confirmed';
+        const retryLevel = confirmed
+          ? item.classification.current_classification
+          : retryClassifications[item.id];
         const fileExtensions = role
           ? calculationFileExtensions(role).join(',')
           : allowStructured
             ? '.pdf,.docx,.txt,.csv,.json'
             : '.pdf,.docx,.txt';
-        return (
-          <div className="item" key={item.id}>
-            <div className="row">
-              <strong>
-                {recordingLabel ||
-                  item.client_filename ||
-                  item.external_id ||
-                  {
-                    recording: '녹음 자료',
-                    direct: '직접 올린 파일',
-                    pc: 'PC 폴더',
-                    drive: 'Google Drive',
-                    company_library: '회사 자료',
-                  }[item.source_kind]}
-              </strong>
-              {item.role_id && <span>자료 역할 {item.role_id}</span>}
-              {(!isRecording || item.status !== 'valid') && <Status value={item.status} />}
-              {isRecording && (
-                <input
-                  type="checkbox"
-                  className="include-recording"
-                  aria-label={`${recordingLabel || '녹음 자료'} 보고서에 포함`}
-                  checked={included}
-                  disabled={
-                    !editable ||
-                    selectionBusy ||
-                    action.busy ||
-                    !['valid', 'failed'].includes(item.status)
-                  }
-                  onChange={(e) => onRecordingToggle(item.id, e.target.checked)}
-                />
-              )}
-            </div>
-            {item.error && (
-              <p className="error">
-                {getSafeErrorMessage(item.error.code, item.error.message)}
-                {(item.source_kind !== 'recording' || item.error.code !== 'RESULT_UNKNOWN') && (
-                  <> · {item.error.code}</>
-                )}
-              </p>
-            )}
-            {item.transcript_id && <TranscriptView id={item.transcript_id} />}
-            {editable && included && item.status === 'failed' && (
-              <div className="row">
-                {item.source_kind === 'direct' ? (
-                  <div className="stack">
-                    <ClassificationChoice
-                      label="재확보 자료 기밀 등급"
-                      value={retryClassifications[item.id] ?? ''}
-                      disabled={action.busy}
-                      onChange={(level) =>
-                        setRetryClassifications((current) => ({ ...current, [item.id]: level }))
-                      }
-                    />
-                    <p className="muted">{classificationPolicyGuidance}</p>
-                    <label>
-                      다시 올릴 파일
-                      <input
-                        type="file"
-                        accept={fileExtensions}
-                        disabled={!retryClassifications[item.id] || action.busy}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          const initialClassification = retryClassifications[item.id];
-                          if (
-                            f &&
-                            initialClassification &&
-                            window.confirm('선택한 파일을 다시 올릴까요?')
-                          )
-                            void action.run(async () => {
-                              await call('resolveInput', {
-                                path: { input_id: item.id },
-                                body: { action: 'retry' },
-                              });
-                              await addDirectInput(runId, f, {
-                                existing: item,
-                                allowStructured,
-                                role,
-                                companyOwner,
-                                initialClassification,
-                              });
-                            });
-                        }}
-                      />
-                    </label>
-                  </div>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={action.busy}
-                    onClick={() =>
-                      void action.run(() =>
-                        call('resolveInput', {
-                          path: { input_id: item.id },
-                          body: { action: 'retry' },
-                        }),
-                      )
+        const recovery = editable && included && item.status === 'failed' && (
+          <div className="row">
+            {item.source_kind === 'direct' ? (
+              <>
+                {!confirmed && (
+                  <ClassificationChoice
+                    label="교체 파일 기밀 등급"
+                    showCode={false}
+                    value={retryLevel ?? ''}
+                    disabled={action.busy || selectionBusy}
+                    onChange={(level) =>
+                      setRetryClassifications((current) => ({ ...current, [item.id]: level }))
                     }
-                  >
-                    {item.source_kind === 'recording' ? '다시 전사하기' : '자료 다시 가져오기'}
-                  </button>
+                  />
                 )}
-              </div>
-            )}
-            {editable && !isRecording && item.status === 'failed' && (
+                <input
+                  type="file"
+                  hidden
+                  id={`replace-${item.id}`}
+                  accept={fileExtensions}
+                  disabled={!retryLevel || action.busy || selectionBusy}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (!file || !retryLevel || action.busy || selectionBusy) return;
+                    void action.run(async () => {
+                      await addDirectInput(runId, file, {
+                        existing: item,
+                        allowStructured,
+                        role,
+                        companyOwner,
+                        initialClassification: retryLevel,
+                      });
+                    });
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={!retryLevel || action.busy || selectionBusy}
+                  onClick={() => document.getElementById(`replace-${item.id}`)?.click()}
+                >
+                  다시 올리기
+                </button>
+              </>
+            ) : (
               <button
-                type="button"
-                className="secondary"
+                type="submit"
                 disabled={action.busy}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      '이 자료를 보고서에서 뺄까요? 제외한 자료는 보고서 작성에 사용되지 않습니다.',
-                    )
+                onClick={() =>
+                  void action.run(() =>
+                    call('resolveInput', {
+                      path: { input_id: item.id },
+                      body: { action: 'retry' },
+                    }),
                   )
-                    void action.run(() =>
-                      call('resolveInput', {
-                        path: { input_id: item.id },
-                        body: { action: 'exclude' },
-                      }),
-                    );
-                }}
+                }
               >
-                보고서에서 제외
+                {item.source_kind === 'recording' ? '다시 전사하기' : '다시 가져오기'}
               </button>
             )}
           </div>
         );
+        return (
+          <div className="item" key={item.id}>
+            <div className="row">
+              <strong>{inputLabel}</strong>
+              {item.role_id && <span>자료 역할 {role?.display_name || item.role_id}</span>}
+              {!fileError &&
+                !processing &&
+                item.status !== 'valid' &&
+                item.status !== 'excluded' && <Status value={item.status} />}
+
+              <input
+                type="checkbox"
+                className="include-input"
+                aria-label={`${inputLabel} 보고서에 포함`}
+                checked={included}
+                disabled={
+                  !editable ||
+                  selectionBusy ||
+                  action.busy ||
+                  !['valid', 'failed'].includes(item.status)
+                }
+                onChange={(e) => onInputToggle(item.id, e.target.checked)}
+              />
+            </div>
+            {fileError ? (
+              <details className="file-status">
+                <summary>
+                  <JobStatus
+                    state={
+                      fileError.code === 'RESULT_UNKNOWN'
+                        ? 'unknown'
+                        : item.source_kind === 'direct'
+                          ? 'failed'
+                          : 'blocked'
+                    }
+                  />
+                </summary>
+                <div className="error file-issue">
+                  <p>{getSafeErrorMessage(fileError.code, fileError.message)}</p>
+                  <div className="issue-controls">
+                    <details>
+                      <summary>오류 상세</summary>
+                      <p>
+                        {fileError.code} · 요청 ID {fileError.request_id}
+                      </p>
+                      {processing}
+                    </details>
+                    {recovery}
+                  </div>
+                </div>
+              </details>
+            ) : (
+              <>
+                {item.error && (
+                  <div className="error">
+                    {getSafeErrorMessage(item.error.code, item.error.message)}
+                    {item.error.code !== 'RESULT_UNKNOWN' && <> · {item.error.code}</>}
+                  </div>
+                )}
+                {processing}
+              </>
+            )}
+            {item.transcript_id && <TranscriptView id={item.transcript_id} />}
+            {!fileError && recovery}
+          </div>
+        );
       })}
-      {!query.data?.items.length && <Empty text="선택한 자료가 없습니다." />}
+      {!query.data?.items.length && <Empty text={emptyMessage} />}
       <Result error={action.error} notice={action.notice} />
     </QueryState>
   );

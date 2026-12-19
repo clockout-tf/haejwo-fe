@@ -104,11 +104,9 @@ test('D04-03 기업 업데이트의 공식 목록 제외·범위 입력과 실�
       .getByRole('combobox', { name: '계산 자료 역할', exact: true })
       .selectOption('investment_documents_dataset');
     await page.getByLabel(/직접 자료 입력/).setInputFiles(E2E_REPORT_FLOW_INPUT);
-    await page.getByRole('checkbox', { name: /선택 자료를 보고서 생성/ }).check();
+    await page.getByRole('checkbox', { name: /보고서 생성·검수용 파일 전송 동의/ }).check();
     await page.getByRole('button', { name: '선택 파일 전송 (1)' }).click();
-    await expect(
-      page.getByText('업로드 연결 요청을 접수했습니다.', { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText('파일 전송을 접수했어요.', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: '자료 선택 완료' }).click();
     const id = await until(
       async () =>
