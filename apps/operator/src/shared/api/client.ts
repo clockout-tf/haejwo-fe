@@ -19,7 +19,7 @@ export class ApiError extends Error {
 }
 export class StaleResponseError extends ApiError {
   constructor() {
-    super('이전 상태 응답입니다. 최신 상태를 다시 조회해야 합니다.');
+    super('화면을 갱신하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     this.name = 'StaleResponseError';
   }
 }

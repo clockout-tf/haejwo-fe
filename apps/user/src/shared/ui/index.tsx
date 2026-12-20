@@ -273,7 +273,6 @@ export function QueryState({
       {children}
       {preserveCachedView && (
         <>
-          <ErrorState error={query.error} />
           <button type="button" onClick={() => void query.refetch()}>
             다시 조회
           </button>
