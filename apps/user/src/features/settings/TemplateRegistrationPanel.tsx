@@ -28,10 +28,12 @@ export function TemplateRegistrationPanel({
   companyId,
   previous,
   onRegisterNew,
+  onBusyChange,
 }: {
   companyId?: string;
   previous?: { id: string; title: string; version: number };
   onRegisterNew?: () => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const user = useSession();
   const owner: OwnerRef | undefined = companyId
@@ -43,6 +45,10 @@ export function TemplateRegistrationPanel({
   const [source, setSource] = useState<File>();
   const [id, setId] = useState('');
   const action = useAction();
+  useEffect(() => {
+    onBusyChange?.(action.busy);
+    return () => onBusyChange?.(false);
+  }, [action.busy, onBusyChange]);
   const query = companyId
     ? { owner_kind: 'company', company_id: companyId, limit: 50 }
     : { limit: 50 };
@@ -65,7 +71,12 @@ export function TemplateRegistrationPanel({
             {previous.title} v{previous.version}에서 새 버전을 등록합니다.
           </p>
           {onRegisterNew && (
-            <button type="button" className="text-button" onClick={onRegisterNew}>
+            <button
+              type="button"
+              className="text-button"
+              disabled={action.busy}
+              onClick={onRegisterNew}
+            >
               새 양식으로 전환
             </button>
           )}
@@ -99,6 +110,7 @@ export function TemplateRegistrationPanel({
           양식 이름
           <input
             required
+            disabled={action.busy}
             maxLength={200}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -107,6 +119,7 @@ export function TemplateRegistrationPanel({
         <FileSelection
           file={source}
           required
+          disabled={action.busy}
           accept=".pdf,.docx"
           onChange={(event) => setSource(event.target.files?.[0])}
         >
