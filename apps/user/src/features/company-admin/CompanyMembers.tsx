@@ -123,13 +123,17 @@ export function CompanyMembers({ company, items }: { company: Company; items: Co
             </button>
           </form>
           {found &&
-            (found.membership?.active ? (
+            (!found.user_id ? (
+              <p role="status">가입된 계정을 찾을 수 없습니다.</p>
+            ) : found.membership?.active ? (
               <p role="status">이미 회사에 소속된 계정입니다.</p>
             ) : (
               <button
                 type="button"
                 disabled={action.busy}
-                onClick={() => void save(found.user_id, found.membership, true, false)}
+                onClick={() => {
+                  if (found.user_id) void save(found.user_id, found.membership, true, false);
+                }}
               >
                 회사 구성원 추가
               </button>

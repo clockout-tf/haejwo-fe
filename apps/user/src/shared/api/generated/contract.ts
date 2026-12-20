@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 3b4eb51e85006a06a92bb1a1c5c684b2f76d4da3fae4e08a49a9e7c578db0dcd). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 711c0860933f356934250abad43cfd0a268d8be3b9d2faf3dbd1b2c944d54422). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -18081,7 +18081,10 @@ export const contract: Contract<OperationId> = {
       "type": "object",
       "properties": {
         "user_id": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "format": "uuid"
         },
         "membership": {
