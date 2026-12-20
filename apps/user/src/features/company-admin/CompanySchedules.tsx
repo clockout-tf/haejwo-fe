@@ -26,7 +26,9 @@ export function CompanySchedules({
   return (
     <Panel title="회사 정기 일정">
       <QueryState query={query}>
-        {!schedules.length && <Empty text="이 회사의 정기 일정이 없습니다." />}
+        {!schedules.length && !query.hasNextPage && (
+          <Empty text="이 회사의 정기 일정이 없습니다." />
+        )}
         {schedules.map((schedule) => (
           <CompanySchedule
             key={schedule.id}

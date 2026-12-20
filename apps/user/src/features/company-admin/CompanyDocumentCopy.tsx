@@ -70,9 +70,9 @@ export function CompanyDocumentCopy({ company, busy, onClose, onCopy }: CopyProp
               선택한 버전의 사본을 {company.name} 소유로 등록하는 데 동의합니다.
             </label>
           </>
-        ) : (
+        ) : !personal.hasNextPage ? (
           <Empty text="복제할 수 있는 직접 입력 자료가 없습니다." />
-        )}
+        ) : null}
         <PageMore query={personal} />
         <div className="company-actions company-asset-footer">
           <button type="button" className="secondary" disabled={busy} onClick={onClose}>

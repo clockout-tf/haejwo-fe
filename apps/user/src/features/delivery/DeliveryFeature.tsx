@@ -106,14 +106,12 @@ export function DeliveryHistory({
   const index = Math.min(selected, approvals.length - 1);
   const approval = approvals[index];
   const current = report.current_revision?.id === approval?.revision_id;
-  const revisions = usePagedApi(
-    'listReportRevisions',
-    { path: { report_id: report.id }, query: { limit: 100 } },
+  const revision = useApi(
+    'getRevision',
+    { path: { revision_id: approval?.revision_id ?? '' } },
     !!approval && !current,
   );
-  const version = current
-    ? report.current_revision
-    : revisions.data?.items.find((item) => item.id === approval?.revision_id);
+  const version = current ? report.current_revision : revision.data;
   if (!approval) return null;
   const start = Math.max(0, Math.min(index - 2, approvals.length - 5));
   return (

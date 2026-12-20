@@ -5,6 +5,7 @@ import { useAction } from '@/shared/api/hooks';
 import { deref, validate } from '@/shared/api/schema';
 import { Result } from '@/shared/ui';
 import { Field } from '@/shared/ui/SchemaForm';
+import { type ScheduleMutationIdentity, scheduleMutationIdentity } from './company-schedule';
 import { ScheduleOptions } from './ScheduleOptions';
 
 const properties = deref(operations.createSchedule.body).properties!;
@@ -23,6 +24,7 @@ export function ScheduleDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const action = useAction();
+  const requestIdentity = useRef<ScheduleMutationIdentity | null>(null);
   const [config, setConfig] = useState<ScheduleInput>({
     frequency: 'weekly',
     timezone,
@@ -81,7 +83,10 @@ export function ScheduleDialog({
     const errors = validate(operations.createSchedule.body, body);
     setError(errors.join(' '));
     if (errors.length) return;
-    const saved = await action.run(() => call('createSchedule', { body }));
+    const request = scheduleMutationIdentity(body, requestIdentity.current);
+    requestIdentity.current = request;
+    const saved = await action.run(() => call('createSchedule', { body, key: request.key }));
+    if (saved) requestIdentity.current = null;
     if (saved) onClose(true);
   }
   return (
