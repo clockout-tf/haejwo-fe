@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
 import { useAction, useApi } from '@/shared/api/hooks';
@@ -7,6 +8,7 @@ import { Panel, QueryState, Result } from '@/shared/ui';
 
 export function NicknameSettings() {
   const current = useApi('getMyNickname');
+  const queryClient = useQueryClient();
   const save = useAction();
   const [draft, setDraft] = useState<string | null>(null);
   const requestKey = useRef<string | null>(null);
@@ -25,7 +27,8 @@ export function NicknameSettings() {
                 key: requestKey.current,
               });
               requestKey.current = null;
-              setDraft(saved.nickname);
+              queryClient.setQueryData(['getMyNickname', {}, {}], saved);
+              setDraft(null);
             }, '닉네임을 저장했습니다.');
           }}
         >

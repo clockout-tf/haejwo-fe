@@ -2,7 +2,7 @@
 import { useQueries } from '@tanstack/react-query';
 import Image from 'next/image';
 import type { CSSProperties, ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Occurrence } from '@/shared/api/generated/types';
 import { usePagedApi } from '@/shared/api/hooks';
 import { walkPages } from '@/shared/api/pagination';
@@ -66,7 +66,7 @@ export function DeskCalendar({
   timezone: string;
   checklist: ReactNode;
 }) {
-  const today = todayInZone(timezone);
+  const [today, setToday] = useState(() => todayInZone(timezone));
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
   const [tool, setTool] = useState<'sticker' | 'draw' | 'erase' | ''>('');
@@ -77,6 +77,8 @@ export function DeskCalendar({
   const [selectedSticker, setSelectedSticker] = useState<string | null>(null);
   const [loadedFor, setLoadedFor] = useState('');
   const [storageError, setStorageError] = useState(false);
+  const [storageConflict, setStorageConflict] = useState(false);
+  const savedSnapshot = useRef('');
   const calendarRef = useRef<HTMLDivElement>(null);
   const [decorations, setDecorations] = useState<CalendarDecorations>({ days: {}, months: {} });
   const scheduleQuery = usePagedApi('listSchedules', { query: { limit: 100 } }, Boolean(userId));
@@ -129,11 +131,46 @@ export function DeskCalendar({
     return map;
   }, [month, occurrences, timezone]);
   const monthDays = useMemo(() => monthGrid(month), [month]);
+  const save = useCallback(
+    (next: CalendarDecorations) => {
+      if (!userId || loadedFor !== userId) return;
+      const current = readCalendarDecorations(userId);
+      if (JSON.stringify(current) !== savedSnapshot.current) {
+        savedSnapshot.current = JSON.stringify(current);
+        setDecorations(current);
+        setStorageConflict(true);
+        return;
+      }
+      setDecorations(next);
+      const saved = writeCalendarDecorations(userId, next);
+      if (saved) savedSnapshot.current = JSON.stringify(readCalendarDecorations(userId));
+      setStorageError(!saved);
+      setStorageConflict(false);
+    },
+    [loadedFor, userId],
+  );
+  useEffect(() => {
+    const refreshToday = () => setToday(todayInZone(timezone));
+    refreshToday();
+    const timer = window.setInterval(refreshToday, 60_000);
+    return () => window.clearInterval(timer);
+  }, [timezone]);
   useEffect(() => {
     if (!userId) return;
-    setDecorations(readCalendarDecorations(userId));
+    const load = () => {
+      const current = readCalendarDecorations(userId);
+      savedSnapshot.current = JSON.stringify(current);
+      setDecorations(current);
+    };
+    load();
     setLoadedFor(userId);
     setStorageError(false);
+    setStorageConflict(false);
+    const sync = (event: StorageEvent) => {
+      if (event.key === null || event.key === `haejwo.calendar.decorations:${userId}`) load();
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
   }, [userId]);
 
   useEffect(() => {
@@ -176,16 +213,10 @@ export function DeskCalendar({
           [month]: [...(decorations.stickers?.[month] || []), ...converted],
         },
       };
-      setDecorations(next);
-      setStorageError(!writeCalendarDecorations(userId, next));
+      save(next);
     });
     return () => cancelAnimationFrame(frame);
-  }, [decorations, loadedFor, month, userId]);
-
-  function save(next: CalendarDecorations) {
-    setDecorations(next);
-    if (userId) setStorageError(!writeCalendarDecorations(userId, next));
-  }
+  }, [decorations, loadedFor, month, userId, save]);
 
   function selectInk(value: string) {
     const color = value.toLowerCase();
@@ -405,6 +436,12 @@ export function DeskCalendar({
                 </span>
               </p>
             </div>
+            {storageConflict && (
+              <p role="status">
+                다른 탭에서 달력 꾸미기가 변경되었습니다. 최신 상태를 불러왔습니다. 다시 적용해
+                주세요.
+              </p>
+            )}
             {storageError && (
               <p className="error" role="alert">
                 꾸미기를 저장하지 못했습니다. 현재 화면에서만 보이며 새로고침하면 사라질 수
