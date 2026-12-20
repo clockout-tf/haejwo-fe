@@ -30,6 +30,11 @@ export function dateToIso(value: string): string {
   return new Date(`${value}T00:00:00.000Z`).toISOString();
 }
 
+export function earliestAiDay(): string {
+  const day = 86_400_000;
+  return new Date(Math.ceil((Date.now() - 90 * day) / day) * day).toISOString().slice(0, 10);
+}
+
 /** 소속 상태를 화면 글자로 */
 /** 기간 규칙(UTC 1~31일, 최근 90일 안, 오늘 이전)을 어기면 안내 글을, 지키면 빈 글을 돌려준다 */
 export function aiPeriodError(start: string, end: string): string {
@@ -37,10 +42,13 @@ export function aiPeriodError(start: string, end: string): string {
   const rangeEnd = new Date(`${end}T00:00:00.000Z`);
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
-  const earliest = new Date(today);
-  earliest.setUTCDate(earliest.getUTCDate() - 90);
+  const earliest = new Date(`${earliestAiDay()}T00:00:00.000Z`);
   const days = (rangeEnd.getTime() - rangeStart.getTime()) / 86_400_000;
-  return days < 1 || days > 31 || rangeEnd > today || rangeStart < earliest
+  return !Number.isFinite(days) ||
+    days < 1 ||
+    days > 31 ||
+    rangeEnd > today ||
+    rangeStart < earliest
     ? '기간은 UTC 기준 1~31일이어야 하며 최근 90일 범위와 오늘 이전이어야 합니다.'
     : '';
 }
@@ -175,8 +183,7 @@ export function AiUsagePanel() {
   }
 
   const today = startOfUtcDay(new Date());
-  const earliest = new Date();
-  earliest.setUTCDate(earliest.getUTCDate() - 90);
+  const earliest = new Date(`${earliestAiDay()}T00:00:00.000Z`);
 
   return (
     <>
@@ -197,6 +204,8 @@ export function AiUsagePanel() {
               }}
               onInputChanged={() => {
                 setLookup(null);
+                setPicked(null);
+                setPickerKey((key) => key + 1);
                 setRequest(null);
                 setValidationError('');
               }}
