@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 3b4eb51e85006a06a92bb1a1c5c684b2f76d4da3fae4e08a49a9e7c578db0dcd). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 711c0860933f356934250abad43cfd0a268d8be3b9d2faf3dbd1b2c944d54422). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -239,7 +239,7 @@ export type Company = { "id": string; "name": string; "status": "active" | "admi
 export type CompanyMember = { "user_id": string; "display_name": string; "active": boolean; "is_admin": boolean; "revision": number };
 export type CompanyMembershipSet = { "expected_company_revision": number; "expected_member_revision": (number) | (null); "active": boolean; "is_admin": boolean };
 export type CompanyLookupInput = { "email": string };
-export type CompanyLookupResult = { "user_id": string; "membership": (CompanyMember) | (null) };
+export type CompanyLookupResult = { "user_id": (string) | (null); "membership": (CompanyMember) | (null) };
 export type CompanyTeamCreate = { "expected_company_revision": number; "name": string; "initial_admin_id": string };
 export type CompanyTeam = { "id": string; "company_id": string; "name": string; "revision": number; "status": "active" | "retired" };
 export type TeamMembershipSet = { "expected_company_revision": number; "expected_org_revision": number; "active": boolean; "is_admin": boolean; "expected_active": boolean; "expected_is_admin": boolean };
