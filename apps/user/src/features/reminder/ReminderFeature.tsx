@@ -320,7 +320,8 @@ export function NotificationCard({
     let alive = true,
       leader = false,
       checking = false,
-      lastRenew = 0;
+      lastRenew = 0,
+      nextReviewAttempt = 0;
     const channel = openOptionalChannel(`haejwo-lease-${userId}`);
     const hide = () => {
       const wasLeader = leader;
@@ -498,8 +499,22 @@ export function NotificationCard({
           show();
           return;
         }
-        if (showReviewNotices && (await showFirstOpenReviewNotice())) return;
-        const requests = sync.data.requests;
+        let reviewNoticeUnavailable = false;
+        if (showReviewNotices && Date.now() >= nextReviewAttempt) {
+          try {
+            if (await showFirstOpenReviewNotice()) return;
+          } catch {
+            // A failed review claim must not block unrelated reminders.
+            show();
+            nextReviewAttempt = Date.now() + 30_000;
+            reviewNoticeUnavailable = true;
+          }
+        } else if (showReviewNotices) {
+          reviewNoticeUnavailable = true;
+        }
+        const requests = reviewNoticeUnavailable
+          ? sync.data.requests.filter((request) => request.kind !== 'review')
+          : sync.data.requests;
         for (const id of seen.current.keys()) {
           if (!requests.some((r) => r.id === id && r.status === 'open')) seen.current.delete(id);
         }
