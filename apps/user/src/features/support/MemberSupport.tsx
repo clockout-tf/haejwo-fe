@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result } from '@/shared/ui';
@@ -16,6 +16,17 @@ export function MemberSupport() {
   const tickets = usePagedApi('listSupportTickets');
   const detail = useApi('getSupportTicket', { path: { ticket_id: selected } }, Boolean(selected));
   const create = useAction();
+  const { refetch: refetchDetail } = detail;
+  const awaitingDelivery = detail.data?.replies.some(
+    (reply) => reply.delivery_status === 'pending' || reply.delivery_status === 'sending',
+  );
+  useEffect(() => {
+    if (!selected || !awaitingDelivery) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refetchDetail();
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [selected, awaitingDelivery, refetchDetail]);
   const items = tickets.data?.items ?? [];
   const [page, setPage] = useState(1);
   const loadedPages = Math.ceil(items.length / pageSize);
@@ -108,9 +119,29 @@ export function MemberSupport() {
             <QueryState query={detail}>
               {detail.data && <TicketContents ticket={detail.data} />}
             </QueryState>
+            <button
+              type="button"
+              className="secondary"
+              disabled={detail.isFetching}
+              onClick={() => void refetchDetail()}
+            >
+              문의 상태 다시 확인
+            </button>
           </section>
         ) : (
-          <QueryState query={tickets}>
+          <QueryState
+            query={
+              tickets.isFetchNextPageError && tickets.data ? { ...tickets, error: null } : tickets
+            }
+          >
+            {tickets.isFetchNextPageError && (
+              <>
+                <Result error={tickets.error} notice="" />
+                <button type="button" onClick={() => void tickets.fetchNextPage()}>
+                  다음 페이지 다시 불러오기
+                </button>
+              </>
+            )}
             {items.length === 0 ? (
               <Empty text="등록한 문의가 없습니다." />
             ) : (
