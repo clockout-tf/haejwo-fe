@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useRef, useState } from 'react';
 import type { OperationId } from '@/shared/api/generated/types';
 import { call, type TypedOptions } from './client';
-import { fetchPage, type ListOperation } from './pagination';
+import { collectPages, fetchPage, type ListOperation } from './pagination';
 
 export type ActionRefreshResult<T> =
   | { value: T; refresh: { status: 'success' | 'skipped' } }
@@ -48,6 +48,19 @@ export function useApi<K extends OperationId>(op: K, opts: TypedOptions<K> = {},
     staleTime: 0,
   });
 }
+export function useCompleteList<K extends ListOperation>(
+  op: K,
+  opts: TypedOptions<K> = {},
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [op, opts.path || {}, opts.query || {}, 'complete'],
+    queryFn: ({ signal }) => collectPages(op, opts, signal),
+    enabled,
+    retry: false,
+  });
+}
+
 export function usePagedApi<K extends ListOperation>(
   op: K,
   opts: TypedOptions<K> = {},

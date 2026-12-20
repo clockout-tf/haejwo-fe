@@ -9,7 +9,7 @@ import type {
   DeletePreviewInput,
   LastAdminTeam,
 } from '@/shared/api/generated/types';
-import { useAction, useApi } from '@/shared/api/hooks';
+import { useAction, useApi, useCompleteList } from '@/shared/api/hooks';
 import { purgeAccount } from '@/shared/browser/storage';
 import { DownloadIcon, FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DeletionImpactList } from '@/shared/ui/DeletionImpactList';
@@ -198,8 +198,12 @@ export function Backups({
 }) {
   const action = useAction();
   const dialog = useRef<HTMLDialogElement>(null);
-  const q = useApi('listBackups', { path: { revision_id: revisionId } });
-  const checks = useApi('listBackupChecks', { path: { revision_id: revisionId } }, !companyOwned);
+  const q = useCompleteList('listBackups', { path: { revision_id: revisionId } });
+  const checks = useCompleteList(
+    'listBackupChecks',
+    { path: { revision_id: revisionId } },
+    !companyOwned,
+  );
   const pdfPreserved = checks.data?.items.some((check) => check.pdf_preserved);
   const [checkingStorage, setCheckingStorage] = useState(false);
   const preparation = useBackupJob(revisionId, 'listBackups');

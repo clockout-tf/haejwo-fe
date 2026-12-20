@@ -4,7 +4,8 @@ import { useDevice, useSession } from '@/features/auth';
 import { PcSourceAction } from '@/features/company-pc/PcSourceAction';
 import { call } from '@/shared/api/client';
 import type { PcCommand, PcResult, Source } from '@/shared/api/generated/types';
-import { useAction, useApi } from '@/shared/api/hooks';
+import { useAction, useCompleteList } from '@/shared/api/hooks';
+import { collectPages } from '@/shared/api/pagination';
 import {
   chooseFolder,
   fileInfo,
@@ -20,7 +21,7 @@ import { uploadFile } from './upload';
 export function PcFolders() {
   const user = useSession();
   const device = useDevice();
-  const q = useApi('listSources');
+  const q = useCompleteList('listSources', { query: { limit: 100 } });
   const action = useAction();
   const [purpose, setPurpose] = useState<'input' | 'output'>('input');
   async function register() {
@@ -128,9 +129,15 @@ export function PcAgent() {
       busy = true;
       try {
         await call('heartbeatDevice', { body: { device_id: device } });
-        const sources = (await call('listSources', { query: { limit: 100 } })).items;
+        const sources = (
+          await collectPages('listSources', { expectedUserId: userId, query: { limit: 100 } })
+        ).items;
         const cmds = (
-          await call('listPcCommands', { path: { device_id: device }, query: { limit: 100 } })
+          await collectPages('listPcCommands', {
+            expectedUserId: userId,
+            path: { device_id: device },
+            query: { limit: 100 },
+          })
         ).items;
         for (const cmd of cmds) {
           if (!alive || document.hidden) break;

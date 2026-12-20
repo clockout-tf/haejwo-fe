@@ -15,7 +15,7 @@ import type {
   InputRole,
   VersionDiff,
 } from '@/shared/api/generated/types';
-import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
+import { useAction, useApi, useCompleteList, usePagedApi } from '@/shared/api/hooks';
 import {
   Empty,
   FileButton,
@@ -254,7 +254,7 @@ export function InputList({
   roles?: InputRole[];
   companyOwner?: CompanyInputOwner;
 }) {
-  const query = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
+  const query = useCompleteList('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
   const recordings = query.data?.items.filter((item) => item.source_kind === 'recording') ?? [];
   const [retryClassifications, setRetryClassifications] = useState<

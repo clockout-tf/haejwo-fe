@@ -147,7 +147,7 @@ function OccurrenceList({
   editable: boolean;
   companyScope: boolean;
 }) {
-  const q = useApi('listOccurrences', { path: { schedule_id: schedule.id } });
+  const q = usePagedApi('listOccurrences', { path: { schedule_id: schedule.id } });
   const action = useAction();
   const [choosingTemplate, setChoosingTemplate] = useState(false);
   const pendingTemplateChange = useRef<PendingScheduleTemplateChange | null>(null);
@@ -192,6 +192,7 @@ function OccurrenceList({
           )}
         </div>
       ))}
+      <PageMore query={q} />
       {choosingTemplate && (
         <ScheduleTemplateSelection
           schedule={schedule}

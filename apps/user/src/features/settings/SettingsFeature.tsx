@@ -8,7 +8,7 @@ import type {
   SourceClassificationDefault,
   SourceClassificationDefaultInput,
 } from '@/shared/api/generated/types';
-import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
+import { useAction, useApi, useCompleteList, usePagedApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
 import { CompletionToast } from '@/shared/ui/CompletionToast';
@@ -130,7 +130,7 @@ export function Integrations({
   section?: 'all' | 'account' | 'sources' | 'channels';
 } = {}) {
   const q = usePagedApi('listIntegrations');
-  const sources = useApi('listSources');
+  const sources = useCompleteList('listSources', { query: { limit: 100 } });
   const user = useSession();
   const googleAction = useAction();
   const [googleDeleteSlot, setGoogleDeleteSlot] = useState<HTMLDivElement | null>(null);
@@ -347,7 +347,7 @@ export function Integrations({
 }
 export function Absences() {
   const user = useSession();
-  const q = useApi('listAbsences');
+  const q = useCompleteList('listAbsences', { query: { limit: 100 } });
   const action = useAction();
   const [editing, setEditing] = useState('');
   const timezone = user?.timezone || 'Asia/Seoul';

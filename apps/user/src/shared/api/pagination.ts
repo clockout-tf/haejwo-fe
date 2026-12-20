@@ -41,3 +41,14 @@ export async function* walkPages<K extends ListOperation>(
     if (cursor) seen.add(cursor);
   } while (cursor);
 }
+
+// 전체 목록이 있어야 기본값과 실행 가능 여부를 정확히 판단할 수 있는 경우에만 사용한다.
+export async function collectPages<K extends ListOperation>(
+  op: K,
+  options: TypedOptions<K>,
+  signal?: AbortSignal,
+) {
+  const items: ListItem<K>[] = [];
+  for await (const item of walkPages(op, options, signal)) items.push(item);
+  return { items, next_cursor: null };
+}
