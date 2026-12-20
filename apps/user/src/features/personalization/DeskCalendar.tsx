@@ -8,6 +8,7 @@ import { usePagedApi } from '@/shared/api/hooks';
 import { walkPages } from '@/shared/api/pagination';
 import { ErrorState } from '@/shared/ui';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
+import { supportedTimezone } from '@/shared/ui/timezone';
 import { CalendarDrawing } from './CalendarDrawing';
 import { CalendarStickers } from './CalendarStickers';
 import {
@@ -59,13 +60,14 @@ function todayInZone(timezone: string) {
 
 export function DeskCalendar({
   userId,
-  timezone,
+  timezone: configuredZone,
   checklist,
 }: {
   userId: string;
   timezone: string;
   checklist: ReactNode;
 }) {
+  const timezone = supportedTimezone(configuredZone) ?? 'UTC';
   const [today, setToday] = useState(() => todayInZone(timezone));
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
@@ -290,7 +292,9 @@ export function DeskCalendar({
                 <span aria-hidden="true">‹</span>
               </button>
               <div>
-                <h1 className="calendar-title">내 일정 달력</h1>
+                <h1 className="calendar-title">
+                  내 일정 달력{timezone !== configuredZone && ' (UTC)'}
+                </h1>
                 <h2 aria-live="polite">{monthTitle}</h2>
               </div>
               <button
