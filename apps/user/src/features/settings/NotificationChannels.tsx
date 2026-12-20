@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
 import type { Integration } from '@/shared/api/generated/types';
-import { useAction, usePagedApi } from '@/shared/api/hooks';
-import { PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { useAction, useCompleteList } from '@/shared/api/hooks';
+import { Panel, QueryState, Result, Status } from '@/shared/ui';
 import { ConnectionButton } from '@/shared/ui/ConnectionButton';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 
@@ -28,7 +28,7 @@ async function startConnection(provider: Provider) {
 }
 
 export function NotificationChannels({ integrations }: { integrations: Integration[] }) {
-  const channels = usePagedApi('listChannels');
+  const channels = useCompleteList('listChannels', { query: { limit: 100 } });
   const action = useAction();
   const [message, setMessage] = useState('');
   const handled = useRef(false);
@@ -149,7 +149,6 @@ export function NotificationChannels({ integrations }: { integrations: Integrati
             </div>
           );
         })}
-        <PageMore query={channels} />
       </QueryState>
       {message && <p role="status">{message}</p>}
       <Result error={action.error} notice={action.notice} />
