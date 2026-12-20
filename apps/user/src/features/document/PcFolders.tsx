@@ -202,7 +202,7 @@ async function executeClaimedCommand(
     if (mode === 'read' && source.purpose !== 'input' && claim.command.action !== 'check')
       throw new Error('PC_PERMISSION_REVOKED');
     if (!isActive()) throw new Error('PC_OFFLINE');
-    result = { ...base, ...(await execute(claim.command, dir)) };
+    result = { ...base, ...(await execute(claim.command, dir, claim.claim_token)) };
   } catch (e) {
     const code =
       e instanceof Error &&
@@ -221,6 +221,7 @@ async function executeClaimedCommand(
 async function execute(
   cmd: PcCommand,
   dir: import('@/shared/browser/pc').DirectoryHandle,
+  claimToken: string,
 ): Promise<Pick<PcResult, 'outcome' | 'files' | 'upload_ids'>> {
   if (!cmd.claim_until || Date.parse(cmd.claim_until) <= Date.now()) throw new Error('PC_OFFLINE');
   if (cmd.action === 'list') return { outcome: 'succeeded', files: await listFiles(dir) };
@@ -233,7 +234,10 @@ async function execute(
       throw new Error('쓰기 대상 파일 계약 확인 필요');
     const parts = safeRelativePath(path);
     if (parts.length !== 1) throw new Error('보고서 저장 파일명만 허용');
-    const blob = await call('downloadFile', { path: { file_ref_id: ref } });
+    const blob = await call('downloadFile', {
+      path: { file_ref_id: ref },
+      pcClaimToken: claimToken,
+    });
     const name = parts[0];
     const incoming = new File([blob], name);
     if ((await fileInfo(incoming, path)).sha256 !== expected) throw new Error('해시 불일치');

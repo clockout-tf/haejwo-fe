@@ -38,6 +38,7 @@ export interface CallOptions {
   query?: Record<string, unknown>;
   body?: unknown;
   key?: string;
+  pcClaimToken?: string;
   signal?: AbortSignal;
   expectedUserId?: string;
 }
@@ -46,6 +47,7 @@ export type TypedOptions<K extends OperationId> = {
   query?: Operations[K]['query'];
   body?: Operations[K]['body'];
   key?: string;
+  pcClaimToken?: string;
   signal?: AbortSignal;
   expectedUserId?: string;
 };
@@ -120,6 +122,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     throw new ApiError('계정이 변경되어 요청을 중단했습니다.');
   const requestUser = startsGoogleLogin ? '' : expectedUser || sessionUserId;
   if (requestUser) headers['X-Haejwo-User'] = requestUser;
+  if (op === 'downloadFile' && opts.pcClaimToken) headers['X-Haejwo-PC-Claim'] = opts.pcClaimToken;
   if (m.idempotency) headers['Idempotency-Key'] = opts.key || crypto.randomUUID();
   if (m.contentType && m.contentType !== 'multipart/form-data')
     headers['Content-Type'] = m.contentType;
