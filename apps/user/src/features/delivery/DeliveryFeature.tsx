@@ -182,11 +182,37 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
   const action = useAction();
   // 요청한 뒤 상태가 바뀌어도 결과 안내가 사라지지 않게 한다.
   const [requested, setRequested] = useState(false);
+  const refreshDeadline = useRef(0);
+  const queryClient = useQueryClient();
   const recoverable = Boolean(jobId) && ['unknown', 'failed', 'blocked'].includes(status);
   const watching = Boolean(jobId) && (recoverable || requested);
   const reconciling = status === 'unknown' || requested;
   const job = useApi('getJob', { path: { job_id: jobId || '' } }, watching);
   const sync = useApi('getSync', {}, watching && reconciling);
+  const { refetch: refetchJob } = job;
+  const { refetch: refetchSync } = sync;
+  useEffect(() => {
+    if (!requested) return;
+    const timer = setInterval(() => {
+      if (Date.now() >= refreshDeadline.current) {
+        clearInterval(timer);
+        return;
+      }
+      void Promise.all([
+        refetchJob({ cancelRefetch: false }),
+        refetchSync({ cancelRefetch: false }),
+      ]).then(([result]) => {
+        if (
+          result.data &&
+          ['succeeded', 'failed', 'blocked', 'cancelled'].includes(result.data.status)
+        ) {
+          clearInterval(timer);
+          void queryClient.invalidateQueries({ queryKey: ['getDelivery'] });
+        }
+      });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [requested, refetchJob, refetchSync, queryClient]);
   if (!jobId || !watching) return null;
 
   if (job.isError || (reconciling && sync.isError)) {
@@ -244,6 +270,7 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
           type="button"
           disabled={action.busy || job.isFetching || sync.isFetching || view?.canRequest !== true}
           onClick={() => {
+            refreshDeadline.current = Date.now() + 90_000;
             setRequested(true);
             void action.run(
               () =>
@@ -291,6 +318,7 @@ function Delivery({
   history?: boolean;
 }) {
   const query = useApi('getDelivery', { path: { approval_id: id } });
+  const queryClient = useQueryClient();
   const { refetch } = query;
   const inProgress = Boolean(
     query.data?.messages.some((message) =>
@@ -317,7 +345,19 @@ function Delivery({
             type="button"
             className="secondary"
             disabled={query.isFetching}
-            onClick={() => void refetch()}
+            onClick={() => {
+              void refetch();
+              for (const item of [
+                ...(query.data?.messages ?? []),
+                ...(query.data?.storage ?? []),
+              ]) {
+                if (item.job_id)
+                  void queryClient.invalidateQueries({
+                    queryKey: ['getJob', { job_id: item.job_id }],
+                  });
+              }
+              void queryClient.invalidateQueries({ queryKey: ['getSync'] });
+            }}
           >
             전달 상태 새로고침
           </button>

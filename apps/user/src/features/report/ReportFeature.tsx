@@ -2404,6 +2404,7 @@ function ReviewPreparation({
     };
   }, [prepareAssigned, preparePdf]);
   const operation = useRef<AbortController | null>(null);
+  const reviewRequestKey = useRef<{ payload: string; key: string } | null>(null);
   const [progress, setProgress] = useState('');
   useEffect(() => () => operation.current?.abort(), []);
   async function sendReview() {
@@ -2430,9 +2431,18 @@ function ReviewPreparation({
         );
       }
       setProgress('검토 요청 보내는 중…');
+      const body = {
+        expected_revision_id: revision.id,
+        output_ids: prepared.map((item) => item.id),
+      };
+      const payload = JSON.stringify(body);
+      if (reviewRequestKey.current?.payload !== payload) {
+        reviewRequestKey.current = { payload, key: crypto.randomUUID() };
+      }
       const result = await call('requestReview', {
         path,
-        body: { expected_revision_id: revision.id, output_ids: prepared.map((item) => item.id) },
+        body,
+        key: reviewRequestKey.current.key,
       });
       await reportQuery.refetch();
       if (!signal.aborted) onRequested();
