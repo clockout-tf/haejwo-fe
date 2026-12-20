@@ -1764,10 +1764,13 @@ export function ReportEditor({
       setConflict(true);
     }
   }, [q.data]);
-  const autoSave = useEffectEvent(() => void flush());
+  const autoSave = useEffectEvent(() => {
+    if (!action.busy) void flush();
+  });
   const heartbeat = useEffectEvent(() => {
     if (
       busy.current ||
+      action.busy ||
       conflictRef.current ||
       (blocked.current && !policyHold.current) ||
       state.current.status !== 'editing'
@@ -2101,14 +2104,24 @@ export function ReportEditor({
               onClick={() =>
                 void action.run(async () => {
                   if (!confirm('미확정 변경을 취소합니다.')) return;
-                  await call('cancelEdit', {
-                    path: { edit_id: session.id },
-                    body: {
-                      expected_revision_id: state.current.base_revision_id,
-                      expected_draft_version: state.current.draft_version,
-                    },
-                  });
-                  onFinish();
+                  const wasBlocked = blocked.current;
+                  blocked.current = true;
+                  try {
+                    if (busy.current) await busy.current;
+                    if (conflictRef.current)
+                      throw new ApiError('서버 임시본과 충돌했습니다. 최신 상태를 확인합니다.');
+                    await call('cancelEdit', {
+                      path: { edit_id: session.id },
+                      body: {
+                        expected_revision_id: state.current.base_revision_id,
+                        expected_draft_version: state.current.draft_version,
+                      },
+                    });
+                    onFinish();
+                  } catch (error) {
+                    blocked.current = wasBlocked || conflictRef.current || policyHold.current;
+                    throw error;
+                  }
                 })
               }
             >
@@ -2385,7 +2398,10 @@ function ReviewPreparation({
       .finally(() => {
         if (preparation.current === task) preparation.current = null;
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (preparation.current === task) preparation.current = null;
+    };
   }, [prepareAssigned, preparePdf]);
   const operation = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState('');
