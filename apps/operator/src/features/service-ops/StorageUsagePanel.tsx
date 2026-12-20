@@ -129,9 +129,11 @@ export function StorageUsagePanel() {
           </button>
         )}
       </OpsQueryState>
-      <OpsQueryState query={usage}>
-        {usage.data && <StorageSummary value={usage.data} />}
-      </OpsQueryState>
+      {JSON.stringify(draft) === JSON.stringify(request) && (
+        <OpsQueryState query={usage}>
+          {usage.data && <StorageSummary value={usage.data} />}
+        </OpsQueryState>
+      )}
     </OpsPanel>
   );
 }

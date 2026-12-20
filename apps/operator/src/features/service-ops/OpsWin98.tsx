@@ -11,7 +11,7 @@ import {
 } from 'react';
 import type { OpsTeam } from '@/shared/api/generated/types';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
-import { teamListData, useOpsServiceUsage, useOpsTeams } from './api';
+import { teamListData, useAllOpsTeams, useOpsServiceUsage } from './api';
 import { formatOpsBytes, formatOpsDateTime, summarizeTeams } from './format';
 import { OpsQueryState } from './OpsAccess';
 import { OpsCat, type OpsCatVariant, OpsHeroCat } from './OpsBrand';
@@ -1257,7 +1257,7 @@ function TeamProgress({ team }: { team: OpsTeam }) {
  * 숫자는 자동으로 바뀌지 않고, 새로고침을 눌러야 다시 조회한다.
  */
 export function OpsWin98Overview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
-  const teams = useOpsTeams(true);
+  const teams = useAllOpsTeams();
   const usage = useOpsServiceUsage();
   const teamsLoading = teams.isPending || (teams.isFetching && !teams.isFetchingNextPage);
   const { items, totalCount } = teamListData(teams);

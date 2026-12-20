@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { call } from '@/shared/api/client';
 import type { OpsTeam, OpsTeamMember, OpsUserLookupResult } from '@/shared/api/generated/types';
 
@@ -8,13 +9,23 @@ export function useOpsTeams(enabled: boolean) {
     queryFn: ({ signal, pageParam }) =>
       call('listOpsTeams', { query: { limit: 100, cursor: pageParam ?? undefined }, signal }),
     initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.next_cursor ?? undefined,
+    getNextPageParam: (page, _pages, _last, cursors) =>
+      page.next_cursor && !cursors.includes(page.next_cursor) ? page.next_cursor : undefined,
     enabled,
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+}
+
+export function useAllOpsTeams() {
+  const teams = useOpsTeams(true);
+  const { hasNextPage, isFetching, error, fetchNextPage } = teams;
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !error) void fetchNextPage();
+  }, [hasNextPage, isFetching, error, fetchNextPage]);
+  return teams;
 }
 
 export function useOpsServiceUsage() {
