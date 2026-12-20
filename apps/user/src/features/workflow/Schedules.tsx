@@ -15,6 +15,7 @@ import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { CompanyFlowScheduleStatus } from './CompanyFlowScheduleStatus';
 import { CompanyScheduleForm, CompanyScheduleScopeFields } from './CompanyScheduleForm';
+import { CompanyScheduleSourcesEditor } from './CompanyScheduleSourcesEditor';
 import {
   companyScheduleTemplateSupportMessage,
   isCompanyScheduleTemplateSupported,
@@ -40,6 +41,8 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
   const updateRequest = useRef<ScheduleMutationIdentity | null>(null);
   const [form, setForm] = useState(false);
   const [editing, setEditing] = useState('');
+  const [editingSources, setEditingSources] = useState('');
+  const [sourceNotice, setSourceNotice] = useState('');
   return (
     <Panel
       title="정기 보고"
@@ -92,6 +95,7 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
               <button
                 type="submit"
                 className="secondary"
+                disabled={!!editingSources}
                 onClick={() => setEditing(editing === s.id ? '' : s.id)}
               >
                 {companyScope ? '회사 일정 회차' : '일정 설정 / 회차'}
@@ -111,7 +115,7 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
                   {companyScope && editable && (
                     <button
                       type="button"
-                      disabled={action.busy}
+                      disabled={action.busy || editingSources === s.id}
                       onClick={() => {
                         const enabled = !s.config.enabled;
                         const body = {
@@ -140,6 +144,39 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
                       {s.config.enabled ? '회사 일정 중지' : '회사 일정 재개'}
                     </button>
                   )}
+                  {companyScope &&
+                    editable &&
+                    !s.config.enabled &&
+                    template?.definition_format === 'flow_v2' &&
+                    (template.calculation_mode === 'declarative' ||
+                      template.calculation_mode === 'domain') && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={!!editingSources}
+                          onClick={() => {
+                            setSourceNotice('');
+                            setEditingSources(s.id);
+                          }}
+                        >
+                          입력 출처 설정
+                        </button>
+                        {editingSources === s.id && (
+                          <CompanyScheduleSourcesEditor
+                            key={s.id}
+                            schedule={s}
+                            template={template}
+                            onClose={() => setEditingSources('')}
+                            onSaved={() => {
+                              setEditingSources('');
+                              setSourceNotice(
+                                '입력 출처 설정을 저장했습니다. 일정은 중지 상태입니다.',
+                              );
+                            }}
+                          />
+                        )}
+                      </>
+                    )}
                   <OccurrenceList schedule={s} editable={editable} companyScope={companyScope} />
                 </>
               )}
@@ -150,6 +187,7 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
         <PageMore query={q} />
       </QueryState>
       <Result error={action.error} notice={action.notice} />
+      {sourceNotice && <p role="status">{sourceNotice}</p>}
     </Panel>
   );
 }
