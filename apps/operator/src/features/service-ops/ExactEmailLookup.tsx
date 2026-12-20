@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import type { OpsUserLookupResult } from '@/shared/api/generated/types';
 import { lookupOpsUser } from './api';
 import { useOpsReportError } from './OpsAccess';
@@ -22,21 +22,30 @@ export function ExactEmailLookup({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const reportError = useOpsReportError();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    onInputChanged?.();
     setBusy(true);
     try {
       const result = await lookupOpsUser(email, orgId);
-      onResolved(result);
+      if (mounted.current) onResolved(result);
     } catch (requestError) {
+      if (!mounted.current) return;
       reportError(requestError);
       setError(
         requestError instanceof Error ? requestError.message : '사용자 조회를 완료하지 못했습니다.',
       );
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
 

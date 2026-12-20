@@ -95,7 +95,9 @@ export function OpsTeamManagement() {
         </OpsPanel>
       </div>
 
-      {selectedTeam && <TeamOperations team={selectedTeam} onUpdated={setCreatedTeam} />}
+      {selectedTeam && (
+        <TeamOperations key={selectedTeam.id} team={selectedTeam} onUpdated={setCreatedTeam} />
+      )}
     </section>
   );
 }
