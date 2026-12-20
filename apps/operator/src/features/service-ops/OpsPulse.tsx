@@ -16,10 +16,11 @@ import {
   aiPeriodError,
   dateToIso,
   defaultPeriod,
+  earliestAiDay,
   startOfUtcDay,
   TeamMemberPicker,
 } from './AiUsagePanel';
-import { teamListData, useOpsServiceUsage, useOpsTeams } from './api';
+import { teamListData, useAllOpsTeams, useOpsServiceUsage, useOpsTeams } from './api';
 import { ExactEmailLookup } from './ExactEmailLookup';
 import { formatOpsBytes, formatOpsDateTime, summarizeTeams } from './format';
 import { OpsQueryState } from './OpsAccess';
@@ -899,7 +900,7 @@ const ELEVEN_RULE_ICON: Array<keyof typeof ICONS> = [
 
 /** 시안 11 개요: 큰 저장량 카드 + 팀 현황 → 확인할 팀/운영 원칙 + 팀 등록 3단계 + 작은 카드 2장 */
 function ElevenOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
-  const teams = useOpsTeams(true);
+  const teams = useAllOpsTeams();
   const usage = useOpsServiceUsage();
   const { items } = teamListData(teams);
   const { activeCount, retiredCount, activeWithoutAdminCount, earliestPurgeAt } =
@@ -1359,7 +1360,7 @@ function ThreeNote({
 
 /** 시안 3 오른쪽 안내 칸. 숫자는 불러온 팀 목록 · 서비스 저장량(서버 값) 그대로 쓴다 */
 function ThreeRail({ tab }: { tab: OpsTab }) {
-  const teams = useOpsTeams(true);
+  const teams = useAllOpsTeams();
   const usage = useOpsServiceUsage();
   const { retiredCount, activeWithoutAdminCount, earliestPurgeAt } = summarizeTeams(
     teamListData(teams).items,
@@ -1513,7 +1514,7 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
 
 /** 시안 3 개요: 색 숫자 4장 · 저장량 구성 막대 · 팀 상태 막대 · 바로 가기 */
 function ThreeOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
-  const teams = useOpsTeams(true);
+  const teams = useAllOpsTeams();
   const usage = useOpsServiceUsage();
   const { items } = teamListData(teams);
   const { activeCount, retiredCount, activeWithoutAdminCount, earliestPurgeAt } =
@@ -1675,7 +1676,7 @@ export function PulseOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
 }
 
 function PulseOverviewBoard({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
-  const teams = useOpsTeams(true);
+  const teams = useAllOpsTeams();
   const usage = useOpsServiceUsage();
   const tickets = usePagedApi('listOpsSupportTickets');
   const { items, totalCount } = teamListData(teams);
@@ -2081,9 +2082,7 @@ export function PulseAi() {
     (Date.parse(`${period.end}T00:00:00Z`) - Date.parse(`${period.start}T00:00:00Z`)) / 86_400_000,
   );
   const today = startOfUtcDay(new Date());
-  const earliestDate = new Date();
-  earliestDate.setUTCDate(earliestDate.getUTCDate() - 90);
-  const earliest = startOfUtcDay(earliestDate);
+  const earliest = earliestAiDay();
   const result = request ? query.data : undefined;
 
   function refresh() {
@@ -2125,8 +2124,12 @@ export function PulseAi() {
               aria-selected={mode === 'email'}
               className={p.tab}
               onClick={() => {
+                if (mode === 'email') return;
                 setMode('email');
+                setLookup(null);
+                setPicked(null);
                 setRequest(null);
+                setValidationError('');
               }}
             >
               이메일로 정확히 조회
@@ -2137,8 +2140,12 @@ export function PulseAi() {
               aria-selected={mode === 'team'}
               className={p.tab}
               onClick={() => {
+                if (mode === 'team') return;
                 setMode('team');
+                setLookup(null);
+                setPicked(null);
                 setRequest(null);
+                setValidationError('');
               }}
             >
               팀에서 구성원 선택
@@ -2417,8 +2424,10 @@ export function PulseStorage() {
     Boolean(orgRequest),
   );
   const serviceData = service.data?.scope === 'service' ? service.data : undefined;
-  const userData = userRequest && user.data?.scope === 'user' ? user.data : undefined;
-  const teamData = orgRequest && team.data?.scope === 'team' ? team.data : undefined;
+  const userData =
+    user.data?.scope === 'user' && user.data.user_id === lookup?.user_id ? user.data : undefined;
+  const teamData =
+    team.data?.scope === 'team' && team.data.org_id === orgDraft ? team.data : undefined;
   const physical = serviceData?.physical;
   const canRefresh =
     scope === 'service' || (scope === 'user' ? Boolean(lookup?.user_id) : Boolean(orgDraft));

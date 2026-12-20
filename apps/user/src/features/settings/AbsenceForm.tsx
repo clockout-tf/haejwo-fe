@@ -1,10 +1,12 @@
 'use client';
 
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useMemo, useRef, useState } from 'react';
 import type { Absence, AbsenceInput } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
+import { type MutationIdentity, mutationIdentity } from '@/shared/api/mutation-identity';
 import { Result } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
+import { supportedTimezone } from '@/shared/ui/timezone';
 import { localDateTimeCandidates, localDateTimeValue } from './absence-time';
 
 function resolveInstants(value: string, zone: string, original?: string): string[] {
@@ -23,25 +25,28 @@ export function AbsenceForm({
   onDone,
 }: {
   submitLabel: string;
-  onSave: (body: AbsenceInput) => Promise<Absence>;
+  onSave: (body: AbsenceInput, key: string) => Promise<Absence>;
   confirmation?: string;
   timezone: string;
   absence?: Absence;
   onDone?: () => void;
 }) {
   const action = useAction();
-  const zone = absence?.timezone || timezone;
+  const request = useRef<MutationIdentity | null>(null);
+  const zone = supportedTimezone(absence?.timezone || timezone);
   const [absenceType, setAbsenceType] = useState(absence?.absence_type || 'vacation');
   const [start, setStart] = useState(() =>
-    absence ? localDateTimeValue(absence.start_at, zone) : '',
+    absence && zone ? localDateTimeValue(absence.start_at, zone) : '',
   );
-  const [end, setEnd] = useState(() => (absence ? localDateTimeValue(absence.end_at, zone) : ''));
+  const [end, setEnd] = useState(() =>
+    absence && zone ? localDateTimeValue(absence.end_at, zone) : '',
+  );
   const startCandidates = useMemo(
-    () => resolveInstants(start, zone, absence?.start_at),
+    () => (zone ? resolveInstants(start, zone, absence?.start_at) : []),
     [start, zone, absence?.start_at],
   );
   const endCandidates = useMemo(
-    () => resolveInstants(end, zone, absence?.end_at),
+    () => (zone ? resolveInstants(end, zone, absence?.end_at) : []),
     [end, zone, absence?.end_at],
   );
   const startInstant = startCandidates.length === 1 ? startCandidates[0] : undefined;
@@ -49,9 +54,14 @@ export function AbsenceForm({
   const instantRangeValid =
     !!startInstant && !!endInstant && Date.parse(startInstant) < Date.parse(endInstant);
 
+  if (!zone)
+    return (
+      <p role="alert">이 브라우저에서 지원하지 않는 시간대입니다. 시간대 설정을 확인해 주세요.</p>
+    );
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!instantRangeValid || !startInstant || !endInstant) return;
+    if (!zone || !instantRangeValid || !startInstant || !endInstant) return;
     const body = {
       absence_type: absenceType,
       start_at: startInstant,
@@ -59,8 +69,19 @@ export function AbsenceForm({
       timezone: zone,
     };
     if (confirmation && !window.confirm(confirmation)) return;
-    const saved = await action.run(() => onSave(body), onDone ? '' : '부재 기간을 등록했습니다.');
-    if (saved) onDone?.();
+    const identity = mutationIdentity(body, request.current);
+    request.current = identity;
+    const saved = await action.run(
+      () => onSave(body, identity.key),
+      onDone ? '' : '부재 기간을 등록했습니다.',
+    );
+    if (!saved) return;
+    request.current = null;
+    if (onDone) onDone();
+    else {
+      setStart('');
+      setEnd('');
+    }
   }
 
   return (

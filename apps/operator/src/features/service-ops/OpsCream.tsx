@@ -17,10 +17,11 @@ import {
   aiPeriodError,
   dateToIso,
   defaultPeriod,
+  earliestAiDay,
   startOfUtcDay,
   TeamMemberPicker,
 } from './AiUsagePanel';
-import { teamListData, useOpsServiceUsage, useOpsTeams } from './api';
+import { teamListData, useAllOpsTeams, useOpsServiceUsage, useOpsTeams } from './api';
 import { ExactEmailLookup } from './ExactEmailLookup';
 import { formatOpsBytes, formatOpsDateTime, summarizeTeams } from './format';
 import { OpsError, OpsQueryState } from './OpsAccess';
@@ -453,7 +454,7 @@ export function CreamShell({
 /* ───────── 개요 ───────── */
 
 export function CreamOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
-  const teams = useOpsTeams(true);
+  const teams = useAllOpsTeams();
   const usage = useOpsServiceUsage();
   const { items } = teamListData(teams);
   const { activeCount, retiredCount, activeWithoutAdminCount, earliestPurgeAt } =
@@ -696,9 +697,7 @@ export function CreamAi() {
     Boolean(request),
   );
   const today = startOfUtcDay(new Date());
-  const earliestDate = new Date();
-  earliestDate.setUTCDate(earliestDate.getUTCDate() - 90);
-  const earliest = startOfUtcDay(earliestDate);
+  const earliest = earliestAiDay();
   const result = request ? query.data : undefined;
 
   function refresh() {
@@ -724,8 +723,12 @@ export function CreamAi() {
   const value = (render: (data: NonNullable<typeof result>) => string) =>
     result ? render(result) : '—';
   const chooseMode = (next: 'email' | 'team') => {
+    if (next === mode) return;
     setMode(next);
+    setLookup(null);
+    setPicked(null);
     setRequest(null);
+    setValidationError('');
   };
 
   return (
@@ -928,8 +931,10 @@ export function CreamStorage() {
     Boolean(orgRequest),
   );
   const serviceData = service.data?.scope === 'service' ? service.data : undefined;
-  const userData = userRequest && user.data?.scope === 'user' ? user.data : undefined;
-  const teamData = orgRequest && team.data?.scope === 'team' ? team.data : undefined;
+  const userData =
+    user.data?.scope === 'user' && user.data.user_id === lookup?.user_id ? user.data : undefined;
+  const teamData =
+    team.data?.scope === 'team' && team.data.org_id === orgDraft ? team.data : undefined;
   const physical = serviceData?.physical;
   const measured = physical?.status === 'available';
   const canRefresh =

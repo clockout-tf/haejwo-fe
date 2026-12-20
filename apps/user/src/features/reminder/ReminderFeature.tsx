@@ -432,6 +432,7 @@ export function NotificationCard({
           }
           show(freshRequest, 1);
           if (
+            freshSettings.sound_enabled &&
             latest.current.enabled &&
             latest.current.settings.data?.sound_enabled &&
             !document.hidden &&
@@ -439,6 +440,7 @@ export function NotificationCard({
             (await acquireLease(userId, device, tabId))
           ) {
             if (
+              current.current?.id !== request.id ||
               !isCurrentEligible() ||
               !latest.current.enabled ||
               !latest.current.settings.data?.sound_enabled ||
@@ -460,37 +462,48 @@ export function NotificationCard({
       }
       return false;
     };
+    const eligibleSnapshot = () => {
+      const { sync, settings, absences, user } = latest.current;
+      if (
+        !alive ||
+        document.hidden ||
+        isAccountWithdrawn(userId) ||
+        user?.id !== userId ||
+        user.status !== 'active' ||
+        !sync.data ||
+        !settings.data ||
+        !absences.data ||
+        sync.error ||
+        settings.error ||
+        absences.error ||
+        settings.data.all_alerts_excluded ||
+        hasActiveAbsence(absences.data, Date.now() + offset.current)
+      )
+        return null;
+      return latest.current;
+    };
     const tick = async () => {
       if (!alive || checking) return;
       checking = true;
       try {
-        const { sync, settings, absences, enabled } = latest.current;
-        const now = Date.now() + offset.current;
-        const absent = absences.data?.items.some(
-          (a) => Date.parse(a.start_at) <= now && now < Date.parse(a.end_at),
-        );
-        if (
-          document.hidden ||
-          !settings.data ||
-          !absences.data ||
-          !sync.data ||
-          settings.isFetching ||
-          absences.isFetching ||
-          sync.isFetching ||
-          sync.error ||
-          settings.error ||
-          absences.error ||
-          settings.data.all_alerts_excluded ||
-          absent
-        ) {
+        const snapshot = eligibleSnapshot();
+        if (!snapshot) {
           hide();
           return;
         }
+        // 백그라운드 갱신 자체로 이미 표시한 알림을 닫지 않는다.
+        if (
+          snapshot.settings.isFetching ||
+          snapshot.absences.isFetching ||
+          snapshot.sync.isFetching
+        )
+          return;
         if (!leader || Date.now() - lastRenew >= 2000) {
           leader = await acquireLease(userId, device, tabId);
           lastRenew = Date.now();
         }
-        if (!alive) {
+        if (!eligibleSnapshot()) {
+          leader = false;
           await releaseLease(userId, device, tabId);
           return;
         }
@@ -512,9 +525,22 @@ export function NotificationCard({
         } else if (showReviewNotices) {
           reviewNoticeUnavailable = true;
         }
+        const next = eligibleSnapshot();
+        if (
+          !next ||
+          !leader ||
+          !next.sync.data ||
+          !next.settings.data ||
+          next.settings.isFetching ||
+          next.absences.isFetching ||
+          next.sync.isFetching
+        )
+          return;
+        const { enabled } = next;
+        const now = Date.now() + offset.current;
         const requests = reviewNoticeUnavailable
-          ? sync.data.requests.filter((request) => request.kind !== 'review')
-          : sync.data.requests;
+          ? next.sync.data.requests.filter((request) => request.kind !== 'review')
+          : next.sync.data.requests;
         for (const id of seen.current.keys()) {
           if (!requests.some((r) => r.id === id && r.status === 'open')) seen.current.delete(id);
         }
@@ -533,12 +559,22 @@ export function NotificationCard({
         show(req, dueWarningCount(requests, now));
         if (
           enabled &&
-          settings.data.sound_enabled &&
+          next.settings.data.sound_enabled &&
           !document.hidden &&
           ctx.current?.state === 'running' &&
           (await acquireLease(userId, device, tabId))
         ) {
-          if (!alive || document.hidden) {
+          const latestAlert = eligibleSnapshot();
+          if (
+            !latestAlert?.enabled ||
+            !latestAlert.settings.data?.sound_enabled ||
+            current.current?.id !== req.id ||
+            !latestAlert.sync.data?.requests.some(
+              (item) =>
+                item.id === req.id && item.status === 'open' && item.next_notify_at === marker,
+            )
+          ) {
+            leader = false;
             await releaseLease(userId, device, tabId);
             return;
           }
@@ -652,7 +688,10 @@ export function NotificationCard({
                 onClick={() =>
                   void action.run(async () => {
                     await call('acknowledgeDeletion', { path: { request_id: shown.id }, body: {} });
-                    show();
+                    if (current.current?.id === shown.id) {
+                      stop();
+                      show();
+                    }
                   })
                 }
               >

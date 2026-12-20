@@ -1,6 +1,5 @@
 'use client';
-
-import { teamListData, useOpsServiceUsage, useOpsTeams } from './api';
+import { teamListData, useAllOpsTeams, useOpsServiceUsage } from './api';
 import { formatOpsDateTime, summarizeTeams } from './format';
 import { OpsQueryState } from './OpsAccess';
 import { OpsCat, OpsHeroCat } from './OpsBrand';
@@ -36,7 +35,7 @@ export function OpsOverview({
   /** 바로 가기·감사 안내를 본문에 둘지. 레이아웃 D에서는 오른쪽 패널로 옮긴다. */
   withAside?: boolean;
 }) {
-  const teams = useOpsTeams(true);
+  const teams = useAllOpsTeams();
   const usage = useOpsServiceUsage();
   const teamsLoading = teams.isPending || (teams.isFetching && !teams.isFetchingNextPage);
   const { items, totalCount } = teamListData(teams);

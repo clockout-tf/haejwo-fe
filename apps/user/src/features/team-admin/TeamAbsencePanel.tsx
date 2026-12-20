@@ -10,16 +10,9 @@ import { useAction, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
 import { CompletionToast } from '@/shared/ui/CompletionToast';
+import { formatDateTime } from '@/shared/ui/timezone';
 import type { TeamMembersQuery } from './useTeamMembers';
 import './team-absence.css';
-
-function formatDateTime(value: string, timezone: string) {
-  return new Intl.DateTimeFormat('ko-KR', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: timezone,
-  }).format(new Date(value));
-}
 
 function absenceFormKey(absence: Absence) {
   return [
@@ -84,12 +77,13 @@ function AbsenceEntry({
               absence={absence}
               submitLabel="부재 정정 저장"
               confirmation="선택한 구성원의 부재 기간을 정정하시겠습니까?"
-              onSave={async (body) => {
+              onSave={async (body, key) => {
                 setSaving(true);
                 try {
                   return await call('adminCorrectAbsence', {
                     path: { org_id: orgId, user_id: userId, absence_id: absence.id },
                     body,
+                    key,
                   });
                 } finally {
                   setSaving(false);

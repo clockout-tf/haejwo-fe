@@ -351,6 +351,7 @@ export function SchemaForm({
   onSuccess,
   confirm = false,
   showResponse = true,
+  showResponseDetails = !onSuccess,
   fields,
 }: {
   op: OperationId;
@@ -360,6 +361,7 @@ export function SchemaForm({
   onSuccess?: (value: unknown) => void;
   confirm?: boolean;
   showResponse?: boolean;
+  showResponseDetails?: boolean;
   fields?: readonly string[];
 }) {
   const m = operations[op];
@@ -427,7 +429,7 @@ export function SchemaForm({
       <button disabled={action.busy} type="submit">
         {label || m.summary}
       </button>
-      {showResponse && result !== undefined && !onSuccess && (
+      {showResponse && showResponseDetails && result !== undefined && (
         <details className="diagnostic-details">
           <summary>처리 결과 상세</summary>
           <Details data={result} />
