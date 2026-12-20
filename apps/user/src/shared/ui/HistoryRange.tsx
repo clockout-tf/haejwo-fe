@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { supportedTimezone } from '@/shared/ui/timezone';
 
 type Range = { start: string; end: string };
 const emptyRange = { start: '', end: '' };
@@ -25,7 +26,7 @@ export function useHistoryRange(timezone: string | undefined) {
   const [range, setRange] = useState(emptyRange);
   const active = Boolean(range.start || range.end);
   const date = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: timezone || 'Asia/Seoul',
+    timeZone: supportedTimezone(timezone || 'Asia/Seoul') ?? 'UTC',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

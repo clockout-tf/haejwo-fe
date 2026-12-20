@@ -8,8 +8,8 @@ type LocalDateTime = {
 
 export type ZonedCandidate = { instant: string; offset: string };
 
-function partsAt(instant: number, timezone: string): LocalDateTime {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+function createFormatter(timezone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
     year: 'numeric',
     month: '2-digit',
@@ -17,7 +17,11 @@ function partsAt(instant: number, timezone: string): LocalDateTime {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(instant);
+  });
+}
+
+function partsAt(instant: number, formatter: Intl.DateTimeFormat): LocalDateTime {
+  const parts = formatter.formatToParts(instant);
   const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return {
     year: Number(value.year),
@@ -63,12 +67,13 @@ export function localDateTimeCandidates(value: string, timezone: string): ZonedC
     requested.hour,
     requested.minute,
   );
-  if (!sameParts(partsAt(wallTime, 'UTC'), requested)) return [];
+  if (!sameParts(partsAt(wallTime, createFormatter('UTC')), requested)) return [];
 
+  const formatter = createFormatter(timezone);
   const offsets = new Set<number>();
   for (let delta = -36 * 60; delta <= 36 * 60; delta += 30) {
     const sample = wallTime + delta * 60_000;
-    const sampleParts = partsAt(sample, timezone);
+    const sampleParts = partsAt(sample, formatter);
     const renderedAsUtc = Date.UTC(
       sampleParts.year,
       sampleParts.month - 1,
@@ -81,7 +86,7 @@ export function localDateTimeCandidates(value: string, timezone: string): ZonedC
 
   return [...offsets]
     .map((offset) => wallTime - offset * 60_000)
-    .filter((candidate) => sameParts(partsAt(candidate, timezone), requested))
+    .filter((candidate) => sameParts(partsAt(candidate, formatter), requested))
     .sort((left, right) => left - right)
     .map((candidate) => {
       return {
@@ -92,7 +97,7 @@ export function localDateTimeCandidates(value: string, timezone: string): ZonedC
 }
 
 export function localDateTimeValue(instant: string, timezone: string): string {
-  const value = partsAt(Date.parse(instant), timezone);
+  const value = partsAt(Date.parse(instant), createFormatter(timezone));
   return `${String(value.year).padStart(4, '0')}-${String(value.month).padStart(2, '0')}-${String(
     value.day,
   ).padStart(2, '0')}T${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(
