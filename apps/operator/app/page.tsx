@@ -9,6 +9,7 @@ import { OpsWin98Login } from '@/features/service-ops/OpsWin98';
 import { ServiceOps } from '@/features/service-ops/ServiceOps';
 import { ApiError, call, resetApi } from '@/shared/api/client';
 import { useAction, useApi } from '@/shared/api/hooks';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
 const LOGIN_NOTICES = {
   denied: '이 계정에는 서비스 운영 권한이 없습니다. 승인된 계정으로 로그인하세요.',
@@ -80,7 +81,7 @@ export default function OperatorSessionGate() {
         <div className="operator-brand">
           <OpsCat size={36} /> 해줘 <small>내부 운영</small>
         </div>
-        <p role="status">안전하게 운영 계정을 확인하고 있어요.</p>
+        <LoadingSkeleton variant="page" label="안전하게 운영 계정을 확인하고 있어요." />
       </main>
     );
 

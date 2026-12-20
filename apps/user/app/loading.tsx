@@ -1,7 +1,9 @@
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
+
 export default function Loading() {
   return (
     <main>
-      <p role="status">불러오는 중…</p>
+      <LoadingSkeleton variant="page" />
     </main>
   );
 }

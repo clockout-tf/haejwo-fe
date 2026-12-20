@@ -9,6 +9,7 @@ import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 
 const ruleNames: Record<EvidenceCondition['rule_key'], string> = {
@@ -227,7 +228,7 @@ export function EvidenceTasks({
           ) : (
             <Empty text="확인할 후속 업무 증빙이 없습니다." />
           ))}
-        {searching ? <p role="status">조회 중…</p> : <PageMore query={q} />}
+        {searching ? <LoadingSkeleton variant="line" label="조회 중…" /> : <PageMore query={q} />}
       </QueryState>
       {inbox ? (
         <>

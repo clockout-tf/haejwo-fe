@@ -6,6 +6,7 @@ import { adminScope } from '@/features/company-admin/admin-scope';
 import { TeamWorkspace } from '@/features/team-admin';
 import { useApi } from '@/shared/api/hooks';
 import { Panel } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { MemberSessionGate } from '../member-session-gate';
 import './admin.css';
 
@@ -24,7 +25,7 @@ function Admin() {
   if (dashboard.isPending)
     return (
       <main>
-        <p role="status">관리 권한을 확인하고 있습니다.</p>
+        <LoadingSkeleton variant="page" label="관리 권한을 확인하고 있습니다." />
       </main>
     );
   if (dashboard.error)

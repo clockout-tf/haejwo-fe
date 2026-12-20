@@ -7,6 +7,7 @@ import type { Occurrence } from '@/shared/api/generated/types';
 import { usePagedApi } from '@/shared/api/hooks';
 import { walkPages } from '@/shared/api/pagination';
 import { ErrorState } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { CalendarDrawing } from './CalendarDrawing';
 import { CalendarStickers } from './CalendarStickers';
 import {
@@ -384,10 +385,10 @@ export function DeskCalendar({
                 </article>
               );
             })}
-            {scheduleQuery.isPending && <p role="status">일정 불러오는 중</p>}
+            {scheduleQuery.isPending && <LoadingSkeleton variant="line" label="일정 불러오는 중" />}
             {scheduleQuery.error && <ErrorState error={scheduleQuery.error} />}
             {occurrencesLoading && !scheduleQuery.isPending && (
-              <p role="status">일정 항목 불러오는 중</p>
+              <LoadingSkeleton variant="line" label="일정 항목 불러오는 중" />
             )}
             {occurrenceError && <ErrorState error={occurrenceError} />}
             {!monthEvents.get(selected)?.length &&

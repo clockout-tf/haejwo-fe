@@ -22,6 +22,7 @@ import {
 import { CompletionToast } from '@/shared/ui/CompletionToast';
 import { DateTime } from '@/shared/ui/DateTime';
 import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { reconciliationState } from './reconciliation';
 
 function deliveryReadError(error: unknown): unknown {
@@ -518,7 +519,11 @@ export function ReceivedReports({
           ) : (
             <Empty text="받은 보고서가 없습니다." />
           ))}
-        {searching ? <p role="status">조회 중…</p> : <PageMore query={query} />}
+        {searching ? (
+          <LoadingSkeleton variant="line" label="조회 중…" />
+        ) : (
+          <PageMore query={query} />
+        )}
       </QueryState>
       {inbox ? (
         <Modal
