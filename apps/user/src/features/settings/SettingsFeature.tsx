@@ -1,10 +1,12 @@
 'use client';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { PcSourceAction } from '@/features/company-pc/PcSourceAction';
 import { PcFolders } from '@/features/document';
 import { call } from '@/shared/api/client';
 import type {
+  Settings,
   SourceClassificationDefault,
   SourceClassificationDefaultInput,
 } from '@/shared/api/generated/types';
@@ -48,6 +50,7 @@ export function AccountSettings({
   section?: 'account' | 'report' | 'notifications' | 'retention';
 } = {}) {
   const q = useApi('getSettings');
+  const queryClient = useQueryClient();
   const [savedReport, setSavedReport] = useState(0);
   const titles = {
     account: '시간대 및 표시 방식',
@@ -116,6 +119,15 @@ export function AccountSettings({
               op="updateSettings"
               initial={initial}
               fields={fields[section]}
+              onSuccess={(saved) => {
+                const settings = saved as Settings;
+                queryClient.setQueryData<Settings>(['getSettings', {}, {}], (current) =>
+                  current && current.settings_version > settings.settings_version
+                    ? current
+                    : settings,
+                );
+              }}
+              showResponseDetails
               label="설정 저장"
             />
           </>
@@ -350,7 +362,7 @@ export function Absences() {
       <AbsenceForm
         timezone={timezone}
         submitLabel="부재 기간 등록"
-        onSave={(body) => call('createAbsence', { body })}
+        onSave={(body, key) => call('createAbsence', { body, key })}
       />
       <QueryState query={q}>
         {q.data?.items.map((a) => (
@@ -384,7 +396,9 @@ export function Absences() {
                 timezone={timezone}
                 absence={a}
                 submitLabel="부재 기간 변경 저장"
-                onSave={(body) => call('updateAbsence', { path: { absence_id: a.id }, body })}
+                onSave={(body, key) =>
+                  call('updateAbsence', { path: { absence_id: a.id }, body, key })
+                }
                 onDone={() => setEditing('')}
               />
             )}
