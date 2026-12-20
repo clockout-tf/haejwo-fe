@@ -33,7 +33,7 @@ export function DraftSource({ file, locator }: { file: FileRef; locator: string 
         }
       } catch {
         if (!abort.signal.aborted)
-          setPreview({ error: '원본을 열 수 없습니다. 접근 권한과 보존 기간을 확인하세요.' });
+          setPreview({ error: '원본을 열 수 없습니다. 접근 권한과 보존 기간을 확인합니다.' });
       }
     }
     void show();

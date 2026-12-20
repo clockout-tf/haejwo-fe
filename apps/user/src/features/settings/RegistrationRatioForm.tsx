@@ -58,7 +58,7 @@ export function RegistrationRatioForm({
         try {
           onApply(buildRegistrationRatio(candidate, question, values));
         } catch (failure) {
-          setError(failure instanceof Error ? failure.message : '계산 규칙을 다시 확인하세요.');
+          setError(failure instanceof Error ? failure.message : '계산 규칙을 다시 확인합니다.');
         }
       }}
     >

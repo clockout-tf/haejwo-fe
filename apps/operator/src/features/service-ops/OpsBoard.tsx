@@ -241,7 +241,7 @@ export function BoardShell({
 
   const [title, sub] =
     tab === 'overview'
-      ? ['개요', '팀 상태와 저장량을 한눈에 봐요. 새로고침을 눌러야 다시 불러와요.']
+      ? ['개요', '팀 상태와 저장량을 한눈에 봅니다. 새로고침을 눌러야 다시 불러옵니다.']
       : PAGE_TEXT[tab];
   const menuTabs = tabs.filter((entry): entry is readonly [OpsTab, string] => entry[0] !== 'theme');
   const hasTheme = tabs.some(([value]) => value === 'theme');
@@ -420,7 +420,7 @@ export function BoardOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
             tag: '측정 안 됨',
             tone: 'card' as Tone,
             title: '물리 저장량 미확인',
-            sub: '실제 파일 크기를 아직 확인하지 못했어요. 0이라는 뜻은 아니에요.',
+            sub: '실제 파일 크기를 아직 확인하지 못했습니다. 0이라는 뜻은 아닙니다.',
             cat: true,
             to: 'storage' as OpsTab,
             icon: 'out' as const,
@@ -441,7 +441,7 @@ export function BoardOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
           tone: 'pale',
           title: team.name,
           sub: team.purge_due_at
-            ? `${utcDay(team.purge_due_at)} 삭제${index === 0 ? ' · 구성원의 개인 자료는 그대로예요' : ''}`
+            ? `${utcDay(team.purge_due_at)} 삭제${index === 0 ? ' · 구성원의 개인 자료는 그대로입니다' : ''}`
             : '삭제 예정 시각 없음',
           to: 'teams',
           icon: 'chevron',
@@ -540,7 +540,7 @@ export function BoardOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
                 </div>
               ))
             ) : (
-              <p className={b.emptyRow}>지금 확인할 일이 없어요.</p>
+              <p className={b.emptyRow}>지금 확인할 일이 없습니다.</p>
             )}
           </OpsQueryState>
           <button type="button" className={b.foot} onClick={() => onNavigate('teams')}>
@@ -566,7 +566,7 @@ export function BoardOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
               <small>
                 {measured
                   ? `측정 ${shortUtc(physical.as_of)} UTC`
-                  : '측정 데이터 없음 · 0이 아니에요'}
+                  : '측정 데이터 없음 · 0이 아닙니다'}
               </small>
             </div>
             <div className={b.st}>
@@ -585,7 +585,7 @@ export function BoardOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
             </div>
           </OpsQueryState>
           <p className={b.note}>
-            <Icon name="info" size={16} />세 값은 기준이 달라 더하지 않아요.
+            <Icon name="info" size={16} />세 값은 기준이 달라 더하지 않습니다.
           </p>
         </article>
       </div>
@@ -645,7 +645,7 @@ export function BoardAi() {
 
   function refresh() {
     if (!targetId) {
-      setValidationError('먼저 정확한 이메일로 조회하거나 팀에서 구성원을 고르세요.');
+      setValidationError('먼저 정확한 이메일로 조회하거나 팀에서 구성원을 선택합니다.');
       return;
     }
     const periodError = aiPeriodError(period.start, period.end);
@@ -693,7 +693,7 @@ export function BoardAi() {
       'card',
       'coin',
       `$${value((data) => usdMicros(data.ai.reserved_cost_microusd).replace('USD ', ''))}`,
-      '확인 비용과 더하지 않아요',
+      '확인 비용과 더하지 않습니다',
     ],
   ];
 
@@ -806,8 +806,8 @@ export function BoardAi() {
               </button>
             </div>
             <p className={b.hint}>
-              기본 기간은 오늘-6일 ~ 오늘이에요. 대상이나 기간을 바꿔도 [AI 사용량 새로고침]을
-              눌러야 불러와요.
+              기본 기간은 오늘-6일 ~ 오늘입니다. 대상이나 기간을 바꿔도 [AI 사용량 새로고침]을
+              눌러야 불러옵니다.
             </p>
           </div>
         </article>
@@ -878,16 +878,16 @@ export function BoardAi() {
         <article className={`${b.nb} ${b.know}`}>
           <div className={b.knowHead}>
             <OpsCat size={44} />
-            <b>알아 두세요</b>
+            <b>참고 사항</b>
           </div>
           <strong>
             팀별 AI 비용은
             <br />
-            제공하지 않아요.
+            제공하지 않습니다.
           </strong>
           <p>
-            조회는 한 사람씩만 할 수 있어요. 확인 비용과 미확정 예약 비용은 기준이 달라 더하지
-            않아요.
+            조회는 한 사람씩만 할 수 있습니다. 확인 비용과 미확정 예약 비용은 기준이 달라 더하지
+            않습니다.
           </p>
         </article>
       </div>
@@ -976,7 +976,7 @@ export function BoardStorage() {
           ))}
         </div>
         <span className={b.toolNote}>
-          조건을 바꾸면 저장량 새로고침을 눌러 주세요 · 단위는 B~TB 자동
+          조건을 바꾸면 저장량 새로고침을 눌러 주시기 바랍니다 · 단위는 B~TB 자동
         </span>
         <button
           type="button"
@@ -1021,7 +1021,7 @@ export function BoardStorage() {
             </div>
             <div className={b.chipRow}>
               <span className={b.dot} data-tone="acc" />
-              합산 안 함<small>물리 · 논리 · 예약은 기준이 달라요</small>
+              합산 안 함<small>물리 · 논리 · 예약은 기준이 다릅니다</small>
             </div>
           </div>
         </article>
@@ -1037,9 +1037,9 @@ export function BoardStorage() {
                 `측정 ${shortUtc(physical.as_of)} UTC · 예약량 미포함`
               ) : (
                 <>
-                  측정값을 가져오지 못했어요.
+                  측정값을 가져오지 못했습니다.
                   <br />
-                  0으로 보여 주지 않아요.
+                  0으로 보여 주지 않습니다.
                 </>
               )}
             </p>
@@ -1117,8 +1117,8 @@ export function BoardStorage() {
               </div>
             </div>
             <p className={b.hint}>
-              두 묶음을 더한 팀 합계는 보여 주지 않아요. 팀 필터는 현재 팀 소속으로 나눈 개인
-              사용량이에요.
+              두 묶음을 더한 팀 합계는 보여 주지 않습니다. 팀 필터는 현재 팀 소속으로 나눈 개인
+              사용량입니다.
               {teamData && ` · 기준 ${shortUtc(teamData.as_of)} UTC`}
             </p>
             {teams.hasNextPage && (
@@ -1201,7 +1201,7 @@ function BoardTicketDetail({ ticketId }: { ticketId: string }) {
                   });
                   requestKey.current = null;
                   setBody('');
-                }, '답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인하세요.');
+                }, '답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인합니다.');
               }}
             >
               <div className={b.replyHead}>
@@ -1214,7 +1214,7 @@ function BoardTicketDetail({ ticketId }: { ticketId: string }) {
                   className={b.in}
                   required
                   rows={3}
-                  placeholder="고객에게 보낼 답변을 적어 주세요"
+                  placeholder="고객에게 보낼 답변"
                   disabled={reply.busy}
                   value={body}
                   onChange={(event) => {
@@ -1236,7 +1236,7 @@ function BoardTicketDetail({ ticketId }: { ticketId: string }) {
                 </p>
               )}
               <div className={b.replyFoot}>
-                <span>중복 저장을 막기 위해 등록 중에는 버튼이 잠겨요.</span>
+                <span>중복 저장을 막기 위해 등록 중에는 버튼이 잠깁니다.</span>
                 <button type="submit" className={b.btn} disabled={reply.busy || !body.trim()}>
                   {reply.busy ? '저장 중…' : '답변 등록'}
                 </button>
@@ -1370,7 +1370,7 @@ export function BoardSupport() {
           <article className={`${b.nb} ${b.col}`}>
             <Bar tone="sky" title="문의 상세" />
             <div className={b.pad}>
-              <p className={b.hint}>왼쪽 목록에서 문의를 고르면 내용과 답변이 여기에 보여요.</p>
+              <p className={b.hint}>왼쪽 목록에서 문의를 고르면 내용과 답변이 여기에 표시됩니다.</p>
             </div>
           </article>
         )}

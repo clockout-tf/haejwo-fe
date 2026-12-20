@@ -85,20 +85,20 @@ function updatedRatioPlan(
     ),
   ];
   if (!numerator || !denominator.includes(numerator))
-    throw new Error('분모에 분자 상태를 포함하세요.');
+    throw new Error('분모에 분자 상태를 포함합니다.');
   const { start, end, timeZone } = settings;
   const offsetTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
   if (!offsetTime.test(start) || !offsetTime.test(end) || !(Date.parse(start) < Date.parse(end))) {
-    throw new Error('검증 기간의 시작·종료에 UTC 오프셋을 포함하고 시간 순서를 확인하세요.');
+    throw new Error('검증 기간의 시작·종료에 UTC 오프셋을 포함하고 시간 순서를 확인합니다.');
   }
   try {
     new Intl.DateTimeFormat('ko-KR', { timeZone }).format();
   } catch {
-    throw new Error('자료 시간대를 IANA 이름으로 입력하세요.');
+    throw new Error('자료 시간대를 IANA 이름으로 입력합니다.');
   }
   const expected = settings.expected.trim();
   if (!/^(0|[1-9]\d{0,2})(\.\d{1,12})?$/.test(expected) || Number(expected) > 100) {
-    throw new Error('실제 검증 CSV에서 기대하는 비율을 0~100 사이 숫자로 입력하세요.');
+    throw new Error('실제 검증 CSV에서 기대하는 비율을 0~100 사이 숫자로 입력합니다.');
   }
   const expectedPercent = expected.includes('.')
     ? expected.replace(/0+$/, '').replace(/\.$/, '')
@@ -115,7 +115,7 @@ function updatedRatioPlan(
       {
         id: 'records',
         display_name: '검증 자료',
-        guidance: '키·일시·상태 열을 포함한 CSV 자료를 선택하세요.',
+        guidance: '키·일시·상태 열을 포함한 CSV 자료를 선택합니다.',
         formats: ['csv'],
         columns: [
           { name: key, type: 'string', nullable: false, unit: 'none' },
@@ -215,7 +215,7 @@ export function buildRegistrationRatio(
   settings: RatioSettings,
 ): TemplateDefinition {
   const target = ratioTarget(candidate, question);
-  if (!target) throw new Error('계산값으로 바꿀 작성 항목을 확인하세요.');
+  if (!target) throw new Error('계산값으로 바꿀 작성 항목을 확인합니다.');
   const fieldId = question.field_id;
   const output = {
     ratio: target.rowId ? `${fieldId}_ratio` : fieldId,

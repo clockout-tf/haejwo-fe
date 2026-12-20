@@ -27,7 +27,7 @@ async function confirmRequiredQuestions(details: Locator, candidate: Registratio
 test('개인 보고서 완료율의 분자·분모와 CSV를 검증한 뒤 양식을 등록한다', async ({
   browser,
 }, testInfo) => {
-  if (!base || !author) throw new Error('격리 서버 주소와 작성자 세션을 지정하세요.');
+  if (!base || !author) throw new Error('격리 서버 주소와 작성자 세션을 지정합니다.');
   const baseURL = await verifyIsolatedServer(base, process.env.HAEJWO_E2E_RUN_ID);
   const context = await browser.newContext({
     baseURL,
@@ -39,6 +39,8 @@ test('개인 보고서 완료율의 분자·분모와 CSV를 검증한 뒤 양�
     const page = await context.newPage();
     const title = `격리 CSV 완료율 ${randomUUID().slice(0, 8)}`;
     await page.goto('/mypage?section=report&focus=templates');
+    await page.getByRole('button', { name: '개인 양식 등록', exact: true }).click();
+    await page.getByRole('button', { name: '파일 자동 분석' }).click();
     await page
       .getByLabel('PDF·DOCX 파일 한 개')
       .setInputFiles(path.resolve('tests/fixtures/blank-weekly.docx'));
@@ -136,7 +138,7 @@ for (const [at, kind] of [
   ['PDF', 'pdf'],
 ] as const) {
   test(`개인 ${at} 후보 확인·검증·양식 버전 등록`, async ({ browser }, testInfo) => {
-    if (!base || !author) throw new Error('격리 서버 주소와 작성자 세션을 지정하세요.');
+    if (!base || !author) throw new Error('격리 서버 주소와 작성자 세션을 지정합니다.');
     const baseURL = await verifyIsolatedServer(base, process.env.HAEJWO_E2E_RUN_ID);
     const desktop = await browser.newContext({
       baseURL,
@@ -154,6 +156,8 @@ for (const [at, kind] of [
       page.setDefaultTimeout(10_000);
       page.setDefaultNavigationTimeout(15_000);
       await page.goto('/mypage?section=report&focus=templates');
+      await page.getByRole('button', { name: '개인 양식 등록', exact: true }).click();
+      await page.getByRole('button', { name: '파일 자동 분석' }).click();
       await expect(page.getByRole('heading', { name: 'PDF·DOCX로 새 양식 등록' })).toBeVisible();
       await page
         .getByLabel('PDF·DOCX 파일 한 개')
@@ -246,6 +250,8 @@ for (const [at, kind] of [
       small.setDefaultTimeout(10_000);
       small.setDefaultNavigationTimeout(15_000);
       await small.goto('/mypage?section=report&focus=templates');
+      await small.getByRole('button', { name: '개인 양식 등록', exact: true }).click();
+      await small.getByRole('button', { name: '파일 자동 분석' }).click();
       await small.getByRole('button', { name: `${title} · 사용 가능`, exact: true }).click();
       await expect(
         small

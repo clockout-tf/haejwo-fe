@@ -19,7 +19,7 @@ const author = process.env.E2E_REPORT_EDITOR_STATE || process.env.E2E_AUTHOR_STA
 test.setTimeout(180_000);
 
 function requiredEnvironment() {
-  if (!base || !author) throw new Error('격리 제품 서버와 시험 작성자 세션을 지정하세요.');
+  if (!base || !author) throw new Error('격리 제품 서버와 시험 작성자 세션을 지정합니다.');
   return { base, author };
 }
 
@@ -80,7 +80,7 @@ test('AT-04/06/P08 사용자 생성 본문을 편집하고 실제 사실값·버
   const inputPath = process.env.E2E_REPORT_FLOW_INPUT;
   if (!templateId || !inputPath) {
     throw new Error(
-      '계산·작성 표를 같이 가진 활성 양식 ID와 실제 입력 파일을 E2E_REPORT_FLOW_TEMPLATE_ID/E2E_REPORT_FLOW_INPUT으로 지정하세요.',
+      '계산·작성 표를 같이 가진 활성 양식 ID와 실제 입력 파일을 E2E_REPORT_FLOW_TEMPLATE_ID/E2E_REPORT_FLOW_INPUT으로 지정합니다.',
     );
   }
   const baseURL = await verifyIsolatedServer(env.base, process.env.HAEJWO_E2E_RUN_ID);
@@ -146,7 +146,7 @@ test('AT-04/06/P08 사용자 생성 본문을 편집하고 실제 사실값·버
     if (inputRole) {
       expect(selectedInput.request().postDataJSON()).toMatchObject({ role_id: inputRole });
     }
-    await expect(page.getByText('파일 전송을 접수했어요.', { exact: false })).toBeVisible();
+    await expect(page.getByText('파일 전송을 접수했습니다.', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
 
     const reportId = await until(async () => {

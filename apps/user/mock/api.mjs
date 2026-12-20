@@ -111,7 +111,7 @@ export function createMockApi({ operations, fixtures }) {
           operationId,
           body: errorBody(
             'MOCK_NOT_IMPLEMENTED',
-            `Mock API에 준비된 응답이 없습니다(${operationId}). 실제 백엔드로 확인하세요.`,
+            `Mock API에 준비된 응답이 없습니다(${operationId}). 실제 백엔드에서 확인할 수 있습니다.`,
           ),
         };
       const headers =

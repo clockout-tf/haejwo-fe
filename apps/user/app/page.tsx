@@ -18,6 +18,7 @@ import {
   type DeskCardId,
   DeskCardMoveHandle,
   DeskCardResizeHandle,
+  Preferences,
   useDeskLayout,
 } from '@/features/personalization';
 import { NotificationCard, RequestList } from '@/features/reminder';
@@ -77,7 +78,7 @@ const workflowStageTitles: Record<WorkflowStage, string> = {
 const workflowStageDescriptions: Record<WorkflowStage, string> = {
   inputs: '선택한 입력의 수집과 생성 작업 상태를 확인합니다.',
   draft: '보고서 본문과 AI 검수 후보, 버전 이력을 함께 확인합니다.',
-  'review-request': '검토자를 지정한 뒤 검토 요청을 보내세요.',
+  'review-request': '검토자를 지정한 뒤 검토 요청을 보냅니다.',
   review: '승인과 반려는 작성자가 아닌 배정된 검토자가 진행합니다.',
   delivery: '발송 접수, 수신 확인, 외부 저장 결과를 확인합니다.',
 };
@@ -316,15 +317,30 @@ function Main() {
         return;
     }
   }
-  function openRequest(r: Request) {
+  function openRequest(r: Request, openEvidence?: () => void) {
     if (openingRequestIdRef.current) return;
     openingRequestIdRef.current = r.id;
     setOpeningRequestId(r.id);
     void action
-      .run(async () => {
-        const verified = await call('getRequest', { path: { request_id: r.id } });
-        await showRequest(verified);
-      })
+      .run(
+        async () => {
+          const verified = await call('getRequest', { path: { request_id: r.id } });
+          if (openEvidence) {
+            if (
+              verified.kind !== 'evidence' ||
+              verified.id !== r.id ||
+              verified.subject_id !== r.subject_id ||
+              verified.status !== 'open'
+            ) {
+              throw new Error('증빙 요청이 변경되었습니다. 최신 상태를 확인합니다.');
+            }
+            openEvidence();
+            return;
+          }
+          await showRequest(verified);
+        },
+        openEvidence ? '' : undefined,
+      )
       .finally(() => {
         openingRequestIdRef.current = null;
         setOpeningRequestId(null);
@@ -732,23 +748,20 @@ function Main() {
             </button>
           )}
           {view === 'desk' && (
-            <button
-              type="button"
-              className="personalization-trigger"
-              aria-pressed={editingLayout}
-              aria-label={editingLayout ? '배치 편집 완료' : '배치 편집'}
-              title={editingLayout ? '편집 완료' : '배치 편집'}
-              onClick={() => {
-                setEditingLayout((editing) => !editing);
+            <Preferences
+              userId={userId}
+              layout={deskLayout}
+              editing={editingLayout}
+              pendingReviews={d?.review_pending.length ?? 0}
+              onEdit={(editing) => {
+                setEditingLayout(editing);
                 setCardDropTarget(null);
               }}
-            >
-              <span aria-hidden="true">{editingLayout ? '✓' : '✎'}</span>
-            </button>
+            />
           )}
         </div>
       </div>
-      <div data-testid="pc-agent-runtime" hidden={activeRunVisible}>
+      <div data-testid="pc-agent-runtime" hidden={activeRunVisible || view === 'confirmations'}>
         <PcAgent />
       </div>
       <QueryState query={dashboard}>
@@ -771,8 +784,6 @@ function Main() {
                     items={d.checklist}
                     onOpen={openRequest}
                     openingRequestId={openingRequestId}
-                    showAll
-                    title="내 체크리스트"
                   />
                 }
               />
@@ -861,7 +872,7 @@ function Main() {
                             title="현재 기본값"
                             action={
                               <a className="text-button" href="/mypage">
-                                설정 변경 →
+                                설정 변경
                               </a>
                             }
                           >
@@ -926,7 +937,7 @@ function Main() {
                 </div>
                 {scheduleSaved && (
                   <div className="toast selection-toast" role="status">
-                    정기 보고 일정을 등록했어요.
+                    정기 보고 일정을 등록했습니다.
                   </div>
                 )}
                 {schedule !== null && (
@@ -1017,7 +1028,7 @@ function Main() {
                 )}
                 {selection.kind === 'request' && (
                   <Panel title="자료·연동 복구">
-                    <p>활성 업무의 자료 및 실패 단계 상태를 확인하세요.</p>
+                    <p>활성 업무의 자료 및 실패 단계 상태를 확인합니다.</p>
                     {d.active_run && (
                       <button
                         type="submit"
@@ -1090,7 +1101,14 @@ function Main() {
                   )}
               </nav>
             )}
-            {view === 'confirmations' && <Confirmations />}
+            {view === 'confirmations' && (
+              <Confirmations
+                reviews={d.review_pending}
+                timezone={settings.data?.timezone || user?.timezone}
+                onOpen={openRequest}
+                openingRequestId={openingRequestId}
+              />
+            )}
             {view === 'absences' && <Absences />}
             {view === 'active' && (
               <ActiveWork onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')} />

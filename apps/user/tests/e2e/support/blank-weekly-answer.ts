@@ -49,7 +49,7 @@ export function blankWeeklyAnswer(
     candidate &&
     /^ratio_[0-9a-f]{24}$/.test(question.id) &&
     question.prompt ===
-      '‘완료율’을 직접 작성할지 또는 분자·분모와 원자료를 지정해 계산할지 선택하세요.' &&
+      '‘완료율’을 직접 작성할지 또는 분자·분모와 원자료를 지정해 계산할지 선택합니다.' &&
     question.options.length === 2 &&
     question.options.includes(manual) &&
     question.options.includes(calculated) &&

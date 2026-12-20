@@ -18,6 +18,40 @@ function deadline(request: Request) {
   return request.deadline_at ? Date.parse(request.deadline_at) : Infinity;
 }
 
+export function useRequestDetails(items: Request[], reviews: ReviewSummary[]) {
+  const user = useSession();
+  const reports = usePagedApi(
+    'listReceivedReports',
+    {},
+    items.some((item) => item.kind === 'receipt'),
+  );
+  const tasks = usePagedApi(
+    'listEvidence',
+    {},
+    items.some((item) => item.kind === 'evidence'),
+  );
+  return (request: Request) => {
+    const task =
+      request.kind === 'evidence'
+        ? tasks.data?.items.find((item) => item.id === request.subject_id)
+        : undefined;
+    const title =
+      task?.conditions.description ||
+      (request.kind === 'receipt' &&
+        reports.data?.items.find((item) => item.recipient_id === request.subject_id)?.title) ||
+      (request.kind === 'review' &&
+        reviews.find((item) => item.id === request.subject_id)?.title) ||
+      requestNames[request.kind];
+    const label =
+      request.kind === 'evidence'
+        ? user && task?.assignee_id === user.id
+          ? '증빙 작성'
+          : '증빙 확인'
+        : (actions[request.kind] ?? '업무 열기');
+    return { request, title, label };
+  };
+}
+
 export function Checklist({
   items,
   reviews,
@@ -30,38 +64,8 @@ export function Checklist({
   openingRequestId: string | null;
 }) {
   const user = useSession();
-  const reports = usePagedApi(
-    'listReceivedReports',
-    {},
-    items.some((item) => item.kind === 'receipt'),
-  );
-  const tasks = usePagedApi(
-    'listEvidence',
-    {},
-    items.some((item) => item.kind === 'evidence'),
-  );
-  const rows = [...items]
-    .sort((a, b) => deadline(a) - deadline(b))
-    .map((request) => {
-      const task =
-        request.kind === 'evidence'
-          ? tasks.data?.items.find((item) => item.id === request.subject_id)
-          : undefined;
-      const title =
-        task?.conditions.description ||
-        (request.kind === 'receipt' &&
-          reports.data?.items.find((item) => item.recipient_id === request.subject_id)?.title) ||
-        (request.kind === 'review' &&
-          reviews.find((item) => item.id === request.subject_id)?.title) ||
-        requestNames[request.kind];
-      const label =
-        request.kind === 'evidence'
-          ? user && task?.assignee_id === user.id
-            ? '증빙 작성'
-            : '증빙 확인'
-          : (actions[request.kind] ?? '업무 열기');
-      return { request, title, label };
-    });
+  const describeRequest = useRequestDetails(items, reviews);
+  const rows = [...items].sort((a, b) => deadline(a) - deadline(b)).map(describeRequest);
   return (
     <section className="panel task-checklist" aria-label="확인할 요청">
       <header>

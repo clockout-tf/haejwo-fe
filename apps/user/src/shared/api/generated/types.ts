@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA e461e35bd9f10b8a6af0c4f7c2e2f5b1d557c1353d5e55af35a0b9c55770224f). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 3b4eb51e85006a06a92bb1a1c5c684b2f76d4da3fae4e08a49a9e7c578db0dcd). Do not edit.
 export type TeamMemberLookupInput = { "email": string };
 export type TeamMemberAddInput = { "expected_revision": number; "expected_state": "absent" | "inactive" | "member" };
 export type TeamMemberLookupResult = { "user_id": (string) | (null); "membership_state": "absent" | "inactive" | "member" | "admin" | null; "team_revision": number };
@@ -25,7 +25,7 @@ export type ReportDefaults = { "title_query"?: string; "template_id"?: string; "
 export type Settings = { "settings_version": number; "timezone": string; "defaults": ReportDefaults; "alarm_interval_min": number; "sound_enabled": boolean; "all_alerts_excluded": boolean; "deletion_default": "ask" | "source_only" | "include_derived"; "version_display": "numeric" | "text"; "guide_progress": GuideProgress };
 export type SettingsPatch = { "expected_settings_version": number; "timezone"?: string; "defaults"?: ReportDefaults; "alarm_interval_min"?: number; "sound_enabled"?: boolean; "deletion_default"?: "ask" | "source_only" | "include_derived"; "version_display"?: "numeric" | "text" };
 export type GuideProgress = { "step": number; "completed": boolean; "skipped": boolean };
-export type AdminTeamMember = { "user_id": string; "display_name": string; "all_alerts_excluded": boolean };
+export type AdminTeamMember = { "user_id": string; "display_name": string; "email"?: string; "all_alerts_excluded": boolean };
 export type AdminTeamMemberList = { "items": Array<AdminTeamMember>; "next_cursor": (string) | (null) };
 export type Absence = { "absence_type"?: "vacation" | "annual_leave" | "monthly_leave" | "half_day" | "unspecified"; "id": string; "start_at": string; "end_at": string; "timezone": string };
 export type AbsenceInput = { "absence_type"?: "vacation" | "annual_leave" | "monthly_leave" | "half_day" | "unspecified"; "start_at": string; "end_at": string; "timezone": string };

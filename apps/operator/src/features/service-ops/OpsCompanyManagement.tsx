@@ -39,7 +39,7 @@ export function OpsCompanyManagement() {
           <label>
             관리할 회사
             <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-              <option value="">회사를 선택하세요</option>
+              <option value="">회사를 선택합니다</option>
               {companies.data?.items.map((company) => (
                 <option key={company.id} value={company.id}>
                   {company.name} · {companyStatus[company.status]}
@@ -98,7 +98,7 @@ function OpsCompanyDetails({ company }: { company: Company }) {
               value={replacementId}
               onChange={(event) => setReplacementId(event.target.value)}
             >
-              <option value="">활성 구성원을 선택하세요</option>
+              <option value="">활성 구성원을 선택합니다</option>
               {members.data?.items
                 .filter((member) => member.active)
                 .map((member) => (
@@ -144,7 +144,7 @@ function OpsCompanyDetails({ company }: { company: Company }) {
                   body: { expected_revision: company.revision },
                 });
                 setPreview(response);
-              }, '회사 종료 영향을 확인하세요.')
+              }, '회사 종료 영향을 확인합니다.')
             }
           >
             회사 종료 미리보기
@@ -178,7 +178,7 @@ function OpsCompanyDetails({ company }: { company: Company }) {
                   if (
                     !previewCurrent ||
                     Date.parse(preview.expires_at) <= Date.now() ||
-                    !window.confirm(`${company.name} 회사를 종료할까요?`)
+                    !window.confirm(`${company.name} 회사를 종료합니다.`)
                   )
                     return;
                   void action.run(async () => {

@@ -57,11 +57,11 @@ export function OpsOverview({
             <span className={styles.mono}>Overview · 01</span>
             <h1>
               오늘의 서비스를 <br />
-              차분하게 살펴봐요.
+              차분하게 살펴봅니다.
             </h1>
           </div>
           <p className={styles.lede}>
-            숫자는 자동으로 바뀌지 않아요. 기준 시각을 확인하고, 필요할 때만 새로고침하세요.
+            숫자는 자동으로 바뀌지 않습니다. 기준 시각을 확인하고, 필요할 때만 새로고침합니다.
           </p>
           <div className={styles.refreshRow}>
             <button
@@ -108,7 +108,7 @@ export function OpsOverview({
           >
             <StorageCards value={serviceUsage} />
             <p className={styles.note}>
-              물리 용량과 논리 합계는 기준이 달라 서로 다를 수 있어요. 두 값을 더하지 않아요.
+              물리 용량과 논리 합계는 기준이 달라 서로 다를 수 있습니다. 두 값을 더하지 않습니다.
             </p>
           </OpsPanel>
         )}

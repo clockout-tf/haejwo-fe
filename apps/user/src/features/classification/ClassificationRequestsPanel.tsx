@@ -58,7 +58,7 @@ export function ClassificationRequestsPanel({
             onConflict={(message) => setConflictMessage(message)}
             onRefreshFailure={() =>
               setRefreshError(
-                '결정은 저장됐지만 대기 목록을 갱신하지 못했습니다. 최신 상태를 다시 조회하세요.',
+                '결정은 저장됐지만 대기 목록을 갱신하지 못했습니다. 최신 상태를 다시 조회해야 합니다.',
               )
             }
           />
@@ -90,7 +90,7 @@ function ClassificationRequestDecision({
   const canDecide = request.can_decide === true;
 
   async function decide() {
-    if (!decision || !reason.trim()) throw new ApiError('승인 또는 반려 사유를 입력하세요.');
+    if (!decision || !reason.trim()) throw new ApiError('승인 또는 반려 사유를 입력합니다.');
     try {
       return await call('decideClassificationRequest', {
         path: { request_id: request.id },
@@ -204,7 +204,7 @@ function ClassificationRequestDecision({
                         )
                       }
                     >
-                      <option value="">선택하세요</option>
+                      <option value="">선택</option>
                       <option value="approve">승인</option>
                       <option value="reject">반려</option>
                     </select>

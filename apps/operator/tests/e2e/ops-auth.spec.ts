@@ -16,7 +16,7 @@ test('운영 로그인은 전용 시작 경로에 빈 POST를 보낸다', async 
   await page.getByRole('button', { name: 'Google로 운영자 로그인' }).click();
   await expect.poll(() => requestMethod).toBe('POST');
   await expect(
-    page.getByRole('alert').filter({ hasText: '네트워크 연결을 확인하세요.' }),
+    page.getByRole('alert').filter({ hasText: '네트워크 연결 확인이 필요합니다.' }),
   ).toBeVisible();
 
   expect(requestMethod).toBe('POST');

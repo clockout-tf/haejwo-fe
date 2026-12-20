@@ -3,8 +3,10 @@
 import { useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
-import { Empty, PageMore, Panel, QueryState, Result } from '@/shared/ui';
+import { Empty, Panel, QueryState, Result } from '@/shared/ui';
 import { TicketContents } from './TicketContents';
+
+const pageSize = 5;
 
 export function MemberSupport() {
   const [type, setType] = useState('이용 문의');
@@ -14,8 +16,23 @@ export function MemberSupport() {
   const tickets = usePagedApi('listSupportTickets');
   const detail = useApi('getSupportTicket', { path: { ticket_id: selected } }, Boolean(selected));
   const create = useAction();
+  const items = tickets.data?.items ?? [];
+  const [page, setPage] = useState(1);
+  const loadedPages = Math.ceil(items.length / pageSize);
+  const current = Math.min(page, loadedPages || 1);
+  const last = loadedPages + Number(tickets.hasNextPage);
+  const first = Math.max(1, Math.min(current - 2, last - 4));
+  const visible = items.slice((current - 1) * pageSize, current * pageSize);
+
+  async function goToPage(target: number) {
+    if (target > loadedPages) {
+      const next = await tickets.fetchNextPage();
+      if (next.isError) return;
+    }
+    setPage(target);
+  }
   return (
-    <main className="workspace">
+    <>
       <Panel title="문의 남기기">
         <form
           onSubmit={(event) => {
@@ -36,6 +53,7 @@ export function MemberSupport() {
             문의 유형
             <select
               value={type}
+              disabled={create.busy}
               onChange={(event) => {
                 requestKey.current = null;
                 setType(event.target.value);
@@ -50,8 +68,8 @@ export function MemberSupport() {
           </label>
           {type === '팀 생성 신청' && (
             <p className="muted" id="team-creation-help">
-              희망 팀 이름을 적어 주세요. 운영팀이 이 계정을 첫 팀 관리자로 팀을 만들고, 결과를
-              답변으로 알려 드려요.
+              희망 팀 이름을 적어 주시기 바랍니다. 운영팀이 이 계정을 첫 팀 관리자로 팀을 만들고,
+              결과를 답변으로 알려 드립니다.
             </p>
           )}
           <label>
@@ -70,33 +88,93 @@ export function MemberSupport() {
             />
           </label>
           <button type="submit" disabled={!body.trim() || create.busy}>
-            문의 등록
+            {create.busy ? '등록 중…' : '문의 등록'}
           </button>
         </form>
         <Result error={create.error} notice={create.notice} />
       </Panel>
-      <Panel title="내 문의">
-        <QueryState query={tickets}>
-          {tickets.data?.items.length === 0 && <Empty text="등록한 문의가 없습니다." />}
-          {tickets.data?.items.map((ticket) => (
-            <button
-              type="button"
-              className="secondary"
-              key={ticket.id}
-              aria-pressed={ticket.id === selected}
-              onClick={() => setSelected(ticket.id)}
-            >
-              {ticket.status === 'answered' ? '답변 완료' : '접수됨'} · {ticket.body.slice(0, 60)}
+      <Panel
+        title="내 문의"
+        action={
+          selected && (
+            <button type="button" className="text-button" onClick={() => setSelected('')}>
+              목록으로
             </button>
-          ))}
-          <PageMore query={tickets} />
-        </QueryState>
-        {selected && (
-          <QueryState query={detail}>
-            {detail.data && <TicketContents ticket={detail.data} />}
+          )
+        }
+      >
+        {selected ? (
+          <section className="ticket-detail" aria-label="문의 상세">
+            <QueryState query={detail}>
+              {detail.data && <TicketContents ticket={detail.data} />}
+            </QueryState>
+          </section>
+        ) : (
+          <QueryState query={tickets}>
+            {items.length === 0 ? (
+              <Empty text="등록한 문의가 없습니다." />
+            ) : (
+              <div className="ticket-board">
+                <table aria-label="내 문의 목록">
+                  <thead>
+                    <tr>
+                      <th scope="col">문의 유형</th>
+                      <th scope="col">문의 내용</th>
+                      <th scope="col">처리 상태</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((ticket) => (
+                      <tr className="ticket-row" key={ticket.id} data-status={ticket.status}>
+                        <td>{ticket.type}</td>
+                        <td>
+                          <button type="button" onClick={() => setSelected(ticket.id)}>
+                            {ticket.body}
+                          </button>
+                        </td>
+                        <td>{ticket.status === 'answered' ? '답변 완료' : '접수됨'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {last > 1 && (
+                  <nav aria-label="문의 페이지" className="ticket-pages">
+                    <button
+                      type="button"
+                      aria-label="이전 페이지"
+                      disabled={current === 1 || tickets.isFetchingNextPage}
+                      onClick={() => void goToPage(current - 1)}
+                    >
+                      ‹
+                    </button>
+                    {Array.from({ length: Math.min(5, last) }, (_, i) => first + i).map(
+                      (number) => (
+                        <button
+                          type="button"
+                          key={number}
+                          aria-current={number === current ? 'page' : undefined}
+                          disabled={tickets.isFetchingNextPage}
+                          onClick={() => void goToPage(number)}
+                        >
+                          {number}
+                        </button>
+                      ),
+                    )}
+                    <button
+                      type="button"
+                      aria-label="다음 페이지"
+                      disabled={current === last || tickets.isFetchingNextPage}
+                      onClick={() => void goToPage(current + 1)}
+                    >
+                      ›
+                    </button>
+                  </nav>
+                )}
+              </div>
+            )}
           </QueryState>
         )}
       </Panel>
-    </main>
+    </>
   );
 }

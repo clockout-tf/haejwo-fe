@@ -14,7 +14,7 @@ const jobErrorCases: Array<{
     code: 'AI_POLICY_BLOCKED',
     message: '현재 자료의 기밀·외부 전송 정책으로 AI 호출을 진행할 수 없습니다.',
     resolution_owner: 'user',
-    expectedGuidance: '정책을 우회해 자동 재시도하지 마세요.',
+    expectedGuidance: '정책을 우회해 자동 재시도하지 않아야 합니다.',
   },
   {
     code: 'COMPANY_AI_BUDGET_EXCEEDED',
@@ -30,7 +30,7 @@ const jobErrorCases: Array<{
   },
   {
     code: 'AI_PROVIDER_CONFIG_UNAVAILABLE',
-    message: '요청 조건을 확인하세요.',
+    message: '요청 조건을 확인합니다.',
     resolution_owner: 'user',
     expectedGuidance: '검증된 설정 복구를 요청',
   },

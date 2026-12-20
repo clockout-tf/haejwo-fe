@@ -2,10 +2,8 @@
 import { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from '@/features/auth';
-import { uploadFile } from '@/features/document';
 import { call, saveBlob } from '@/shared/api/client';
 import type {
-  BackupImport,
   BackupPackage,
   DeleteImpact,
   DeletePreviewInput,
@@ -14,15 +12,16 @@ import type {
 import { useAction, useApi } from '@/shared/api/hooks';
 import { purgeAccount } from '@/shared/browser/storage';
 import { DownloadIcon, FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { DeletionImpactList } from '@/shared/ui/DeletionImpactList';
 import { BackupJobStatus, useBackupJob } from './BackupJob';
 import { BackupSourcePicker, useStorageCheck } from './BackupSourcePicker';
+import { DeletionTarget } from './DeletionTarget';
 import {
   createLatestRequest,
   type DeletePreview,
   fetchLatestPreview,
   isAccountWithdrawal,
 } from './delete-preview';
-import { OwnerBackupRestore } from './OwnerBackupRestore';
 import { buildDeleteConfirm, isDeleteImpactChanged, type TeamChoice } from './team-disposition';
 
 const BACKUP_CHOICES = [
@@ -122,7 +121,7 @@ function UnavailableDownload({
         type="button"
         className="secondary"
         aria-disabled="true"
-        aria-label={label + ' 다운로드'}
+        aria-label={`${label} 다운로드`}
         aria-describedby={hintId}
         onMouseEnter={() => setVisible(true)}
         onMouseLeave={() => setVisible(false)}
@@ -156,12 +155,12 @@ function RecoveryFiles({
   uncertain: boolean;
 }) {
   const message = busy
-    ? '백업을 준비하고 있어요.'
+    ? '백업을 준비하고 있습니다.'
     : uncertain
-      ? '백업 준비 상태를 확인해 주세요.'
+      ? '백업 준비 상태를 확인하시기 바랍니다.'
       : backup
-        ? '파일 접근 권한과 보존 상태를 확인해 주세요.'
-        : '먼저 백업을 준비해 주세요.';
+        ? '파일 접근 권한과 보존 상태를 확인하시기 바랍니다.'
+        : '먼저 백업을 준비하시기 바랍니다.';
   const files = [
     { label: '보고서 PDF', format: '열람용 문서', file: backup?.pdf },
     { label: '보고서 데이터', format: 'JSON', file: backup?.json_file },
@@ -235,7 +234,7 @@ export function Backups({
       {!inDialog && <h3>{companyOwned ? '회사 서명 백업' : '외부 보존 및 복구'}</h3>}
       <p className="muted">
         {inDialog
-          ? '보고서 구조와 버전 이력을 복원하려면 아래 세 파일을 함께 보관하세요.'
+          ? '보고서 구조와 버전 이력을 복원하려면 아래 세 파일을 함께 보관합니다.'
           : companyOwned
             ? '회사 보고서의 PDF, 구조화 JSON, 서명 목록을 준비할 수 있습니다.'
             : 'PDF 존재, 바이트 일치, JSON·서명 목록 확보, 복원 가능 여부는 서로 다릅니다. 90일 삭제 시한은 연장되지 않습니다.'}
@@ -302,7 +301,7 @@ export function Backups({
               {inDialog && (
                 <div className="backup-option">
                   <h3>PDF만 보관</h3>
-                  <p className="muted">보고서 구조와 버전 이력은 복원할 수 없어요.</p>
+                  <p className="muted">보고서 구조와 버전 이력은 복원할 수 없습니다.</p>
                 </div>
               )}
               <button
@@ -312,7 +311,7 @@ export function Backups({
                 onClick={() => {
                   if (
                     confirm(
-                      'PDF만 보존하면 구조·버전 관계를 완전히 복원할 수 없습니다. PDF 단독 보존을 선택할까요?',
+                      'PDF만 보존하면 구조·버전 관계를 완전히 복원할 수 없습니다. PDF 단독 보존을 선택합니다.',
                     )
                   )
                     void action.run(() =>
@@ -356,7 +355,9 @@ export function Backups({
   );
   return (
     <section className="delivery-backup">
-      {needsAttention && <span className="delivery-attention">백업 상태를 확인해 주세요.</span>}
+      {needsAttention && (
+        <span className="delivery-attention">백업 상태를 확인하시기 바랍니다.</span>
+      )}
       {navigation ? createPortal(trigger, navigation) : trigger}
       <dialog
         ref={dialog}
@@ -366,7 +367,7 @@ export function Backups({
         <div className="stack schedule-form">
           <header>
             <h2 id="delivery-backup-heading">보관 및 복구 설정</h2>
-            <p>백업해도 삭제 기한(90일)은 그대로예요.</p>
+            <p>백업해도 삭제 기한(90일)은 그대로입니다.</p>
           </header>
           <div className="schedule-scroll">
             <div className="schedule-fields">
@@ -387,25 +388,31 @@ export function Backups({
     </section>
   );
 }
-export function Lifecycle() {
+type DataTarget = Exclude<DeletePreviewInput['target_kind'], 'account'>;
+const targetLabels: Record<DataTarget, string> = {
+  document: '원본 문서',
+  report: '보고서',
+  file_ref: '첨부파일',
+  integration: '외부 연동',
+  source: '자료 출처',
+};
+export function Lifecycle({ withdrawalOnly = false }: { withdrawalOnly?: boolean }) {
   const user = useSession();
-  const dashboard = useApi('getDashboard', {}, !!user);
-  const settings = useApi('getSettings');
+  const settings = useApi('getSettings', {}, !withdrawalOnly);
   const action = useAction();
-  const [target, setTarget] = useState<DeletePreviewInput['target_kind']>('document');
+  const [target, setTarget] = useState<DataTarget>('document');
   const [targetId, setTargetId] = useState('');
   const [scope, setScope] = useState<DeletePreviewInput['scope']>('source_only');
   const [preview, setPreview] = useState<DeletePreview>();
   const [previewRequest] = useState(createLatestRequest);
   const impact = preview?.impact;
   const [remember, setRemember] = useState(false);
-  const [files, setFiles] = useState<Record<string, File>>({});
   const [deletionId, setDeletionId] = useState('');
-  const [conflict, setConflict] = useState<BackupImport>();
   const [teamChoices, setTeamChoices] = useState<Record<string, TeamChoice>>({});
   const [impactChanged, setImpactChanged] = useState(false);
   const deletion = useApi('getDeletion', { path: { deletion_id: deletionId } }, !!deletionId);
-  const confirmBody = impact && buildDeleteConfirm(impact, remember, teamChoices);
+  const confirmBody =
+    impact && buildDeleteConfirm(impact, target === 'document' && remember, teamChoices);
   // 미리보기가 바뀌면 이전 팀 선택을 다시 쓰지 않는다.
   function changePreview(next?: DeletePreview) {
     setPreview(next);
@@ -415,6 +422,7 @@ export function Lifecycle() {
   // 대상·식별자·범위가 바뀌면 화면의 미리보기와 진행 중인 조회를 모두 무효로 만든다.
   function changeInput() {
     previewRequest.invalidate();
+    setRemember(false);
     changePreview(undefined);
   }
   // 409 DELETE_IMPACT_CHANGED는 이전 미리보기로 계속할 수 없으므로 화면에서 내리고 재조회를 안내한다.
@@ -429,183 +437,147 @@ export function Lifecycle() {
       throw e;
     }
   }
+  const input: DeletePreviewInput = withdrawalOnly
+    ? { target_kind: 'account', target_id: user?.id ?? '', scope: 'account' }
+    : { target_kind: target, target_id: targetId, scope };
   return (
-    <Panel title="백업 재등록 · 삭제 · 탈퇴">
-      {user && dashboard.data?.company_contexts !== undefined && (
-        <OwnerBackupRestore owner={{ kind: 'user', user_id: user.id }} ownerLabel="개인" />
-      )}
-      <h3>복구용 백업 재등록</h3>
-      {[
-        ['pdf', 'PDF'],
-        ['json', '구조화 JSON'],
-        ['manifest', '서명된 Manifest'],
-      ].map(([k, label]) => (
-        <label key={k}>
-          {label}
-          <input
-            type="file"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) setFiles((old) => ({ ...old, [k]: f }));
+    <Panel
+      title={withdrawalOnly ? (preview ? '회원 탈퇴 확인' : '탈퇴 전 확인') : '자료 삭제 전 확인'}
+    >
+      {withdrawalOnly ? (
+        !preview && (
+          <p className="muted">
+            탈퇴하면 삭제되는 자료와 팀·회사에 미치는 영향을 미리 확인합니다.
+            <br />
+            조회만으로는 탈퇴되지 않습니다.
+          </p>
+        )
+      ) : (
+        <>
+          <p className="muted">
+            항목을 선택하면 삭제 범위를 미리 볼 수 있습니다.
+            <br />
+            마지막 단계에서 확정해야 삭제됩니다.
+          </p>
+          <label>
+            삭제 대상
+            <select
+              value={target}
+              disabled={action.busy}
+              onChange={(e) => {
+                const v = e.target.value as DataTarget;
+                setTarget(v);
+                changeInput();
+                setTargetId('');
+                setScope(
+                  v === 'source' || v === 'integration'
+                    ? 'connection_only'
+                    : v === 'document' && settings.data?.deletion_default === 'include_derived'
+                      ? 'include_derived'
+                      : 'source_only',
+                );
+              }}
+            >
+              {Object.entries(targetLabels).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <DeletionTarget
+            key={target}
+            target={target}
+            value={targetId}
+            disabled={action.busy}
+            onSelect={(id) => {
+              setTargetId(id);
+              changeInput();
             }}
           />
-        </label>
-      ))}
-      <button
-        type="submit"
-        disabled={action.busy || !!conflict || !files.pdf || !files.json || !files.manifest}
-        onClick={() =>
-          void action.run(async () => {
-            const p = await uploadFile(files.pdf, { purpose: 'backup' });
-            const j = await uploadFile(files.json, { purpose: 'backup' });
-            const m = await uploadFile(files.manifest, { purpose: 'backup' });
-            const body = { pdf_upload_id: p.id, json_upload_id: j.id, manifest_upload_id: m.id };
-            const r = await call('importBackup', { body });
-            if (r.status === 'conflict') {
-              setConflict(body);
-            }
-          }, '백업 재등록 응답을 확인했습니다. 버전 목록을 조회하세요.')
-        }
-      >
-        검증 및 재등록
-      </button>
-      {conflict && (
-        <div role="alert" className="subtle">
-          <p>동일한 버전 번호의 다른 내용이 발견되었습니다. 보존할 내용을 명시적으로 선택하세요.</p>
-          {(['use_imported', 'keep_existing'] as const).map((choice) => (
-            <button
-              type="button"
-              key={choice}
-              disabled={action.busy}
-              onClick={() =>
-                void action.run(async () => {
-                  const result = await call('importBackup', {
-                    body: { ...conflict, conflict_choice: choice },
-                  });
-                  if (result.status === 'conflict') throw new Error('충돌 상태를 다시 확인하세요.');
-                  setConflict(undefined);
-                })
-              }
-            >
-              {choice === 'use_imported' ? '가져온 내용 선택' : '기존 내용 선택'}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="secondary"
-            disabled={action.busy}
-            onClick={() => setConflict(undefined)}
-          >
-            취소
-          </button>
-        </div>
+          {targetId &&
+            (target === 'document' || target === 'integration' || target === 'source') && (
+              <label>
+                삭제 범위
+                <select
+                  value={scope}
+                  disabled={action.busy}
+                  onChange={(e) => {
+                    setScope(e.target.value as DeletePreviewInput['scope']);
+                    changeInput();
+                  }}
+                >
+                  {(target === 'integration' || target === 'source') && (
+                    <option value="connection_only">연결만 해제</option>
+                  )}
+                  <option value="source_only">
+                    {target === 'document' ? '원본만 삭제' : '연결 해제 및 수집 원본 삭제'}
+                  </option>
+                  <option value="include_derived">
+                    {target === 'document'
+                      ? '원본과 관련 보고서 삭제'
+                      : '연결 해제 및 수집 원본과 관련 보고서 삭제'}
+                  </option>
+                </select>
+              </label>
+            )}
+          {targetId && (
+            <p className="muted">
+              {scope === 'connection_only'
+                ? '수집한 자료는 그대로 남습니다.'
+                : `${
+                    scope === 'source_only' && target === 'document'
+                      ? '보고서에 인용된 내용은 남을 수 있습니다. '
+                      : ''
+                  }이미 외부에 전달한 사본은 회수되지 않습니다.`}
+            </p>
+          )}
+        </>
       )}
-      <h3>삭제 영향 범위 확인</h3>
-      <p className="muted">
-        원본만 삭제해도 파생 보고서에 인용이 남을 수 있습니다. 외부 사본은 회수하지 않습니다.
-      </p>
-      <label>
-        삭제 대상
-        <select
-          value={target}
-          disabled={action.busy}
-          onChange={(e) => {
-            const v = e.target.value as DeletePreviewInput['target_kind'];
-            setTarget(v);
-            changeInput();
-            setTargetId(v === 'account' ? user?.id || '' : '');
-            setScope(
-              v === 'account'
-                ? 'account'
-                : v === 'source' || v === 'integration'
-                  ? 'connection_only'
-                  : settings.data?.deletion_default === 'include_derived'
-                    ? 'include_derived'
-                    : 'source_only',
-            );
-          }}
+      {(!withdrawalOnly || !preview) && (
+        <button
+          type="button"
+          disabled={!input.target_id || action.busy}
+          onClick={() =>
+            void action.run(
+              async () => {
+                if (withdrawalOnly) changePreview();
+                const next = await fetchLatestPreview(previewRequest, input, (body) =>
+                  call('previewDeletion', { body }),
+                );
+                if (next) changePreview(next);
+              },
+              '',
+              { invalidateQueries: false },
+            )
+          }
         >
-          {['document', 'report', 'file_ref', 'integration', 'source', 'account'].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        대상 식별자
-        <input
-          value={targetId}
-          disabled={target === 'account' || action.busy}
-          onChange={(e) => {
-            setTargetId(e.target.value);
-            changeInput();
-          }}
-        />
-      </label>
-      <label>
-        삭제 범위
-        <select
-          value={scope}
-          disabled={action.busy}
-          onChange={(e) => {
-            setScope(e.target.value as DeletePreviewInput['scope']);
-            changeInput();
-          }}
-        >
-          {['source_only', 'include_derived', 'connection_only', 'account'].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="submit"
-        disabled={!targetId || action.busy}
-        onClick={() =>
-          void action.run(async () => {
-            const next = await fetchLatestPreview(
-              previewRequest,
-              { target_kind: target, target_id: targetId, scope },
-              (body) => call('previewDeletion', { body }),
-            );
-            if (next) changePreview(next);
-          })
-        }
-      >
-        영향 범위 조회
-      </button>
+          {withdrawalOnly ? '탈퇴 영향 확인' : '삭제 전 미리보기'}
+        </button>
+      )}
       {impactChanged && (
         <p role="alert" className="subtle">
-          삭제 영향 범위나 팀 상태가 바뀌었습니다. 영향 범위를 다시 조회한 뒤 확인하세요.
+          삭제 영향 범위나 팀 상태가 바뀌었습니다. 영향 범위를 다시 조회한 뒤 확인합니다.
         </p>
       )}
       {preview && impact && (
-        <div className="error">
-          <h3>삭제 대상 {impact.affected_resources.length}건</h3>
-          <p>승인·전송·첨부 등 관련 기록까지 아래 범위에 포함됩니다.</p>
+        <div className="deletion-preview">
           <details open>
-            <summary>영향받는 자원 목록</summary>
-            <ul>
-              {impact.affected_resources.map((resource) => (
-                <li key={`${resource.kind}:${resource.id}`}>
-                  <strong>{resource.kind}</strong> · {resource.id} ·{' '}
-                  {resource.access_effect === 'retained_source_unavailable'
-                    ? '보고서 유지 / 원본 접근 차단'
-                    : resource.access_effect === 'disconnect'
-                      ? '연동 해제'
-                      : '서버 접근 차단 및 삭제 대상'}
-                </li>
-              ))}
-            </ul>
+            <summary>영향을 받는 항목 {impact.affected_resources.length}건</summary>
+            <DeletionImpactList items={impact.affected_resources} withdrawal={withdrawalOnly} />
           </details>
-          <label>
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-            />
-            이 삭제 범위 기억 (명시 원본 삭제에만 적용)
-          </label>
+          {!withdrawalOnly && target === 'document' && (
+            <label>
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              다음에 원본 문서를 삭제할 때도 이 범위를 기본으로 선택
+            </label>
+          )}
           {!!impact.company_impacts?.length && (
-            <section aria-label="탈퇴에 따른 회사 영향">
+            <section className="withdrawal-company-impact" aria-label="탈퇴에 따른 회사 영향">
               <h4>회사 소속과 기록</h4>
               <p>탈퇴하면 해당 회사 접근 권한이 회수됩니다. 회사 기록은 회사에 남습니다.</p>
               <ul>
@@ -639,7 +611,7 @@ export function Lifecycle() {
                         `team-backup-${team.org_id.slice(0, 8)}.zip`,
                       ),
                     ),
-                  '팀 백업 다운로드를 요청했습니다. 파일을 확인한 뒤 백업 선택을 고르세요.',
+                  '팀 백업 다운로드를 요청했습니다. 파일을 확인한 뒤 백업 여부를 선택합니다.',
                 )
               }
             />
@@ -647,31 +619,57 @@ export function Lifecycle() {
           {!confirmBody && (
             <p className="muted">모든 팀의 백업과 삭제 시점을 선택하면 탈퇴할 수 있습니다.</p>
           )}
-          <button
-            type="submit"
-            className="danger"
-            disabled={action.busy || !confirmBody}
-            onClick={() => {
-              if (confirmBody && confirm('표시된 범위를 최종 삭제하시겠습니까?'))
-                void action.run(async () => {
-                  // 확정과 로컬 정리는 현재 입력이 아니라 화면에 표시한 미리보기 대상을 기준으로 한다.
-                  const result = await withImpactCheck(() =>
-                    call('confirmDeletion', {
-                      path: { deletion_id: preview.impact.id },
-                      body: confirmBody,
-                    }),
-                  );
-                  setDeletionId(result.id);
-                  changePreview(undefined);
-                  if (isAccountWithdrawal(preview) && user) {
-                    await purgeAccount(user.id);
-                    window.location.assign('/');
-                  }
-                });
-            }}
-          >
-            최종 삭제 확인
-          </button>
+          {withdrawalOnly && (
+            <p className="muted">탈퇴를 확정하면 이 계정으로 로그인할 수 없습니다.</p>
+          )}
+          <div className="row connection-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={action.busy}
+              onClick={() => changePreview()}
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={action.busy || !confirmBody}
+              onClick={() => {
+                if (
+                  confirmBody &&
+                  confirm(
+                    isAccountWithdrawal(preview)
+                      ? '표시된 자료를 삭제하고 회원 탈퇴를 확정하시겠습니까?'
+                      : preview.input.scope === 'connection_only'
+                        ? '자료를 유지하고 표시된 연결을 해제합니다.'
+                        : '표시된 범위를 최종 삭제하시겠습니까?',
+                  )
+                )
+                  void action.run(async () => {
+                    // 확정과 로컬 정리는 현재 입력이 아니라 화면에 표시한 미리보기 대상을 기준으로 한다.
+                    const result = await withImpactCheck(() =>
+                      call('confirmDeletion', {
+                        path: { deletion_id: preview.impact.id },
+                        body: confirmBody,
+                      }),
+                    );
+                    setDeletionId(result.id);
+                    changePreview(undefined);
+                    if (isAccountWithdrawal(preview) && user) {
+                      await purgeAccount(user.id);
+                      window.location.assign('/');
+                    }
+                  });
+              }}
+            >
+              {isAccountWithdrawal(preview)
+                ? '회원 탈퇴 확정'
+                : preview.input.scope === 'connection_only'
+                  ? '연결 해제 확인'
+                  : '최종 삭제 확인'}
+            </button>
+          </div>
         </div>
       )}
       {deletionId && (

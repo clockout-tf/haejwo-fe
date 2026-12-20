@@ -12,6 +12,23 @@ import { removeKey, resizeKeys } from './array-keys';
 import { Details, Result } from './index';
 import { ReviewerPicker } from './ReviewerPicker';
 
+const deletionLabels: Record<string, string> = {
+  ask: '삭제할 때마다 선택',
+  source_only: '원본만 삭제',
+  include_derived: '관련 파생 보고서도 삭제',
+};
+
+const versionDisplayLabels: Record<string, string> = {
+  numeric: '숫자 (v1, v2, v3) · 기본',
+  text: '글자 (최, 최최, 최최최)',
+};
+
+const optionLabels: Record<string, Record<string, string>> = {
+  absence_type: absenceTypeLabels,
+  deletion_default: deletionLabels,
+  version_display: versionDisplayLabels,
+};
+
 const fieldLabel = (key: string, schema: Schema): string =>
   schema.description?.split('. ')[0]?.split(' 값:')[0] || key;
 
@@ -89,7 +106,7 @@ export function Field({
   required?: boolean;
 }) {
   const s = deref(schema);
-  const label = fieldLabel(name, schema);
+  const label = name === 'version_display' ? '보고서 버전 표시 방식' : fieldLabel(name, schema);
   const [raw, setRaw] = useState<string | undefined>();
   if (s.anyOf || s.oneOf) {
     const choices = s.anyOf || s.oneOf || [];
@@ -143,12 +160,10 @@ export function Field({
           value={value === undefined ? '' : String(value)}
           onChange={(e) => onChange(options.find((v) => String(v) === e.target.value))}
         >
-          {!required && <option value="">선택하지 않음</option>}
+          {!required && name !== 'version_display' && <option value="">선택하지 않음</option>}
           {options.map((v) => (
             <option key={String(v)} value={String(v)}>
-              {name === 'absence_type'
-                ? absenceTypeLabels[String(v) as keyof typeof absenceTypeLabels] || String(v)
-                : String(v)}
+              {optionLabels[name]?.[String(v)] ?? String(v)}
             </option>
           ))}
         </select>
@@ -157,12 +172,32 @@ export function Field({
   }
   if (s.type === 'boolean')
     return (
-      <label>
+      <label className={name === 'sound_enabled' ? 'sound-setting' : undefined}>
         <input
           type="checkbox"
           checked={value === true}
           onChange={(e) => onChange(e.target.checked)}
         />
+        {name === 'sound_enabled' && (
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 9h4l5-4v14l-5-4H3z" />
+            {value === true ? (
+              <path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" />
+            ) : (
+              <path d="m16 10 5 5m0-5-5 5" />
+            )}
+          </svg>
+        )}
         {label}
       </label>
     );
@@ -315,6 +350,7 @@ export function SchemaForm({
   label,
   onSuccess,
   confirm = false,
+  showResponse = true,
   fields,
 }: {
   op: OperationId;
@@ -323,6 +359,7 @@ export function SchemaForm({
   label?: string;
   onSuccess?: (value: unknown) => void;
   confirm?: boolean;
+  showResponse?: boolean;
   fields?: readonly string[];
 }) {
   const m = operations[op];
@@ -383,11 +420,14 @@ export function SchemaForm({
             )}
           />
         )}
-      <Result error={action.error || form.formState.errors.body?.message} notice={action.notice} />
+      <Result
+        error={action.error || form.formState.errors.body?.message}
+        notice={showResponse ? action.notice : ''}
+      />
       <button disabled={action.busy} type="submit">
         {label || m.summary}
       </button>
-      {result !== undefined && !onSuccess && (
+      {showResponse && result !== undefined && !onSuccess && (
         <details className="diagnostic-details">
           <summary>처리 결과 상세</summary>
           <Details data={result} />

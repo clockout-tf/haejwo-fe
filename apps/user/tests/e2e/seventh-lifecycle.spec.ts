@@ -10,9 +10,11 @@ test.describe('연동 해제 영향 확인', () => {
     await page.goto('/mypage?section=sources');
     const control = page.getByTestId(`disconnect-source-${process.env.E2E_INPUT_SOURCE_ID}`);
     await expect(control.getByRole('button', { name: '연결만 해제' })).toBeVisible();
+    await expect(control.getByLabel('함께 삭제할 범위')).toBeHidden();
+    await control.getByRole('button', { name: '수집 자료 삭제' }).click();
     await control.getByLabel('함께 삭제할 범위').selectOption('source_only');
     await control.getByRole('button', { name: '삭제 영향 확인' }).click();
-    await expect(control.getByText(/영향받는 자원/)).toBeVisible();
+    await expect(control.getByText(/영향받는 항목/)).toBeVisible();
     await control.getByRole('button', { name: '취소' }).click();
     await expect(control.getByRole('button', { name: '연동 해제 및 삭제 접수' })).toHaveCount(0);
   });

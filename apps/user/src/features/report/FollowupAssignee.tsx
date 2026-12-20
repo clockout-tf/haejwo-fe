@@ -81,7 +81,7 @@ export function FollowupAssignee({
         ))}
       {matches?.length === 0 && (
         <p className="nickname-search-error" role="status">
-          일치하는 담당자가 없어요. 회사 미소속이라면 닉네임 전체를 입력해 주세요.
+          일치하는 담당자가 없습니다. 회사 미소속이라면 닉네임 전체를 입력하시기 바랍니다.
         </p>
       )}
       {matches?.map((match) => {

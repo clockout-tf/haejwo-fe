@@ -1,25 +1,33 @@
 import { MemberSupport, ServiceStatus } from '@/features/support';
 import { MemberSessionGate } from '../member-session-gate';
+import './support.css';
 
 export default function SupportPage() {
   const email = process.env.SUPPORT_EMAIL?.trim() || 'haejwo.help@gmail.com';
-  return (
-    <div className="wide policy-document">
-      <a href="/">해줘 홈</a>
-      <section className="panel">
+  const contact = (
+    <div className="workspace-heading">
+      <div>
         <h1>고객 문의</h1>
-        {email ? (
-          <p>
-            이메일로 문의해 주세요. <a href={`mailto:${email}`}>{email}</a>
-          </p>
-        ) : (
-          <p>문의 이메일은 준비 중입니다. 로그인하면 서비스에서 문의를 남길 수 있습니다.</p>
-        )}
-      </section>
-      <ServiceStatus />
-      <MemberSessionGate signedOut={null}>
-        <MemberSupport />
-      </MemberSessionGate>
+        <p className="muted">
+          이메일 문의 <a href={`mailto:${email}`}>{email}</a>
+        </p>
+      </div>
     </div>
+  );
+  return (
+    <MemberSessionGate
+      signedOut={
+        <main className="workspace wide support-workspace">
+          <a href="/">해줘 홈</a>
+          {contact}
+          <ServiceStatus />
+        </main>
+      }
+    >
+      <main className="workspace support-workspace">
+        {contact}
+        <MemberSupport />
+      </main>
+    </MemberSessionGate>
   );
 }

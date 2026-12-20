@@ -160,7 +160,7 @@ export function EvidenceConditionEditor({
           </div>
         ))}
         {!value.required_information.length && (
-          <p className="report-followup-hint">필요한 제출 정보가 있으면 추가하세요.</p>
+          <p className="report-followup-hint">필요한 제출 정보가 있으면 추가합니다.</p>
         )}
       </div>
       <label className="report-followup-check">

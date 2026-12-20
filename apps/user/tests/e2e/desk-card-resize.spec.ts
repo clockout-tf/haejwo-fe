@@ -75,7 +75,7 @@ test('홈 카드 네 방향 크기 조절은 반대 축을 자동으로 키우�
   });
 
   await page.goto('/?view=desk');
-  await expect(page.getByRole('button', { name: '배치 편집' })).toBeVisible();
+  await page.getByRole('button', { name: '화면 설정', exact: true }).click();
   await page.getByRole('button', { name: '배치 편집' }).click();
 
   const card = page.locator('.dashboard-grid.is-layout-editing .desk-card[data-card="checklist"]');

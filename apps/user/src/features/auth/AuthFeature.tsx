@@ -263,7 +263,7 @@ export function SessionGate({
       qc.clear();
       window.location.replace(target.href);
     } catch {
-      setPracticeRoleError('실습 화면을 전환하지 못했습니다. 다시 시도해 주세요.');
+      setPracticeRoleError('실습 화면을 전환하지 못했습니다. 다시 시도하시기 바랍니다.');
       setSwitchingPracticeRole(false);
     }
   }
@@ -334,7 +334,7 @@ export function SessionGate({
             popover: {
               title: '1. 작성',
               description:
-                '보고서 본문과 전달 대상을 저장한 다음 검토 요청 준비에서 검토자를 지정하고 PDF를 만들어 요청하세요.',
+                '보고서 본문과 전달 대상을 저장한 다음 검토 요청 준비에서 검토자를 지정하고 PDF를 만들어 요청합니다.',
               side: 'bottom',
               align: 'center',
             },
@@ -344,7 +344,7 @@ export function SessionGate({
             popover: {
               title: '2. 검토',
               description:
-                '요청을 보낸 뒤에만 검토 대기함에 업무가 나타납니다. 보고서와 근거를 확인하고 승인하거나 반려하세요.',
+                '요청을 보낸 뒤에만 검토 대기함에 업무가 나타납니다. 보고서와 근거를 확인하고 승인하거나 반려합니다.',
               side: 'bottom',
               align: 'center',
             },
@@ -354,7 +354,7 @@ export function SessionGate({
             popover: {
               title: '3. 수신·증빙',
               description:
-                '승인·전달이 끝나면 받은 보고서에서 열람과 수신 확인을 기록하고, 별도 증빙 목록에서 후속 업무를 제출하세요.',
+                '승인·전달이 끝나면 받은 보고서에서 열람과 수신 확인을 기록하고, 별도 증빙 목록에서 후속 업무를 제출합니다.',
               side: 'bottom',
               align: 'center',
             },
@@ -410,12 +410,12 @@ export function SessionGate({
               <h1>
                 보고서는
                 <br />
-                해줘가 준비할게요.
+                해줘가 준비합니다.
               </h1>
               <p>
                 자료 수집부터 AI 초안, 독립 검토와 전달까지.
                 <br />
-                놓친 업무도 끝까지 확인할 수 있어요.
+                놓친 업무도 끝까지 확인할 수 있습니다.
               </p>
             </div>
             <ThemeMascot />
@@ -431,11 +431,11 @@ export function SessionGate({
             <div className="login-form-top">
               <span className="eyebrow">업무 보고 자동화</span>
               <h2 id="login-title">해줘 시작하기</h2>
-              <p className="muted">Google 계정으로 간편하게 시작하세요.</p>
+              <p className="muted">Google 계정으로 간편하게 시작합니다.</p>
             </div>
             {expired && (
               <p className="notice" role="status">
-                세션이 종료되었습니다. 다시 로그인해주세요.
+                세션이 종료되었습니다. 다시 로그인하시기 바랍니다.
               </p>
             )}
             <GoogleOAuthCancellationNotice screen="login" />
@@ -482,7 +482,7 @@ export function SessionGate({
             <details className="login-permissions">
               <summary>추가 연결 권한 선택</summary>
               <p className="muted">
-                필요한 기능만 선택하세요. 나중에 마이페이지에서도 연결할 수 있습니다.
+                필요한 기능만 선택합니다. 나중에 마이페이지에서도 연결할 수 있습니다.
               </p>
               {(
                 [

@@ -126,7 +126,7 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
       .filter({ hasText: '마이크 권한이 거부되었습니다.' });
     await expect(permissionError).toContainText('마이크 권한이 거부되었습니다.');
     await expect(permissionError).toContainText(
-      '브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도하세요.',
+      '브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도합니다.',
     );
     await expect(startButton).toBeEnabled();
     expect(recordingRequests).toEqual([]);

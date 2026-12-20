@@ -52,6 +52,9 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
       {dashboard.data && <CompanyScheduleForm dashboard={dashboard.data} timezone={timezone} />}
       <QueryState query={q}>
         {q.data?.items.map((s) => {
+          const template = dashboard.data?.templates.find(
+            (t) => t.id === s.config.defaults.template_id,
+          );
           const context = s.config.defaults.work_context;
           const companyScope = context?.kind === 'company';
           const company = companyScope
@@ -63,12 +66,26 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
             !companyScope ||
             (s.assignee_user_id === user?.id && company?.company.status === 'active');
           return (
-            <div className="item" key={s.id}>
-              {companyScope && <strong>{company?.company.name ?? '회사'} 일정</strong>}
-              <p>
-                {{ daily: '매일', weekly: '매주', monthly: '매월' }[s.config.frequency]} ·{' '}
-                {s.config.local_time} · {s.config.timezone} · {s.config.enabled ? '활성' : '비활성'}
-              </p>
+            <div className="item report-schedule-row" key={s.id}>
+              <div>
+                {template && (
+                  <strong>
+                    {template.title} · v{template.version}
+                  </strong>
+                )}
+                {companyScope && <strong>{company?.company.name ?? '회사'} 일정</strong>}
+                <p>
+                  {{ daily: '매일', weekly: '매주', monthly: '매월' }[s.config.frequency]}
+                  {s.config.frequency === 'monthly' &&
+                    s.config.month_day != null &&
+                    ` ${s.config.month_day}일`}
+                  {s.config.frequency === 'weekly' &&
+                    s.config.weekday != null &&
+                    ` ${'월화수목금토일'[s.config.weekday]}요일`}{' '}
+                  · {s.config.local_time} · {s.config.timezone} ·{' '}
+                  {s.config.enabled ? '활성' : '비활성'}
+                </p>
+              </div>
               <button
                 type="submit"
                 className="secondary"
@@ -164,7 +181,7 @@ function OccurrenceList({
               type="submit"
               className="secondary"
               onClick={() => {
-                if (confirm('미실행 회차를 취소할까요?'))
+                if (confirm('미실행 회차를 취소합니다.'))
                   void action.run(() =>
                     call('cancelOccurrence', { path: { occurrence_id: o.id }, body: {} }),
                   );
@@ -317,7 +334,7 @@ function ScheduleTemplateSelection({
             }
             onChange={(event) => setTemplateId(event.target.value)}
           >
-            <option value="">양식을 선택하세요</option>
+            <option value="">양식을 선택합니다</option>
             {templates.map((template) => {
               const supported = isCompanyScheduleTemplateSupported(context, template);
               return (

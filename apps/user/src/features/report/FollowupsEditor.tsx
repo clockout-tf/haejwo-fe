@@ -267,7 +267,7 @@ export function FollowupsEditor({
                 </label>
               </details>
               {duplicate && (
-                <p role="alert">같은 업무 키가 있습니다. 업무 식별 설정에서 변경해 주세요.</p>
+                <p role="alert">같은 업무 키가 있습니다. 업무 식별 설정에서 변경하시기 바랍니다.</p>
               )}
             </fieldset>
             <footer>
@@ -277,7 +277,7 @@ export function FollowupsEditor({
                   className="text-button danger"
                   disabled={disabled}
                   onClick={() => {
-                    if (!confirm('이 후속 업무를 삭제할까요?')) return;
+                    if (!confirm('이 후속 업무를 삭제합니다.')) return;
                     itemKeys.remove(index);
                     onChange(value.filter((_, i) => i !== index));
                     dialog.current?.close();

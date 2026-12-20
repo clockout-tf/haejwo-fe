@@ -37,7 +37,7 @@ export async function* walkPages<K extends ListOperation>(
     yield* page.items;
     cursor = page.next_cursor;
     if (cursor && seen.has(cursor))
-      throw new ApiError('목록 상태가 변경되었습니다. 다시 조회하세요.');
+      throw new ApiError('목록 상태가 변경되었습니다. 다시 조회해야 합니다.');
     if (cursor) seen.add(cursor);
   } while (cursor);
 }

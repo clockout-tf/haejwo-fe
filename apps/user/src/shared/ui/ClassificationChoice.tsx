@@ -1,27 +1,24 @@
 import { useId } from 'react';
-import type { ClassificationSummary } from '@/shared/api/generated/types';
+import {
+  classificationLevels,
+  type ClassificationLevel as Level,
+  levelNames,
+} from './classification-policy';
 
-type Level = ClassificationSummary['current_classification'];
 type Props = {
   label: string;
   value: Level | '';
   disabled: boolean;
-  showCode?: boolean;
+
   onChange: (level: Level) => void;
 };
-const options = [
-  ['L1', '일반'],
-  ['L2', '내부용'],
-  ['L3', '기밀'],
-] as const;
-
-export function ClassificationChoice({ label, value, disabled, showCode = true, onChange }: Props) {
+export function ClassificationChoice({ label, value, disabled, onChange }: Props) {
   const name = useId();
   return (
     <fieldset className="level-choice" disabled={disabled}>
       <legend>{label}</legend>
       <div>
-        {options.map(([id, title]) => (
+        {classificationLevels.map((id) => (
           <label key={id}>
             <input
               name={name}
@@ -30,7 +27,7 @@ export function ClassificationChoice({ label, value, disabled, showCode = true, 
               checked={value === id}
               onChange={() => onChange(id)}
             />
-            <span>{showCode ? `${id} · ${title}` : title}</span>
+            <span>{levelNames[id]}</span>
           </label>
         ))}
       </div>

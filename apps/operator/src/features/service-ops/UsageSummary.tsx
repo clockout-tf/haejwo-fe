@@ -91,7 +91,7 @@ export function AiSummary({ value }: { value: OpsUserAiUsage }) {
         <div className={styles.aiCardReserved}>
           <dt>미확정 예약 비용</dt>
           <dd>{usdMicros(value.ai.reserved_cost_microusd)}</dd>
-          <dd className={styles.aiCardNote}>확인 비용과 더하지 않아요</dd>
+          <dd className={styles.aiCardNote}>확인 비용과 더하지 않습니다</dd>
         </div>
       </dl>
       <dl className={styles.aiFacts}>
@@ -125,7 +125,7 @@ export function StorageCards({ value }: { value: ServiceUsage }) {
           <div>
             <span>물리 저장량</span>
             <strong>미확인</strong>
-            <small>실제 파일 크기를 아직 확인하지 못했어요. 0이라는 뜻은 아니에요.</small>
+            <small>실제 파일 크기를 아직 확인하지 못했습니다. 0이라는 뜻은 아닙니다.</small>
           </div>
         </div>
       )}

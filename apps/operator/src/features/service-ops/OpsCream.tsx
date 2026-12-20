@@ -473,10 +473,10 @@ export function CreamOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
       <Head
         eyebrow={false}
         title="서비스 운영 개요"
-        desc="숫자는 들어올 때와 새로고침할 때만 바뀌어요."
+        desc="숫자는 들어올 때와 새로고침할 때만 바뀝니다."
         bubble={
           <>
-            오늘도 차분하게 점검해요. 숫자는 <strong>새로고침</strong>할 때만 바뀌어요.
+            오늘도 차분하게 점검합니다. 숫자는 <strong>새로고침</strong>할 때만 바뀝니다.
           </>
         }
       >
@@ -507,7 +507,7 @@ export function CreamOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
               <Roll>저장량 화면 →</Roll>
             </button>
           }
-          lead="물리 용량과 논리 합계는 기준이 달라요. 세 값은 나란히 보되 더하지 않아요."
+          lead="물리 용량과 논리 합계는 기준이 다릅니다. 세 값은 나란히 보되 더하지 않습니다."
         >
           <OpsQueryState query={usage}>
             <span />
@@ -539,7 +539,7 @@ export function CreamOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
               <Roll>팀 관리 →</Roll>
             </button>
           }
-          lead="팀은 100개씩 불러온 기준이에요. 관리자가 없는 팀부터 먼저 확인하세요."
+          lead="팀은 100개씩 불러온 기준입니다. 관리자가 없는 팀부터 먼저 확인합니다."
         >
           <OpsQueryState query={teams}>
             <span />
@@ -571,7 +571,7 @@ export function CreamOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
       <section className={c.check} aria-label="확인 필요" id="ops-cream-check">
         <div className={c.checkHead}>
           <h2>Check</h2>
-          <span className={c.sub}>확인 필요 · 팀 관리에서 처리해요</span>
+          <span className={c.sub}>확인 필요 · 팀 관리에서 처리합니다</span>
           <button type="button" className={c.btnLine} onClick={() => onNavigate('teams')}>
             <Roll>팀 목록 전체</Roll>
           </button>
@@ -612,7 +612,7 @@ export function CreamOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => voi
         {teams.isSuccess && checks.length === 0 && (
           <p className={c.okl}>
             <i className={c.mark} aria-hidden="true" />
-            불러온 팀 중 확인이 필요한 팀이 없어요.
+            불러온 팀 중 확인이 필요한 팀이 없습니다.
           </p>
         )}
       </section>
@@ -630,10 +630,10 @@ export function CreamTheme({ children }: { children: ReactNode }) {
     <>
       <Head
         title="테마"
-        desc="운영 화면의 모양을 골라요. 고른 테마와 배치는 이 브라우저에만 저장돼요."
+        desc="운영 화면의 모양을 선택합니다. 고른 테마와 배치는 이 브라우저에만 저장됩니다."
         bubble={
           <>
-            오른쪽 <strong>T</strong>로도 바로 바꿀 수 있어요.
+            오른쪽 <strong>T</strong>로도 바로 바꿀 수 있습니다.
           </>
         }
       />
@@ -647,10 +647,10 @@ export function CreamTeams() {
     <>
       <Head
         title="팀 관리"
-        desc="팀을 등록하고, 상태를 확인하고, 소속을 바꿔요. 모든 변경은 서버가 확인한 뒤에만 성공으로 보여요."
+        desc="팀을 등록하고, 상태를 확인하고, 소속을 바꿉니다. 모든 변경은 서버가 확인한 뒤에만 성공으로 표시됩니다."
         bubble={
           <>
-            관리자가 <strong>0명</strong>인 팀이 있으면 먼저 지정해 주세요.
+            관리자가 <strong>0명</strong>인 팀이 있으면 먼저 지정하시기 바랍니다.
           </>
         }
       >
@@ -703,7 +703,7 @@ export function CreamAi() {
 
   function refresh() {
     if (!targetId) {
-      setValidationError('먼저 정확한 이메일로 조회하거나 팀에서 구성원을 고르세요.');
+      setValidationError('먼저 정확한 이메일로 조회하거나 팀에서 구성원을 선택합니다.');
       return;
     }
     const periodError = aiPeriodError(period.start, period.end);
@@ -732,11 +732,11 @@ export function CreamAi() {
     <>
       <Head
         title="개인 AI 사용량"
-        desc="사용자 한 명을 정확히 골라, 기간(UTC) 안의 AI 사용량을 조회해요. 팀별·전체 합계는 없어요."
+        desc="사용자 한 명을 정확히 골라, 기간(UTC) 안의 AI 사용량을 조회합니다. 팀별·전체 합계는 없습니다."
         bubble={
           <>
-            대상이나 기간을 바꿔도 자동으로 조회하지 않아요. <strong>새로고침</strong>을 눌러
-            주세요.
+            대상이나 기간을 바꿔도 자동으로 조회하지 않습니다. <strong>새로고침</strong>을 눌러
+            주시기 바랍니다.
           </>
         }
       />
@@ -746,7 +746,7 @@ export function CreamAi() {
           title="Target"
           name="조회 대상"
           label="조회 대상"
-          lead="이메일로 정확히 찾거나, 팀에서 구성원을 골라요."
+          lead="이메일로 정확히 찾거나, 팀에서 구성원을 선택합니다."
         >
           <div className={c.seg} role="tablist" aria-label="조회 대상 고르는 방법">
             <button
@@ -849,7 +849,7 @@ export function CreamAi() {
           title="Usage"
           name="AI 사용량 결과"
           label="AI 사용량 결과"
-          lead="확인 비용과 미확정 예약 비용은 기준이 달라 더하지 않아요."
+          lead="확인 비용과 미확정 예약 비용은 기준이 달라 더하지 않습니다."
         >
           {request && (
             <OpsQueryState query={query}>
@@ -957,10 +957,10 @@ export function CreamStorage() {
     <>
       <Head
         title="저장량"
-        desc="서비스 전체, 정확히 조회한 개인, 활성 팀 기준으로 저장량을 봐요. 단위는 B~TB로 자동 변환돼요."
+        desc="서비스 전체, 정확히 조회한 개인, 활성 팀 기준으로 저장량을 봅니다. 단위는 B~TB로 자동 변환됩니다."
         bubble={
           <>
-            물리 용량과 논리 합계는 <strong>더하지 않아요</strong>. 기준이 달라요.
+            물리 용량과 논리 합계는 <strong>더하지 않습니다</strong>. 기준이 다릅니다.
           </>
         }
       >
@@ -990,7 +990,7 @@ export function CreamStorage() {
           title="Service"
           name="서비스 전체"
           label="서비스 전체"
-          lead="세 값은 나란히 보되 서로 더하지 않아요."
+          lead="세 값은 나란히 보되 서로 더하지 않습니다."
         >
           <OpsQueryState query={service}>
             <span />
@@ -1013,7 +1013,7 @@ export function CreamStorage() {
             <span className={c.pill} data-tone="dash">
               미확인
             </span>
-            물리 측정이 안 되면 0 대신 이렇게 보여 주고, 측정 시각도 비워 둬요.
+            물리 측정이 안 되면 0 대신 이렇게 보여 주고, 측정 시각도 비워 둡니다.
           </p>
         </Block>
 
@@ -1022,7 +1022,7 @@ export function CreamStorage() {
           title="Person"
           name="정확 조회한 개인"
           label="정확 조회한 개인"
-          lead="이메일 전체 주소로 한 사람을 찾아요."
+          lead="이메일 전체 주소로 한 사람을 찾습니다."
         >
           <div className={c.form}>
             <ExactEmailLookup
@@ -1065,13 +1065,13 @@ export function CreamStorage() {
             </Met>
           </div>
           {scope === 'user' && lookup?.user_id && lookup.user_id !== userRequest && (
-            <p className={c.note}>[저장량 새로고침]을 누르면 이 사람의 저장량을 불러와요.</p>
+            <p className={c.note}>[저장량 새로고침]을 누르면 이 사람의 저장량을 불러옵니다.</p>
           )}
         </Block>
 
         <Block art="teams" title="Team filter" name="팀 필터 저장량" label="팀 필터 저장량">
           <div className={c.leadRow}>
-            <p className={c.lead}>두 묶음을 더한 팀 합계는 보여 주지 않아요.</p>
+            <p className={c.lead}>두 묶음을 더한 팀 합계는 보여 주지 않습니다.</p>
             <label className={c.field}>
               <span className={c.monoLabel}>Team</span>
               <select
@@ -1120,7 +1120,8 @@ export function CreamStorage() {
             ))}
           </div>
           <p className={c.note}>
-            팀 필터는 현재 팀 소속으로 분류한 개인 사용량이며 파일 소유권·업무 귀속을 뜻하지 않아요.
+            팀 필터는 현재 팀 소속으로 분류한 개인 사용량이며 파일 소유권·업무 귀속을 뜻하지
+            않습니다.
             {teamData && ` · 기준 ${formatOpsDateTime(teamData.as_of)}`}
           </p>
           {teams.hasNextPage && (
@@ -1188,7 +1189,7 @@ function CreamTicketDetail({ ticketId }: { ticketId: string }) {
                   });
                   requestKey.current = null;
                   setBody('');
-                }, '답변을 저장했어요. 이메일 상태는 아래에서 확인하세요.');
+                }, '답변을 저장했습니다. 이메일 상태는 아래에서 확인합니다.');
               }}
             >
               <label className={c.field}>
@@ -1197,7 +1198,7 @@ function CreamTicketDetail({ ticketId }: { ticketId: string }) {
                   className={c.fld}
                   required
                   rows={5}
-                  placeholder="답변을 입력하세요"
+                  placeholder="답변 입력"
                   disabled={reply.busy}
                   value={body}
                   onChange={(event) => {
@@ -1209,7 +1210,7 @@ function CreamTicketDetail({ ticketId }: { ticketId: string }) {
               <div className={c.replyFoot}>
                 <p className={c.okl} data-empty={reply.notice ? undefined : ''} role="status">
                   <i className={c.mark} aria-hidden="true" />
-                  {reply.notice || '답변은 한 번만 저장돼요. 등록 중에는 버튼이 잠겨요.'}
+                  {reply.notice || '답변은 한 번만 저장됩니다. 등록 중에는 버튼이 잠깁니다.'}
                 </p>
                 <button type="submit" className={c.btn} disabled={reply.busy || !body.trim()}>
                   <Roll>{reply.busy ? '저장 중…' : '답변 등록'}</Roll>
@@ -1252,11 +1253,11 @@ export function CreamSupport() {
       <Head
         title="고객 문의"
         desc={
-          '접수된 문의를 보고, "접수됨" 문의에 답변을 등록해요. 팀 생성 신청은 작성자 확인 → 팀 등록 → 결과 답변 순서로 처리해요.'
+          '접수된 문의를 보고, "접수됨" 문의에 답변을 등록합니다. 팀 생성 신청은 작성자 확인 → 팀 등록 → 결과 답변 순서로 처리합니다.'
         }
         bubble={
           <>
-            답변은 <strong>한 번만</strong> 저장돼요. 등록 중에는 버튼이 잠겨요.
+            답변은 <strong>한 번만</strong> 저장됩니다. 등록 중에는 버튼이 잠깁니다.
           </>
         }
       />
@@ -1347,7 +1348,7 @@ export function CreamSupport() {
           {selected ? (
             <CreamTicketDetail key={selected} ticketId={selected} />
           ) : (
-            <p className={c.note}>목록에서 문의를 고르면 내용과 답변이 여기에 보여요.</p>
+            <p className={c.note}>목록에서 문의를 고르면 내용과 답변이 여기에 표시됩니다.</p>
           )}
         </Block>
       </div>

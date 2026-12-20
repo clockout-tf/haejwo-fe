@@ -71,7 +71,6 @@ export function RecordingOptions({
         </fieldset>
         <ClassificationChoice
           label="녹음 자료 기밀 등급"
-          showCode={false}
           value={level}
           disabled={disabled}
           onChange={onLevel}
@@ -79,12 +78,12 @@ export function RecordingOptions({
       </div>
       <p className="recording-policy" aria-live="polite">
         {level === 'L3'
-          ? '내부 전사·직접 작성만 허용해요. 외부 AI·반출은 금지돼요.'
+          ? '내부 전사·직접 작성만 허용합니다. 외부 AI·반출은 금지됩니다.'
           : level === 'L2'
-            ? '외부 AI 처리 전 보호 값 검사와 데이터 미보존 증빙이 필요해요. 전달 대상도 제한돼요.'
+            ? '외부 AI 처리 전 보호 값 검사와 데이터 미보존 증빙이 필요합니다. 전달 대상도 제한됩니다.'
             : level === 'L1'
-              ? '기존 접근 권한과 일반 정책을 적용해요.'
-              : '전사 결과에도 같은 등급이 적용돼요.'}
+              ? '기존 접근 권한과 일반 정책을 적용합니다.'
+              : '전사 결과에도 같은 등급이 적용됩니다.'}
       </p>
     </div>
   );

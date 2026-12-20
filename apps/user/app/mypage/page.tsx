@@ -3,8 +3,8 @@ import './connections.css';
 import { useEffect, useState } from 'react';
 import { GoogleOAuthCancellationNotice, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
-import { Lifecycle } from '@/features/lifecycle';
-import { Preferences, ThemePicker } from '@/features/personalization';
+import { Lifecycle, PersonalBackup } from '@/features/lifecycle';
+import { ThemePicker } from '@/features/personalization';
 
 import {
   AccountSettings,
@@ -18,15 +18,47 @@ import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
 import { Schedules } from '@/features/workflow';
 import { useApi } from '@/shared/api/hooks';
 import { Panel, QueryState } from '@/shared/ui';
+import './connections.css';
 import { MemberSessionGate } from '../member-session-gate';
 
+const tasks = ['백업 복원', '자료 삭제', '회원 탈퇴'] as const;
+function RetentionSettings() {
+  const [task, setTask] = useState<(typeof tasks)[number]>('백업 복원');
+  return (
+    <div className="connection-settings retention-settings">
+      <fieldset className="retention-options" aria-label="자료 및 계정 관리">
+        {tasks.map((label) => (
+          <button
+            className="quiet"
+            type="button"
+            key={label}
+            aria-pressed={task === label}
+            onClick={() => setTask(label)}
+          >
+            {label}
+          </button>
+        ))}
+      </fieldset>
+      <div hidden={task !== '백업 복원'}>
+        <PersonalBackup />
+      </div>
+      {task !== '백업 복원' && <Lifecycle key={task} withdrawalOnly={task === '회원 탈퇴'} />}
+      {task === '자료 삭제' && (
+        <details className="settings-disclosure">
+          <summary>기본 삭제 범위 설정</summary>
+          <AccountSettings section="retention" />
+        </details>
+      )}
+    </div>
+  );
+}
 function MyPage() {
   const user = useSession();
   const settings = useApi('getSettings');
   const [active, setActive] = useState<MyPageSection>('profile');
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (q.has('code') && q.has('state')) setActive('connections');
+    if ((q.has('code') || q.has('error')) && q.has('state')) setActive('connections');
     else setActive(resolveMyPageSection(q.get('section')));
   }, []);
   useEffect(() => {
@@ -45,6 +77,7 @@ function MyPage() {
     setActive(section);
     const url = new URL(window.location.href);
     url.searchParams.set('section', section);
+    url.hash = '';
     window.history.replaceState(null, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
@@ -83,59 +116,20 @@ function MyPage() {
             </button>
           ))}
         </aside>
-        <div className="settings-content">
+        <div className="settings-content" data-section={active}>
           <div className="settings-section-heading">
             <h2>{current?.label}</h2>
-            <p className="muted">{current?.description}</p>
+            {current?.description && <p className="muted">{current.description}</p>}
           </div>
           {active === 'profile' && (
             <>
-              <Panel title="내 프로필">
-                <p>
-                  <strong>{user?.display_name}</strong>
-                </p>
-                <p className="muted">{user?.email}</p>
-              </Panel>
               <NicknameSettings />
               <AccountSettings section="account" />
               <AccountSettings section="notifications" />
-              <a href="/?guide=1">업무 가이드 다시 보기</a>
-            </>
-          )}
-          {active === 'report' && (
-            <>
-              <AccountSettings section="report" />
-              <PersonalTemplates />
-              <QueryState query={settings}>
-                {settings.data && user && (
-                  <Schedules defaults={settings.data.defaults} timezone={settings.data.timezone} />
-                )}
-              </QueryState>
-            </>
-          )}
-          {active === 'appearance' && user && (
-            <Panel title="화면 설정">
-              <div className="row">
-                <ThemePicker userId={user.id} />
-                <Preferences userId={user.id} />
+              <div className="row profile-theme-actions">
+                <a href="/?guide=1">업무 가이드 다시 보기</a>
+                {user && <ThemePicker userId={user.id} />}
               </div>
-            </Panel>
-          )}
-          {active === 'connections' && (
-            <>
-              <div className="connection-settings">
-                <Integrations />
-              </div>
-              <Documents
-                onReport={(id) =>
-                  window.location.assign(`/?panel=report&id=${encodeURIComponent(id)}&stage=draft`)
-                }
-              />
-              <details className="settings-disclosure">
-                <summary>보존·백업·데이터 삭제 및 탈퇴</summary>
-                <AccountSettings section="retention" />
-                <Lifecycle />
-              </details>
               <Panel title="정책 및 문의">
                 <nav aria-label="정책 및 문의">
                   <a href="/privacy">개인정보처리방침</a>
@@ -146,6 +140,33 @@ function MyPage() {
                 </nav>
               </Panel>
             </>
+          )}
+          {active === 'report' && (
+            <>
+              <AccountSettings section="report" />
+              <PersonalTemplates />
+              <QueryState query={settings}>
+                {settings.data && user && (
+                  <div id="report-schedules" className="personal-templates-anchor">
+                    <Schedules
+                      defaults={settings.data.defaults}
+                      timezone={settings.data.timezone}
+                    />
+                  </div>
+                )}
+              </QueryState>
+            </>
+          )}
+          {active === 'retention' && <RetentionSettings />}
+          {active === 'connections' && (
+            <div className="connection-settings">
+              <Integrations />
+              <Documents
+                onReport={(id) =>
+                  window.location.assign(`/?panel=report&id=${encodeURIComponent(id)}&stage=draft`)
+                }
+              />
+            </div>
           )}
         </div>
       </div>

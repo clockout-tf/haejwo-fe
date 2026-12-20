@@ -171,7 +171,7 @@ function MemberAlerts({
 function MemberDetail({ orgId, member }: { orgId: string; member: AdminTeamMember }) {
   const [saveCount, setSaveCount] = useState(0);
   const user = useSession();
-  const email = user?.id === member.user_id ? user.email : undefined;
+  const email = member.email ?? (user?.id === member.user_id ? user.email : undefined);
   const absences = usePagedApi('adminListTeamAbsences', {
     path: { org_id: orgId, user_id: member.user_id },
     query: { limit: 50 },
@@ -241,7 +241,7 @@ export function TeamAbsencePanel({ orgId, members }: { orgId: string; members: T
                         ref={current ? selection : null}
                         className="team-absence-member"
                         aria-pressed={current}
-                        aria-label={`${member.display_name} · ${member.user_id} · ${member.all_alerts_excluded ? '전체 알림 제외 중' : '전체 알림 허용'}`}
+                        aria-label={`${member.display_name} · ${member.email ?? member.user_id} · ${member.all_alerts_excluded ? '전체 알림 제외 중' : '전체 알림 허용'}`}
                         onClick={() => select(member.user_id)}
                       >
                         <strong>
@@ -249,7 +249,7 @@ export function TeamAbsencePanel({ orgId, members }: { orgId: string; members: T
                           {list.some(
                             (other) =>
                               other !== member && other.display_name === member.display_name,
-                          ) && ` · ${member.user_id.slice(0, 8)}`}
+                          ) && ` · ${member.email ?? member.user_id.slice(0, 8)}`}
                         </strong>
                         <small>{member.all_alerts_excluded ? '알림 제외' : '알림 허용'}</small>
                       </button>

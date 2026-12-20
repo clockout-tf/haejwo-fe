@@ -22,21 +22,17 @@ export function ClassificationBadge({ classification }: { classification: Classi
             }
           }}
         >
-          {label.replace('L2 · 내부용', '내부용')}
+          {label}
         </button>
         <span id={hintId} role="tooltip">
-          이 업무 공간에서 이미 이 자료를 볼 권한이 있는 사람만 사용할 수 있어요.
+          이 업무 공간에서 이미 이 자료를 볼 권한이 있는 사람만 사용할 수 있습니다.
         </span>
       </span>
     );
   }
   return (
-    <span
-      className="status"
-      role="status"
-      aria-label={`자료 기밀 등급 ${classificationSummaryLabel(classification)}`}
-    >
-      {classificationSummaryLabel(classification)}
+    <span className="status" role="status" aria-label={`자료 기밀 등급 ${label}`}>
+      {label}
     </span>
   );
 }
@@ -50,7 +46,7 @@ export function ClassificationNotice({
     classification.confirmation_state === 'unconfirmed'
       ? '등급 확인이 끝날 때까지 외부 AI 처리와 전달이 제한됩니다.'
       : classification.effective_classification === 'L3'
-        ? 'L3 기밀 자료는 외부 AI·이메일·외부 저장·다운로드·출력이 제한됩니다.'
+        ? '기밀 자료는 외부 AI·이메일·외부 저장·다운로드·출력이 제한됩니다.'
         : undefined;
   return message ? <p className="muted">{message}</p> : null;
 }

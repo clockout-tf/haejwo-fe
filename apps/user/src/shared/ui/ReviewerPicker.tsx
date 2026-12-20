@@ -87,7 +87,7 @@ export function ReviewerPicker({
       {selectedId && !reportId && <p>현재 검토자가 지정되어 있습니다.</p>}
       {ownNickname.data?.nickname === null && (
         <p className="muted">
-          검토자를 찾기 전에 <a href="/mypage?section=account">내 닉네임을 설정해 주세요.</a>
+          검토자를 찾기 전에 <a href="/mypage?section=account">내 닉네임을 설정하시기 바랍니다.</a>
         </p>
       )}
       {ownNickname.error && <ErrorState error={ownNickname.error} />}
@@ -126,7 +126,7 @@ export function ReviewerPicker({
           <div>
             {reportId && nickname.length > 30 && (
               <p role="status" className="nickname-search-error">
-                닉네임은 30자까지 검색할 수 있어요.
+                닉네임은 30자까지 검색할 수 있습니다.
               </p>
             )}
             {reportId && busy && pendingId && (
@@ -146,7 +146,7 @@ export function ReviewerPicker({
               ))}
             {matches?.length === 0 && (
               <p className="nickname-search-error" role="status">
-                일치하는 검토자가 없어요. 회사 미소속이라면 닉네임 전체를 입력해 주세요.
+                일치하는 검토자가 없습니다. 회사 미소속이라면 닉네임 전체를 입력하시기 바랍니다.
               </p>
             )}
           </div>

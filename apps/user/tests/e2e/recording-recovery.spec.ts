@@ -269,7 +269,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     await page.getByRole('button', { name: '저장 구간 복구' }).click();
     expect((await recovered).ok()).toBe(true);
     await expect(
-      page.getByText('저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인하세요.'),
+      page.getByText('저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인합니다.'),
     ).toBeVisible();
 
     const serverState = await page.request.get(

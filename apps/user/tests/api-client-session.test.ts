@@ -306,7 +306,7 @@ describe('세션 만료 후 Google 재로그인', () => {
     // OAuth navigation is canceled, so the page and its account pin remain active.
     currentUser = userB;
     await expect(apiClient.call('getMe')).rejects.toThrow(
-      '계정이 변경되었습니다. 다시 로그인하세요.',
+      '계정이 변경되었습니다. 다시 로그인해야 합니다.',
     );
 
     expect(onExpired).toHaveBeenCalledOnce();
@@ -335,7 +335,7 @@ describe('세션 만료 후 Google 재로그인', () => {
     await requestGoogleLogin(['identity'], '/');
     currentUser = userB;
     await expect(apiClient.call('getMe')).rejects.toThrow(
-      '계정이 변경되었습니다. 다시 로그인하세요.',
+      '계정이 변경되었습니다. 다시 로그인해야 합니다.',
     );
     expect(requestsTo('/me').at(-1)?.userId).toBe(userA);
 

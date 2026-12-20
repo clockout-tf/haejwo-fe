@@ -21,12 +21,7 @@ import {
 import './personalization.css';
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
-const palette = ['#7454a7', '#4f8064', '#b77c36'] as const;
-const inkNames: Record<(typeof palette)[number], string> = {
-  '#7454a7': '라벤더',
-  '#4f8064': '세이지',
-  '#b77c36': '꿀색',
-};
+const defaultInk = '#7454a7';
 
 function isoDate(date: Date) {
   return date.toISOString().slice(0, 10);
@@ -75,10 +70,10 @@ export function DeskCalendar({
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
   const [tool, setTool] = useState<'sticker' | 'draw' | 'erase' | ''>('');
-  const [ink, setInk] = useState<string>(palette[0]);
-  const [hex, setHex] = useState<string>(palette[0]);
+  const [ink, setInk] = useState<string>(defaultInk);
+  const [hex, setHex] = useState<string>(defaultInk);
   const [inkWidth, setInkWidth] = useState(6);
-  const [recentColors, setRecentColors] = useState<string[]>([...palette]);
+  const [recentColors, setRecentColors] = useState<string[]>([defaultInk]);
   const [selectedSticker, setSelectedSticker] = useState<string | null>(null);
   const [loadedFor, setLoadedFor] = useState('');
   const [storageError, setStorageError] = useState(false);
@@ -223,7 +218,7 @@ export function DeskCalendar({
   const monthStrokes = decorations.months[month] || [];
 
   function clearDecorations() {
-    if (!window.confirm('이번 달의 낙서와 스티커를 지울까요? 일정은 그대로 유지됩니다.')) return;
+    if (!window.confirm('이번 달의 낙서와 스티커를 지웁니다. 일정은 그대로 유지됩니다.')) return;
     const days = Object.fromEntries(
       Object.entries(decorations.days).filter(([day]) => !day.startsWith(month)),
     );
@@ -445,22 +440,6 @@ export function DeskCalendar({
             </div>
             {tool === 'draw' && (
               <>
-                <fieldset className="calendar-ink-colors">
-                  <legend>펜 색</legend>
-                  {palette.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      className={`calendar-ink-swatch${ink === color ? ' is-selected' : ''}`}
-                      style={{ '--calendar-ink-color': color } as CSSProperties}
-                      aria-label={`${inkNames[color]} 펜`}
-                      aria-pressed={ink === color}
-                      onClick={() => selectInk(color)}
-                    >
-                      <span aria-hidden="true" />
-                    </button>
-                  ))}
-                </fieldset>
                 <div className="calendar-ink-controls">
                   <label>
                     펜 색상
@@ -504,7 +483,8 @@ export function DeskCalendar({
                     <button
                       key={color}
                       type="button"
-                      className="calendar-ink-swatch"
+                      className={`calendar-ink-swatch${ink === color ? ' is-selected' : ''}`}
+                      aria-pressed={ink === color}
                       aria-label={`${color} 색상 선택`}
                       onClick={() => selectInk(color)}
                     >
@@ -532,14 +512,13 @@ export function DeskCalendar({
                       height={32}
                       unoptimized
                     />
-                    <span>{label}</span>
                   </button>
                 ))}
               </fieldset>
             )}
             {tool === 'sticker' && (
               <>
-                <p className="muted">스티커를 끌어 달력 안의 원하는 곳에 붙이세요.</p>
+                <p className="muted">스티커를 끌어 달력 안의 원하는 곳에 붙입니다.</p>
                 <button
                   type="button"
                   className="calendar-undo"

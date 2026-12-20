@@ -947,7 +947,7 @@ function TableEditorTools({
                 section={styleSection}
               />
             ) : (
-              <p>서식을 편집할 셀을 선택하세요.</p>
+              <p>서식을 편집할 셀을 선택합니다.</p>
             )}
           </section>
         </div>
@@ -2075,7 +2075,7 @@ function BoundBlockView({
       ) : block.kind === 'chart' ? (
         <BoundChart block={block} layout={layout?.charts?.[block.id]} />
       ) : block.kind === 'image' ? (
-        <p className="muted">이미지는 서버에서 만든 PDF에서 확인하세요.</p>
+        <p className="muted">이미지는 서버에서 만든 PDF에서 확인합니다.</p>
       ) : editableField ? (
         isDocumentTitle ? (
           <h1 className="flow-paper-title flow-text" style={documentTitleStyle}>

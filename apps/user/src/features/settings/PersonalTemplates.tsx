@@ -5,7 +5,8 @@ import { Modal } from '@/features/personalization/Personalization';
 import { call } from '@/shared/api/client';
 import type { PersonalTemplate, Template } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
-import { Empty, ErrorState, Panel } from '@/shared/ui';
+import { Empty, ErrorState } from '@/shared/ui';
+import { FileSelection } from '@/shared/ui/FileSelection';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { registrationMode } from './registration-actions';
 import { TemplateRegistrationPanel } from './TemplateRegistrationPanel';
@@ -73,7 +74,13 @@ export function PersonalTemplates() {
   const dashboard = useApi('getDashboard');
   const settings = useApi('getSettings');
   const action = useAction();
+  const [registration, setRegistration] = useState<'choose' | 'auto' | 'manual' | null>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#flow-template-registration'
+      ? 'auto'
+      : null,
+  );
   const [flowPrevious, setFlowPrevious] = useState<PersonalTemplate>();
+  const canAnalyze = dashboard.data?.company_contexts !== undefined;
   const [upload, setUpload] = useState<UploadDraft | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [positions, setPositions] = useState<SectionMapping[]>([]);
@@ -96,7 +103,15 @@ export function PersonalTemplates() {
       ),
     [dashboard.data?.templates, list.data?.items, personalListComplete],
   );
+  function closeRegistration() {
+    setRegistration(null);
+    setFlowPrevious(undefined);
+    setUpload(null);
+    setMarkdown(null);
+    setDocx(null);
+  }
   function startUpload(template?: Template) {
+    setRegistration('manual');
     setFormError('');
     setStep(1);
     setMarkdown(null);
@@ -108,7 +123,7 @@ export function PersonalTemplates() {
 
   async function submitUpload() {
     if (!upload || !markdown || !docx) {
-      setFormError('작성 기준 MD와 출력 원본 DOCX를 모두 선택하세요.');
+      setFormError('작성 기준 MD와 출력 원본 DOCX가 모두 필요합니다.');
       return;
     }
     const metadata = {
@@ -128,7 +143,7 @@ export function PersonalTemplates() {
           : call('createMyTemplate', { body }),
       '검증된 양식 버전을 등록했습니다.',
     );
-    if (result) setUpload(null);
+    if (result) closeRegistration();
   }
 
   async function toggle(template: Template, enabled: boolean) {
@@ -171,336 +186,362 @@ export function PersonalTemplates() {
   }
 
   return (
-    <div id="personal-templates" className="personal-templates-anchor">
-      {dashboard.data?.company_contexts !== undefined && (
-        <div id="flow-template-registration" tabIndex={-1}>
-          <TemplateRegistrationPanel
-            key={flowPrevious?.id ?? 'new'}
-            previous={flowPrevious}
-            onRegisterNew={() => setFlowPrevious(undefined)}
-          />
+    <div id="personal-templates" className="panel personal-templates-anchor">
+      <section id="personal-template-list" className="personal-templates-anchor">
+        <h2>내 개인 양식</h2>
+        <div className="personal-templates-toolbar">
+          <p className="muted">
+            {canAnalyze
+              ? '파일을 자동 분석하거나 항목을 직접 설정합니다.'
+              : '항목을 직접 지정하고 MD와 DOCX 파일을 등록합니다.'}
+            <br />
+            원본은 본인 계정에 90일간 보관됩니다.
+          </p>
+          <button
+            type="button"
+            className="primary"
+            disabled={dashboard.isLoading}
+            onClick={() => (canAnalyze ? setRegistration('choose') : startUpload())}
+          >
+            개인 양식 등록
+          </button>
         </div>
-      )}
-      <nav className="template-catalog-navigation" aria-label="양식 목록 바로가기">
-        <a href="#personal-template-list">내 개인 양식</a>
-        <a href="#official-template-list">공용 양식 · {publicTemplates.length}종</a>
-      </nav>
-      <div id="personal-template-list" className="personal-templates-anchor">
-        <Panel title="내 개인 양식" sub="내 양식을 등록하고 버전별 사용 상태를 관리합니다.">
-          <div className="personal-templates-toolbar">
-            <p className="muted">
-              개인 원본은 본인 계정에 저장되며 등록일 기준 90일 동안 보관됩니다.
-            </p>
-            <button type="button" className="primary" onClick={() => startUpload()}>
-              새 개인 양식 등록
-            </button>
+        {list.isLoading && (
+          <LoadingSkeleton variant="line" label="개인 양식을 불러오는 중입니다." />
+        )}
+        {list.isError && <ErrorState error={list.error} />}
+        {dashboard.isError && (
+          <div role="alert" className="error">
+            양식 상태를 확인할 수 없습니다. 새로고침하시기 바랍니다.
           </div>
-          {list.isLoading && (
-            <LoadingSkeleton variant="line" label="개인 양식을 불러오는 중입니다." />
-          )}
-          {list.isError && <ErrorState error={list.error} />}
-          {dashboard.isError && (
-            <div role="alert" className="error">
-              양식 상태를 확인할 수 없습니다. 새로고침해 주세요.
-            </div>
-          )}
-          {!upload && action.error ? <ErrorState error={action.error} /> : null}
-          {action.notice && (
-            <p role="status" className="success">
-              {action.notice}
-            </p>
-          )}
-          {list.data && groups.length === 0 && <Empty text="등록한 개인 양식이 없습니다." />}
-          <div className="personal-template-gallery">
-            {groups.map((group) => {
-              const latest = group.versions[0];
-              const activeTemplate = group.versions.find(
-                (template) => template.enabled && activeIds.has(template.id),
-              );
-              const enabled = group.versions.some((template) => template.enabled);
-              return (
-                <section
-                  className="personal-template-card"
-                  key={group.key}
-                  aria-label={`${group.title} 버전 목록`}
-                >
-                  <div className="template-card-heading">
-                    <div>
-                      <p className="template-card-kicker">내 개인 양식</p>
-                      <h3>{group.title}</h3>
-                    </div>
-                    <span className={enabled ? 'template-state is-active' : 'template-state'}>
-                      {enabled ? '사용 가능' : '사용 중지'}
-                    </span>
-                  </div>
-                  <p className="template-card-version">
-                    최신 v{latest.version} · 전체 {group.versions.length}개 버전
-                  </p>
-                  <ul className="template-card-fields">
-                    {group.sections.map((section) => (
-                      <li key={section}>{section}</li>
-                    ))}
-                  </ul>
-                  <div className="template-version-list">
-                    {group.versions.map((template) => {
-                      const isEnabled = template.enabled;
-                      return (
-                        <div className="template-version-row" key={template.id}>
-                          <span>v{template.version}</span>
-                          <span>{isEnabled ? '사용 가능' : '사용 중지'}</span>
-                          <button
-                            type="button"
-                            className="text-button"
-                            disabled={action.busy}
-                            onClick={() => void toggle(template, !isEnabled)}
-                          >
-                            {isEnabled ? '중지' : '다시 사용'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="template-card-actions">
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => activeTemplate && void selectTemplate(activeTemplate)}
-                      disabled={action.busy || !settings.data || !activeTemplate}
-                    >
-                      기본 양식으로 선택
-                    </button>
-                    {registrationMode(latest.definition_format) === 'flow' ? (
-                      dashboard.data?.company_contexts !== undefined && (
-                        <button
-                          type="button"
-                          className="text-button"
-                          onClick={() => {
-                            setFlowPrevious(latest);
-                            const form = document.getElementById('flow-template-registration');
-                            form?.focus({ preventScroll: true });
-                            form?.scrollIntoView({ block: 'start' });
-                          }}
-                        >
-                          새 버전 등록
-                        </button>
-                      )
-                    ) : (
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => startUpload(latest)}
-                      >
-                        새 버전 등록
-                      </button>
-                    )}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-          {list.hasNextPage && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              {list.isFetchingNextPage ? '불러오는 중…' : '이전 양식 더 보기'}
-            </button>
-          )}
-        </Panel>
-      </div>
-
-      <div id="official-template-list" className="personal-templates-anchor">
-        <Panel
-          title={`공용 양식 · ${publicTemplates.length}종`}
-          sub="기본 양식과 추가 등록된 공용 양식을 함께 표시합니다."
-        >
-          {dashboard.isLoading && (
-            <LoadingSkeleton variant="line" label="공용 양식을 불러오는 중입니다." />
-          )}
-          {dashboard.isError && <ErrorState error={dashboard.error} />}
-          {!personalListComplete && (
-            <p role="status">개인 양식 목록을 모두 확인한 후 공용 양식을 표시합니다.</p>
-          )}
-          {personalListComplete &&
-            !dashboard.isLoading &&
-            !dashboard.isError &&
-            publicTemplates.length === 0 && <Empty text="선택할 수 있는 공용 양식이 없습니다." />}
-          <div className="personal-template-gallery">
-            {publicTemplates.map((template) => (
-              <article className="personal-template-card public-template-card" key={template.id}>
+        )}
+        {!upload && action.error ? <ErrorState error={action.error} /> : null}
+        {action.notice && (
+          <p role="status" className="success">
+            {action.notice}
+          </p>
+        )}
+        {list.data && groups.length === 0 && <Empty text="등록한 개인 양식이 없습니다." />}
+        <div className="personal-template-gallery">
+          {groups.map((group) => {
+            const latest = group.versions[0];
+            const activeTemplate = group.versions.find(
+              (template) => template.enabled && activeIds.has(template.id),
+            );
+            const enabled = group.versions.some((template) => template.enabled);
+            return (
+              <section
+                className="personal-template-card"
+                key={group.key}
+                aria-label={`${group.title} 버전 목록`}
+              >
                 <div className="template-card-heading">
                   <div>
-                    <p className="template-card-kicker">공용 양식 · v{template.version}</p>
-                    <h3>{template.title}</h3>
+                    <p className="template-card-kicker">내 개인 양식</p>
+                    <h3>{group.title}</h3>
                   </div>
-                  {settings.data?.defaults.template_id === template.id && (
-                    <span className="template-state is-active">기본 선택</span>
-                  )}
+                  <span className={enabled ? 'template-state is-active' : 'template-state'}>
+                    {enabled ? '사용 가능' : '사용 중지'}
+                  </span>
                 </div>
+                <p className="template-card-version">
+                  최신 v{latest.version} · 전체 {group.versions.length}개 버전
+                </p>
                 <ul className="template-card-fields">
-                  {sectionsFor(template).map((section) => (
+                  {group.sections.map((section) => (
                     <li key={section}>{section}</li>
                   ))}
                 </ul>
+                <div className="template-version-list">
+                  {group.versions.map((template) => {
+                    const isEnabled = template.enabled;
+                    return (
+                      <div className="template-version-row" key={template.id}>
+                        <span>v{template.version}</span>
+                        <span>{isEnabled ? '사용 가능' : '사용 중지'}</span>
+                        <button
+                          type="button"
+                          className="text-button"
+                          disabled={action.busy}
+                          onClick={() => void toggle(template, !isEnabled)}
+                        >
+                          {isEnabled ? '중지' : '다시 사용'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
                 <div className="template-card-actions">
                   <button
                     type="button"
                     className="secondary"
-                    disabled={action.busy || !settings.data}
-                    onClick={() => void selectTemplate(template)}
+                    onClick={() => activeTemplate && void selectTemplate(activeTemplate)}
+                    disabled={action.busy || !settings.data || !activeTemplate}
                   >
                     기본 양식으로 선택
                   </button>
+                  {registrationMode(latest.definition_format) === 'flow' ? (
+                    canAnalyze && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => {
+                          setFlowPrevious(latest);
+                          setRegistration('auto');
+                        }}
+                      >
+                        새 버전 등록
+                      </button>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => startUpload(latest)}
+                    >
+                      새 버전 등록
+                    </button>
+                  )}
                 </div>
-              </article>
-            ))}
-          </div>
-        </Panel>
-      </div>
-
-      {upload && (
-        <Modal
-          open
-          onClose={() => setUpload(null)}
-          title={upload.templateId ? '개인 양식 새 버전 등록' : '개인 양식 등록'}
-          wide
-        >
-          <nav className="template-wizard-progress" aria-label={`등록 단계 ${step}/2`}>
-            <span className={step === 1 ? 'current' : ''}>01 기본 정보</span>
-            <span className={step === 2 ? 'current' : ''}>02 파일과 배치</span>
-          </nav>
-          {action.error ? <ErrorState error={action.error} /> : null}
-          {step === 1 ? (
-            <section className="template-wizard-step" aria-label="양식 기본 정보">
-              <p className="muted">
-                보고서에 들어갈 항목을 정리합니다. 각 항목은 DOCX 표의 한 칸에 연결됩니다.
-              </p>
-              <label>
-                양식 이름
-                <input
-                  value={upload.title}
-                  required
-                  maxLength={200}
-                  onChange={(event) => setUpload({ ...upload, title: event.target.value })}
-                />
-              </label>
-              <label>
-                항목 수
-                <select
-                  value={upload.sections.length}
-                  onChange={(event) => setSectionCount(Number(event.target.value))}
-                >
-                  {Array.from({ length: 20 }, (_, index) => index + 1).map((count) => (
-                    <option key={count} value={count}>
-                      {count}개
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="template-section-editor">
-                {upload.sections.map((section, index) => (
-                  <label key={section}>
-                    항목 {index + 1}
-                    <input
-                      value={section}
-                      required
-                      maxLength={100}
-                      onChange={(event) => updateSection(index, event.target.value)}
-                    />
-                  </label>
+              </section>
+            );
+          })}
+        </div>
+        {list.hasNextPage && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
+            {list.isFetchingNextPage ? '불러오는 중…' : '이전 양식 더 보기'}
+          </button>
+        )}
+      </section>
+      <section id="official-template-list" className="personal-templates-anchor">
+        <h2>공용 양식</h2>
+        {dashboard.isLoading && (
+          <LoadingSkeleton variant="line" label="공용 양식을 불러오는 중입니다." />
+        )}
+        {dashboard.isError && <ErrorState error={dashboard.error} />}
+        {!personalListComplete && (
+          <p role="status">개인 양식 목록을 모두 확인한 후 공용 양식을 표시합니다.</p>
+        )}
+        {personalListComplete &&
+          !dashboard.isLoading &&
+          !dashboard.isError &&
+          publicTemplates.length === 0 && <Empty text="선택할 수 있는 공용 양식이 없습니다." />}
+        <div className="personal-template-gallery">
+          {publicTemplates.map((template) => (
+            <article className="personal-template-card public-template-card" key={template.id}>
+              <div className="template-card-heading">
+                <div>
+                  <p className="template-card-kicker">공용 양식 · v{template.version}</p>
+                  <h3>{template.title}</h3>
+                </div>
+                {settings.data?.defaults.template_id === template.id && (
+                  <span className="template-state is-active">기본 선택</span>
+                )}
+              </div>
+              <ul className="template-card-fields">
+                {sectionsFor(template).map((section) => (
+                  <li key={section}>{section}</li>
                 ))}
-              </div>
-              <div className="personal-template-form-actions">
-                <button type="button" className="secondary" onClick={() => setUpload(null)}>
-                  취소
-                </button>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={
-                    !upload.title.trim() ||
-                    upload.sections.some((section) => !section.trim()) ||
-                    !hasUniqueSections(upload.sections)
-                  }
-                  onClick={() => {
-                    setFormError('');
-                    setStep(2);
-                  }}
-                >
-                  파일과 배치 설정
-                </button>
-              </div>
-            </section>
-          ) : (
-            <section className="template-wizard-step" aria-label="파일과 출력 위치">
-              <p className="muted">
-                빈 DOCX 표 셀에 항목이 들어갑니다. 표·행·열은 1부터 시작합니다.
-              </p>
-              <div className="template-mapping-list">
-                {upload.sections.map((section, index) => (
-                  <fieldset key={section} className="template-mapping-row">
-                    <legend>{section}</legend>
-                    {(['table', 'row', 'column'] as const).map((field) => (
-                      <label key={field}>
-                        {field === 'table' ? '표' : field === 'row' ? '행' : '열'}
-                        <input
-                          type="number"
-                          min="1"
-                          required
-                          value={positions[index]?.[field] || '1'}
-                          onChange={(event) => {
-                            const next = [...positions];
-                            next[index] = { ...next[index], [field]: event.target.value };
-                            setPositions(next);
-                          }}
-                        />
-                      </label>
-                    ))}
-                  </fieldset>
-                ))}
-              </div>
-              <label className="template-file-field">
-                작성 기준 MD
-                <input
-                  type="file"
-                  accept=".md,text/markdown,text/plain"
-                  onChange={(event) => setMarkdown(event.target.files?.[0] || null)}
-                />
-              </label>
-              <label className="template-file-field">
-                출력 원본 DOCX
-                <input
-                  type="file"
-                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  onChange={(event) => setDocx(event.target.files?.[0] || null)}
-                />
-              </label>
-              {formError && (
-                <p className="error" role="alert">
-                  {formError}
-                </p>
-              )}
-              <div className="personal-template-form-actions">
+              </ul>
+              <div className="template-card-actions">
                 <button
                   type="button"
                   className="secondary"
-                  disabled={action.busy}
-                  onClick={() => setStep(1)}
+                  disabled={action.busy || !settings.data}
+                  onClick={() => void selectTemplate(template)}
                 >
-                  이전
-                </button>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={action.busy || !markdown || !docx}
-                  onClick={() => void submitUpload()}
-                >
-                  {action.busy ? '서버에서 검증 중…' : '검증 후 등록'}
+                  기본 양식으로 선택
                 </button>
               </div>
-            </section>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {registration && (
+        <Modal
+          open
+          iconClose
+          wide={registration === 'auto'}
+          onClose={closeRegistration}
+          title={upload?.templateId || flowPrevious ? '개인 양식 새 버전 등록' : '개인 양식 등록'}
+        >
+          {registration === 'choose' && (
+            <div className="stack template-methods">
+              <button type="button" className="secondary" onClick={() => setRegistration('auto')}>
+                <strong>파일 자동 분석</strong>
+                <span className="muted">PDF 또는 DOCX 한 개에서 항목을 찾습니다.</span>
+              </button>
+              <button type="button" className="secondary" onClick={() => startUpload()}>
+                <strong>직접 설정</strong>
+                <span className="muted">
+                  작성 기준 MD와 출력용 DOCX로 항목과 위치를 지정합니다.
+                </span>
+              </button>
+            </div>
+          )}
+          {registration === 'auto' && (
+            <div id="flow-template-registration">
+              {canAnalyze ? (
+                <TemplateRegistrationPanel
+                  key={flowPrevious?.id ?? 'new'}
+                  previous={flowPrevious}
+                  onRegisterNew={() => setFlowPrevious(undefined)}
+                />
+              ) : (
+                <p role="status">
+                  {dashboard.isLoading
+                    ? '양식 정보를 불러오는 중입니다.'
+                    : '파일 자동 분석을 사용할 수 없습니다.'}
+                </p>
+              )}
+            </div>
+          )}
+          {registration === 'manual' && upload && (
+            <>
+              <nav className="template-wizard-progress" aria-label={`등록 단계 ${step}/2`}>
+                <span className={step === 1 ? 'current' : ''}>01 기본 정보</span>
+                <span className={step === 2 ? 'current' : ''}>02 파일과 배치</span>
+              </nav>
+              {action.error ? <ErrorState error={action.error} /> : null}
+              {step === 1 ? (
+                <section className="template-wizard-step" aria-label="양식 기본 정보">
+                  <p className="muted">각 항목은 DOCX 표의 한 칸에 연결됩니다.</p>
+                  <div className="template-basics">
+                    <label>
+                      양식 이름
+                      <input
+                        value={upload.title}
+                        required
+                        maxLength={200}
+                        onChange={(event) => setUpload({ ...upload, title: event.target.value })}
+                      />
+                    </label>
+                    <label>
+                      항목 수
+                      <select
+                        value={upload.sections.length}
+                        onChange={(event) => setSectionCount(Number(event.target.value))}
+                      >
+                        {Array.from({ length: 20 }, (_, index) => index + 1).map((count) => (
+                          <option key={count} value={count}>
+                            {count}개
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <div className="template-section-editor">
+                    {upload.sections.map((section, index) => (
+                      // 항목 이름을 수정해도 입력 포커스가 유지되도록 고정된 항목 번호를 사용한다.
+                      // biome-ignore lint/suspicious/noArrayIndexKey: 항목은 끝에서만 추가하거나 제거한다.
+                      <label key={index}>
+                        항목 {index + 1}
+                        <input
+                          value={section}
+                          required
+                          maxLength={100}
+                          onChange={(event) => updateSection(index, event.target.value)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="personal-template-form-actions">
+                    <button type="button" className="secondary" onClick={closeRegistration}>
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={
+                        !upload.title.trim() ||
+                        upload.sections.some((section) => !section.trim()) ||
+                        !hasUniqueSections(upload.sections)
+                      }
+                      onClick={() => {
+                        setFormError('');
+                        setStep(2);
+                      }}
+                    >
+                      파일과 배치 설정
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <section className="template-wizard-step" aria-label="파일과 출력 위치">
+                  <p className="muted">
+                    빈 DOCX 표 셀에 항목이 들어갑니다. 표·행·열은 1부터 시작합니다.
+                  </p>
+                  <div className="template-mapping-list">
+                    {upload.sections.map((section, index) => (
+                      <fieldset key={section} className="template-mapping-row">
+                        <legend>{section}</legend>
+                        {(['table', 'row', 'column'] as const).map((field) => (
+                          <label key={field}>
+                            {field === 'table' ? '표' : field === 'row' ? '행' : '열'}
+                            <input
+                              type="number"
+                              min="1"
+                              required
+                              value={positions[index]?.[field] || '1'}
+                              onChange={(event) => {
+                                const next = [...positions];
+                                next[index] = { ...next[index], [field]: event.target.value };
+                                setPositions(next);
+                              }}
+                            />
+                          </label>
+                        ))}
+                      </fieldset>
+                    ))}
+                  </div>
+                  <FileSelection
+                    className="template-file-field"
+                    file={markdown}
+                    accept=".md,text/markdown,text/plain"
+                    onChange={(event) => setMarkdown(event.target.files?.[0] || null)}
+                  >
+                    작성 기준 MD
+                  </FileSelection>
+                  <FileSelection
+                    className="template-file-field"
+                    file={docx}
+                    accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={(event) => setDocx(event.target.files?.[0] || null)}
+                  >
+                    출력 원본 DOCX
+                  </FileSelection>
+                  {formError && (
+                    <p className="error" role="alert">
+                      {formError}
+                    </p>
+                  )}
+                  <div className="personal-template-form-actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={action.busy}
+                      onClick={() => setStep(1)}
+                    >
+                      이전
+                    </button>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={action.busy || !markdown || !docx}
+                      onClick={() => void submitUpload()}
+                    >
+                      {action.busy ? '서버에서 검증 중…' : '검증 후 등록'}
+                    </button>
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </Modal>
       )}

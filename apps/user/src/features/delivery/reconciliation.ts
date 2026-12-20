@@ -24,13 +24,13 @@ export function reconciliationState(
     case 'succeeded':
       return {
         phase: 'confirmed',
-        message: `${first}대조로 외부 결과가 확인되었습니다. 아래 최신 저장 상태를 확인하세요.`,
+        message: `${first}대조로 외부 결과가 확인되었습니다. 아래 최신 저장 상태를 확인합니다.`,
         canRequest: false,
       };
     case 'failed':
       return {
         phase: 'failed',
-        message: `${first}대조 결과 외부 반영이 확인되지 않았습니다. 실패 원인을 확인한 후 안전한 복구만 진행하세요.`,
+        message: `${first}대조 결과 외부 반영이 확인되지 않았습니다. 실패 원인을 확인한 후 안전한 복구만 진행합니다.`,
         canRequest: false,
       };
     case 'pending':
@@ -54,10 +54,10 @@ export function reconciliationState(
       return {
         phase: 'unknown',
         message: conflicted
-          ? '대조 요청이 받아들여지지 않아 접수 여부가 여전히 불명확합니다. 아래 안내를 확인하세요.'
+          ? '대조 요청이 받아들여지지 않아 접수 여부가 여전히 불명확합니다. 아래 안내를 확인합니다.'
           : job.kind === 'store_backup'
-            ? '저장 결과를 확인하지 못했습니다. 연결된 PC와 출력 폴더·파일을 확인한 뒤 읽기 대조만 다시 요청하세요. 새 저장은 보내지 않습니다.'
-            : 'Gmail 발송 결과를 확인하지 못했습니다. Gmail 보낸 편지함과 수신 상태를 확인하고, 발송 여부가 불명확한 동안에는 다시 보내지 마세요.',
+            ? '저장 결과를 확인하지 못했습니다. 연결된 PC와 출력 폴더·파일을 확인한 뒤 읽기 대조만 다시 요청합니다. 새 저장은 보내지 않습니다.'
+            : 'Gmail 발송 결과를 확인하지 못했습니다. Gmail 보낸 편지함과 수신 상태를 확인하고, 발송 여부가 불명확한 동안에는 다시 보내지 않아야 합니다.',
         canRequest: true,
       };
     }

@@ -177,7 +177,7 @@ function TeamOperations({
               </li>
             </ul>
             <label className={styles.retireConfirm}>
-              <span>확인을 위해 팀 이름 “{team.name}”을 그대로 입력하세요</span>
+              <span>확인을 위해 팀 이름 “{team.name}”을 그대로 입력합니다</span>
               <input
                 value={confirmName}
                 autoComplete="off"

@@ -41,7 +41,9 @@ test('닉네임을 저장하면 다른 회원이 정확히 찾을 수 있고 내
     const question = `달력 사용 문의 ${Date.now()}`;
     await my.getByLabel('문의 내용').fill(question);
     await my.getByRole('button', { name: '문의 등록' }).click();
-    await expect(my.getByText(question, { exact: true })).toBeVisible();
+    await expect(
+      my.getByRole('region', { name: '문의 상세' }).getByText(question, { exact: true }),
+    ).toBeVisible();
     await other.goto('/support');
     await expect(other.getByRole('heading', { name: '내 문의' })).toBeVisible();
     await expect(other.getByRole('button', { name: new RegExp(question) })).toHaveCount(0);
