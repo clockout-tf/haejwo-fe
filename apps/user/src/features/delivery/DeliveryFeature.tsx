@@ -102,8 +102,11 @@ export function DeliveryHistory({
   approvals: readonly Approval[];
 }) {
   const timezone = useSession()?.timezone;
-  const [selected, setSelected] = useState(0);
-  const index = Math.min(selected, approvals.length - 1);
+  const [selectedId, setSelectedId] = useState<string>();
+  const index = Math.max(
+    0,
+    approvals.findIndex((item) => item.id === selectedId),
+  );
   const approval = approvals[index];
   const current = report.current_revision?.id === approval?.revision_id;
   const revision = useApi(
@@ -140,7 +143,7 @@ export function DeliveryHistory({
             className="quiet"
             aria-label="이전 이력"
             disabled={!index}
-            onClick={() => setSelected(index - 1)}
+            onClick={() => setSelectedId(approvals[index - 1]?.id)}
           >
             ‹
           </button>
@@ -153,7 +156,7 @@ export function DeliveryHistory({
                 aria-label={`${page + 1}페이지`}
                 aria-current={page === index ? 'page' : undefined}
                 className={page === index ? undefined : 'quiet'}
-                onClick={() => setSelected(page)}
+                onClick={() => setSelectedId(item.id)}
               >
                 {page + 1}
               </button>
@@ -164,7 +167,7 @@ export function DeliveryHistory({
             className="quiet"
             aria-label="다음 이력"
             disabled={index === approvals.length - 1}
-            onClick={() => setSelected(index + 1)}
+            onClick={() => setSelectedId(approvals[index + 1]?.id)}
           >
             ›
           </button>
@@ -185,7 +188,27 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
   const sync = useApi('getSync', {}, watching && reconciling);
   if (!jobId || !watching) return null;
 
-  const latestStatus = job.data?.status ?? status;
+  if (job.isError || (reconciling && sync.isError)) {
+    return (
+      <div className="subtle">
+        <Result error={deliveryReadError(job.error || sync.error)} notice="" />
+        <button
+          type="button"
+          className="secondary"
+          disabled={job.isFetching || sync.isFetching}
+          onClick={() => {
+            if (job.isError) void job.refetch();
+            if (reconciling && sync.isError) void sync.refetch();
+          }}
+        >
+          전달 상태 다시 확인
+        </button>
+      </div>
+    );
+  }
+  if (!job.data || (reconciling && !sync.data))
+    return <LoadingSkeleton variant="line" label="전달 상태를 확인하고 있습니다." />;
+  const latestStatus = job.data.status;
   const failed = latestStatus === 'failed' || latestStatus === 'blocked';
   const conflicted = action.error instanceof ApiError && action.error.status === 409;
   const view = reconciling
@@ -218,7 +241,7 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
       {status === 'unknown' && !settled && (
         <button
           type="button"
-          disabled={action.busy || view?.canRequest === false}
+          disabled={action.busy || job.isFetching || sync.isFetching || view?.canRequest !== true}
           onClick={() => {
             setRequested(true);
             void action.run(
@@ -234,7 +257,7 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
           읽기 대조 요청
         </button>
       )}
-      {status !== 'unknown' && job.data?.error?.retryable && job.data.status !== 'unknown' && (
+      {status !== 'unknown' && failed && job.data.error?.retryable && (
         <button
           type="button"
           disabled={action.busy}
