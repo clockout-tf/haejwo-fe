@@ -575,7 +575,8 @@ function EvidenceDetail({
                           </div>
                         ))}
                       </dl>
-                      {user?.id === t.judge_id &&
+                      {t.status === 'in_review' &&
+                        user?.id === t.judge_id &&
                         user.id !== t.assignee_id &&
                         user.id !== submission.submitted_by && (
                           <div className="evidence-judgment">
