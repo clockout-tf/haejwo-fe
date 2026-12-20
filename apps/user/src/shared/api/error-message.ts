@@ -1,4 +1,6 @@
 export function getSafeErrorMessage(code: string, message: string): string {
+  if (code === 'RESOURCE_NOT_FOUND')
+    return '요청한 항목을 열 수 없습니다. 삭제되었거나 열람 권한이 없을 수 있습니다.';
   if (code === 'RESULT_UNKNOWN')
     return '서버 처리 결과를 확인하지 못했습니다. 잠시 후 상태를 다시 확인하시기 바랍니다. 같은 작업이 중복될 수 있습니다.';
   if (code === 'ACTIVE_SLOT_BUSY')

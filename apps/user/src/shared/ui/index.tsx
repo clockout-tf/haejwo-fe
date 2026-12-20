@@ -72,13 +72,30 @@ export function ErrorState({ error }: { error: unknown }) {
         </>
       )}
       {info && <AiErrorGuidance code={info.code} />}
-      {info && (
-        <small>
-          {info.code} · {info.stage} · 해결 담당: {formatErrorOwner(info.resolution_owner)}
-          <br />
-          요청 ID {info.request_id}
-          {info.external_result === 'unknown' && ' · 결과 불명확: 자동 재전송 금지'}
-        </small>
+      {info?.code === 'RESOURCE_NOT_FOUND' ? (
+        <>
+          <p>목록을 새로고침한 뒤에도 열리지 않으면 관리자에게 접근 권한을 확인해 주세요.</p>
+          {info.external_result === 'unknown' && (
+            <p>처리 결과가 확인될 때까지 다시 전송하지 마세요.</p>
+          )}
+          <details>
+            <summary>문의용 정보</summary>
+            <small>
+              오류 코드 {info.code}
+              <br />
+              요청 ID {info.request_id}
+            </small>
+          </details>
+        </>
+      ) : (
+        info && (
+          <small>
+            {info.code} · {info.stage} · 해결 담당: {formatErrorOwner(info.resolution_owner)}
+            <br />
+            요청 ID {info.request_id}
+            {info.external_result === 'unknown' && ' · 결과 불명확: 자동 재전송 금지'}
+          </small>
+        )
       )}
     </div>
   );
