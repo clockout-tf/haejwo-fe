@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { call } from '@/shared/api/client';
+import { ApiError, call } from '@/shared/api/client';
 import type { DeleteImpact, DisconnectInput } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
+import { type MutationIdentity, mutationIdentity } from '@/shared/api/mutation-identity';
 import { DeletionImpactList } from '@/shared/ui/DeletionImpactList';
 import { ConnectionButton } from './ConnectionButton';
 import { QueryState, Result, Status } from './index';
@@ -20,6 +21,7 @@ type Props = {
 
 export function DisconnectControl({ kind, id, name, status, onDisconnected, deleteSlot }: Props) {
   const action = useAction();
+  const request = useRef<MutationIdentity | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -42,11 +44,26 @@ export function DisconnectControl({ kind, id, name, status, onDisconnected, dele
   }, [awaiting, deletion.isError, refetch]);
   const busy = action.busy || status === 'disconnected' || !!deletionId;
 
+  function disconnectSource(body: DisconnectInput, key: string) {
+    return kind === 'source'
+      ? call('disconnectSource', { path: { source_id: id }, body, key })
+      : call('disconnectIntegration', { path: { integration_id: id }, body, key });
+  }
+
   async function disconnect(body: DisconnectInput) {
-    const result =
-      kind === 'source'
-        ? await call('disconnectSource', { path: { source_id: id }, body })
-        : await call('disconnectIntegration', { path: { integration_id: id }, body });
+    const identity = mutationIdentity({ kind, id, body }, request.current);
+    request.current = identity;
+    let result: Awaited<ReturnType<typeof disconnectSource>>;
+    try {
+      result = await disconnectSource(body, identity.key);
+    } catch (error) {
+      if (error instanceof ApiError && error.info?.code === 'DELETE_IMPACT_CHANGED') {
+        setImpact(undefined);
+        request.current = null;
+      }
+      throw error;
+    }
+    request.current = null;
     dialog.current?.close();
     setDeletionId(result.id);
     setImpact(undefined);

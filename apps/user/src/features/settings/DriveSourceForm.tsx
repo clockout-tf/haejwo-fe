@@ -1,8 +1,9 @@
 'use client';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
 import type { Integration } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
+import { type MutationIdentity, mutationIdentity } from '@/shared/api/mutation-identity';
 import { Result } from '@/shared/ui';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
@@ -40,6 +41,7 @@ export function DriveSourceForm({
   retryPage: () => void;
 }) {
   const action = useAction();
+  const request = useRef<MutationIdentity | null>(null);
   const [purpose, setPurpose] = useState<DrivePurpose>('input');
   const [locator, setLocator] = useState('');
   const eligible = loaded ? eligibleDriveIntegrations(integrations, purpose) : [];
@@ -60,16 +62,20 @@ export function DriveSourceForm({
   async function registerSource(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!loaded || eligible.length !== 1 || !locator.trim()) return;
-    await action.run(() =>
-      call('registerSource', {
-        body: {
-          kind: 'drive',
-          purpose,
-          integration_id: eligible[0].id,
-          locator: locator.trim(),
-        },
-      }),
-    );
+    const body = {
+      kind: 'drive' as const,
+      purpose,
+      integration_id: eligible[0].id,
+      locator: locator.trim(),
+    };
+    await action.run(async () => {
+      const identity = mutationIdentity(body, request.current);
+      request.current = identity;
+      const source = await call('registerSource', { body, key: identity.key });
+      request.current = null;
+      setLocator('');
+      return source;
+    });
   }
 
   return (

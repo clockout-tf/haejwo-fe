@@ -24,14 +24,25 @@ export function connectSessionEvents(
   }
 
   function connect() {
-    stream = new EventSource('/api/v1/events');
+    try {
+      stream = new EventSource('/api/v1/events');
+    } catch {
+      // Sync keeps polling when the browser blocks event streams.
+      void synchronize();
+      return;
+    }
+    const current = stream;
     stream.onopen = () => {
+      if (stopped || stream !== current) return;
       delay = INITIAL_RETRY_MS;
       void synchronize();
     };
-    stream.addEventListener('state_changed', onChange);
+    stream.addEventListener('state_changed', (event) => {
+      if (!stopped && stream === current) onChange(event);
+    });
     stream.onerror = () => {
-      stream?.close();
+      if (stopped || stream !== current) return;
+      current.close();
       stream = undefined;
       // Read current state immediately. The shared API client expires a revoked session.
       void synchronize().then(() => {
@@ -41,6 +52,7 @@ export function connectSessionEvents(
   }
 
   if (typeof EventSource !== 'undefined') connect();
+  else void synchronize();
   return () => {
     stopped = true;
     clearTimeout(timer);

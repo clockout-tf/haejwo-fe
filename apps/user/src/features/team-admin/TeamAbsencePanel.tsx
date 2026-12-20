@@ -41,6 +41,7 @@ function AbsenceEntry({
   absence: Absence;
 }) {
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   return (
     <article className="team-absence-entry">
@@ -66,7 +67,14 @@ function AbsenceEntry({
         </button>
       </div>
       {saved && <CompletionToast label="부재 기간을 정정했습니다." />}
-      <Modal title="부재 기간 정정" open={editing} iconClose onClose={() => setEditing(false)}>
+      <Modal
+        title="부재 기간 정정"
+        open={editing}
+        iconClose
+        onClose={() => {
+          if (!saving) setEditing(false);
+        }}
+      >
         {editing && (
           <>
             <p className="muted">입력 시간대 · {absence.timezone}</p>
@@ -76,12 +84,17 @@ function AbsenceEntry({
               absence={absence}
               submitLabel="부재 정정 저장"
               confirmation="선택한 구성원의 부재 기간을 정정하시겠습니까?"
-              onSave={(body) =>
-                call('adminCorrectAbsence', {
-                  path: { org_id: orgId, user_id: userId, absence_id: absence.id },
-                  body,
-                })
-              }
+              onSave={async (body) => {
+                setSaving(true);
+                try {
+                  return await call('adminCorrectAbsence', {
+                    path: { org_id: orgId, user_id: userId, absence_id: absence.id },
+                    body,
+                  });
+                } finally {
+                  setSaving(false);
+                }
+              }}
               onDone={() => {
                 setEditing(false);
                 setSaved(true);
@@ -210,7 +223,7 @@ export function TeamAbsencePanel({ orgId, members }: { orgId: string; members: T
   const [selectedId, setSelectedId] = useState('');
   const [showDetail, setShowDetail] = useState(false);
   const list = members.data?.items ?? [];
-  const selected = list.find((member) => member.user_id === selectedId) ?? list[0];
+  const selected = selectedId ? list.find((member) => member.user_id === selectedId) : list[0];
   const detail = useRef<HTMLElement>(null);
   const selection = useRef<HTMLButtonElement>(null);
   function select(userId: string) {
@@ -227,13 +240,13 @@ export function TeamAbsencePanel({ orgId, members }: { orgId: string; members: T
   return (
     <Panel title="팀 구성원·부재 관리">
       <QueryState query={members}>
-        {selected ? (
-          <div className="team-absence-workspace" data-detail={showDetail}>
+        {list.length ? (
+          <div className="team-absence-workspace" data-detail={showDetail && !!selected}>
             <section className="team-absence-member-list" aria-label="활성 팀 구성원">
               <h3>활성 구성원</h3>
               <ul>
                 {list.map((member) => {
-                  const current = member.user_id === selected.user_id;
+                  const current = member.user_id === selected?.user_id;
                   return (
                     <li key={member.user_id}>
                       <button
@@ -259,24 +272,28 @@ export function TeamAbsencePanel({ orgId, members }: { orgId: string; members: T
               </ul>
               <PageMore query={members} />
             </section>
-            <section
-              ref={detail}
-              tabIndex={-1}
-              className="team-absence-periods"
-              aria-label={`${selected.display_name} 부재 기간`}
-            >
-              <button
-                className="secondary team-back"
-                type="button"
-                onClick={() => {
-                  setShowDetail(false);
-                  requestAnimationFrame(() => selection.current?.focus());
-                }}
+            {selected ? (
+              <section
+                ref={detail}
+                tabIndex={-1}
+                className="team-absence-periods"
+                aria-label={`${selected.display_name} 부재 기간`}
               >
-                목록으로
-              </button>
-              <MemberDetail key={selected.user_id} member={selected} orgId={orgId} />
-            </section>
+                <button
+                  className="secondary team-back"
+                  type="button"
+                  onClick={() => {
+                    setShowDetail(false);
+                    requestAnimationFrame(() => selection.current?.focus());
+                  }}
+                >
+                  목록으로
+                </button>
+                <MemberDetail key={selected.user_id} member={selected} orgId={orgId} />
+              </section>
+            ) : (
+              <p role="status">선택한 구성원이 목록에서 변경되었습니다. 다시 선택합니다.</p>
+            )}
           </div>
         ) : (
           <Empty text="현재 관리할 활성 구성원이 없습니다." />
