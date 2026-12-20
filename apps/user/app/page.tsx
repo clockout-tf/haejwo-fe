@@ -285,7 +285,14 @@ function Main() {
     window.history.pushState({}, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
-  async function showRequest(r: Request) {
+  const navigationVersion = useRef(0);
+  function trackRequestNavigation() {
+    const version = ++navigationVersion.current;
+    const href = window.location.href;
+    return () => navigationVersion.current === version && window.location.href === href;
+  }
+  async function showRequest(r: Request, isCurrent: () => boolean) {
+    if (!isCurrent()) return;
     switch (r.kind) {
       case 'review':
         choose({ kind: 'review', id: r.subject_id });
@@ -298,7 +305,7 @@ function Main() {
         return;
       case 'input_recovery': {
         const run = await call('getRun', { path: { run_id: r.subject_id } });
-        choose({ kind: 'run', id: run.id, modes: run.input_modes }, 'inputs');
+        if (isCurrent()) choose({ kind: 'run', id: run.id, modes: run.input_modes }, 'inputs');
         return;
       }
       case 'revision': {
@@ -307,6 +314,7 @@ function Main() {
           return;
         }
         const workflow = await call('getWorkflow', { path: { workflow_id: r.workflow_id } });
+        if (!isCurrent()) return;
         if (workflow.latest_report_id) choose({ kind: 'report', id: workflow.latest_report_id });
         else choose({ kind: 'request', id: r.id });
         return;
@@ -319,12 +327,14 @@ function Main() {
   }
   function openRequest(r: Request, openEvidence?: () => void) {
     if (openingRequestIdRef.current) return;
+    const isCurrent = trackRequestNavigation();
     openingRequestIdRef.current = r.id;
     setOpeningRequestId(r.id);
     void action
       .run(
         async () => {
           const verified = await call('getRequest', { path: { request_id: r.id } });
+          if (!isCurrent()) return;
           if (openEvidence) {
             if (
               verified.kind !== 'evidence' ||
@@ -337,7 +347,7 @@ function Main() {
             openEvidence();
             return;
           }
-          await showRequest(verified);
+          await showRequest(verified, isCurrent);
         },
         openEvidence ? '' : undefined,
       )
@@ -347,9 +357,11 @@ function Main() {
       });
   }
   const openNotification = useEffectEvent((requestId: string) => {
+    const isCurrent = trackRequestNavigation();
     void call('getRequest', { path: { request_id: requestId } })
-      .then(showRequest)
+      .then((request) => showRequest(request, isCurrent))
       .catch((error) => {
+        if (!isCurrent()) return;
         void action.run(async () => {
           throw error;
         });
