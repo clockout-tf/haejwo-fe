@@ -3,7 +3,7 @@ import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import './prepare-inputs.css';
 import './draft-focus.css';
 import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { DeliveryHistory } from '@/features/delivery';
 import { DirectUpload, InputList } from '@/features/document';
@@ -1349,6 +1349,18 @@ export function History({ onReport }: { onReport: (id: string) => void }) {
   const range = useHistoryRange(useSession()?.timezone);
   const searching = useHistoryPages(range.active, q);
   const [selected, setSelected] = useState<string>();
+  const [visibility, setVisibility] = useState<Record<string, boolean>>({});
+  const recordVisibility = useCallback((key: string, visible: boolean) => {
+    setVisibility((current) =>
+      current[key] === visible ? current : { ...current, [key]: visible },
+    );
+  }, []);
+  const reportIds = (q.data?.items ?? []).flatMap((item) =>
+    item.latest_report_id ? [item.latest_report_id] : [],
+  );
+  const visibilityKeys = reportIds.map((id) => `${range.key}:${id}`);
+  const noVisibleReports =
+    visibilityKeys.every((key) => visibility[key] === false) || reportIds.length === 0;
   return (
     <section className="panel history-register" aria-label="업무별 기록">
       <HistoryRange label="승인일" active={range.active} onApply={range.setRange} />
@@ -1360,6 +1372,7 @@ export function History({ onReport }: { onReport: (id: string) => void }) {
                 key={item.id}
                 reportId={item.latest_report_id}
                 range={range}
+                onVisibility={recordVisibility}
                 expanded={selected === item.id}
                 onToggle={() => setSelected(selected === item.id ? undefined : item.id)}
                 onOpenReport={onReport}
@@ -1371,7 +1384,7 @@ export function History({ onReport }: { onReport: (id: string) => void }) {
         ) : (
           <>
             <PageMore query={q} />
-            {!q.hasNextPage && (
+            {!q.hasNextPage && noVisibleReports && (
               <p className="history-empty muted" role="status">
                 {range.active ? '이 기간에 승인된 기록이 없습니다.' : '보고서 이력이 없습니다.'}
               </p>
@@ -1389,12 +1402,14 @@ function WorkflowHistoryEntry({
   expanded,
   onToggle,
   onOpenReport,
+  onVisibility,
 }: {
   reportId: string;
   range: ReturnType<typeof useHistoryRange>;
   expanded: boolean;
   onToggle: () => void;
   onOpenReport: (id: string) => void;
+  onVisibility: (key: string, visible: boolean) => void;
 }) {
   const path = { report_id: reportId };
   const timezone = useSession()?.timezone;
@@ -1404,6 +1419,9 @@ function WorkflowHistoryEntry({
     .filter((item) => range.includes(item.approved_at))
     .sort((a, b) => Date.parse(b.approved_at) - Date.parse(a.approved_at));
   const visible = !range.active || approvals.length > 0;
+  useEffect(() => {
+    if (query.isSuccess && !searching) onVisibility(`${range.key}:${reportId}`, visible);
+  }, [query.isSuccess, searching, onVisibility, range.key, reportId, visible]);
   const report = useApi('getReport', { path }, visible);
   if (!visible && !query.error && !query.isPending && !searching) return null;
   return (
