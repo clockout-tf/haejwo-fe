@@ -1,6 +1,6 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation } from '@/features/auth';
 import { EvidenceRefs, RevisionView, revisionItems } from '@/features/report';
 import { ApiError, call } from '@/shared/api/client';
@@ -23,14 +23,31 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
     action.run(callback, undefined, { invalidateOnFailure: false });
   const [reason, setReason] = useState('');
   const [sections, setSections] = useState<string[]>([]);
-  const [diff, setDiff] = useState<VersionDiff>();
+  const [diff, setDiff] = useState<{ identity: string; value: VersionDiff }>();
   const [rejecting, setRejecting] = useState(false);
+  const [rejectionIdentity, setRejectionIdentity] = useState('');
   const [conflict, setConflict] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
   const [approvalSavedForWarningAck, setApprovalSavedForWarningAck] = useState(false);
+  const [decisionSaved, setDecisionSaved] = useState(false);
   const [classificationDeniedReason, setClassificationDeniedReason] = useState('');
   const [reviewAccessDenied, setReviewAccessDenied] = useState(false);
+  const decisionKeys = useRef(new Map<string, string>());
   const d = q.data;
+  const decisionIdentity = d ? `${d.review.id}:${d.revision.id}:${d.review.config_digest}` : '';
+  function decisionKey(payload: unknown): string {
+    const identity = JSON.stringify(payload);
+    const existing = decisionKeys.current.get(identity);
+    if (existing) return existing;
+    const key = crypto.randomUUID();
+    decisionKeys.current.set(identity, key);
+    return key;
+  }
+  function needsDecisionRefresh(error: unknown): boolean {
+    return (
+      !(error instanceof ApiError) || !error.status || error.status === 409 || error.status >= 500
+    );
+  }
   const items = d ? revisionItems(d.revision) : [];
   const disclosure = d?.revision.document?.groups ?? items;
   const outputCount = d?.revision.delivery_config.output_source_ids.length ?? 0;
@@ -79,7 +96,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
     <section className="review-detail" aria-label="검토 상세">
       {conflict && (
         <div className="error" role="status">
-          검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단합니다.
+          검토 결과 또는 상태를 확인해야 합니다. 최신 검토 상세를 조회한 뒤 다시 판단합니다.
           <button
             type="button"
             className="secondary"
@@ -190,15 +207,16 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                         className="text-button"
                         onClick={() =>
                           void action.run(async () =>
-                            setDiff(
-                              await call('diffReport', {
+                            setDiff({
+                              identity: decisionIdentity,
+                              value: await call('diffReport', {
                                 path: { report_id: d.review.report_id },
                                 query: {
                                   left_id: d.revision.parent_revision_id || '',
                                   right_id: d.revision.id,
                                 },
                               }),
-                            ),
+                            }),
                           )
                         }
                       >
@@ -207,7 +225,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                     ) : (
                       <Empty text="비교할 이전 정식 버전이 없습니다." />
                     )}
-                    {diff && <VersionChanges diff={diff} />}
+                    {diff?.identity === decisionIdentity && <VersionChanges diff={diff.value} />}
                   </details>
                   <ReviewFindings findings={d.findings} />
                   <SensitiveWarningAcknowledgementPanel
@@ -215,6 +233,11 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                     acknowledgement={d.sensitive_warning_acknowledgement}
                     refreshReview={refreshReviewForWarningAck}
                   />
+                  {decisionSaved && !approvalSavedForWarningAck && (
+                    <p className="notice" role="status">
+                      승인이 저장되었습니다.
+                    </p>
+                  )}
                   {approvalSavedForWarningAck && (
                     <p className="notice" role="status">
                       승인은 저장되었습니다. 현재 버전의 보호 경고 확인은 별도 절차입니다. 확인은
@@ -288,7 +311,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   )}
                 </Panel>
               </div>
-              {rejecting && (
+              {rejecting && rejectionIdentity === decisionIdentity && (
                 <Panel title="반려 내용 작성">
                   <p>수정이 필요한 항목과 사유를 선택합니다.</p>
                   {items.map((s) => (
@@ -318,6 +341,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                       className="danger"
                       disabled={
                         conflict ||
+                        decisionSaved ||
                         !d.can_reject ||
                         !sections.length ||
                         !reason.trim() ||
@@ -333,11 +357,16 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                                 section_ids: sections,
                                 reason: reason.trim(),
                               },
+                              key: decisionKey([
+                                'reject',
+                                decisionIdentity,
+                                sections,
+                                reason.trim(),
+                              ]),
                             });
                             onDone();
                           } catch (error) {
-                            if (error instanceof ApiError && error.status === 409)
-                              setConflict(true);
+                            if (needsDecisionRefresh(error)) setConflict(true);
                             throw error;
                           }
                         })
@@ -356,8 +385,17 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   <button
                     type="submit"
                     className="secondary"
-                    disabled={conflict || !d.can_reject || action.busy}
-                    onClick={() => setRejecting((v) => !v)}
+                    disabled={conflict || decisionSaved || !d.can_reject || action.busy}
+                    onClick={() => {
+                      if (rejecting && rejectionIdentity === decisionIdentity) {
+                        setRejecting(false);
+                      } else {
+                        setSections([]);
+                        setReason('');
+                        setRejectionIdentity(decisionIdentity);
+                        setRejecting(true);
+                      }
+                    }}
                   >
                     반려
                   </button>
@@ -367,6 +405,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                     className="dark-button"
                     disabled={
                       conflict ||
+                      decisionSaved ||
                       approvalSavedForWarningAck ||
                       Boolean(classificationDeniedReason) ||
                       !d.can_approve ||
@@ -390,23 +429,10 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                                 expected_revision_id: d.revision.id,
                                 expected_config_digest: d.review.config_digest,
                               },
+                              key: decisionKey(['approve', decisionIdentity]),
                             });
-                            if (
-                              d.sensitive_warning_acknowledgement.status === 'required' &&
-                              d.sensitive_warning_acknowledgement.can_acknowledge
-                            ) {
-                              setApprovalSavedForWarningAck(true);
-                              void q
-                                .refetch({ throwOnError: true })
-                                .catch(() => setRefreshError(true));
-                            } else if (practice?.role === 'reviewer') {
-                              await practice.switchRole('recipient');
-                            } else {
-                              onDone();
-                            }
                           } catch (error) {
-                            if (error instanceof ApiError && error.status === 409)
-                              setConflict(true);
+                            if (needsDecisionRefresh(error)) setConflict(true);
                             if (
                               error instanceof ApiError &&
                               error.info?.code === 'CLASSIFICATION_DENIED'
@@ -414,6 +440,20 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                               setClassificationDeniedReason(CLASSIFICATION_DENIED_REASON);
                             }
                             throw error;
+                          }
+                          setDecisionSaved(true);
+                          if (
+                            d.sensitive_warning_acknowledgement.status === 'required' &&
+                            d.sensitive_warning_acknowledgement.can_acknowledge
+                          ) {
+                            setApprovalSavedForWarningAck(true);
+                            void q
+                              .refetch({ throwOnError: true })
+                              .catch(() => setRefreshError(true));
+                          } else if (practice?.role === 'reviewer') {
+                            await practice.switchRole('recipient');
+                          } else {
+                            onDone();
                           }
                         });
                     }}
