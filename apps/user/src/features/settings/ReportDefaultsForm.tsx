@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { call } from '@/shared/api/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { ApiError, call } from '@/shared/api/client';
 import type {
   RecipientInput,
   ReportDefaults,
@@ -34,6 +35,9 @@ export function ReportDefaultsForm({
   const dashboard = useApi('getDashboard');
   const sources = usePagedApi('listSources', { query: { limit: 100 } });
   const action = useAction();
+  const queryClient = useQueryClient();
+  const request = useRef<{ payload: string; key: string } | null>(null);
+  const [conflict, setConflict] = useState(false);
   const availableSources = sources.data?.items.filter((source) => source.status === 'active') || [];
 
   function updateRecipient(index: number, change: Partial<RecipientInput>) {
@@ -54,12 +58,23 @@ export function ReportDefaultsForm({
   }
 
   async function save() {
+    const body = { expected_settings_version: settings.settings_version, defaults };
+    const payload = JSON.stringify(body);
+    if (request.current?.payload !== payload)
+      request.current = { payload, key: crypto.randomUUID() };
     const saved = await action.run(
-      () =>
-        call('updateSettings', {
-          body: { expected_settings_version: settings.settings_version, defaults },
-        }),
+      async () => {
+        try {
+          const updated = await call('updateSettings', { body, key: request.current?.key });
+          request.current = null;
+          return updated;
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409) setConflict(true);
+          throw error;
+        }
+      },
       '',
+      { invalidateOnFailure: false },
     );
     if (saved) onSaved();
   }
@@ -77,11 +92,35 @@ export function ReportDefaultsForm({
         <button
           type="submit"
           className="primary"
-          disabled={action.busy || defaults.input_modes.length === 0}
+          disabled={action.busy || conflict || defaults.input_modes.length === 0}
         >
           {action.busy ? '저장 중…' : '기본값 저장'}
         </button>
         <ErrorState error={action.error} />
+        {conflict && (
+          <p role="alert">
+            서버 설정이 변경되었습니다. 현재 입력을 보관하려면 먼저 내용을 복사합니다.
+            <button
+              type="button"
+              className="secondary"
+              disabled={action.busy}
+              onClick={() => {
+                if (window.confirm('현재 입력을 버리고 최신 설정을 불러옵니다.')) {
+                  void action.run(
+                    async () => {
+                      const latest = await call('getSettings');
+                      queryClient.setQueryData(['getSettings', {}, {}], latest);
+                    },
+                    '',
+                    { invalidateQueries: false },
+                  );
+                }
+              }}
+            >
+              최신 설정 불러오기
+            </button>
+          </p>
+        )}
       </div>
       {dashboard.error && <ErrorState error={dashboard.error} />}
       <label className="report-defaults-field">
