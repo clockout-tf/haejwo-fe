@@ -2333,7 +2333,7 @@ function ReviewPreparation({
   );
   let requestStatus = '지정한 검토자에게 요청을 보냅니다.';
   if (changingReviewer && reviewRequestPending) {
-    requestStatus = '새 검토자를 지정하기 전까지 기존 요청이 유지됩니다.';
+    requestStatus = '검토자를 변경하거나 PDF를 다시 준비하면 기존 요청이 취소됩니다.';
   } else if (reviewRequestPending) {
     requestStatus = '검토 요청이 접수되어 검토자 응답을 기다리고 있습니다.';
   } else if (reviewStateChecking) {
@@ -2442,6 +2442,26 @@ function ReviewPreparation({
       setProgress('');
     }
   }
+  function assignReviewer(id: string, name: string) {
+    void action.run(async () => {
+      if (reviewRequestPending && id === assignedReviewerId) {
+        const latest = await reportQuery.refetch({ throwOnError: true });
+        if (latest.data?.reviewer_assignment?.pending_review_id !== assignment?.pending_review_id)
+          throw new Error('검토 상태가 변경되었습니다. 현재 검토 요청을 확인해 주세요.');
+      }
+      const result = await call('setReviewer', {
+        path: { report_id: report.id },
+        body: { reviewer_id: id, expected_revision_id: revision.id },
+      });
+      const refreshed = await reportQuery.refetch({ throwOnError: true });
+      if (refreshed.data?.reviewer_assignment?.reviewer_id === id) {
+        restoreFocus.current = true;
+        setAssignedPerson({ id, name });
+        setChangingReviewer(false);
+      }
+      return result;
+    }, '');
+  }
   const pdfLabel = reviewRequestPending
     ? '준비됨'
     : !outputPolicyAllows
@@ -2482,27 +2502,29 @@ function ReviewPreparation({
             </>
           ) : (
             <>
-              {reviewRequestPending && <p>검토자를 변경하면 기존 검토 요청이 취소됩니다.</p>}
+              {reviewRequestPending && assignedReviewerId && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={action.busy}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        '기존 검토 요청을 취소하고 같은 검토자로 PDF를 다시 준비합니다. 준비 후 검토 요청을 다시 보내야 합니다. 계속하시겠습니까?',
+                      )
+                    )
+                      assignReviewer(assignedReviewerId, reviewerName);
+                  }}
+                >
+                  같은 검토자로 PDF 다시 준비
+                </button>
+              )}
               <ReviewerPicker
                 reportId={currentReport.id}
                 onCancelChange={changingReviewer ? () => setChangingReviewer(false) : undefined}
                 selectedId={assignedReviewerId}
                 busy={action.busy}
-                onSelect={(id, name) =>
-                  void action.run(async () => {
-                    const result = await call('setReviewer', {
-                      path: { report_id: report.id },
-                      body: { reviewer_id: id, expected_revision_id: revision.id },
-                    });
-                    const refreshed = await reportQuery.refetch({ throwOnError: true });
-                    if (refreshed.data?.reviewer_assignment?.reviewer_id === id) {
-                      restoreFocus.current = true;
-                      setAssignedPerson({ id, name });
-                      setChangingReviewer(false);
-                    }
-                    return result;
-                  }, '')
-                }
+                onSelect={assignReviewer}
               />
             </>
           )}

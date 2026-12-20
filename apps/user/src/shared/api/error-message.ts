@@ -1,4 +1,6 @@
 export function getSafeErrorMessage(code: string, message: string): string {
+  if (code === 'APPROVAL_OUTPUT_MISMATCH')
+    return '검토용 PDF가 현재 보고서와 일치하지 않습니다. 작성자가 검토자 변경에서 PDF를 다시 준비하고 검토를 요청해야 합니다.';
   if (code === 'RESOURCE_NOT_FOUND')
     return '요청한 항목을 열 수 없습니다. 삭제되었거나 열람 권한이 없을 수 있습니다.';
   if (code === 'RESULT_UNKNOWN')
