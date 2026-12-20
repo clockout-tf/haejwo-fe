@@ -10,6 +10,7 @@ import type {
   LastAdminTeam,
 } from '@/shared/api/generated/types';
 import { useAction, useApi, useCompleteList } from '@/shared/api/hooks';
+import { type MutationIdentity, mutationIdentity } from '@/shared/api/mutation-identity';
 import { finishWithdrawal } from '@/shared/browser/storage';
 import { DownloadIcon, FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DeletionImpactList } from '@/shared/ui/DeletionImpactList';
@@ -412,6 +413,7 @@ export function Lifecycle({ withdrawalOnly = false }: { withdrawalOnly?: boolean
   const impact = preview?.impact;
   const [remember, setRemember] = useState(false);
   const [deletionId, setDeletionId] = useState('');
+  const deletionRequest = useRef<MutationIdentity | null>(null);
   const [teamChoices, setTeamChoices] = useState<Record<string, TeamChoice>>({});
   const [impactChanged, setImpactChanged] = useState(false);
   const deletion = useApi('getDeletion', { path: { deletion_id: deletionId } }, !!deletionId);
@@ -652,12 +654,19 @@ export function Lifecycle({ withdrawalOnly = false }: { withdrawalOnly?: boolean
                 )
                   void action.run(async () => {
                     // 확정과 로컬 정리는 현재 입력이 아니라 화면에 표시한 미리보기 대상을 기준으로 한다.
+                    const identity = mutationIdentity(
+                      { id: preview.impact.id, body: confirmBody },
+                      deletionRequest.current,
+                    );
+                    deletionRequest.current = identity;
                     const result = await withImpactCheck(() =>
                       call('confirmDeletion', {
                         path: { deletion_id: preview.impact.id },
                         body: confirmBody,
+                        key: identity.key,
                       }),
                     );
+                    deletionRequest.current = null;
                     setDeletionId(result.id);
                     changePreview(undefined);
                     if (isAccountWithdrawal(preview) && user) {
