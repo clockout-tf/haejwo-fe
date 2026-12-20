@@ -1,14 +1,20 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { OperationId } from '@/shared/api/generated/types';
-import { call, type TypedOptions } from './client';
+import { call, StaleResponseError, type TypedOptions } from './client';
 import { fetchPage, type ListOperation } from './pagination';
+
+function retryStaleRead(failures: number, error: Error): boolean {
+  return failures === 0 && error instanceof StaleResponseError;
+}
+
 export function useApi<K extends OperationId>(op: K, opts: TypedOptions<K> = {}, enabled = true) {
   return useQuery({
     queryKey: [op, opts.path || {}, opts.query || {}],
     queryFn: ({ signal }) => call(op, { ...opts, signal }),
     enabled,
-    retry: false,
+    retry: retryStaleRead,
+    retryDelay: 250,
     staleTime: 0,
   });
 }
@@ -26,7 +32,8 @@ export function usePagedApi<K extends ListOperation>(
         ? lastPage.next_cursor
         : undefined,
     enabled,
-    retry: false,
+    retry: retryStaleRead,
+    retryDelay: 250,
     staleTime: 0,
   });
   return {
