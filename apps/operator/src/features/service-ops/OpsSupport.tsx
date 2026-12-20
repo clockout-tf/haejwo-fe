@@ -146,7 +146,10 @@ export function OpsSupport() {
             type="button"
             className={styles.secondaryButton}
             aria-pressed={kind === 'all'}
-            onClick={() => setKind('all')}
+            onClick={() => {
+              setKind('all');
+              setSelected('');
+            }}
           >
             전체 문의
           </button>
@@ -154,7 +157,10 @@ export function OpsSupport() {
             type="button"
             className={styles.secondaryButton}
             aria-pressed={kind === 'team_creation'}
-            onClick={() => setKind('team_creation')}
+            onClick={() => {
+              setKind('team_creation');
+              setSelected('');
+            }}
           >
             {TEAM_CREATION_TYPE}
           </button>

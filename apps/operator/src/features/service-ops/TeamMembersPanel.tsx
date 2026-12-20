@@ -34,7 +34,7 @@ export function TeamMembersPanel({
   const [notice, setNotice] = useState('');
 
   async function saveMembership(userId: string, expectedState: 'absent' | MembershipState) {
-    if (revision === undefined) return;
+    if (revision === undefined || busyId) return;
     const state = drafts[userId] ?? (expectedState === 'absent' ? 'member' : expectedState);
     setBusyId(userId);
     setError(null);
@@ -49,6 +49,7 @@ export function TeamMembersPanel({
         },
       });
       setNotice('소속 변경 결과를 서버에서 확인했습니다.');
+      setLookup(null);
       setDrafts((current) => {
         const next = { ...current };
         delete next[userId];
@@ -102,7 +103,7 @@ export function TeamMembersPanel({
                   userId={lookup.user_id}
                   currentState="absent"
                   state={drafts[lookup.user_id] ?? 'member'}
-                  busy={busyId === lookup.user_id}
+                  busy={Boolean(busyId)}
                   onState={(state) =>
                     setDrafts((current) => ({ ...current, [lookup.user_id as string]: state }))
                   }
@@ -148,7 +149,7 @@ export function TeamMembersPanel({
                         userId={member.user_id}
                         currentState={member.state}
                         state={drafts[member.user_id] ?? member.state}
-                        busy={busyId === member.user_id}
+                        busy={Boolean(busyId)}
                         disabled={team.status !== 'active'}
                         onState={(state) =>
                           setDrafts((current) => ({ ...current, [member.user_id]: state }))
