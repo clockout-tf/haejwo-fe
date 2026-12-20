@@ -96,7 +96,7 @@ export function CompanyScheduleForm({
     template?.calculation_mode === 'domain' &&
     flowFields.some((field) => field.id === 'month') &&
     savedScopeValues.month === undefined
-      ? { ...savedScopeValues, month: previousReportingMonth(new Date(), timezone) }
+      ? { ...savedScopeValues, month: previousReportingMonth(new Date(), 'Asia/Seoul') }
       : savedScopeValues;
   const normalizedScopeValues = scopeValuesForStart(flowFields, scopeValues);
   const scopeReady = !isFlowTemplate || (hasFlowScopeSchema && normalizedScopeValues !== undefined);
