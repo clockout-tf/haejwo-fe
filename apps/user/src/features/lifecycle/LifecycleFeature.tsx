@@ -10,7 +10,7 @@ import type {
   LastAdminTeam,
 } from '@/shared/api/generated/types';
 import { useAction, useApi, useCompleteList } from '@/shared/api/hooks';
-import { purgeAccount } from '@/shared/browser/storage';
+import { finishWithdrawal } from '@/shared/browser/storage';
 import { DownloadIcon, FileButton, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DeletionImpactList } from '@/shared/ui/DeletionImpactList';
 import { BackupJobStatus, useBackupJob } from './BackupJob';
@@ -661,8 +661,7 @@ export function Lifecycle({ withdrawalOnly = false }: { withdrawalOnly?: boolean
                     setDeletionId(result.id);
                     changePreview(undefined);
                     if (isAccountWithdrawal(preview) && user) {
-                      await purgeAccount(user.id);
-                      window.location.assign('/');
+                      await finishWithdrawal(user.id);
                     }
                   });
               }}

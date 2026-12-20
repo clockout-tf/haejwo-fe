@@ -4,7 +4,7 @@ import { ApiError, call, resetApi } from '@/shared/api/client';
 import type { User } from '@/shared/api/generated/types';
 import { isRecord } from '@/shared/api/schema';
 import { reconcileLocalRecords } from '@/shared/browser/reconcile';
-import { purgeAccount } from '@/shared/browser/storage';
+import { finishWithdrawal, openOptionalChannel } from '@/shared/browser/storage';
 import { connectSessionEvents } from './session-events';
 
 export function Sync({ user }: { user: User }) {
@@ -14,8 +14,7 @@ export function Sync({ user }: { user: User }) {
     let alive = true;
     let syncing: Promise<boolean> | undefined;
     let version = initialVersion.current;
-    const channel =
-      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`haejwo-${user.id}`) : null;
+    const channel = openOptionalChannel(`haejwo-${user.id}`);
     const refresh = (next: number, broadcast: boolean) => {
       if (!alive || next <= version) return;
       version = next;
@@ -68,13 +67,7 @@ export function Sync({ user }: { user: User }) {
           void qc.cancelQueries();
           qc.clear();
           stopEvents();
-          void purgeAccount(user.id, false)
-            .catch(() => {
-              window.alert(
-                '탈퇴는 확인됐지만 이 탭의 로컬 자료 정리를 완료하지 못했습니다. 브라우저의 사이트 저장소를 확인합니다.',
-              );
-            })
-            .finally(() => window.location.assign('/'));
+          void finishWithdrawal(user.id, false);
         } else if (typeof data.state_version === 'number') {
           refresh(data.state_version, false);
         }
