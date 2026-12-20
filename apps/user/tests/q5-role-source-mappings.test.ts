@@ -12,7 +12,7 @@ const roles: InputRole[] = [
   {
     id: 'ledger',
     display_name: '원장 자료',
-    guidance: '승인된 원장 CSV 폴더를 고르세요.',
+    guidance: '승인된 원장 CSV 폴더를 선택합니다.',
     formats: ['csv'],
     columns: [],
     key_columns: [],
@@ -57,7 +57,7 @@ test('역할별 폴더와 제목 조건을 표시하고 개별 입력 연결을 
 
   expect(html).toContain('자료 역할별 자동 수집');
   expect(html).toContain('원장 자료');
-  expect(html).toContain('승인된 원장 CSV 폴더를 고르세요.');
+  expect(html).toContain('승인된 원장 CSV 폴더를 선택합니다.');
   expect(html).toContain('notes');
   expect(html).toContain('같은 폴더에 여러 파일이 있다면 역할별 제목 조건으로 구분하세요.');
 });

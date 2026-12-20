@@ -219,10 +219,21 @@ test('자동 수집 기본 등급 저장은 서버에 범위·버전과 함께 �
   page,
 }) => {
   const defaults = await openSourceDefaults(page, false);
-  const policy = page.getByText('L1은 기존 권한과 일반 처리 정책을 적용합니다.', { exact: false });
+  const policy = page.getByText('일반은 기존 권한과 일반 처리 정책을 적용합니다.', {
+    exact: false,
+  });
+  const hint = page.getByRole('button', { name: '기본 등급 안내' });
+  await expect(policy).toBeHidden();
+  await hint.hover();
+  await expect(policy).toBeVisible();
+  await hint.press('Escape');
+  await expect(policy).toBeHidden();
+  await hint.click();
+  await expect(policy).toBeVisible();
   await expect(policy).toContainText('데이터 미보존 증빙과 보호 값 검사');
-  await expect(policy).toContainText('L3는 외부 AI 생성·검수와 외부 반출·출력이 금지');
-  await expect(policy).toContainText('미확정 L2는 등급 확인 전 외부 AI 처리와 전달을 보류');
+  await expect(policy).toContainText('기밀은 외부 AI 생성·검수와 외부 반출·출력이 금지');
+  await expect(policy).toContainText('미확정 내부용은 등급 확인 전 외부 AI 처리와 전달을 보류');
+  await hint.press('Escape');
   await expect(defaults.personalSelect).toHaveValue('L2');
   await expect(defaults.companySelect).toHaveValue('L1');
   await expect(defaults.organizationSelect).toHaveValue('unconfirmed');

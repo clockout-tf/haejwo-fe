@@ -29,7 +29,7 @@ export async function chooseFolder(mode: 'read' | 'readwrite') {
     typeof browser.showDirectoryPicker !== 'function'
   )
     throw new Error(
-      '이 브라우저는 폴더 접근을 지원하지 않습니다. Chrome/Edge 또는 직접 입력을 사용하세요.',
+      '이 브라우저는 폴더 접근을 지원하지 않습니다. Chrome/Edge 또는 직접 입력을 사용합니다.',
     );
   const handle: unknown = await browser.showDirectoryPicker({ mode });
   if (!isDirectory(handle)) throw new Error('폴더 핸들을 확인할 수 없습니다.');

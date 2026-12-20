@@ -190,7 +190,7 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
   expect(bounds && levelBounds && bounds.x + bounds.width <= levelBounds.x).toBe(true);
   await guide.focus();
   await page.keyboard.press('Enter');
-  const policy = page.getByText('파일과 추출 결과에 같은 등급을 적용해요.', { exact: false });
+  const policy = page.getByText('파일과 추출 결과에 같은 등급을 적용합니다.', { exact: false });
   await expect(policy).toContainText('데이터 미보존 증빙과 보호 값 검사');
   await expect(policy).toContainText('기밀은 외부 AI 생성·검수와 외부 반출·출력이 금지');
   await expect(policy).toContainText('미확정 내부용은 등급 확인 전 외부 AI 처리와 전달을 보류');

@@ -59,7 +59,7 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
       </>
     );
   }
-  if (!hasDraft) return pendingCard('제목이 없어요', '전달 대상: 미정');
+  if (!hasDraft) return pendingCard('제목이 없습니다', '전달 대상: 미정');
   if (reportId && report.isFetching) return pendingCard('제목 확인 중…', '전달 대상 확인 중…');
   if (reportId && report.isError && workflow?.id === run.workflow_id)
     return (
@@ -84,7 +84,7 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
   }
   const title = revision.title?.trim();
   const heading = (
-    <h3 className={title ? undefined : 'active-title-muted'}>{title || '제목이 없어요'}</h3>
+    <h3 className={title ? undefined : 'active-title-muted'}>{title || '제목이 없습니다'}</h3>
   );
   if (privateOnly)
     return (
@@ -164,7 +164,7 @@ function DeliveryAudience({ run, workflow }: { run: Run; workflow?: Workflow }) 
                 닫기
               </button>
             </div>
-            <strong>{title || '제목이 없어요'}</strong>
+            <strong>{title || '제목이 없습니다'}</strong>
             <RecipientRows names={names} label="받는 사람" people={to} />
             <RecipientRows names={names} label="참조" people={cc} />
           </dialog>
@@ -257,7 +257,7 @@ function RecentRow({ id, workflow, onOpen }: OpenRun & { id: string; workflow?: 
       {run.data && (
         <button type="button" className="recent-entry" onClick={() => onOpen(id)}>
           <span>
-            {title || (report.isFetching ? '제목 확인 중…' : '제목이 없어요')}
+            {title || (report.isFetching ? '제목 확인 중…' : '제목이 없습니다')}
             <small>
               보고 시작일 · <DateTime value={run.data.period_start} />
             </small>
@@ -283,7 +283,7 @@ export function RecentEntries({ onOpen }: OpenRun) {
       {recent.map(([id, workflow]) => (
         <RecentRow key={id} id={id} workflow={workflow} onOpen={onOpen} />
       ))}
-      {list.data && !recent.length && <p>진행 중인 업무가 없어요.</p>}
+      {list.data && !recent.length && <p>진행 중인 업무가 없습니다.</p>}
     </>
   );
 }

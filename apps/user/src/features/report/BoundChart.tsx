@@ -513,7 +513,9 @@ export function BoundChart({ block, layout }: { block: BoundBlock; layout?: Char
     renderMode === 'magnitude_track' ||
     (renderMode === 'composition_bar' && Boolean(layout?.value_suffix));
   if (!sharedSvg && requiresSharedSvg) {
-    return <p role="status">이 그래프를 표시할 수 없습니다. 보고서를 다시 불러와 주세요.</p>;
+    return (
+      <p role="status">이 그래프를 표시할 수 없습니다. 보고서를 다시 불러와 주시기 바랍니다.</p>
+    );
   }
 
   return (

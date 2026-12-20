@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA e461e35bd9f10b8a6af0c4f7c2e2f5b1d557c1353d5e55af35a0b9c55770224f). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 3b4eb51e85006a06a92bb1a1c5c684b2f76d4da3fae4e08a49a9e7c578db0dcd). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -5835,6 +5835,11 @@ export const contract: Contract<OperationId> = {
         "display_name": {
           "type": "string",
           "description": "팀 구성원 표시 이름"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "관리 대상인 활성 팀 구성원의 계정 이메일"
         },
         "all_alerts_excluded": {
           "type": "boolean",

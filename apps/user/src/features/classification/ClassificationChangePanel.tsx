@@ -107,7 +107,7 @@ export function ClassificationChangePanel({
   const changeMode = preview?.change_mode;
 
   async function previewChange(selected = target) {
-    if (!selected) throw new ApiError('변경할 기밀 등급을 선택하세요.');
+    if (!selected) throw new ApiError('변경할 기밀 등급을 선택합니다.');
     setPreview(undefined);
     await action.run(
       async () => {
@@ -136,11 +136,11 @@ export function ClassificationChangePanel({
   }
 
   async function requestChange(ownerConfirmation = false) {
-    if (!target || !reason.trim()) throw new ApiError('등급과 변경 사유를 확인하세요.');
+    if (!target || !reason.trim()) throw new ApiError('등급과 변경 사유를 확인합니다.');
     if (!preview || previewTarget !== target)
-      throw new ApiError('현재 선택한 등급으로 영향 미리보기를 먼저 확인하세요.');
+      throw new ApiError('현재 선택한 등급으로 영향 미리보기를 먼저 확인합니다.');
     if (classification.policy_version !== preview.policy_version)
-      throw new ApiError('등급 정책이 변경되었습니다. 최신 영향 미리보기를 다시 확인하세요.');
+      throw new ApiError('등급 정책이 변경되었습니다. 최신 영향 미리보기를 다시 확인합니다.');
     let requestError: unknown;
     setRefreshError('');
     onRequestStart?.();
@@ -181,7 +181,7 @@ export function ClassificationChangePanel({
       ? accepted.status === 'owner_confirmed'
         ? '본인 확인이 완료됐습니다. 등급을 갱신합니다.'
         : '승인 대기 중입니다. 승인 전까지 현재 등급이 유지됩니다.'
-      : '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.';
+      : '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.';
     onRequestAccepted?.(acceptedMessage);
     setReason('');
     try {
@@ -200,7 +200,7 @@ export function ClassificationChangePanel({
         onRequestAccepted?.(
           updated.classification.effective_classification === target
             ? '기밀 등급을 변경했습니다.'
-            : '변경 요청이 접수됐습니다. 적용 상태를 확인하세요.',
+            : '변경 요청이 접수됐습니다. 적용 상태를 확인합니다.',
         );
       }
       await refreshClassificationSource(
@@ -215,7 +215,7 @@ export function ClassificationChangePanel({
       );
     } catch {
       const message =
-        '등급 변경 요청은 저장됐습니다. 최신 상태를 불러오지 못했습니다. 목록에서 적용 상태를 확인하세요.';
+        '등급 변경 요청은 저장됐습니다. 최신 상태를 불러오지 못했습니다. 목록에서 적용 상태를 확인합니다.';
       if (onRefreshFailure) onRefreshFailure(message);
       else setRefreshError(message);
     }

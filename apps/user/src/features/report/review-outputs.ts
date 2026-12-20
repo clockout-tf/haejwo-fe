@@ -43,15 +43,17 @@ export async function ensureReviewOutputs(
   while (status === 'pending' || status === 'running' || status === 'retry_wait') {
     if (Date.now() >= deadline)
       throw new ApiError(
-        'PDF 준비가 길어져 요청을 보내지 않았어요. 잠시 후 준비 상태를 확인해 주세요.',
+        'PDF 준비가 길어져 요청을 보내지 않았습니다. 잠시 후 준비 상태를 확인하시기 바랍니다.',
       );
     await new Promise((resolve) => setTimeout(resolve, 1500));
     signal.throwIfAborted();
     status = (await call('getJob', { path: { job_id: job.job_id }, signal })).status;
   }
   if (status !== 'succeeded')
-    throw new ApiError('PDF 준비가 끝나지 않아 요청을 보내지 않았어요. PDF 상태를 확인해 주세요.');
+    throw new ApiError(
+      'PDF 준비가 끝나지 않아 요청을 보내지 않았습니다. PDF 상태를 확인하시기 바랍니다.',
+    );
   const prepared = await readOutputs(revision.id, signal);
-  if (!ready(prepared)) throw new ApiError('검토용 PDF를 확인할 수 없어 요청을 보내지 않았어요.');
+  if (!ready(prepared)) throw new ApiError('검토용 PDF를 확인할 수 없어 요청을 보내지 않았습니다.');
   return prepared;
 }

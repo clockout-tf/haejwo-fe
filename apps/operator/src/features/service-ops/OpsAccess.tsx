@@ -42,7 +42,7 @@ function AccessDenied({
       <p>
         {revoked
           ? '운영 조회 결과를 화면과 캐시에서 제거했습니다.'
-          : '서비스 운영 권한이 부여된 본인 계정으로 접근하세요.'}
+          : '서비스 운영 권한이 부여된 본인 계정으로 접근합니다.'}
       </p>
       <button type="button" onClick={onSignOut}>
         로그아웃 후 다시 로그인

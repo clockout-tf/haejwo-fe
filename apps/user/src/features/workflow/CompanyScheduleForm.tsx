@@ -168,7 +168,7 @@ export function CompanyScheduleForm({
               setRoleMappings([]);
             }}
           >
-            <option value="">회사를 선택하세요</option>
+            <option value="">회사를 선택합니다</option>
             {companies.map(({ company }) => (
               <option key={company.id} value={company.id}>
                 {company.name}
@@ -197,7 +197,7 @@ export function CompanyScheduleForm({
                 aria-describedby="company-schedule-template-support-note"
                 onChange={(event) => setTemplateId(event.target.value)}
               >
-                <option value="">양식을 선택하세요</option>
+                <option value="">양식을 선택합니다</option>
                 {templates.map((item) => {
                   const supported = isCompanyScheduleTemplateSupported(context, item);
                   return (
@@ -371,7 +371,7 @@ export function CompanyScheduleScopeFields({
                   );
                 }}
               >
-                <option value="">선택하세요</option>
+                <option value="">선택</option>
                 {field.enumValues.map((option, index) => (
                   <option key={`${typeof option}-${String(option)}`} value={index}>
                     {option === null
@@ -399,7 +399,7 @@ export function CompanyScheduleScopeFields({
                   )
                 }
               >
-                <option value="">선택하세요</option>
+                <option value="">선택</option>
                 <option value="true">예</option>
                 <option value="false">아니오</option>
               </select>

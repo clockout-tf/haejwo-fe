@@ -182,7 +182,7 @@ async function apiResponse(
         body: JSON.stringify({
           error: {
             code: 'REVISION_CONFLICT',
-            message: '최신 실행 상태를 확인하세요.',
+            message: '최신 실행 상태를 확인합니다.',
             request_id: requestId,
             retryable: false,
             origin: 'backend',
@@ -310,12 +310,12 @@ test('입력 종료 알림은 관련 없는 대시보드 조회를 기다리지 
   try {
     await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
     expect((await completion).status()).toBe(200);
-    await expect(page.getByText(/자료 선택을 마쳤어요/)).toBeVisible();
+    await expect(page.getByText(/자료 선택을 마쳤습니다/)).toBeVisible();
     await expect(page.getByRole('button', { name: '자료 선택 완료', exact: true })).toHaveCount(0);
     expect(ui.getRunReads()).toBeGreaterThan(runReadsBeforeClose);
     expect(ui.getDashboardReads()).toBe(dashboardReadsBeforeClose);
     expect(ui.isDashboardRefreshHeld()).toBe(true);
-    await expect(page.getByText(/자료 선택을 마쳤어요/)).toBeHidden({ timeout: 6000 });
+    await expect(page.getByText(/자료 선택을 마쳤습니다/)).toBeHidden({ timeout: 6000 });
   } finally {
     ui.releaseDashboardRefresh();
   }

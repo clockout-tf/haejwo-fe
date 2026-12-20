@@ -41,7 +41,7 @@ function Waveform({ stream }: { stream: MediaStream | null }) {
       void audio?.close();
     };
   }, [stream]);
-  if (unavailable && stream) return <small>음량 표시를 사용할 수 없어요.</small>;
+  if (unavailable && stream) return <small>음량 표시를 사용할 수 없습니다.</small>;
   return (
     <canvas
       ref={canvas}
@@ -90,8 +90,8 @@ export function RecorderControls({
       </button>
       {stream && (
         <dialog ref={dialog} aria-label="녹음 종료 확인">
-          <strong>녹음을 종료할까요?</strong>
-          <p>종료하면 지금까지 녹음한 내용을 저장하고 전사를 시작해요.</p>
+          <strong>녹음을 종료합니다.</strong>
+          <p>종료하면 지금까지 녹음한 내용을 저장하고 전사를 시작합니다.</p>
           <div className="row">
             <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
               계속 녹음

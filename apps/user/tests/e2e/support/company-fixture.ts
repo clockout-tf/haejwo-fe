@@ -42,7 +42,7 @@ export async function companyDocxTemplate(
         .filter((template) => template.template_key === 'weekly_report')
         .sort((first, second) => second.version - first.version)[0] ?? allowed[0]);
   if (!selected)
-    throw new Error('회사 시험에 사용할 활성 공용 DOCX 양식과 E2E_TEMPLATE_ID를 확인하세요.');
+    throw new Error('회사 시험에 사용할 활성 공용 DOCX 양식과 E2E_TEMPLATE_ID를 확인합니다.');
   return selected;
 }
 

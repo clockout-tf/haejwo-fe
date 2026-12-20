@@ -71,7 +71,7 @@ export function Sync({ user }: { user: User }) {
           void purgeAccount(user.id, false)
             .catch(() => {
               window.alert(
-                '탈퇴는 확인됐지만 이 탭의 로컬 자료 정리를 완료하지 못했습니다. 브라우저의 사이트 저장소를 확인하세요.',
+                '탈퇴는 확인됐지만 이 탭의 로컬 자료 정리를 완료하지 못했습니다. 브라우저의 사이트 저장소를 확인합니다.',
               );
             })
             .finally(() => window.location.assign('/'));

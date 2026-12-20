@@ -44,12 +44,6 @@ export function EvidenceTasks({
   initialId?: string;
   inbox?: boolean;
 }) {
-  const hasDraft = useRef(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  function closeTask() {
-    if (hasDraft.current) setConfirmDiscard(true);
-    else setId('');
-  }
   const q = usePagedApi('listEvidence');
   const [id, setId] = useState(initialId || '');
   const practice = useFlowPracticeNavigation();
@@ -73,7 +67,7 @@ export function EvidenceTasks({
           element: '#flow-practice-evidence-first',
           advanceOn: 'click',
           popover: {
-            title: '배정된 후속 업무를 여세요',
+            title: '배정된 후속 업무를 엽니다',
             description:
               '업무를 선택해 완료 조건과 마감을 확인합니다. 현재 가상 수신 계정이 담당자로 지정된 항목이어야 제출할 수 있습니다.',
             side: 'bottom',
@@ -82,7 +76,7 @@ export function EvidenceTasks({
         {
           element: '#flow-practice-evidence-detail',
           popover: {
-            title: '제출 조건을 확인하세요',
+            title: '제출 조건을 확인합니다',
             description:
               '확인 방식과 필수 정보가 있으면 먼저 확인합니다. 담당자는 결과를 입력해 제출하고, 판정자는 제출 내용을 확인합니다.',
             side: 'top',
@@ -93,9 +87,9 @@ export function EvidenceTasks({
               {
                 element: '#flow-practice-evidence-submit',
                 popover: {
-                  title: '완료 내용을 입력하세요',
+                  title: '완료 내용을 입력합니다',
                   description:
-                    '완료한 내용과 표시된 필수 정보를 작성합니다. 제출 버튼은 입력이 끝난 다음 누르세요.',
+                    '완료한 내용과 표시된 필수 정보를 작성합니다. 제출 버튼은 입력이 끝난 다음 누릅니다.',
                   side: 'top' as const,
                 },
               },
@@ -103,7 +97,7 @@ export function EvidenceTasks({
                 element: '#flow-practice-evidence-submit-button',
                 advanceOn: 'click',
                 popover: {
-                  title: '증빙을 실제 제출하세요',
+                  title: '증빙을 실제 제출합니다',
                   description:
                     '증빙 제출을 누르면 서버에 저장되고, 아래 제출 기록과 판정 상태가 갱신됩니다.',
                   side: 'top' as const,
@@ -124,9 +118,9 @@ export function EvidenceTasks({
                 element: '#flow-practice-evidence-reassign',
                 advanceOn: 'click',
                 popover: {
-                  title: '작성 단계에서 배정을 확인하세요',
+                  title: '작성 단계에서 배정을 확인합니다',
                   description:
-                    '후속 업무 담당자를 수정하고 보고서를 다시 검토·승인한 뒤 이 화면으로 돌아오세요.',
+                    '후속 업무 담당자를 수정하고 보고서를 다시 검토·승인한 뒤 이 화면으로 돌아옵니다.',
                   side: 'top' as const,
                 },
               },
@@ -146,7 +140,7 @@ export function EvidenceTasks({
           element: '#flow-practice-evidence-empty-continue',
           advanceOn: 'click',
           popover: {
-            title: '작성 단계에서 후속 업무를 준비하세요',
+            title: '작성 단계에서 후속 업무를 준비합니다',
             description:
               '실제 후속 업무를 저장하고 검토·승인까지 마치면 이 화면으로 돌아와 증빙을 제출할 수 있습니다.',
             side: 'top',
@@ -231,47 +225,11 @@ export function EvidenceTasks({
         {searching ? <LoadingSkeleton variant="line" label="조회 중…" /> : <PageMore query={q} />}
       </QueryState>
       {inbox ? (
-        <>
-          <Modal
-            open={Boolean(id)}
-            title={selected?.conditions.description || '증빙 요청'}
-            onClose={closeTask}
-          >
-            {id && (
-              <EvidenceDetail
-                key={id}
-                id={id}
-                inbox
-                onDraftChange={(dirty) => {
-                  hasDraft.current = dirty;
-                }}
-              />
-            )}
-          </Modal>
-          <Modal
-            open={confirmDiscard}
-            title="작성 중인 증빙이 있습니다"
-            onClose={() => setConfirmDiscard(false)}
-          >
-            <p>창을 닫으면 입력한 내용이 사라집니다.</p>
-            <div className="row">
-              <button type="button" onClick={() => setConfirmDiscard(false)}>
-                계속 작성
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  hasDraft.current = false;
-                  setConfirmDiscard(false);
-                  setId('');
-                }}
-              >
-                입력 내용 버리기
-              </button>
-            </div>
-          </Modal>
-        </>
+        <EvidenceDialog
+          id={id}
+          title={selected?.conditions.description || '증빙 요청'}
+          onClose={() => setId('')}
+        />
       ) : (
         id && q.data && !selected && <EvidenceDetail key={id} id={id} inbox={false} />
       )}
@@ -285,6 +243,63 @@ export function EvidenceTasks({
     </Panel>
   );
 }
+
+export function EvidenceDialog({
+  id,
+  title,
+  onClose,
+}: {
+  id: string;
+  title: string;
+  onClose: () => void;
+}) {
+  const hasDraft = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  function closeTask() {
+    if (hasDraft.current) setConfirmDiscard(true);
+    else onClose();
+  }
+  return (
+    <>
+      <Modal open={Boolean(id)} title={title} onClose={closeTask}>
+        {id && (
+          <EvidenceDetail
+            key={id}
+            id={id}
+            inbox
+            onDraftChange={(dirty) => {
+              hasDraft.current = dirty;
+            }}
+          />
+        )}
+      </Modal>
+      <Modal
+        open={confirmDiscard}
+        title="작성 중인 증빙이 있습니다"
+        onClose={() => setConfirmDiscard(false)}
+      >
+        <p>창을 닫으면 입력한 내용이 사라집니다.</p>
+        <div className="row">
+          <button type="button" onClick={() => setConfirmDiscard(false)}>
+            계속 작성
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              hasDraft.current = false;
+              setConfirmDiscard(false);
+              onClose();
+            }}
+          >
+            입력 내용 버리기
+          </button>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
 function EvidenceDetail({
   id,
   inbox,
@@ -336,7 +351,7 @@ function EvidenceDetail({
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="완료한 내용과 결과를 적어 주세요."
+          placeholder="완료한 내용과 결과"
         />
       </label>
     </>
@@ -366,14 +381,14 @@ function EvidenceDetail({
           </dl>
           {!inbox && canSubmit && (
             <p className="evidence-next-step" role="status">
-              아래 항목을 작성해 증빙을 제출하세요.
+              아래 항목을 작성해 증빙을 제출합니다.
             </p>
           )}
           {!canSubmit &&
             user?.id === t.judge_id &&
             !['satisfied', 'cancelled'].includes(t.status) && (
               <p className="evidence-next-step" role="status">
-                제출된 자료를 확인하고 판정하세요.
+                제출된 자료를 확인하고 판정합니다.
               </p>
             )}
           {canSubmit && (
@@ -406,7 +421,7 @@ function EvidenceDetail({
                           values,
                         },
                       }),
-                    '증빙을 제출했습니다. 판정 상태를 확인하세요.',
+                    '증빙을 제출했습니다. 판정 상태를 확인합니다.',
                   )
                   .then((result) => {
                     if (result) onDraftChange?.(false);

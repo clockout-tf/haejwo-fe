@@ -19,7 +19,7 @@ export class ApiError extends Error {
 }
 export class StaleResponseError extends ApiError {
   constructor() {
-    super('이전 상태 응답입니다. 최신 상태를 다시 조회하세요.');
+    super('이전 상태 응답입니다. 최신 상태를 다시 조회해야 합니다.');
     this.name = 'StaleResponseError';
   }
 }
@@ -147,7 +147,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
       if (sessionUserId && sessionUserId !== envelope.data.id) {
         resetApi();
         sessionListener?.();
-        throw new ApiError('계정이 변경되었습니다. 다시 로그인하세요.');
+        throw new ApiError('계정이 변경되었습니다. 다시 로그인해야 합니다.');
       }
       sessionUserId = envelope.data.id;
       if (typeof res.headers['x-csrf-token'] === 'string') csrf = res.headers['x-csrf-token'];
@@ -174,8 +174,8 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
         throw new ApiError(info.message, info, status);
       }
       const message = status
-        ? `서비스 응답 오류 (${status}). 최신 상태를 확인하세요.`
-        : '네트워크 연결을 확인하세요. 처리 결과를 확인하기 전에는 변경 요청을 반복하지 마세요.';
+        ? `서비스 응답 오류 (${status}). 최신 상태를 확인하시기 바랍니다.`
+        : '네트워크 연결 확인이 필요합니다. 처리 결과를 확인하기 전에 변경 요청을 반복하면 중복 처리될 수 있습니다.';
       throw new ApiError(message, undefined, status);
     }
     throw new ApiError('요청 처리 중 오류가 발생했습니다.');

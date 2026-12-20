@@ -12,9 +12,9 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
 const LOGIN_NOTICES = {
-  denied: '이 계정에는 서비스 운영 권한이 없습니다. 승인된 계정으로 로그인하세요.',
-  expired: '로그인 확인 시간이 지났습니다. 다시 로그인하세요.',
-  unavailable: '인증을 완료하지 못했습니다. 잠시 기다린 뒤 다시 시도하세요.',
+  denied: '이 계정에는 서비스 운영 권한이 없습니다. 승인된 계정으로 로그인합니다.',
+  expired: '로그인 확인 시간이 지났습니다. 다시 로그인해야 합니다.',
+  unavailable: '인증을 완료하지 못했습니다. 잠시 기다린 뒤 다시 시도합니다.',
 } as const;
 
 export default function OperatorSessionGate() {
@@ -94,7 +94,7 @@ export default function OperatorSessionGate() {
           login.error
             ? login.error instanceof Error
               ? login.error.message
-              : '로그인을 시작하지 못했습니다. 잠시 후 다시 시도하세요.'
+              : '로그인을 시작하지 못했습니다. 잠시 후 다시 시도합니다.'
             : undefined
         }
         onSignIn={() => void signIn()}
@@ -136,7 +136,7 @@ export default function OperatorSessionGate() {
             <p className="error" role="alert">
               {login.error instanceof Error
                 ? login.error.message
-                : '로그인을 시작하지 못했습니다. 잠시 후 다시 시도하세요.'}
+                : '로그인을 시작하지 못했습니다. 잠시 후 다시 시도합니다.'}
             </p>
           )}
         </section>
@@ -152,7 +152,7 @@ export default function OperatorSessionGate() {
         </div>
         <section className="operator-login-card" role="alert">
           <h1>운영 계정을 확인하지 못했습니다.</h1>
-          <p>서버 상태를 확인한 뒤 다시 조회하세요.</p>
+          <p>서버 상태를 확인한 뒤 다시 조회해야 합니다.</p>
           <button type="button" onClick={() => void session.refetch()}>
             다시 조회
           </button>
@@ -169,13 +169,13 @@ export default function OperatorSessionGate() {
         <section className="operator-login-card" role="alert">
           <p className="eyebrow">접근 권한 없음</p>
           <h1>서비스 운영 권한을 확인할 수 없습니다.</h1>
-          <p>승인된 운영 계정인지 확인한 뒤 다시 로그인하세요.</p>
+          <p>승인된 운영 계정인지 확인한 뒤 다시 로그인해야 합니다.</p>
           <button type="button" disabled={signOutAction.busy} onClick={() => void signOut()}>
             {signOutAction.busy ? '로그아웃 중…' : '로그아웃 후 다시 로그인'}
           </button>
           {Boolean(signOutAction.error) && (
             <p className="error" role="alert">
-              로그아웃에 실패했습니다. 다시 시도하세요.
+              로그아웃에 실패했습니다. 다시 시도합니다.
             </p>
           )}
         </section>
@@ -189,7 +189,7 @@ export default function OperatorSessionGate() {
       </a>
       {Boolean(signOutAction.error) && (
         <p className="error operator-logout-error" role="alert">
-          로그아웃에 실패했습니다. 다시 시도하세요.
+          로그아웃에 실패했습니다. 다시 시도합니다.
         </p>
       )}
       <div id="operator-main" tabIndex={-1}>

@@ -152,7 +152,7 @@ export function InputRoleAssignments({
           }),
         onRefresh,
       );
-    }, '자료 역할을 저장했어요.');
+    }, '자료 역할을 저장했습니다.');
   }
 
   const requiredCount = roles.filter((role) => role.required).length;
@@ -227,9 +227,9 @@ export function InputRoleAssignments({
           </div>
         );
       })}
-      {!hasFiles && editable && <small>파일을 올리거나 자동 수집한 뒤 연결해 주세요.</small>}
+      {!hasFiles && editable && <small>파일을 올리거나 자동 수집한 뒤 연결하시기 바랍니다.</small>}
       {!readiness && !missingRequired.length && (
-        <small role="status">연결한 자료의 준비 상태를 확인해 주세요.</small>
+        <small role="status">연결한 자료의 준비 상태를 확인하시기 바랍니다.</small>
       )}
       <Result error={action.error} notice={action.notice} />
     </section>

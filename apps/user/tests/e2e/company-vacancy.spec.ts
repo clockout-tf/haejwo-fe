@@ -30,7 +30,7 @@ test('회사 전환과 관리자 공석에서 허용된 기존 보고서 읽기 
     process.env.E2E_COMPANY_VACANCY !== '1' ||
     process.env.E2E_ALLOW_MUTATIONS !== '1'
   )
-    throw new Error('run_ops_e2e.mjs --company-vacancy-only로 격리 시험을 실행하세요.');
+    throw new Error('run_ops_e2e.mjs --company-vacancy-only로 격리 시험을 실행합니다.');
   const runId = process.env.HAEJWO_E2E_RUN_ID;
   const [baseURL, operatorOrigin] = await Promise.all([
     verifyIsolatedServer(base, runId),

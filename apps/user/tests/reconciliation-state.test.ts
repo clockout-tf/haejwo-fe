@@ -41,7 +41,7 @@ describe('읽기 대조 상태 표시', () => {
   it('Gmail 발송 결과가 불명확하면 PC 저장 폴더 안내를 하지 않는다', () => {
     const view = reconciliationState(job('unknown', 'send_message'), [], false);
     expect(view?.message).toContain('Gmail 보낸 편지함');
-    expect(view?.message).toContain('다시 보내지 마세요');
+    expect(view?.message).toContain('다시 보내지 않아야 합니다');
     expect(view?.message).not.toContain('출력 폴더');
   });
 

@@ -13,7 +13,7 @@ export const SHORTCUTS = [
 
 export const AUDIT_TITLE = '운영 조회·변경·거부는 서버에서 감사됩니다.';
 export const AUDIT_TEXT =
-  '감사 저장이 실패하면 조회를 막고 변경을 되돌려요. 권한 부여·회수는 이 화면이 아닌 운영 절차로만 처리해요.';
+  '감사 저장이 실패하면 조회를 막고 변경을 되돌립니다. 권한 부여·회수는 이 화면이 아닌 운영 절차로만 처리합니다.';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 

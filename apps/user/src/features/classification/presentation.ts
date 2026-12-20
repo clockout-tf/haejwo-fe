@@ -1,17 +1,15 @@
 import type { ClassificationSummary } from '@/shared/api/generated/types';
 
-export type ClassificationLevel = ClassificationSummary['current_classification'];
+import { type ClassificationLevel, levelNames } from '@/shared/ui/classification-policy';
 
-export const classificationLevels: readonly ClassificationLevel[] = ['L1', 'L2', 'L3'];
-
-export const levelNames: Record<ClassificationLevel, string> = {
-  L1: '일반',
-  L2: '내부용',
-  L3: '기밀',
-};
+export {
+  type ClassificationLevel,
+  classificationLevels,
+  levelNames,
+} from '@/shared/ui/classification-policy';
 
 export function classificationLabel(level: ClassificationLevel): string {
-  return `${level} · ${levelNames[level]}`;
+  return levelNames[level];
 }
 
 export function classificationSummaryLabel(summary: ClassificationSummary): string {

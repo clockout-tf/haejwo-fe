@@ -1228,15 +1228,54 @@ body:has(.review-preparation) .desk-effects-walker {
 }
 
 .mypage-workspace .settings-nav {
-  padding: 0;
-  border: 0;
-  background: transparent;
+  padding: 10px;
+  background: var(--surface);
   box-shadow: none;
 }
-
 .mypage-workspace .settings-profile {
-  padding: 10px 4px 18px;
-  border-bottom: 0;
+  padding: 8px 4px 16px;
+}
+.settings-content[data-section="profile"] > .panel {
+  box-shadow: none;
+}
+.settings-content[data-section="profile"] form > button[type="submit"] {
+  display: block;
+  width: fit-content;
+  justify-self: end;
+  margin-inline-start: auto;
+}
+.settings-content :where(form:has(.sound-setting)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.settings-content :where(form:has(.sound-setting)) > .form-group {
+  display: contents;
+}
+.settings-content :where(form:has(.sound-setting)) > :not(button),
+.settings-content :where(.form-group:has(.sound-setting) label:has(input[type="number"])) {
+  grid-column: 1 / -1;
+}
+.settings-content :where(.form-group:has(.sound-setting) label:has(input[type="number"])) {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.settings-content .form-group .sound-setting {
+  grid-area: 2 / 1;
+  justify-self: start;
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+.sound-setting :where(svg) {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.sound-setting :where(input:not(:checked) + svg) {
+  color: var(--secondary-text);
+}
+.settings-content :where(form:has(.sound-setting)) > button[type="submit"] {
+  grid-area: 2 / 2;
 }
 
 .mypage-workspace .settings-link {
@@ -4091,7 +4130,10 @@ body:has(dialog[open] :is(.grade-body, .grade-mode)) .desk-effects-walker {
 }
 
 .report-inbox .resource-list {
-  padding-block: 8px 16px;
+  padding-block: 0 8px;
+}
+.report-inbox .resource-list > li {
+  padding-block: 8px;
 }
 
 .report-inbox .resource-list > li:first-child {

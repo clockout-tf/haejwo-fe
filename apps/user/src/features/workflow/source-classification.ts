@@ -1,4 +1,5 @@
 import type { SourceClassificationDefault, WorkContext } from '@/shared/api/generated/types';
+import { levelNames, unsetClassificationLabel } from '@/shared/ui/classification-policy';
 
 export function sourceClassificationLabel(
   defaults: SourceClassificationDefault[],
@@ -15,7 +16,7 @@ export function sourceClassificationLabel(
     (item) => item.scope_type === scope.type && item.scope_id === scope.id,
   );
   if (!setting) return '확인 불가';
-  if (setting.classification_default === null) return '미설정 · 미확정 L2';
-  const labels = { L1: '일반', L2: '내부용', L3: '기밀' } as const;
-  return `${setting.classification_default} · ${labels[setting.classification_default]}`;
+  return setting.classification_default
+    ? levelNames[setting.classification_default]
+    : unsetClassificationLabel;
 }

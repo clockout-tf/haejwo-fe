@@ -72,7 +72,8 @@ test('개인 양식 목록·기본값 선택과 서버 검증 오류를 연결�
       await expect(defaultTemplate.locator(`option[value="${selectedTemplateId}"]`)).toHaveCount(1);
     }
 
-    await author.page.getByRole('button', { name: '새 개인 양식 등록' }).click();
+    await author.page.getByRole('button', { name: '개인 양식 등록', exact: true }).click();
+    await author.page.getByRole('button', { name: '직접 설정' }).click();
     const dialog = author.page.getByRole('dialog', { name: '개인 양식 등록' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('양식 이름').fill('검증 실패 테스트 양식');
@@ -113,7 +114,8 @@ test('개인 양식을 등록하고 버전·활성 상태 및 계정 소유 범�
   try {
     await author.page.goto('/mypage?section=report');
     await expect(author.page.getByRole('heading', { name: '내 개인 양식' })).toBeVisible();
-    await author.page.getByRole('button', { name: '새 개인 양식 등록' }).click();
+    await author.page.getByRole('button', { name: '개인 양식 등록', exact: true }).click();
+    await author.page.getByRole('button', { name: '직접 설정' }).click();
     const createResponse = await submitTemplate(author.page, title, 'create');
     expect(createResponse.status()).toBe(200);
     const firstVersion = (await createResponse.json()).data as { id: string; version: number };

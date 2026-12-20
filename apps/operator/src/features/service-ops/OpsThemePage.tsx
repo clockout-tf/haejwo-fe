@@ -69,8 +69,8 @@ export function OpsThemePage({
           T
         </span>
         <span>
-          오른쪽 벽의 <strong>T 동그라미</strong>에 마우스를 올리면 테마 색 원이 펼쳐져요. 이
-          페이지에 오지 않아도 어느 화면에서든 원을 눌러 바로 바꿀 수 있어요.
+          오른쪽 벽의 <strong>T 동그라미</strong>에 마우스를 올리면 테마 색 원이 펼쳐집니다. 이
+          페이지에 오지 않아도 어느 화면에서든 원을 눌러 바로 바꿀 수 있습니다.
         </span>
       </p>
       <ul className={s.grid} aria-label="화면 테마 목록">

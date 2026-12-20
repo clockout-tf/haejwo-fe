@@ -24,12 +24,13 @@ function jobMessage(job: Job): string {
   const error = job.error;
   if (!error) return '';
   if (job.kind === 'collect_document' && error.code === 'COLLECTION_FAILED') {
-    if (job.status === 'failed' && error.retryable) return '연결을 확인하고 다시 시도해 주세요.';
-    if (job.status === 'blocked') return '연결한 폴더와 접근 권한을 확인해 주세요.';
-    if (job.status === 'retry_wait') return '잠시 후 자동으로 다시 시도해요.';
+    if (job.status === 'failed' && error.retryable)
+      return '연결을 확인하고 다시 시도하시기 바랍니다.';
+    if (job.status === 'blocked') return '연결한 폴더와 접근 권한을 확인하시기 바랍니다.';
+    if (job.status === 'retry_wait') return '잠시 후 자동으로 다시 시도합니다.';
   }
   if (job.status === 'unknown' && error.code === 'RESULT_UNKNOWN')
-    return '중복 처리를 막으려면 먼저 상태를 확인해 주세요.';
+    return '중복 처리를 막으려면 먼저 상태를 확인하시기 바랍니다.';
   return getSafeErrorMessage(error.code, error.message);
 }
 
@@ -68,7 +69,7 @@ function JobRow({
     <>
       {' '}
       {!error && job.status === 'paused' && !job.next_attempt_at && (
-        <p>재개 조건을 확인해 주세요.</p>
+        <p>재개 조건을 확인하시기 바랍니다.</p>
       )}
       {error && (
         <>

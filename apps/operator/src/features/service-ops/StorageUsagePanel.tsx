@@ -40,7 +40,7 @@ export function StorageUsagePanel() {
   return (
     <OpsPanel
       title="저장량 조회"
-      sub="화면을 열면 서비스 집계를 조회합니다. 조건을 바꾼 뒤에는 새로고침을 선택하세요."
+      sub="화면을 열면 서비스 집계를 조회합니다. 조건을 바꾼 뒤에는 새로고침을 선택합니다."
     >
       <div className={styles.usageControls}>
         <label>
@@ -83,7 +83,7 @@ export function StorageUsagePanel() {
         )}
         {draft.scope === 'user' && (
           <span className={styles.muted}>
-            {lookup?.user_id ? `조회 대상 ${lookup.user_id}` : '아래에서 이메일을 정확 조회하세요.'}
+            {lookup?.user_id ? `조회 대상 ${lookup.user_id}` : '아래에서 이메일을 정확 조회합니다.'}
           </span>
         )}
         <button

@@ -183,7 +183,7 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
     const restoredIdentity = await page.request.get(new URL('/api/v1/me', base).toString());
     expect(restoredIdentity.status()).toBe(200);
     expect(assertVirtualActor('author', (await restoredIdentity.json()).data)).toBe(authorId);
-    await page.getByRole('button', { name: '업무 목록 보기 →' }).click();
+    await page.getByRole('button', { name: '업무 목록 보기' }).click();
     await expect(page).toHaveURL(/view=active/);
     await page
       .getByRole('region', { name: '진행 중인 업무 목록' })
@@ -213,7 +213,7 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
     await recoveryButton.click();
     expect((await recoveredChunk).ok()).toBe(true);
     await expect(
-      page.getByText('저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인하세요.'),
+      page.getByText('저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인합니다.'),
     ).toBeVisible();
     const recordingState = await page.request.get(
       new URL(`/api/v1/recordings/${startedRecordingId}`, base).toString(),

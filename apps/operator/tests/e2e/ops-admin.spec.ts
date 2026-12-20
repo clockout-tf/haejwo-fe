@@ -86,7 +86,7 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
     });
 
     await page.goto('/');
-    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봐요.');
+    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봅니다.');
     await expect.poll(() => requests.teams).toBe(1);
     await expect.poll(() => requests.usage).toBe(1);
 
@@ -187,9 +187,12 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
       await route.fulfill({ response, json: body });
     });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봐요.', {
-      timeout: 15_000,
-    });
+    await expect(page.locator('main h1').last()).toHaveText(
+      '오늘의 서비스를 차분하게 살펴봅니다.',
+      {
+        timeout: 15_000,
+      },
+    );
     await expect(page.getByText('불러오는 중…').first()).toBeVisible();
     await expect(page.getByText('팀 목록이 비어 있습니다.')).toHaveCount(0);
     releaseResponse();
@@ -200,9 +203,12 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
   test('팀 조회 실패와 새로고침 실패에 기존 집계를 표시하지 않는다', async ({ page }) => {
     test.skip(!opsState, '격리된 서비스 운영자 세션이 필요합니다.');
     await page.goto('/');
-    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봐요.', {
-      timeout: 15_000,
-    });
+    await expect(page.locator('main h1').last()).toHaveText(
+      '오늘의 서비스를 차분하게 살펴봅니다.',
+      {
+        timeout: 15_000,
+      },
+    );
     await expect(page.getByText('현재 불러온 팀', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '팀 현황' })).toBeVisible();
 
@@ -302,7 +308,7 @@ test.describe('실제 서비스 운영 통합 흐름', () => {
 
     const teamName = `E2E 운영팀 ${Date.now()}`;
     await page.goto('/');
-    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봐요.');
+    await expect(page.locator('main h1').last()).toHaveText('오늘의 서비스를 차분하게 살펴봅니다.');
     await expect(page.getByRole('heading', { name: '서비스 저장량' })).toBeVisible();
     await expect(page.getByText('물리 저장량', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: '팀 관리' }).click();

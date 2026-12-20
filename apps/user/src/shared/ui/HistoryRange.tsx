@@ -93,7 +93,7 @@ export function HistoryRange({
           조회
         </button>
       </div>
-      {invalid && <span role="alert">종료 날짜는 시작 날짜와 같거나 뒤여야 해요.</span>}
+      {invalid && <span role="alert">종료 날짜는 시작 날짜와 같거나 뒤여야 합니다.</span>}
     </form>
   );
 }

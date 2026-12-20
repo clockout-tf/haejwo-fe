@@ -58,7 +58,7 @@ export function DeliveryEditor({
   }
 
   function remove() {
-    if (disabled || !pending || adding || !confirm('이 전달 대상을 삭제할까요?')) return;
+    if (disabled || !pending || adding || !confirm('이 전달 대상을 삭제합니다.')) return;
     onChange({ ...value, recipients: recipients.filter((_, i) => i !== pending.index) });
     dialog.current?.close();
   }

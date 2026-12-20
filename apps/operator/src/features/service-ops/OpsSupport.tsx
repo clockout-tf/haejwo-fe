@@ -91,7 +91,7 @@ function TicketDetail({ ticketId }: { ticketId: string }) {
                   });
                   requestKey.current = null;
                   setBody('');
-                }, '답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인하세요.');
+                }, '답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인합니다.');
               }}
             >
               <label>
@@ -102,7 +102,7 @@ function TicketDetail({ ticketId }: { ticketId: string }) {
                   required
                   rows={4}
                   aria-label="답변 내용"
-                  placeholder="회원에게 전달할 답변 내용을 입력하세요."
+                  placeholder="회원에게 전달할 답변"
                   disabled={reply.busy}
                   value={body}
                   onChange={(event) => {
@@ -113,7 +113,7 @@ function TicketDetail({ ticketId }: { ticketId: string }) {
               </label>
               <div className={styles.ticketFormFoot}>
                 <span className={styles.muted}>
-                  저장하면 회원에게 이메일이 가고, 발송 상태는 위 답변 칸에 보여요.
+                  저장하면 회원에게 이메일이 가고, 발송 상태는 위 답변 칸에 표시됩니다.
                 </span>
                 <button
                   className={styles.primaryButton}
@@ -197,7 +197,9 @@ export function OpsSupport() {
         {selected ? (
           <TicketDetail key={selected} ticketId={selected} />
         ) : (
-          <p className={styles.muted}>왼쪽 목록에서 문의를 고르면 내용과 답변이 여기에 보여요.</p>
+          <p className={styles.muted}>
+            왼쪽 목록에서 문의를 고르면 내용과 답변이 여기에 표시됩니다.
+          </p>
         )}
       </Panel>
     </section>

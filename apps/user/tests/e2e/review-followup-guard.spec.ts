@@ -386,7 +386,7 @@ class ReviewFlowApi {
           body: JSON.stringify({
             error: {
               code: 'CLASSIFICATION_DENIED',
-              message: '요청 조건을 확인하세요.',
+              message: '요청 조건을 확인합니다.',
               request_id: '00000000-0000-4000-8000-000000000021',
               retryable: false,
               origin: 'backend',
@@ -689,7 +689,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       .filter({ hasText: '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다.' })
       .first();
     await expect(classificationNotice).toContainText(
-      '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다. 최신 승인 권한을 확인한 뒤 다시 진행하세요.',
+      '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다. 최신 승인 권한을 확인한 뒤 다시 진행합니다.',
     );
     await expect(approve).toBeDisabled();
     await expect(page.getByRole('button', { name: '반려', exact: true })).toBeEnabled();
@@ -733,7 +733,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await approve.click();
 
     await expect(page.locator('.review-detail > [role="status"]')).toContainText(
-      '검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단하세요.',
+      '검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단합니다.',
     );
     await expect(approve).toBeDisabled();
     await expect(page.getByRole('button', { name: '반려', exact: true })).toBeDisabled();
@@ -825,8 +825,8 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
     const personalPdf = page.getByRole('button', { name: '개인 PDF 만들기', exact: true });
     await expect(personalPdf).toBeDisabled();
-    await expect(page.getByText('L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
-    await expect(page.getByText('L3 기밀 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
+    await expect(page.getByText('기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
+    await expect(page.getByText('기밀 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
     await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
     expect(api.outputPrepareAttempts).toBe(0);
   });
@@ -905,9 +905,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await page.getByRole('button', { name: '개인 보고서 확정', exact: true }).click();
     await expect.poll(() => api.personalFinalized).toBe(true);
     await expect(page.getByRole('button', { name: '개인 PDF 만들기', exact: true })).toBeEnabled();
-    await expect(
-      page.getByText('L2 내부용 보고서의 개인 PDF 다운로드는 제한됩니다.'),
-    ).toBeVisible();
+    await expect(page.getByText('내부용 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
     await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
     expect(api.outputReads).toBe(0);
   });
@@ -964,12 +962,12 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       await page.getByRole('button', { name: '정식 버전 확정', exact: true }).click();
       await expect(
         page.getByText(
-          '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인하세요.',
+          '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인합니다.',
         ),
       ).toBeVisible();
-      await expect(page.getByText('서버 응답을 받았습니다. 최신 상태를 확인하세요.')).toHaveCount(
-        0,
-      );
+      await expect(
+        page.getByText('서버 응답을 받았습니다. 최신 상태를 확인하시기 바랍니다.'),
+      ).toHaveCount(0);
       expect(api.commitAttempts).toBe(0);
       await page.getByLabel('보고서 제목', { exact: true }).fill('후속 업무 확정 보고서');
       await page.getByLabel('담당자 가입 ID', { exact: true }).fill(assignedUserId);
@@ -1028,7 +1026,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       page.getByRole('button', { name: '검토 요청 보내기', exact: true }),
     ).toBeDisabled();
     const policyGuidance = page.getByText(
-      'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.',
+      '기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.',
       { exact: true },
     );
     await expect(policyGuidance).toHaveCount(1);
@@ -1098,7 +1096,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
 
     await expect(page.getByRole('button', { name: '전달용 PDF 준비', exact: true })).toHaveCount(0);
     await expect(
-      page.getByText('현재 보고서는 내부용이라 PDF를 다운로드할 수 없어요.'),
+      page.getByText('현재 보고서는 내부용이라 PDF를 다운로드할 수 없습니다.'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: `다운로드 · ${pdf.filename}` })).toHaveCount(0);
     expect(api.outputReads).toBe(0);

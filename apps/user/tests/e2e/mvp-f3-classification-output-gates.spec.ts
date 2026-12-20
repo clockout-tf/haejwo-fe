@@ -338,9 +338,28 @@ async function mockL3ClassificationApi(
         envelope({
           id: workflowId,
           owner_id: requestId,
-          active_run_id: null,
+          active_run_id: personal ? null : runId,
           latest_report_id: reportId,
           created_at: '2026-12-01T00:00:00Z',
+        }),
+      );
+    if (pathname === `/api/v1/runs/${runId}`)
+      return route.fulfill(
+        envelope({
+          id: runId,
+          workflow_id: workflowId,
+          status: 'editing',
+          kind: 'initial',
+          input_modes: ['direct'],
+          period_start: '2026-12-01T00:00:00Z',
+          period_end: '2026-12-07T23:59:59Z',
+          deadline_at: null,
+          state_version: 1,
+          input_selection_closed_at: null,
+          selection_finalized_at: null,
+          input_ready: true,
+          slot_held: true,
+          completion_policy: 'independent_review',
         }),
       );
     if (pathname === `/api/v1/workflows/${workflowId}/runs`)
@@ -416,13 +435,38 @@ test('L3 문서 목록은 등급을 표시하고 기존 버전 다운로드를 �
   await mockL3ClassificationApi(page);
   await page.goto('/mypage?section=connections');
 
-  await expect(page.getByRole('status', { name: /자료 기밀 등급 L3/ })).toBeVisible();
+  await expect(page.getByRole('status', { name: /자료 기밀 등급 기밀/ })).toBeVisible();
   await page.getByRole('button', { name: '기밀 원본 자료' }).click();
-  await expect(page.getByText('L3 기밀 문서의 버전 파일 다운로드는 제한됩니다.')).toBeVisible();
+  await expect(page.getByText('기밀 문서의 버전 파일 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
 });
 
+test('문서 목록에서 상세 창을 닫고 제목에 없는 단어를 검색하면 결과가 없다', async ({ page }) => {
+  await mockL3ClassificationApi(page);
+  await page.goto('/mypage?section=connections');
+  const title = page.getByRole('button', { name: '기밀 원본 자료' });
+  await title.click();
+  await expect(page.getByTestId('selected-document-detail')).toBeVisible();
+  const detail = page.getByRole('dialog', { name: '기밀 원본 자료' });
+  await expect(detail).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(title).toBeFocused();
+  await title.press('Enter');
+  await detail.getByRole('button', { name: '원본 자료 닫기' }).click();
+  await expect(title).toBeFocused();
+  const search = page.getByLabel('제목 검색');
+  await search.fill('다른 단어');
+  await expect(page.getByText('제목이 일치하는 자료가 없습니다.')).toBeVisible();
+  await expect(title).toHaveCount(0);
+  await expect(page.getByTestId('selected-document-detail')).toHaveCount(0);
+  await search.fill('  원본  ');
+  await expect(title).toBeVisible();
+  await expect(title).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(detail).toBeHidden();
+});
+
 test('L1 자료 접근이 철회되면 선택된 상세와 기존 버전 캐시를 비운다', async ({ page }) => {
+  await installStateChangedEvent(page);
   const mock = await mockL3ClassificationApi(page, false, false, false, false, true);
   mock.setDocumentState('available', l1Confirmed);
   await page.goto('/mypage?section=connections');
@@ -431,14 +475,14 @@ test('L1 자료 접근이 철회되면 선택된 상세와 기존 버전 캐시�
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toBeVisible();
 
   mock.setDocumentState('revoked');
-  await page.getByLabel('제목 검색').fill('철회 후 조회');
+  await emitStateChanged(page, 2);
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.getByRole('region', { name: '문서 기밀 등급' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
 
   mock.setDocumentState('available');
   mock.holdVersions();
-  await page.getByLabel('제목 검색').fill('다시 허용된 목록');
+  await page.getByLabel('제목 검색').fill('기밀 원본');
   await page.getByRole('button', { name: '기밀 원본 자료' }).click();
   await expect.poll(mock.getVersionsRequestCount).toBe(2);
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
@@ -447,6 +491,7 @@ test('L1 자료 접근이 철회되면 선택된 상세와 기존 버전 캐시�
 });
 
 test('L3 단일 열람 제한으로 목록에서 제외되면 기존 상세를 숨긴다', async ({ page }) => {
+  await installStateChangedEvent(page);
   const mock = await mockL3ClassificationApi(page, false, false, false, false, true);
   mock.setDocumentState('available', l1Confirmed);
   await page.goto('/mypage?section=connections');
@@ -461,7 +506,7 @@ test('L3 단일 열람 제한으로 목록에서 제외되면 기존 상세를 �
     sole_viewer_user_id: 'other-user-id',
     policy_version: 3,
   });
-  await page.getByLabel('제목 검색').fill('단일 열람으로 변경');
+  await emitStateChanged(page, 2);
   await expect(page.getByRole('button', { name: '기밀 원본 자료' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '문서 기밀 등급' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
@@ -470,6 +515,7 @@ test('L3 단일 열람 제한으로 목록에서 제외되면 기존 상세를 �
 test('서버가 읽기를 허용한 미확정 자료는 상세를 유지하고 파일 다운로드만 막는다', async ({
   page,
 }) => {
+  await installStateChangedEvent(page);
   const mock = await mockL3ClassificationApi(page, false, false, false, false, true);
   mock.setDocumentState('available', l1Confirmed);
   await page.goto('/mypage?section=connections');
@@ -485,18 +531,19 @@ test('서버가 읽기를 허용한 미확정 자료는 상세를 유지하고 �
     sole_viewer_user_id: null,
     policy_version: 3,
   });
-  await page.getByLabel('제목 검색').fill('등급 확인 중');
+  await emitStateChanged(page, 2);
   await expect(
     page
       .getByTestId('selected-document-detail')
-      .getByRole('status', { name: /자료 기밀 등급 L2.*미확정/ }),
+      .getByRole('status', { name: /자료 기밀 등급 내부용.*미확정/ }),
   ).toBeVisible();
   await expect(page.getByRole('region', { name: '문서 기밀 등급' })).toBeVisible();
   await expect(
     page.getByText('등급 확인이 끝날 때까지 원본 파일 다운로드가 제한됩니다.'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
-  expect(mock.getVersionsRequestCount()).toBe(1);
+  // 상태 변경 이벤트는 문서 목록과 버전을 모두 다시 조회한다.
+  await expect.poll(mock.getVersionsRequestCount).toBe(2);
 });
 
 test('L3 검토 준비는 이미 만들어진 보고서 PDF 다운로드도 막는다', async ({ page }) => {
@@ -504,13 +551,13 @@ test('L3 검토 준비는 이미 만들어진 보고서 PDF 다운로드도 막�
   await page.goto(`/?panel=report&id=${reportId}&stage=review-request`);
 
   await expect(
-    page.getByText('L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'),
+    page.getByText('기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: /독립 검토 요청|검토 요청 보내기/ }),
   ).toBeDisabled();
-  await expect(page.getByText('L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.')).toBeVisible();
+  await expect(page.getByText('기밀 보고서의 기존 PDF 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });
 
@@ -520,8 +567,8 @@ test('L3 개인 완료는 완료 상태를 유지하고 기존 개인 PDF 다운
 
   await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '개인 PDF 만들기' })).toBeDisabled();
-  await expect(page.getByText('L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
-  await expect(page.getByText('L3 기밀 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
+  await expect(page.getByText('기밀 보고서는 개인 PDF로 출력할 수 없습니다.')).toBeVisible();
+  await expect(page.getByText('기밀 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });
 
@@ -545,7 +592,7 @@ test('확인된 L2 개인 완료는 PDF 준비를 허용하고 기존 개인 PDF
 
   await expect(page.getByText('개인 보고서가 완료되었습니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '개인 PDF 만들기' })).toBeEnabled();
-  await expect(page.getByText('L2 내부용 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
+  await expect(page.getByText('내부용 보고서의 개인 PDF 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });
 
@@ -572,7 +619,7 @@ test('확인된 L2 보고서는 내부 PDF 준비를 허용하고 기존 PDF 다
 
   await expect(page.getByRole('button', { name: '전달용 PDF 준비' })).toHaveCount(0);
   await expect(
-    page.getByText('현재 보고서는 내부용이라 PDF를 다운로드할 수 없어요.'),
+    page.getByText('현재 보고서는 내부용이라 PDF를 다운로드할 수 없습니다.'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 보고서.pdf' })).toHaveCount(0);
 });
@@ -581,7 +628,7 @@ test('미확정 L2 문서의 기존 버전 다운로드를 숨긴다', async ({ 
   await mockL3ClassificationApi(page, false, false, false, true);
   await page.goto('/mypage?section=connections');
 
-  await expect(page.getByRole('status', { name: /자료 기밀 등급 L2.*미확정/ })).toBeVisible();
+  await expect(page.getByRole('status', { name: /자료 기밀 등급 내부용.*미확정/ })).toBeVisible();
   await page.getByRole('button', { name: '기밀 원본 자료' }).click();
   await expect(
     page.getByText('등급 확인이 끝날 때까지 원본 파일 다운로드가 제한됩니다.'),
@@ -596,7 +643,7 @@ test('확인된 L2 문서의 기존 버전 다운로드를 숨긴다', async ({ 
 
   await expect(page.getByRole('button', { name: '내부용', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '기밀 원본 자료' }).click();
-  await expect(page.getByText('L2 내부용 문서의 파일 다운로드는 제한됩니다.')).toBeVisible();
+  await expect(page.getByText('내부용 문서의 파일 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
 });
 
@@ -605,7 +652,7 @@ test('미확정 L2 보고서 원문 근거의 기존 파일 다운로드를 숨�
   await page.goto(`/?panel=report&id=${reportId}&stage=draft`);
 
   await page.getByText(/원문 근거 1개|1개 원본 자료 보기/).click();
-  await page.getByRole('button', { name: '허용 원본 열기' }).click();
+  await page.getByRole('button', { name: '원본 확인' }).click();
   await expect(
     page.getByText('등급 확인이 끝날 때까지 원문 근거 파일 다운로드가 제한됩니다.'),
   ).toBeVisible();
@@ -617,10 +664,8 @@ test('L3 원문 근거는 기존 파일 다운로드를 숨긴다', async ({ pag
   await page.goto(`/?panel=report&id=${reportId}&stage=draft`);
 
   await page.getByText(/원문 근거 1개|1개 원본 자료 보기/).click();
-  await page.getByRole('button', { name: '허용 원본 열기' }).click();
-  await expect(
-    page.getByText('L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.'),
-  ).toBeVisible();
+  await page.getByRole('button', { name: '원본 확인' }).click();
+  await expect(page.getByText('기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.')).toBeVisible();
   await expect(page.getByRole('button', { name: '다운로드 · 기밀 원본.pdf' })).toHaveCount(0);
 });
 
@@ -634,10 +679,10 @@ test('외부 전달 검토자는 승인 전에 문서·전사 근거의 서버 �
   await expect(page.getByRole('button', { name: '승인 및 전달' })).toBeDisabled();
   await page.getByText('원문 근거 2개').last().click();
   await page.getByRole('button', { name: '허용 원본 열기' }).first().click();
-  await expect(page.getByRole('status', { name: /자료 기밀 등급 L3/ })).toBeVisible();
+  await expect(page.getByRole('status', { name: /자료 기밀 등급 기밀/ })).toBeVisible();
 
   await page.getByText('읽기 전용 전사 근거').last().click();
-  await expect(page.getByRole('status', { name: /자료 기밀 등급 L2.*미확정/ })).toBeVisible();
+  await expect(page.getByRole('status', { name: /자료 기밀 등급 내부용.*미확정/ })).toBeVisible();
 });
 
 const libraryDocumentId = '88888888-8888-4888-8888-888888888888';
@@ -741,8 +786,6 @@ async function mockDocumentLibrary(page: Page) {
   let nextListGate: RefreshGate | undefined;
   let nextVersionGate: RefreshGate | undefined;
   let nextListError: number | undefined;
-  let changeMode: 'owner_confirmation' | 'independent_review' = 'independent_review';
-
   await installStateChangedEvent(page);
   await page.route('**/api/v1/**', async (route) => {
     const { pathname } = new URL(route.request().url());
@@ -856,39 +899,14 @@ async function mockDocumentLibrary(page: Page) {
         }),
       );
     }
-    if (pathname === `/api/v1/documents/${libraryDocumentId}/classification/preview`)
-      return route.fulfill(
-        envelope({
-          change_mode: changeMode,
-          current_classification: 'L1',
-          effective_classification: 'L1',
-          owner_only_read: false,
-          sole_viewer_user_id: null,
-          policy_version: 2,
-          affected_report_count: 0,
-          access_loss_user_count: 0,
-          decision_due_at: null,
-        }),
-      );
-    if (pathname === `/api/v1/documents/${libraryDocumentId}/classification/requests`)
-      return route.fulfill(
-        envelope(
-          {
-            id: requestId,
-            resource_type: 'document',
-            resource_id: libraryDocumentId,
-            requested_classification: 'L2',
-            current_classification: 'L1',
-            effective_classification: 'L1',
-            status: changeMode === 'owner_confirmation' ? 'owner_confirmed' : 'pending',
-            can_decide: false,
-            policy_version: 3,
-            decision_due_at: null,
-            effective_at: null,
-          },
-          201,
-        ),
-      );
+    if (
+      pathname === `/api/v1/documents/${libraryDocumentId}/tracking` &&
+      route.request().method() === 'PATCH'
+    ) {
+      const { tracked } = route.request().postDataJSON();
+      documents = documents.map((d) => ({ ...d, tracked }));
+      return route.fulfill(envelope(documents[0]));
+    }
     return route.fulfill(envelope({ items: [], next_cursor: null }));
   });
 
@@ -898,9 +916,6 @@ async function mockDocumentLibrary(page: Page) {
     },
     setListError: (status: number) => {
       nextListError = status;
-    },
-    setChangeMode: (next: 'owner_confirmation' | 'independent_review') => {
-      changeMode = next;
     },
     holdNextListResponse: () => {
       const gate = createRefreshGate();
@@ -943,7 +958,7 @@ test('SSE 재조회 중 상세를 숨기고 서버가 허용한 미확정 자료
   refresh.release();
 
   await expect(page.getByTestId('selected-document-detail')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'SSE 검증 자료', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'SSE 검증 자료', exact: true })).toBeVisible();
   await expect(
     page
       .getByTestId('selected-document-detail')
@@ -990,37 +1005,18 @@ test('문서 목록 재조회가 권한 오류면 선택 상세를 제거한다'
   await expect(page.getByRole('button', { name: '다운로드 · SSE 검증 자료.pdf' })).toHaveCount(0);
 });
 
-test('기밀 변경 요청이 목록을 재조회해도 성공 안내를 유지한다', async ({ page }) => {
+test('문서 목록의 상세에서 등급은 읽기 전용이며 추적 설정과 해제를 반영한다', async ({ page }) => {
   const api = await mockDocumentLibrary(page);
   api.setDocuments([libraryDocument(libraryClassification('L1', 'confirmed'))]);
-  api.setChangeMode('owner_confirmation');
   await page.goto('/mypage?section=connections');
   await page.getByRole('button', { name: 'SSE 검증 자료' }).click();
-  await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
-  await page.getByLabel('변경할 등급').selectOption('L2');
-  await page.getByRole('button', { name: '영향 미리보기' }).click();
-  await expect(page.getByRole('heading', { name: '본인 확인으로 등급 변경' })).toHaveCount(0);
-  await page.getByLabel('변경 사유').fill('합성 성공 안내 유지 확인');
-  await page.getByLabel(/이 자료의 기밀 등급만 변경합니다/).check();
-
-  const refresh = api.holdNextListResponse();
-  const requestResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      new URL(response.url()).pathname.endsWith(
-        `/api/v1/documents/${libraryDocumentId}/classification/requests`,
-      ),
-  );
-  await page.getByRole('button', { name: '직접 변경' }).click();
-  expect((await requestResponse).status()).toBe(201);
-  await refresh.started;
-  await expect(page.getByTestId('selected-document-detail')).toBeHidden();
-  refresh.release();
-
-  await expect(page.getByTestId('selected-document-detail')).toBeVisible();
-  await expect(
-    page.getByRole('status').filter({
-      hasText: '등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.',
-    }),
-  ).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'SSE 검증 자료' });
+  await expect(dialog.getByText('일반', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('기밀 등급 변경 요청')).toHaveCount(0);
+  await dialog.getByRole('button', { name: '중요 문서 추적' }).click();
+  await expect(dialog.getByText('변경 추적 중')).toBeVisible();
+  await expect(dialog.getByRole('status').filter({ hasText: '추적 시작' })).toBeVisible();
+  await dialog.getByRole('button', { name: '추적 해제' }).click();
+  await expect(dialog.getByText('추적 시작')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: '중요 문서 추적' })).toBeVisible();
 });

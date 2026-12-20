@@ -150,7 +150,7 @@ test.describe('실제 통합 환경 · 작성자', () => {
       await page.getByRole('button', { name: /선택 파일 전송/ }).click();
       await expect(page.getByText('report.txt').first()).toBeVisible();
       await page.getByRole('button', { name: '자료 선택 완료' }).click();
-      await expect(page.getByText(/자료 선택을 마쳤어요/)).toBeVisible();
+      await expect(page.getByText(/자료 선택을 마쳤습니다/)).toBeVisible();
 
       const openReport = page.getByRole('button', { name: '보고서 열기' });
       await expect(openReport).toBeVisible({ timeout: 120_000 });

@@ -34,7 +34,7 @@ export function teamCreatedReply(teamName: string): string {
 }
 
 export const TEAM_HELD_REPLY =
-  '팀 생성 신청을 확인했지만 신청하신 계정이 활성 가입 상태인지 확인할 수 없어 등록을 보류했습니다. 로그인 상태를 확인한 뒤 다시 문의해 주세요.';
+  '팀 생성 신청을 확인했지만 신청하신 계정이 활성 가입 상태인지 확인할 수 없어 등록을 보류했습니다. 로그인 상태를 확인한 뒤 다시 문의하시기 바랍니다.';
 
 type Outcome =
   | { kind: 'created'; team: OpsTeam }
@@ -113,7 +113,7 @@ export function TeamCreationRequest({
         query: { purpose: 'team_creation' },
       });
       if (ticket.requester_id) setRequesterId(ticket.requester_id);
-      else setLookupError('작성자 계정을 확인하지 못했습니다. 문의 목록을 새로 불러오세요.');
+      else setLookupError('작성자 계정을 확인하지 못했습니다. 문의 목록을 새로 불러옵니다.');
     } catch (error) {
       reportError(error);
       setLookupError(messageOf(error, '작성자 계정을 확인하지 못했습니다.'));
@@ -178,7 +178,9 @@ export function TeamCreationRequest({
 
       {!requesterId ? (
         <div className={cls.field}>
-          <p className={cls.muted}>① 작성자 계정을 확인해요. 이 조회는 운영 감사 기록에 남아요.</p>
+          <p className={cls.muted}>
+            ① 작성자 계정을 확인합니다. 이 조회는 운영 감사 기록에 남습니다.
+          </p>
           <button
             type="button"
             className={cls.secondary}
@@ -202,12 +204,12 @@ export function TeamCreationRequest({
       {pending && !busy && (
         <div className={cls.field}>
           <p className={cls.error} role="alert">
-            “{pending.name}” 팀 등록 결과를 아직 확인하지 못했어요. 팀이 이미 만들어졌을 수 있어요.
-            이름을 바꾸거나 새로 등록하지 말고 같은 요청으로 결과를 확인해 주세요.
+            “{pending.name}” 팀 등록 결과를 아직 확인하지 못했습니다. 팀이 이미 만들어졌을 수
+            있습니다. 이름을 바꾸거나 새로 등록하지 말고 같은 요청으로 결과를 확인하시기 바랍니다.
           </p>
           {!requesterId && (
             <p className={cls.muted}>
-              작성자 계정을 확인한 뒤 같은 요청으로 결과를 확인할 수 있어요.
+              작성자 계정을 확인한 뒤 같은 요청으로 결과를 확인할 수 있습니다.
             </p>
           )}
         </div>
@@ -216,10 +218,10 @@ export function TeamCreationRequest({
       {storageIssue && !done && (
         <p className={cls.muted} role="status">
           {storageIssue === 'unreadable'
-            ? '이 브라우저에 남긴 팀 등록 기록을 읽지 못했어요.'
-            : '이 브라우저에 팀 등록 기록을 남기지 못했어요.'}{' '}
-          같은 문의는 늘 같은 요청 키로 보내므로 서버가 팀을 두 번 만들지 않아요. 이전에 등록을
-          시도했다면 같은 이름으로 다시 등록해 결과를 확인하세요.
+            ? '이 브라우저에 남긴 팀 등록 기록을 읽지 못했습니다.'
+            : '이 브라우저에 팀 등록 기록을 남기지 못했습니다.'}{' '}
+          같은 문의는 늘 같은 요청 키로 보내므로 서버가 팀을 두 번 만들지 않습니다. 이전에 등록을
+          시도했다면 같은 이름으로 다시 등록해 결과를 확인합니다.
         </p>
       )}
 
@@ -249,7 +251,7 @@ export function TeamCreationRequest({
               disabled={busy || Boolean(pending)}
               onChange={(event) => setCheckedDuplicate(event.target.checked)}
             />
-            팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요
+            팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했습니다
           </label>
           <button
             type="submit"
@@ -268,7 +270,7 @@ export function TeamCreationRequest({
       {outcome?.kind === 'created' && (
         <div className={cls.field}>
           <p className={cls.success} role="status">
-            ③ “{outcome.team.name}” 팀 등록을 서버에서 확인했어요 · 팀 ID{' '}
+            ③ “{outcome.team.name}” 팀 등록을 서버에서 확인했습니다 · 팀 ID{' '}
             {outcome.team.id.slice(0, 8)}
           </p>
           <button
@@ -283,7 +285,7 @@ export function TeamCreationRequest({
       {outcome?.kind === 'held' && (
         <div className={cls.field}>
           <p className={cls.error} role="alert">
-            ③ 등록 보류: 작성자 계정이 활성 가입 상태가 아니거나 확인할 수 없어요.
+            ③ 등록 보류: 작성자 계정이 활성 가입 상태가 아니거나 확인할 수 없습니다.
           </p>
           <button type="button" className={cls.secondary} onClick={() => onDraft(TEAM_HELD_REPLY)}>
             보류 안내 문구 넣기
@@ -292,8 +294,8 @@ export function TeamCreationRequest({
       )}
       {outcome?.kind === 'conflict' && (
         <p className={cls.error} role="alert">
-          ③ 이 문의로 이미 다른 이름의 팀이 등록됐어요. 새로 등록하지 말고 팀 관리에서 확인한 뒤
-          결과를 답변하세요.
+          ③ 이 문의로 이미 다른 이름의 팀이 등록되었습니다. 새로 등록하지 말고 팀 관리에서 확인한 뒤
+          결과를 답변합니다.
         </p>
       )}
       {(outcome?.kind === 'rejected' || outcome?.kind === 'unknown') && (
@@ -303,8 +305,8 @@ export function TeamCreationRequest({
       )}
 
       <p className={cls.muted}>
-        답변을 보내도 팀이 저절로 만들어지지 않아요. 등록 결과를 확인한 뒤 아래 답변으로 알려
-        주세요.
+        답변을 보내도 팀이 저절로 만들어지지 않습니다. 등록 결과를 확인한 뒤 아래 답변으로 알려
+        주시기 바랍니다.
       </p>
     </section>
   );

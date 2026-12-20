@@ -77,7 +77,7 @@ async function currentActorId(page: Page, role: TestActorRole) {
 
 async function openAppearance(page: Page) {
   await page.goto(appearancePath);
-  await expect(page.getByRole('heading', { name: '화면과 마스코트' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '테마', exact: true })).toBeVisible();
 }
 
 function themeDialog(page: Page) {
@@ -102,9 +102,9 @@ function settingsDialog(page: Page) {
   return page.getByRole('dialog', { name: '화면 설정' });
 }
 
-// 마스코트와 카드 배치는 화면과 마스코트의 `설정` 버튼으로 여는 창 안에 있다.
 async function openScreenSettings(page: Page) {
-  await page.getByRole('button', { name: '설정', exact: true }).click();
+  if (new URL(page.url()).pathname !== '/') await page.goto('/');
+  await page.getByRole('button', { name: '화면 설정', exact: true }).click();
   const dialog = settingsDialog(page);
   await expect(dialog).toBeVisible();
   return dialog;
@@ -164,7 +164,7 @@ test('테마 10종은 각각 선택되고 새로고침 후에도 유지된다', 
       expect((await savedPreferences(page, authorId))?.theme).toBe(id);
 
       await page.reload();
-      await expect(page.getByRole('heading', { name: '화면과 마스코트' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '테마', exact: true })).toBeVisible();
       await expectTheme(page, id);
       await page.getByRole('button', { name: '테마', exact: true }).click();
       await expect(themeDialog(page).locator(`input[type="radio"][value="${id}"]`)).toBeChecked();
@@ -398,7 +398,6 @@ test('모바일 화면에서 테마 창이 화면 안에 들어오고 카드 배
     ).toBeNull();
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: '화면과 마스코트' })).toBeVisible();
     settings = await openScreenSettings(page);
     expect(await layoutOrder(page)).toEqual(mobileOrder);
     await expectTheme(page, 'rofl-sketch');

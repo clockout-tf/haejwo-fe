@@ -27,7 +27,7 @@ type ReportFixture = {
 
 function requestedFile<T>(key: string): T {
   const path = process.env[key];
-  if (!path) throw new Error(`${key}에 격리 시험 파일을 지정하세요.`);
+  if (!path) throw new Error(`${key}에 격리 시험 파일을 지정합니다.`);
   return JSON.parse(readFileSync(path, 'utf8')) as T;
 }
 
@@ -35,7 +35,7 @@ function reportFixture(key: ReportKey): ReportFixture {
   const fixture =
     requestedFile<Partial<Record<ReportKey, ReportFixture>>>('E2E_CATALOG_REPORTS')[key];
   if (!fixture || Boolean(fixture.state) !== Boolean(fixture.email))
-    throw new Error(`${key} 보고서와 사용할 가상 작성자 세션을 확인하세요.`);
+    throw new Error(`${key} 보고서와 사용할 가상 작성자 세션을 확인합니다.`);
   return fixture;
 }
 
