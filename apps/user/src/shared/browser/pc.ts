@@ -73,6 +73,12 @@ export async function listFiles(
     )
       continue;
     const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    try {
+      safeRelativePath(relative);
+    } catch {
+      // The server rejects a listing containing an unsafe locator.
+      continue;
+    }
     if (entry.kind === 'directory') {
       if (depth < 5 && isDirectory(entry))
         rows.push(...(await listFiles(entry, relative, depth + 1)));
