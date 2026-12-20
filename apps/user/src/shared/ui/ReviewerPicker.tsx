@@ -5,6 +5,7 @@ import { ApiError } from '@/shared/api/client';
 import type { WorkContext } from '@/shared/api/generated/types';
 import { useApi } from '@/shared/api/hooks';
 import { ErrorState } from './index';
+import { LoadingSkeleton } from './LoadingSkeleton';
 
 export function ReviewerPicker({
   selectedId,
@@ -128,8 +129,12 @@ export function ReviewerPicker({
                 닉네임은 30자까지 검색할 수 있어요.
               </p>
             )}
-            {reportId && busy && pendingId && <span role="status">검토자 지정 중…</span>}
-            {search && lookup.isFetching && <p role="status">검토자를 찾는 중입니다.</p>}
+            {reportId && busy && pendingId && (
+              <LoadingSkeleton variant="line" label="검토자 지정 중…" />
+            )}
+            {search && lookup.isFetching && (
+              <LoadingSkeleton variant="line" label="검토자를 찾는 중입니다." />
+            )}
             {search &&
               lookup.error &&
               (lookup.error instanceof ApiError && lookup.error.status === 404 ? (
