@@ -69,6 +69,14 @@ function hasUniqueSections(sections: string[]): boolean {
   return new Set(sections.map((section) => section.trim())).size === sections.length;
 }
 
+function validPositions(positions: SectionMapping[]): boolean {
+  const targets = positions.map(({ table, row, column }) => [table, row, column].map(Number));
+  return (
+    targets.every((target) => target.every((value) => Number.isSafeInteger(value) && value > 0)) &&
+    new Set(targets.map((target) => target.join(','))).size === targets.length
+  );
+}
+
 export function PersonalTemplates() {
   const list = usePagedApi('listMyTemplates', { query: { limit: 100 } });
   const dashboard = useApi('getDashboard');
@@ -80,6 +88,7 @@ export function PersonalTemplates() {
       : null,
   );
   const [flowPrevious, setFlowPrevious] = useState<PersonalTemplate>();
+  const [flowBusy, setFlowBusy] = useState(false);
   const canAnalyze = dashboard.data?.company_contexts !== undefined;
   const [upload, setUpload] = useState<UploadDraft | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
@@ -124,6 +133,10 @@ export function PersonalTemplates() {
   async function submitUpload() {
     if (!upload || !markdown || !docx) {
       setFormError('작성 기준 MD와 출력 원본 DOCX가 모두 필요합니다.');
+      return;
+    }
+    if (!validPositions(positions)) {
+      setFormError('각 항목에 서로 다른 양의 정수 표·행·열 위치를 지정합니다.');
       return;
     }
     const metadata = {
@@ -368,7 +381,9 @@ export function PersonalTemplates() {
           open
           iconClose
           wide={registration === 'auto'}
-          onClose={closeRegistration}
+          onClose={() => {
+            if (!action.busy && !flowBusy) closeRegistration();
+          }}
           title={upload?.templateId || flowPrevious ? '개인 양식 새 버전 등록' : '개인 양식 등록'}
         >
           {registration === 'choose' && (
@@ -392,6 +407,7 @@ export function PersonalTemplates() {
                   key={flowPrevious?.id ?? 'new'}
                   previous={flowPrevious}
                   onRegisterNew={() => setFlowPrevious(undefined)}
+                  onBusyChange={setFlowBusy}
                 />
               ) : (
                 <p role="status">
@@ -488,7 +504,8 @@ export function PersonalTemplates() {
                               type="number"
                               min="1"
                               required
-                              value={positions[index]?.[field] || '1'}
+                              disabled={action.busy}
+                              value={positions[index]?.[field] ?? '1'}
                               onChange={(event) => {
                                 const next = [...positions];
                                 next[index] = { ...next[index], [field]: event.target.value };
@@ -503,6 +520,7 @@ export function PersonalTemplates() {
                   <FileSelection
                     className="template-file-field"
                     file={markdown}
+                    disabled={action.busy}
                     accept=".md,text/markdown,text/plain"
                     onChange={(event) => setMarkdown(event.target.files?.[0] || null)}
                   >
@@ -511,6 +529,7 @@ export function PersonalTemplates() {
                   <FileSelection
                     className="template-file-field"
                     file={docx}
+                    disabled={action.busy}
                     accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     onChange={(event) => setDocx(event.target.files?.[0] || null)}
                   >
@@ -520,6 +539,9 @@ export function PersonalTemplates() {
                     <p className="error" role="alert">
                       {formError}
                     </p>
+                  )}
+                  {!validPositions(positions) && (
+                    <p role="status">각 항목에 서로 다른 양의 정수 표·행·열 위치를 지정합니다.</p>
                   )}
                   <div className="personal-template-form-actions">
                     <button
@@ -533,7 +555,7 @@ export function PersonalTemplates() {
                     <button
                       type="button"
                       className="primary"
-                      disabled={action.busy || !markdown || !docx}
+                      disabled={action.busy || !markdown || !docx || !validPositions(positions)}
                       onClick={() => void submitUpload()}
                     >
                       {action.busy ? '서버에서 검증 중…' : '검증 후 등록'}

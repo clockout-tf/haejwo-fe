@@ -339,7 +339,12 @@ function EvidenceDetail({
           관련 링크{' '}
           {inbox && (params && 'require_link' in params && params.require_link ? '*' : '(선택)')}{' '}
           <small>링크는 한 줄에 하나씩 입력합니다.</small>
-          <textarea value={links} onChange={(e) => setLinks(e.target.value)} />
+          <textarea
+            disabled={action.busy}
+            required={!!params && 'require_link' in params && params.require_link === true}
+            value={links}
+            onChange={(e) => setLinks(e.target.value)}
+          />
         </label>
       )}
       <label>
@@ -349,6 +354,10 @@ function EvidenceDetail({
             ? '*'
             : '(선택)')}
         <textarea
+          disabled={action.busy}
+          required={
+            !!params && 'require_description' in params && params.require_description === true
+          }
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="완료한 내용과 결과"
@@ -418,7 +427,9 @@ function EvidenceDetail({
                             .map((s) => s.trim())
                             .filter(Boolean),
                           description,
-                          values,
+                          values: Object.fromEntries(
+                            Object.entries(values).filter(([, value]) => value !== null),
+                          ),
                         },
                       }),
                     '증빙을 제출했습니다. 판정 상태를 확인합니다.',
@@ -454,6 +465,7 @@ function EvidenceDetail({
                           {field.type === 'boolean' ? (
                             <select
                               id={fieldId}
+                              disabled={action.busy}
                               required={field.required}
                               value={String(values[field.key] ?? '')}
                               onChange={(event) =>
@@ -472,7 +484,9 @@ function EvidenceDetail({
                             </select>
                           ) : (
                             <input
+                              step={field.type === 'number' ? 'any' : undefined}
                               id={fieldId}
+                              disabled={action.busy}
                               required={field.required}
                               type={
                                 field.type === 'number' || field.type === 'integer'
@@ -575,12 +589,14 @@ function EvidenceDetail({
                           </div>
                         ))}
                       </dl>
-                      {user?.id === t.judge_id &&
+                      {t.status === 'in_review' &&
+                        user?.id === t.judge_id &&
                         user.id !== t.assignee_id &&
                         user.id !== submission.submitted_by && (
                           <div className="evidence-judgment">
                             <SchemaForm
                               op="judgeEvidence"
+                              fields={['outcome', 'reason']}
                               path={{ task_id: id }}
                               initial={{
                                 submission_id: submission.id,

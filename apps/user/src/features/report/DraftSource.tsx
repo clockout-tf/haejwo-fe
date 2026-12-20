@@ -10,11 +10,11 @@ export function sourceLocation(locator: string): string {
 }
 
 export function DraftSource({ file, locator }: { file: FileRef; locator: string }) {
-  const [open, setOpen] = useState(false);
+  const [previewRequest, setPreviewRequest] = useState(0);
   const [preview, setPreview] = useState<{ url?: string; text?: string; error?: string }>({});
   const pdf = file.media_type === 'application/pdf';
   useEffect(() => {
-    if (!open) return;
+    if (!previewRequest) return;
     const abort = new AbortController();
     let url: string | undefined;
     async function show() {
@@ -41,7 +41,7 @@ export function DraftSource({ file, locator }: { file: FileRef; locator: string 
       abort.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [open, file.id, pdf]);
+  }, [previewRequest, file.id, pdf]);
   if (!pdf && file.media_type !== 'text/plain') return null;
   const page = /^page:(\d+)$/.exec(locator)?.[1] || '1';
   return (
@@ -51,19 +51,19 @@ export function DraftSource({ file, locator }: { file: FileRef; locator: string 
         className="secondary"
         onClick={() => {
           setPreview({});
-          setOpen(true);
+          setPreviewRequest(1);
         }}
       >
         원본 미리보기
       </button>
-      {open && (
+      {previewRequest > 0 && (
         <dialog
           className="flow-dialog draft-source"
           aria-label="원본 미리보기"
           ref={(node) => {
             if (node && !node.open) node.showModal();
           }}
-          onClose={() => setOpen(false)}
+          onClose={() => setPreviewRequest(0)}
         >
           <div className="dialog-heading">
             <h2>{file.filename}</h2>
@@ -85,7 +85,19 @@ export function DraftSource({ file, locator }: { file: FileRef; locator: string 
           ) : preview.text !== undefined ? (
             <pre>{preview.text}</pre>
           ) : preview.error ? (
-            <p role="status">{preview.error}</p>
+            <>
+              <p role="alert">{preview.error}</p>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setPreview({});
+                  setPreviewRequest((value) => value + 1);
+                }}
+              >
+                다시 불러오기
+              </button>
+            </>
           ) : (
             <LoadingSkeleton label="원본을 불러오고 있습니다." />
           )}

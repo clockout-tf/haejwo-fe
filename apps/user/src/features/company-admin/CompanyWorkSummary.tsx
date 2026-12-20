@@ -8,7 +8,7 @@ import type {
   CompanyWorkItem,
   MyCompany,
 } from '@/shared/api/generated/types';
-import { useAction, usePagedApi } from '@/shared/api/hooks';
+import { useAction, useApi, useCompleteList, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { CompletionToast } from '@/shared/ui/CompletionToast';
 import { CompanySchedules } from './CompanySchedules';
@@ -37,6 +37,10 @@ export function CompanyWorkSummary({
     filters?.end_at !== query?.end_at ||
     filters?.org_id !== query?.org_id;
   const [submitted, setSubmitted] = useState(false);
+  const teams = useCompleteList('listCompanyTeams', {
+    path: { company_id: scope.company.id },
+    query: { limit: 100 },
+  });
   const workflows = usePagedApi('listCompanyWorkflows', {
     path: { company_id: scope.company.id },
     query: { limit: 50, ...query },
@@ -44,7 +48,7 @@ export function CompanyWorkSummary({
   const items =
     workflows.data?.items.filter((item) => !blockedOnly || item.status === 'blocked') ?? [];
   const teamName = query?.org_id
-    ? (scope.teams.find((item) => item.id === query.org_id)?.name ?? '선택한 팀')
+    ? (teams.data?.items.find((item) => item.id === query.org_id)?.name ?? '선택한 팀')
     : '회사 전체';
   return (
     <>
@@ -83,7 +87,7 @@ export function CompanyWorkSummary({
             조회할 팀
             <select value={team} onChange={(event) => setTeam(event.target.value)}>
               <option value="">회사 전체</option>
-              {scope.teams
+              {teams.data?.items
                 .filter((item) => item.status === 'active')
                 .map((item) => (
                   <option key={item.id} value={item.id}>
@@ -96,6 +100,14 @@ export function CompanyWorkSummary({
             {workflows.isFetching ? '조회 중…' : '업무 현황 조회'}
           </button>
         </form>
+        {teams.isError && (
+          <div>
+            <Result error={teams.error} notice="" />
+            <button type="button" onClick={() => void teams.refetch()}>
+              팀 목록 다시 조회
+            </button>
+          </div>
+        )}
         <div className="company-work-toolbar">
           <span className="muted" role="status">
             {query && filtersChanged ? (
@@ -154,6 +166,7 @@ export function CompanyWorkSummary({
                   company={scope.company}
                   item={item}
                   onReassigned={() => setReassignments((count) => count + 1)}
+                  onRefresh={() => void workflows.refetch()}
                   members={members}
                 />
               ))}
@@ -171,15 +184,25 @@ function CompanyWork({
   company,
   item,
   onReassigned,
+  onRefresh,
   members,
 }: {
   company: Company;
   item: CompanyWorkItem;
   onReassigned: () => void;
+  onRefresh: () => void;
   members: CompanyMember[];
 }) {
   const [assignee, setAssignee] = useState('');
   const action = useAction();
+  const run = useApi(
+    'getRun',
+    { path: { run_id: item.run_id ?? '' } },
+    item.status === 'blocked' && !!item.run_id,
+  );
+  const canReassign =
+    run.data?.blocked_stage === 'assignee_unavailable' &&
+    run.data.state_version === item.state_version;
   const candidates = members.filter(
     (member) => member.active && member.user_id !== item.assignee_user_id,
   );
@@ -188,7 +211,7 @@ function CompanyWork({
     (item.assignee_user_id ? '이름 확인 필요' : '미배정');
   const selected = candidates.find((member) => member.user_id === assignee);
   function reassign() {
-    if (!selected || item.status !== 'blocked' || action.busy) return;
+    if (!selected || !canReassign || action.busy) return;
     void action.run(async () => {
       await call('reassignCompanyWorkflow', {
         path: { company_id: company.id, workflow_id: item.workflow_id },
@@ -210,7 +233,7 @@ function CompanyWork({
           <Status value={item.status} />
         </td>
         <td>
-          {item.status === 'blocked' ? (
+          {item.status === 'blocked' && canReassign ? (
             <div className="company-reassign">
               <select
                 aria-label="새 담당자"
@@ -234,6 +257,19 @@ function CompanyWork({
                 재배정
               </button>
             </div>
+          ) : item.status === 'blocked' && run.isError ? (
+            <>
+              <Result error={run.error} notice="" />
+              <button type="button" onClick={() => void run.refetch()}>
+                상태 다시 확인
+              </button>
+            </>
+          ) : item.status === 'blocked' &&
+            run.data &&
+            run.data.state_version !== item.state_version ? (
+            <button type="button" onClick={onRefresh}>
+              업무 목록 새로고침
+            </button>
           ) : (
             currentName
           )}

@@ -39,6 +39,7 @@ export function CompanyUsagePanel({ companyId }: { companyId: string }) {
     },
     retry: false,
     staleTime: 0,
+    refetchInterval: 60_000,
   });
   const data = usage.data;
   return (
