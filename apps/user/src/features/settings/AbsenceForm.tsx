@@ -1,8 +1,9 @@
 'use client';
 
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useMemo, useRef, useState } from 'react';
 import type { Absence, AbsenceInput } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
+import { type MutationIdentity, mutationIdentity } from '@/shared/api/mutation-identity';
 import { Result } from '@/shared/ui';
 import { absenceTypeLabels } from '@/shared/ui/absence';
 import { supportedTimezone } from '@/shared/ui/timezone';
@@ -24,13 +25,14 @@ export function AbsenceForm({
   onDone,
 }: {
   submitLabel: string;
-  onSave: (body: AbsenceInput) => Promise<Absence>;
+  onSave: (body: AbsenceInput, key: string) => Promise<Absence>;
   confirmation?: string;
   timezone: string;
   absence?: Absence;
   onDone?: () => void;
 }) {
   const action = useAction();
+  const request = useRef<MutationIdentity | null>(null);
   const zone = supportedTimezone(absence?.timezone || timezone);
   const [absenceType, setAbsenceType] = useState(absence?.absence_type || 'vacation');
   const [start, setStart] = useState(() =>
@@ -67,8 +69,19 @@ export function AbsenceForm({
       timezone: zone,
     };
     if (confirmation && !window.confirm(confirmation)) return;
-    const saved = await action.run(() => onSave(body), onDone ? '' : '부재 기간을 등록했습니다.');
-    if (saved) onDone?.();
+    const identity = mutationIdentity(body, request.current);
+    request.current = identity;
+    const saved = await action.run(
+      () => onSave(body, identity.key),
+      onDone ? '' : '부재 기간을 등록했습니다.',
+    );
+    if (!saved) return;
+    request.current = null;
+    if (onDone) onDone();
+    else {
+      setStart('');
+      setEnd('');
+    }
   }
 
   return (

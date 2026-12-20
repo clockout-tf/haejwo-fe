@@ -87,7 +87,7 @@ export function subscribePreferences(userId: string, notify: () => void) {
     notify();
   };
   const storage = (event: StorageEvent) => {
-    if (event.key !== `haejwo.personalization:${userId}`) return;
+    if (event.key !== null && event.key !== `haejwo.personalization:${userId}`) return;
     preferenceSnapshots.set(userId, readPreferences(userId));
     notify();
   };
@@ -329,7 +329,7 @@ export function subscribeDeskLayout(userId: string, scope: DeskLayoutScope, noti
     notify();
   };
   const storage = (event: StorageEvent) => {
-    if (event.key !== key && event.key !== deskLayoutKey(userId)) return;
+    if (event.key !== null && event.key !== key && event.key !== deskLayoutKey(userId)) return;
     layoutSnapshots.set(key, readDeskLayout(userId, scope));
     notify();
   };

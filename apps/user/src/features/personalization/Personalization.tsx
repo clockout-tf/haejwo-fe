@@ -40,7 +40,7 @@ export function usePersonalizationPreferences(userId: string) {
   const preferences = useSyncExternalStore(subscribe, snapshot, () => defaultPreferences);
   function update(patch: Partial<PersonalizationPreferences>) {
     if (!userId) return;
-    const next = { ...preferences, ...patch };
+    const next = { ...getPreferenceSnapshot(userId), ...patch };
     writePreferences(userId, next);
   }
   return { userId, preferences, update };
