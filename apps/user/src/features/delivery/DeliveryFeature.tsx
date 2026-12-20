@@ -120,9 +120,13 @@ export function DeliveryHistory({
         <header className="approval-heading">
           <h3>승인 및 전달 이력</h3>
           <div className="approval-caption" aria-live="polite">
-            <strong>
-              {version ? version.display_label || `v${version.version_no}` : '이전 버전'}
-            </strong>
+            {current ? (
+              <strong>{version?.display_label || `v${version?.version_no}`}</strong>
+            ) : (
+              <QueryState query={revision}>
+                {version && <strong>{version.display_label || `v${version.version_no}`}</strong>}
+              </QueryState>
+            )}
             <span>승인</span>
             <DateTime value={approval.approved_at} timezone={timezone} />
           </div>
@@ -293,7 +297,9 @@ function Delivery({
           )}
           {query.data.messages.map((message) => (
             <section className="delivery-channel" aria-label="이메일 전달" key={message.id}>
-              {message.status !== 'accepted' && <Status value={message.status} />}
+              {(singleEmailStatus || message.status !== 'accepted') && (
+                <Status value={message.status} />
+              )}
               {message.status === 'unknown' && (
                 <p className="delivery-status-note">
                   접수 여부를 확인하지 못했습니다.
