@@ -21,7 +21,7 @@ test('격리 모드에서 문의 답변의 이메일 발송 실패를 회원에�
   } = {};
   try {
     const question = `일정 알림 문의 ${Date.now()}`;
-    const reply = '마이페이지의 음성 및 알림에서 확인해 주세요.';
+    const reply = '마이페이지의 음성 및 알림에서 확인하시기 바랍니다.';
     const page = await member.newPage();
     page.on('response', async (response) => {
       const url = new URL(response.url());
@@ -71,7 +71,7 @@ test('격리 모드에서 문의 답변의 이메일 발송 실패를 회원에�
     await ops.getByRole('button', { name: '답변 등록' }).click();
     try {
       await expect(
-        ops.getByText('답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인하세요.'),
+        ops.getByText('답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인합니다.'),
       ).toBeVisible({ timeout: 5000 });
     } catch {
       throw new Error(
@@ -121,7 +121,9 @@ test('팀 생성 신청 문의에서 작성자를 첫 관리자로 팀을 등록
     const page = await member.newPage();
     await page.goto('/support');
     await page.getByLabel('문의 유형').selectOption('팀 생성 신청');
-    await expect(page.getByText('희망 팀 이름을 적어 주세요.', { exact: false })).toBeVisible();
+    await expect(
+      page.getByText('희망 팀 이름을 적어 주시기 바랍니다.', { exact: false }),
+    ).toBeVisible();
     await page.getByLabel('문의 내용').fill(`희망 팀 이름: ${teamName}`);
     await page.getByRole('button', { name: '문의 등록' }).click();
     await expect(page.getByText('문의를 접수했습니다.')).toBeVisible();
@@ -148,10 +150,10 @@ test('팀 생성 신청 문의에서 작성자를 첫 관리자로 팀을 등록
     const register = ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' });
     await ops.getByLabel(/② 팀 이름/).fill(teamName);
     await expect(register).toBeDisabled();
-    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했습니다').check();
     await register.click();
     await expect(
-      ops.getByText(`③ “${teamName}” 팀 등록을 서버에서 확인했어요`, { exact: false }),
+      ops.getByText(`③ “${teamName}” 팀 등록을 서버에서 확인했습니다`, { exact: false }),
     ).toBeVisible();
 
     await ops.getByRole('button', { name: '결과 답변 문구 넣기' }).click();
@@ -160,7 +162,7 @@ test('팀 생성 신청 문의에서 작성자를 첫 관리자로 팀을 등록
     );
     await ops.getByRole('button', { name: '답변 등록' }).click();
     await expect(
-      ops.getByText('답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인하세요.'),
+      ops.getByText('답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인합니다.'),
     ).toBeVisible();
 
     await ops.getByRole('tab', { name: '팀 관리' }).click();
@@ -234,12 +236,12 @@ test('팀 등록 응답이 유실되면 이름·키를 잠그고 같은 키 재�
     });
     await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
     await ops.getByLabel(/② 팀 이름/).fill(teamName);
-    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했습니다').check();
     await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
 
     await expect(ops.getByText(/결과 불명확/)).toBeVisible();
     await expect(
-      ops.getByText(`“${teamName}” 팀 등록 결과를 아직 확인하지 못했어요`, { exact: false }),
+      ops.getByText(`“${teamName}” 팀 등록 결과를 아직 확인하지 못했습니다`, { exact: false }),
     ).toBeVisible();
     await expect(ops.getByLabel(/② 팀 이름/)).toBeDisabled();
     await expect(ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' })).toHaveCount(0);
@@ -249,7 +251,7 @@ test('팀 등록 응답이 유실되면 이름·키를 잠그고 같은 키 재�
     // 새로고침해도 잠금이 남고, 작성자 확인 뒤 같은 키·같은 이름으로만 다시 보낸다.
     await openTicket();
     await expect(
-      ops.getByText(`“${teamName}” 팀 등록 결과를 아직 확인하지 못했어요`, { exact: false }),
+      ops.getByText(`“${teamName}” 팀 등록 결과를 아직 확인하지 못했습니다`, { exact: false }),
     ).toBeVisible();
     await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
     await expect(ops.getByLabel(/② 팀 이름/)).toHaveValue(teamName);
@@ -264,7 +266,7 @@ test('팀 등록 응답이 유실되면 이름·키를 잠그고 같은 키 재�
     expect(retried.request().headers()['idempotency-key']).toBe(keys[0]);
     expect((await retried.json()).data.id).toBe(createdTeamId);
     await expect(
-      ops.getByText(`③ “${teamName}” 팀 등록을 서버에서 확인했어요`, { exact: false }),
+      ops.getByText(`③ “${teamName}” 팀 등록을 서버에서 확인했습니다`, { exact: false }),
     ).toBeVisible();
     await expect(
       ops.getByText(`팀 ID ${createdTeamId.slice(0, 8)}`, { exact: false }),
@@ -274,7 +276,7 @@ test('팀 등록 응답이 유실되면 이름·키를 잠그고 같은 키 재�
     // 확인이 끝나면 잠금 기록을 지워 새로고침 뒤 다시 잠기지 않는다.
     await openTicket();
     await expect(
-      ops.getByText('팀 등록 결과를 아직 확인하지 못했어요', { exact: false }),
+      ops.getByText('팀 등록 결과를 아직 확인하지 못했습니다', { exact: false }),
     ).toHaveCount(0);
   } finally {
     await operator.close();
@@ -303,13 +305,13 @@ test('작성자 계정을 확인할 수 없으면(404) 등록을 보류하고 �
     );
     await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
     await ops.getByLabel(/② 팀 이름/).fill(teamName);
-    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했습니다').check();
     await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
     await expect(ops.getByText('③ 등록 보류', { exact: false })).toBeVisible();
     await ops.getByRole('button', { name: '보류 안내 문구 넣기' }).click();
     await expect(ops.getByLabel('답변 내용')).toHaveValue(/등록을 보류했습니다/);
     await expect(
-      ops.getByText('팀 등록 결과를 아직 확인하지 못했어요', { exact: false }),
+      ops.getByText('팀 등록 결과를 아직 확인하지 못했습니다', { exact: false }),
     ).toHaveCount(0);
   } finally {
     await operator.close();
@@ -356,9 +358,9 @@ test('브라우저 저장소가 고장 나도 고정 키로 다른 이름 재등
     });
 
     await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
-    await expect(ops.getByText('이 브라우저에 남긴 팀 등록 기록을 읽지 못했어요')).toBeVisible();
+    await expect(ops.getByText('이 브라우저에 남긴 팀 등록 기록을 읽지 못했습니다')).toBeVisible();
     await ops.getByLabel(/② 팀 이름/).fill(teamName);
-    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했습니다').check();
     await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
     await expect(ops.getByText(/결과 불명확/)).toBeVisible();
     expect(createdTeamId).not.toBe('');
@@ -366,18 +368,18 @@ test('브라우저 저장소가 고장 나도 고정 키로 다른 이름 재등
     // 새로고침하면 잠금 기록이 없어 이름을 다시 고를 수 있지만, 같은 문의 키라 서버가 막는다.
     await openTicket();
     await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
-    await expect(ops.getByText('이 브라우저에 남긴 팀 등록 기록을 읽지 못했어요')).toBeVisible();
+    await expect(ops.getByText('이 브라우저에 남긴 팀 등록 기록을 읽지 못했습니다')).toBeVisible();
     await ops.getByLabel(/② 팀 이름/).fill(otherName);
-    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했습니다').check();
     await ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' }).click();
-    await expect(ops.getByText('③ 이 문의로 이미 다른 이름의 팀이 등록됐어요')).toBeVisible();
+    await expect(ops.getByText('③ 이 문의로 이미 다른 이름의 팀이 등록되었습니다')).toBeVisible();
     await expect(ops.getByRole('button', { name: '작성자를 첫 관리자로 팀 등록' })).toHaveCount(0);
 
     // 같은 이름으로 다시 보내면 서버가 처음 만든 팀을 그대로 돌려준다.
     await openTicket();
     await ops.getByRole('button', { name: '작성자 계정 확인' }).click();
     await ops.getByLabel(/② 팀 이름/).fill(teamName);
-    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했어요').check();
+    await ops.getByLabel('팀 관리에서 이 신청으로 이미 만든 팀이 없는지 확인했습니다').check();
     const replay = ops.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&

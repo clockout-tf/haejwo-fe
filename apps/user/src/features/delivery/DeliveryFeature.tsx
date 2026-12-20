@@ -27,7 +27,7 @@ import { reconciliationState } from './reconciliation';
 
 function deliveryReadError(error: unknown): unknown {
   if (error instanceof ApiError && error.message === NETWORK_FAILURE_MESSAGE) {
-    return new Error('조회하지 못했어요.\n연결을 확인해 주세요.');
+    return new Error('조회하지 못했습니다.\n연결을 확인하시기 바랍니다.');
   }
   return error;
 }
@@ -63,7 +63,7 @@ export function DeliveryOverview({ report }: { report: Report }) {
             ))}
           </ul>
         ) : (
-          <Empty text="등록된 전달 대상이 없어요." />
+          <Empty text="등록된 전달 대상이 없습니다." />
         )}
       </section>
     );
@@ -87,7 +87,7 @@ export function DeliveryOverview({ report }: { report: Report }) {
         ) : query.hasNextPage ? (
           <PageMore query={query} />
         ) : (
-          <Empty text="현재 버전의 승인 내역이 없어요. 이전 단계에서 검토 요청을 확인하세요." />
+          <Empty text="현재 버전의 승인 내역이 없습니다. 이전 단계에서 검토 요청을 확인합니다." />
         )}
       </section>
     </QueryState>
@@ -207,8 +207,8 @@ function EffectRecovery({ jobId, status }: { jobId?: string; status: string }) {
           {failed && (
             <p>
               {job.data.error.retryable
-                ? '서버가 허용한 실패 단계 복구를 요청할 수 있습니다. 아래 버튼을 사용하세요. 저장 전체를 다시 전송하지 않습니다.'
-                : '서버가 안전 복구를 허용하지 않았습니다. 저장을 다시 요청하지 말고 오류 코드와 원인을 담당자에게 전달하세요.'}
+                ? '서버가 허용한 실패 단계 복구를 요청할 수 있습니다. 아래 버튼을 사용합니다. 저장 전체를 다시 전송하지 않습니다.'
+                : '서버가 안전 복구를 허용하지 않았습니다. 저장을 다시 요청하지 말고 오류 코드와 원인을 담당자에게 전달합니다.'}
             </p>
           )}
         </div>
@@ -279,14 +279,14 @@ function Delivery({
                 <h4>이메일 및 파일 전달</h4>
                 <p className="muted">
                   {query.data.aggregate_status === 'accepted'
-                    ? '전달이 접수됐어요.'
+                    ? '전달이 접수되었습니다.'
                     : query.data.aggregate_status === 'partial'
-                      ? '일부 항목만 처리됐어요. 아래에서 항목별 상태를 확인해 주세요.'
+                      ? '일부 항목만 처리되었습니다. 아래에서 항목별 상태를 확인하시기 바랍니다.'
                       : query.data.aggregate_status === 'unknown'
                         ? '전달 결과를 확인할 수 없습니다. 자동으로 다시 보내지 않습니다.'
                         : query.data.aggregate_status === 'failed' ||
                             query.data.aggregate_status === 'blocked'
-                          ? '전달이 완료되지 않았습니다. 실패한 항목의 안내를 확인하세요.'
+                          ? '전달이 완료되지 않았습니다. 실패한 항목의 안내를 확인합니다.'
                           : '전달 결과를 확인하고 있습니다.'}
                 </p>
               </div>
@@ -298,9 +298,9 @@ function Delivery({
               {message.status !== 'accepted' && <Status value={message.status} />}
               {message.status === 'unknown' && (
                 <p className="delivery-status-note">
-                  접수 여부를 확인하지 못했어요.
+                  접수 여부를 확인하지 못했습니다.
                   <br />
-                  자동으로 다시 보내지 않아요.
+                  자동으로 다시 보내지 않습니다.
                 </p>
               )}
               <EffectRecovery jobId={message.job_id} status={message.status} />
@@ -384,7 +384,7 @@ export function ReceivedReports({
           element: '#flow-practice-received-first',
           advanceOn: 'click',
           popover: {
-            title: '받은 보고서를 여세요',
+            title: '받은 보고서를 엽니다',
             description:
               '목록에서 보고서 제목을 선택하면 파일과 수신 확인 상태가 바로 아래에 열립니다.',
             side: 'bottom',
@@ -393,7 +393,7 @@ export function ReceivedReports({
         {
           element: '#flow-practice-received-detail',
           popover: {
-            title: 'PDF와 함께 받은 자료를 확인하세요',
+            title: 'PDF와 함께 받은 자료를 확인합니다',
             description: '보고서 파일과 공개된 자료를 확인한 뒤 수신 확인을 완료합니다.',
             side: 'top',
           },
@@ -405,9 +405,9 @@ export function ReceivedReports({
                 element: '#flow-practice-confirm-button',
                 advanceOn: 'click',
                 popover: {
-                  title: '수신 확인을 기록하세요',
+                  title: '수신 확인을 기록합니다',
                   description:
-                    '수신 확인을 누르면 열람 기록도 함께 저장됩니다. 후속 증빙이 배정되었다면 증빙 관리에서 이어서 제출하세요.',
+                    '수신 확인을 누르면 열람 기록도 함께 저장됩니다. 후속 증빙이 배정되었다면 증빙 관리에서 이어서 제출합니다.',
                   side: 'top' as const,
                 },
               },
@@ -427,7 +427,7 @@ export function ReceivedReports({
           element: '#flow-practice-received-empty-continue',
           advanceOn: 'click',
           popover: {
-            title: '작성 흐름으로 돌아가세요',
+            title: '작성 흐름으로 돌아갑니다',
             description:
               '실제 보고서 요청을 완성한 뒤 수신 역할로 돌아오면 이 화면에서 확인과 증빙을 이어갑니다.',
             side: 'top',
@@ -563,7 +563,7 @@ function InboxFile({ file, kind }: { file: FileRef; kind: string }) {
       />
       {action.error ? (
         <p role="alert" className="error">
-          다운로드하지 못했습니다. 접근 권한과 보존 기한을 확인하세요.
+          다운로드하지 못했습니다. 접근 권한과 보존 기한을 확인합니다.
         </p>
       ) : null}
     </li>
@@ -618,7 +618,7 @@ function ReceivedDetail({ id, inbox }: { id: string; inbox: boolean }) {
           {!inbox && !report.confirmed_at && (
             <p className="receipt-guidance" role="status">
               {report.viewed_at
-                ? '열람 기록이 있습니다. 내용을 확인했다면 수신 확인을 남겨 주세요.'
+                ? '열람 기록이 있습니다. 내용을 확인했다면 수신 확인을 남겨 주시기 바랍니다.'
                 : '수신 확인을 누르면 열람 기록도 함께 저장됩니다.'}
             </p>
           )}

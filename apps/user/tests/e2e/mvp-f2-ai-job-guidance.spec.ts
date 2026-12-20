@@ -47,11 +47,11 @@ const blockedJobs = [
 ] as const;
 
 const guidance = [
-  '호출을 반복하지 말고 기간 갱신 또는 승인된 운영 설정 변경 후 다시 확인하세요.',
-  '검증된 운영 설정이 복구될 때까지 AI 제공자 호출을 보류하세요.',
-  '금지된 입력이나 정책을 확인하세요. 정책을 우회해 자동 재시도하지 마세요.',
-  '원본 값은 표시하지 않습니다. 자동 재시도하지 말고 원문·본문을 수정한 뒤 새 버전으로 다시 진행하세요.',
-  '통과 처리하거나 자동 재시도하지 않습니다. 검사 모듈 복구 후 다시 진행하세요.',
+  '호출을 반복하지 말고 기간 갱신 또는 승인된 운영 설정 변경 후 다시 확인합니다.',
+  '검증된 운영 설정이 복구될 때까지 AI 제공자 호출을 보류합니다.',
+  '금지된 입력이나 정책을 확인합니다. 정책을 우회해 자동 재시도하지 않아야 합니다.',
+  '원본 값은 표시하지 않습니다. 자동 재시도하지 말고 원문·본문을 수정한 뒤 새 버전으로 다시 진행합니다.',
+  '통과 처리하거나 자동 재시도하지 않습니다. 검사 모듈 복구 후 다시 진행합니다.',
 ];
 
 test('비동기 예산·정책 차단 작업은 실제 오류와 안내를 표시하고 재시도하지 않는다', async ({
@@ -481,7 +481,7 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
     if (holdCode === 'SENSITIVE_CHECK_UNAVAILABLE')
       await expect(
         page.getByText(
-          '민감정보 검사 서비스가 응답하지 않아 자동 저장을 중지했습니다. 검사 복구 후 다시 저장하세요.',
+          '민감정보 검사 서비스가 응답하지 않아 자동 저장을 중지했습니다. 검사 복구 후 다시 저장합니다.',
         ),
       ).toBeVisible();
     await page.waitForTimeout(5_500);
@@ -496,7 +496,7 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
       await expect(title).toHaveValue('첫 번째 수정한 안전한 입력');
       await expect(
         page.getByText(
-          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.',
+          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장합니다.',
         ),
       ).toBeVisible();
       await expect(page.getByRole('button', { name: '수정한 내용 다시 저장' })).toBeDisabled();
@@ -523,7 +523,9 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
 
     await expect(page.getByText(policyError.message)).toBeVisible();
     await expect(
-      page.getByText('금지된 입력이나 정책을 확인하세요. 정책을 우회해 자동 재시도하지 마세요.'),
+      page.getByText(
+        '금지된 입력이나 정책을 확인합니다. 정책을 우회해 자동 재시도하지 않아야 합니다.',
+      ),
     ).toBeVisible();
     await expect(page.getByText('해결 필요')).toBeVisible();
     await expect(page.getByText('성공', { exact: true })).toHaveCount(0);
@@ -539,7 +541,7 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
       expect(heartbeatStatuses.at(-1)).toBe(409);
       await expect(
         page.getByText(
-          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.',
+          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장합니다.',
         ),
       ).toBeVisible();
       await expect(title).toHaveValue('다시 차단되는 입력');
@@ -557,7 +559,7 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
       ).toHaveCount(0);
       await expect(
         page.getByText(
-          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.',
+          '민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장합니다.',
         ),
       ).toHaveCount(0);
       await page.waitForTimeout(5_500);

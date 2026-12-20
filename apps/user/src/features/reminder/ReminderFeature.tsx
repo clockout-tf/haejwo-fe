@@ -26,63 +26,6 @@ export const requestNames: Record<Request['kind'], string> = {
   deletion_warning: '삭제 예정',
 };
 
-function soundPermissionKey(userId: string) {
-  return `haejwo.reminder.sound:${userId}`;
-}
-
-function hasSoundPermission(userId: string) {
-  try {
-    return sessionStorage.getItem(soundPermissionKey(userId)) === 'enabled';
-  } catch {
-    return false;
-  }
-}
-
-export function ReminderSoundSettings() {
-  const user = useSession();
-  const [enabled, setEnabled] = useState(false);
-  const [error, setError] = useState('');
-  const userId = user?.id;
-  useEffect(() => setEnabled(Boolean(userId && hasSoundPermission(userId))), [userId]);
-
-  async function toggleSound() {
-    if (!userId) return;
-    setError('');
-    try {
-      if (enabled) {
-        sessionStorage.removeItem(soundPermissionKey(userId));
-        setEnabled(false);
-        return;
-      }
-      const audio = new AudioContext();
-      try {
-        await audio.resume();
-        if (audio.state !== 'running') throw new Error('audio unavailable');
-        sessionStorage.setItem(soundPermissionKey(userId), 'enabled');
-        setEnabled(true);
-      } finally {
-        await audio.close();
-      }
-    } catch {
-      setError('알림음을 설정하지 못했습니다. 브라우저의 소리 설정을 확인해 주세요.');
-    }
-  }
-
-  return (
-    <section aria-label="이 탭의 알림음">
-      <label className="row">
-        <input type="checkbox" checked={enabled} onChange={() => void toggleSound()} />이 탭에서
-        알림음 허용 <strong>{enabled ? '켜짐' : '꺼짐'}</strong>
-      </label>
-      <p className="muted">화면을 이동한 뒤 첫 조작부터 이 탭의 알림음을 사용할 수 있습니다.</p>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-    </section>
-  );
-}
 export function RequestList({
   items,
   onOpen,
@@ -167,8 +110,16 @@ export function RequestList({
   return (
     <div className={`request-list request-list-${presentation}`}>
       <Panel
-        title={title ?? (showAll ? '확인할 요청' : '내 체크리스트')}
-        sub={showAll && !title ? `${items.length}건` : `미처리 ${openCount}건`}
+        title={
+          showAll ? (
+            (title ?? '확인할 요청')
+          ) : (
+            <>
+              {title ?? '내 체크리스트'} <small>{openCount}건</small>
+            </>
+          )
+        }
+        sub={showAll ? (title ? `미처리 ${openCount}건` : `${items.length}건`) : undefined}
         action={showAll ? undefined : <a href="/?view=checklist">전체 보기</a>}
       >
         {displayed.length > 0 && (
@@ -285,7 +236,10 @@ export function NotificationCard({
     if (sync.data) offset.current = Date.parse(sync.data.server_time) - Date.now();
   }, [sync.data]);
   useEffect(() => {
-    if (!userId || !hasSoundPermission(userId)) return;
+    if (!userId || !settings.data?.sound_enabled || settings.data.all_alerts_excluded) {
+      setEnabled(false);
+      return;
+    }
     const unlock = () => {
       try {
         ctx.current ??= new AudioContext();
@@ -303,7 +257,7 @@ export function NotificationCard({
       document.removeEventListener('pointerdown', unlock);
       document.removeEventListener('keydown', unlock);
     };
-  }, [userId]);
+  }, [userId, settings.data?.sound_enabled, settings.data?.all_alerts_excluded]);
   const stop = useCallback(() => {
     if (tone.current) {
       try {
@@ -628,28 +582,6 @@ export function NotificationCard({
             }
           >
             🔔 알림 보기 {dueRequests.length > 0 && `(${dueRequests.length})`}
-          </button>
-          <button
-            type="submit"
-            className="secondary"
-            onClick={() => {
-              if (!enabled) {
-                try {
-                  ctx.current ??= new AudioContext();
-                  void ctx.current
-                    .resume()
-                    .then(() => setEnabled(true))
-                    .catch(() => setEnabled(false));
-                } catch {
-                  setEnabled(false);
-                }
-              } else {
-                stop();
-                setEnabled(false);
-              }
-            }}
-          >
-            {enabled ? '알림음 이 탭에서 끄기' : '알림음 사용 허용'}
           </button>
         </>
       )}

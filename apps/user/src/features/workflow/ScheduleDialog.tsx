@@ -60,7 +60,7 @@ export function ScheduleDialog({
     delete personal.completion_policy;
     delete personal.scope_values;
     if (!personal.input_modes.length) {
-      setError('자료 수집에서 입력 방식을 선택하세요.');
+      setError('자료 수집에서 입력 방식을 선택합니다.');
       return;
     }
     if (!personal.input_modes.includes('automatic')) {
@@ -121,7 +121,7 @@ export function ScheduleDialog({
                   if (
                     updated.recipients.some((r) => r.visible_section_ids.length) &&
                     !window.confirm(
-                      '양식을 바꾸면 전달 대상별 공개 항목을 다시 선택해야 해요. 변경할까요?',
+                      '양식을 바꾸면 전달 대상별 공개 항목을 다시 선택해야 합니다. 양식 변경을 진행합니다.',
                     )
                   )
                     return;

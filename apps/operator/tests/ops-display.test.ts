@@ -100,7 +100,7 @@ describe('개요 서비스 저장량 카드', () => {
       }),
     );
     expect(markup).toContain('물리 저장량</span><strong>미확인</strong>');
-    expect(markup).toContain('0이라는 뜻은 아니에요');
+    expect(markup).toContain('0이라는 뜻은 아닙니다');
     expect(markup).not.toMatch(/물리 저장량<\/span><strong>0/);
   });
 

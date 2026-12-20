@@ -667,7 +667,7 @@ async function installApi(page: Page, state: MockState) {
           };
         }
         await route.fulfill(
-          errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인하세요.', 409),
+          errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인합니다.', 409),
         );
         return;
       }
@@ -675,7 +675,7 @@ async function installApi(page: Page, state: MockState) {
       const current = state.schedules[scheduleIndex];
       if (!current || body.expected_schedule_version !== current.schedule_version) {
         await route.fulfill(
-          errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인하세요.', 409),
+          errorResponse('SCHEDULE_VERSION_CONFLICT', '최신 일정과 변경 범위를 확인합니다.', 409),
         );
         return;
       }
@@ -862,7 +862,7 @@ test('일정 생성 결과가 불명확하면 같은 입력 재시도에 같은 
   await save.click();
   await expect.poll(() => state.scheduleCreates.length).toBe(1);
   await expect(page.locator('.error')).toContainText(
-    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+    '결과를 확인하기 전에는 변경 요청을 반복하지 않아야 합니다.',
   );
   await save.click();
   await expect.poll(() => state.scheduleCreates.length).toBe(2);
@@ -884,7 +884,7 @@ test('일정 생성 입력이 바뀌면 새 멱등성 키로 요청한다', asyn
   await save.click();
   await expect.poll(() => state.scheduleCreates.length).toBe(1);
   await expect(page.locator('.error')).toContainText(
-    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+    '결과를 확인하기 전에는 변경 요청을 반복하지 않아야 합니다.',
   );
   await reportDate.fill('2026-12-19');
   await save.click();
@@ -1102,7 +1102,7 @@ test('양식 변경 결과가 불명확하면 같은 입력 재시도에 같은 
   await changeButton.click();
   await expect.poll(() => state.scheduleUpdates.length).toBe(1);
   await expect(selection.locator('.error')).toContainText(
-    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+    '결과를 확인하기 전에는 변경 요청을 반복하지 않아야 합니다.',
   );
   await changeButton.click();
   await expect.poll(() => state.scheduleUpdates.length).toBe(2);
@@ -1120,7 +1120,7 @@ test('양식 변경 입력이 바뀌면 새 멱등성 키로 요청한다', asyn
   await changeButton.click();
   await expect.poll(() => state.scheduleUpdates.length).toBe(1);
   await expect(selection.locator('.error')).toContainText(
-    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+    '결과를 확인하기 전에는 변경 요청을 반복하지 않아야 합니다.',
   );
   await selection.getByLabel('보고 기준일 (필수)').fill('2026-12-19');
   await changeButton.click();
@@ -1147,7 +1147,7 @@ test('변경은 서버에서 적용됐지만 응답이 유실되면 새 버전�
   await changeButton.click();
   await expect.poll(() => state.scheduleUpdates.length).toBe(1);
   await expect(selection.locator('.error')).toContainText(
-    '결과를 확인하기 전에는 변경 요청을 반복하지 마세요.',
+    '결과를 확인하기 전에는 변경 요청을 반복하지 않아야 합니다.',
   );
   await expect.poll(() => state.scheduleListReads).toBeGreaterThan(initialListReads);
   expect(state.schedules[0].schedule_version).toBe(2);
@@ -1172,7 +1172,7 @@ test('일정 버전 충돌 후 최신 버전으로 명시 재시도하고 자동
 
   await changeButton.click();
   await expect.poll(() => state.scheduleUpdates.length).toBe(1);
-  await expect(selection.getByRole('alert')).toContainText('최신 일정과 변경 범위를 확인하세요.');
+  await expect(selection.getByRole('alert')).toContainText('최신 일정과 변경 범위를 확인합니다.');
   await expect(selection).toBeVisible();
   await expect(selection.getByRole('status').filter({ hasText: '양식 변경' })).toHaveCount(0);
   await expect.poll(() => state.scheduleListReads).toBeGreaterThan(initialListReads);

@@ -11,14 +11,12 @@ const deliveryLabels: Record<SupportReply['delivery_status'], string> = {
 export function TicketContents({ ticket }: { ticket: SupportTicket }) {
   return (
     <div>
-      <p>
-        {ticket.type} · {ticket.status === 'answered' ? '답변 완료' : '접수됨'}
-      </p>
-      <p style={{ whiteSpace: 'pre-wrap' }}>{ticket.body}</p>
+      <h3>문의 내용</h3>
+      <p>{ticket.body}</p>
       {ticket.replies.map((reply) => (
         <section className="subtle" key={reply.id}>
           <h3>운영팀 답변</h3>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{reply.body}</p>
+          <p>{reply.body}</p>
           <p className="muted">{deliveryLabels[reply.delivery_status]}</p>
         </section>
       ))}

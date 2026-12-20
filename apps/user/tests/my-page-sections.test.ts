@@ -8,13 +8,18 @@ describe('마이페이지 section 쿼리', () => {
 
   it.each([
     ['account', 'profile'],
+    ['appearance', 'profile'],
     ['sources', 'connections'],
     ['channels', 'connections'],
     ['notifications', 'profile'],
     ['environment', 'profile'],
-    ['retention', 'connections'],
   ])('기존 별칭 %s를 %s로 연결한다', (alias, expected) => {
     expect(resolveMyPageSection(alias)).toBe(expected);
+  });
+
+  it('연결과 자료 바로 아래에서 백업·삭제·탈퇴 메뉴를 연다', () => {
+    const connectionIndex = myPageSections.findIndex(({ id }) => id === 'connections');
+    expect(myPageSections[connectionIndex + 1]?.id).toBe('retention');
   });
 
   it.each([

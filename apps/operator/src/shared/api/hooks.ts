@@ -45,7 +45,7 @@ export function useAction() {
   const [notice, setNotice] = useState('');
   async function run<T>(
     fn: () => Promise<T>,
-    message = '서버 응답을 받았습니다. 최신 상태를 확인하세요.',
+    message = '서버 응답을 받았습니다. 최신 상태를 확인하시기 바랍니다.',
     options: { invalidateQueries?: boolean } = {},
   ): Promise<T | undefined> {
     if (running.current) return;

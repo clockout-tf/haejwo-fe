@@ -50,7 +50,7 @@ function AssignedReviews() {
               popover: {
                 title: '검토 요청이 도착했습니다',
                 description:
-                  '목록의 보고서 제목을 열어 본문, 원문 근거, 변경 내용과 전달 조건을 확인하세요.',
+                  '목록의 보고서 제목을 열어 본문, 원문 근거, 변경 내용과 전달 조건을 확인합니다.',
                 side: 'bottom' as const,
               },
             },
@@ -79,11 +79,11 @@ function AssignedReviews() {
               waitForElement: 3000,
               popover: {
                 title: practice?.reviewerReady
-                  ? '작성으로 돌아가 요청을 만드세요'
+                  ? '작성으로 돌아가 요청을 만듭니다'
                   : '검토 계정을 준비하고 있습니다',
                 description: practice?.reviewerReady
                   ? '작성 역할로 돌아가 진행 중인 보고서를 엽니다. 검토 준비를 마치면 이 화면으로 다시 이어집니다.'
-                  : '가상 검토자 검색 이름을 준비하는 중입니다. 버튼이 활성화되면 작성 역할로 돌아가 실제 요청을 만드세요.',
+                  : '가상 검토자 검색 이름을 준비하는 중입니다. 버튼이 활성화되면 작성 역할로 돌아가 실제 요청을 만듭니다.',
                 side: 'top' as const,
               },
             },

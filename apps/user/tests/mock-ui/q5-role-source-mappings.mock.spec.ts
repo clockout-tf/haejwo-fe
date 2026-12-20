@@ -23,7 +23,7 @@ const roles: InputRole[] = [
   {
     id: 'ledger',
     display_name: '원장 자료',
-    guidance: '원장 CSV가 있는 폴더를 선택하세요.',
+    guidance: '원장 CSV가 있는 폴더를 선택합니다.',
     formats: ['csv'],
     columns: [],
     key_columns: [],

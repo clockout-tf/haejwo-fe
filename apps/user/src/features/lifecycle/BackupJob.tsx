@@ -73,7 +73,7 @@ export function BackupJobStatus({
   if (task.uncertain)
     return (
       <div role="status">
-        {label} 상태를 확인해 주세요.{' '}
+        {label} 상태를 확인하시기 바랍니다.{' '}
         <button
           type="button"
           className="secondary"
@@ -87,7 +87,7 @@ export function BackupJobStatus({
   if (task.failed)
     return (
       <p className="delivery-attention" role="alert">
-        {label} 실패 · 다시 시도해 주세요.
+        {label} 실패 · 다시 시도하시기 바랍니다.
       </p>
     );
   if (task.complete) return <CompletionToast label={label + ' 완료'} />;

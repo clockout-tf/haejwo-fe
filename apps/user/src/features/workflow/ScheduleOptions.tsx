@@ -61,8 +61,8 @@ function SourceChoices({
       ))}
       {!sources.length && !query.hasNextPage && (
         <p className="muted">
-          연결된 {purpose === 'input' ? '자료 출처' : '저장 위치'}가 없어요. 마이페이지의 연결과
-          자료에서 추가하세요.
+          연결된 {purpose === 'input' ? '자료 출처' : '저장 위치'}가 없습니다. 마이페이지의 연결과
+          자료에서 추가합니다.
         </p>
       )}
       <PageMore query={query} />
@@ -190,7 +190,7 @@ export function ScheduleOptions({
                 <input
                   value={value.title_query ?? ''}
                   maxLength={200}
-                  placeholder="비워 두면 모든 제목을 검색해요"
+                  placeholder="비워 두면 모든 제목을 검색합니다"
                   onChange={(e) => onChange({ ...value, title_query: e.target.value })}
                 />
               </label>

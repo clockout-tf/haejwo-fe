@@ -692,7 +692,7 @@ function Win98Window({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: 제목줄 끌기는 마우스 보조 기능이고, 같은 동작을 창 단추로도 할 수 있다 */}
       <div
         className={`${styles.w98Title} ${styles.w98TitleDrag}`}
-        title="제목줄을 끌어 창을 옮길 수 있어요. 두 번 누르면 처음 자리·크기로 돌아가요."
+        title="제목줄을 끌어 창을 옮길 수 있습니다. 두 번 누르면 처음 자리·크기로 돌아갑니다."
         onDoubleClick={() => {
           drag.reset();
           resize.reset();
@@ -769,7 +769,7 @@ function Win98Window({
           className={`${styles.w98Grip} ${styles.w98GripLeft}`}
           data-side="left"
           aria-hidden="true"
-          title="끌어서 창 크기를 바꿀 수 있어요"
+          title="끌어서 창 크기를 바꿀 수 있습니다"
           {...resize.handlers}
         />
         <span>준비 완료 · {label}</span>
@@ -780,7 +780,7 @@ function Win98Window({
         <span
           className={styles.w98Grip}
           aria-hidden="true"
-          title="끌어서 창 크기를 바꿀 수 있어요"
+          title="끌어서 창 크기를 바꿀 수 있습니다"
           {...resize.handlers}
         />
       </div>
@@ -984,8 +984,8 @@ function Win98ThemeDialog({
           </div>
         </fieldset>
         <p className={styles.w98ThemeHint}>
-          고른 테마는 <b>이 브라우저에만</b> 저장돼요. 서버나 다른 관리자 화면에는 영향을 주지
-          않아요.
+          고른 테마는 <b>이 브라우저에만</b> 저장됩니다. 서버나 다른 관리자 화면에는 영향을 주지
+          않습니다.
         </p>
       </div>
       <div className={styles.w98ThemeButtons}>
@@ -1099,7 +1099,7 @@ export function OpsWin98Shell({
               aria-label={name}
               aria-selected={win.active === value}
               aria-controls={isOpen(value) ? `ops-panel-${value}` : undefined}
-              title="누르면 창이 열려요. 끌어서 아이콘 자리를 옮길 수 있어요."
+              title="누르면 창이 열립니다. 끌어서 아이콘 자리를 옮길 수 있습니다."
               style={
                 {
                   '--w98-icon-dx': `${iconDrag.offsets[value]?.x ?? 0}px`,
@@ -1141,7 +1141,7 @@ export function OpsWin98Shell({
           aria-haspopup="dialog"
           aria-expanded={themeOpen}
           data-on={themeOpen || undefined}
-          title="누르면 테마 고르기 창이 열려요. 끌어서 아이콘 자리를 옮길 수 있어요."
+          title="누르면 테마 고르기 창이 열립니다. 끌어서 아이콘 자리를 옮길 수 있습니다."
           style={
             {
               '--w98-icon-dx': `${iconDrag.offsets.theme?.x ?? 0}px`,
@@ -1188,7 +1188,7 @@ export function OpsWin98Shell({
           </Win98Window>
         ))}
         {win.windows.length === 0 && (
-          <p className={styles.w98Empty}>왼쪽 메뉴를 누르면 그 화면이 창으로 열려요.</p>
+          <p className={styles.w98Empty}>왼쪽 메뉴를 누르면 그 화면이 창으로 열립니다.</p>
         )}
       </div>
       <Win98Taskbar>
@@ -1292,7 +1292,7 @@ export function OpsWin98Overview({ onNavigate }: { onNavigate: (tab: OpsTab) => 
                 ) : (
                   <>
                     <strong className={styles.w98LcdAmber}>미확인</strong>
-                    <small>측정 데이터 없음 · 0이 아니에요</small>
+                    <small>측정 데이터 없음 · 0이 아닙니다</small>
                   </>
                 )}
               </div>
@@ -1309,8 +1309,8 @@ export function OpsWin98Overview({ onNavigate }: { onNavigate: (tab: OpsTab) => 
               <div className={styles.w98Info}>
                 <Win98Mascot tab="overview" size={60} />
                 <p>
-                  <strong>물리 용량 미확인일 때</strong>0 대신 &quot;미확인&quot;으로 표시해요.
-                  물리와 논리는 기준이 달라 더하지 않아요.
+                  <strong>물리 용량 미확인일 때</strong>0 대신 &quot;미확인&quot;으로 표시합니다.
+                  물리와 논리는 기준이 달라 더하지 않습니다.
                 </p>
               </div>
             </div>
@@ -1374,7 +1374,7 @@ export function OpsWin98Overview({ onNavigate }: { onNavigate: (tab: OpsTab) => 
                 })}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={6}>불러온 팀이 없어요.</td>
+                    <td colSpan={6}>불러온 팀이 없습니다.</td>
                   </tr>
                 )}
               </tbody>
@@ -1432,7 +1432,7 @@ export function OpsWin98Overview({ onNavigate }: { onNavigate: (tab: OpsTab) => 
               </button>
             ))}
           </div>
-          <p className={styles.w98Hint}>AI 사용량은 사용자 1명 · UTC 최대 31일까지 조회해요.</p>
+          <p className={styles.w98Hint}>AI 사용량은 사용자 1명 · UTC 최대 31일까지 조회합니다.</p>
         </section>
         <section className={styles.w98Box} aria-labelledby="w98-access">
           <h2 id="w98-access" className={styles.w98Legend}>
@@ -1445,7 +1445,7 @@ export function OpsWin98Overview({ onNavigate }: { onNavigate: (tab: OpsTab) => 
             </LineIcon>
             <span>
               <strong>권한이 없으면(403)</strong> 이 창 대신 &quot;서비스 관리자 권한이
-              없습니다&quot;가 떠요.
+              없습니다&quot;가 표시됩니다.
             </span>
           </p>
           <p className={styles.w98Hint}>{AUDIT_TEXT}</p>
@@ -1459,7 +1459,7 @@ export function OpsWin98Overview({ onNavigate }: { onNavigate: (tab: OpsTab) => 
             {' '}
             ● {refreshing ? '조회 중' : usage.isError || teams.isError ? '조회 실패' : '조회 완료'}
           </span>
-          <small>숫자는 자동으로 바뀌지 않아요. 필요할 때만 새로고침하세요.</small>
+          <small>숫자는 자동으로 바뀌지 않습니다. 필요할 때만 새로고침합니다.</small>
         </p>
         <button
           className={styles.w98Refresh}
@@ -1548,12 +1548,12 @@ export function OpsWin98Login({
             )}
             <div className={styles.w98LoginHelp}>
               <b>로그인 상태 및 오류 안내</b>
-              <span>· 확인 중: 안전하게 운영 계정을 확인하고 있어요.</span>
+              <span>· 확인 중: 안전하게 운영 계정을 확인하고 있습니다.</span>
               <span>
-                · 권한 없음: 이 계정에는 서비스 운영 권한이 없어요. (접근 권한이 없습니다.)
+                · 권한 없음: 이 계정에는 서비스 운영 권한이 없습니다. (접근 권한이 없습니다.)
               </span>
-              <span>· 시간 초과: 로그인 확인 시간이 지났어요.</span>
-              <span>· 인증 실패: 인증을 완료하지 못했어요. 잠시 뒤 다시 시도하세요.</span>
+              <span>· 시간 초과: 로그인 확인 시간이 지났습니다.</span>
+              <span>· 인증 실패: 인증을 완료하지 못했습니다. 잠시 뒤 다시 시도합니다.</span>
               <span>· 권한 회수: 서비스 운영 권한이 회수되었습니다.</span>
             </div>
             <p className={styles.w98AuditLine}>{AUDIT_TITLE}</p>

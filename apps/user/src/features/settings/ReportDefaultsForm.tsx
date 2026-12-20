@@ -9,18 +9,24 @@ import type {
   Source,
 } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
-import { ErrorState, Result } from '@/shared/ui';
+import { ErrorState } from '@/shared/ui';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { ReviewerPicker } from '@/shared/ui/ReviewerPicker';
 import './report-defaults.css';
 
 const modes: { id: ReportDefaults['input_modes'][number]; label: string }[] = [
   { id: 'direct', label: '직접 파일 첨부' },
-  { id: 'automatic', label: '연결된 자료 자동 수집' },
+  { id: 'automatic', label: '자동 수집' },
   { id: 'recording', label: '녹음' },
 ];
 
-export function ReportDefaultsForm({ settings }: { settings: Settings }) {
+export function ReportDefaultsForm({
+  settings,
+  onSaved,
+}: {
+  settings: Settings;
+  onSaved: () => void;
+}) {
   const [defaults, setDefaults] = useState(settings.defaults);
   const [recipientKeys, setRecipientKeys] = useState(() =>
     settings.defaults.recipients.map(() => crypto.randomUUID()),
@@ -48,13 +54,14 @@ export function ReportDefaultsForm({ settings }: { settings: Settings }) {
   }
 
   async function save() {
-    await action.run(
+    const saved = await action.run(
       () =>
         call('updateSettings', {
           body: { expected_settings_version: settings.settings_version, defaults },
         }),
-      '보고서 기본값을 저장했습니다.',
+      '',
     );
+    if (saved) onSaved();
   }
 
   return (
@@ -65,9 +72,17 @@ export function ReportDefaultsForm({ settings }: { settings: Settings }) {
         void save();
       }}
     >
-      <p className="muted">
-        새 업무에 미리 적용할 설정입니다. 업무를 시작한 뒤에도 확인하고 바꿀 수 있습니다.
-      </p>
+      <div className="defaults-actions">
+        <h2>양식 및 검토자</h2>
+        <button
+          type="submit"
+          className="primary"
+          disabled={action.busy || defaults.input_modes.length === 0}
+        >
+          {action.busy ? '저장 중…' : '기본값 저장'}
+        </button>
+        <ErrorState error={action.error} />
+      </div>
       {dashboard.error && <ErrorState error={dashboard.error} />}
       <label className="report-defaults-field">
         기본 보고서 양식
@@ -107,24 +122,28 @@ export function ReportDefaultsForm({ settings }: { settings: Settings }) {
       )}
       <fieldset className="report-defaults-group">
         <legend>자료 입력 방식</legend>
-        <p className="muted">업무에서 사용할 방식을 선택하세요.</p>
-        {modes.map((mode) => (
-          <label key={mode.id} className="report-defaults-check">
-            <input
-              type="checkbox"
-              checked={defaults.input_modes.includes(mode.id)}
-              onChange={(event) =>
-                setDefaults((current) => ({
-                  ...current,
-                  input_modes: event.target.checked
-                    ? [...current.input_modes, mode.id]
-                    : current.input_modes.filter((item) => item !== mode.id),
-                }))
-              }
-            />
-            {mode.label}
-          </label>
-        ))}
+        <div className="defaults-options">
+          {modes.map((mode) => (
+            <label key={mode.id} className="report-defaults-check">
+              <input
+                type="checkbox"
+                checked={defaults.input_modes.includes(mode.id)}
+                onChange={(event) =>
+                  setDefaults((current) => ({
+                    ...current,
+                    input_modes: event.target.checked
+                      ? [...current.input_modes, mode.id]
+                      : current.input_modes.filter((item) => item !== mode.id),
+                  }))
+                }
+              />
+              {mode.label}
+            </label>
+          ))}
+        </div>
+        {defaults.input_modes.length === 0 && (
+          <p role="alert">자료 입력 방식을 하나 이상 선택해야 합니다.</p>
+        )}
         {defaults.input_modes.includes('automatic') && (
           <label className="report-defaults-field">
             자동 수집 제목 조건{' '}
@@ -138,9 +157,9 @@ export function ReportDefaultsForm({ settings }: { settings: Settings }) {
           </label>
         )}
       </fieldset>
-      <fieldset className="report-defaults-group">
-        <legend>전달 대상</legend>
-        <p className="muted">추가한 대상의 보고서 공개 범위는 기본 비공개입니다.</p>
+      <fieldset className="report-defaults-group defaults-recipients">
+        <legend>받는 사람 및 참조</legend>
+        <p className="muted">보고서는 기본적으로 비공개입니다.</p>
         {defaults.recipients.map((recipient, index) => (
           <div className="report-recipient" key={recipientKeys[index]}>
             <label className="report-defaults-field">
@@ -223,30 +242,46 @@ export function ReportDefaultsForm({ settings }: { settings: Settings }) {
           받는 사람 추가
         </button>
       </fieldset>
-      <fieldset className="report-defaults-group">
-        <legend>연결된 자료 및 저장 위치</legend>
-        <p className="muted">
-          미리 연결한 폴더만 선택할 수 있습니다.{' '}
-          <a href="/mypage?section=sources">자료 연결 관리</a>
-        </p>
+      <fieldset className="report-defaults-group" aria-label="연결된 폴더">
+        <legend>
+          <span className="defaults-folder-heading">
+            <span>연결된 폴더</span>
+            <a href="/mypage?section=sources">자료 연결 관리</a>
+          </span>
+        </legend>
         {sources.error && <ErrorState error={sources.error} />}
         {sources.isLoading && (
           <LoadingSkeleton variant="line" label="연결된 위치를 불러오는 중입니다." />
         )}
-        {availableSources.map((source, index) => (
-          <label key={source.id} className="report-defaults-check">
-            <input
-              type="checkbox"
-              checked={(source.purpose === 'input'
-                ? defaults.input_source_ids
-                : defaults.output_source_ids
-              ).includes(source.id)}
-              onChange={(event) => toggleSource(source, event.target.checked)}
-            />
-            {source.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} ·{' '}
-            {source.purpose === 'input' ? '자료 수집' : '보고서 저장'} {index + 1}
-          </label>
-        ))}
+        {(['input', 'output'] as const).map((purpose) => {
+          const locations = availableSources.filter((source) => source.purpose === purpose);
+          if (!locations.length) return null;
+          const selected =
+            purpose === 'input' ? defaults.input_source_ids : defaults.output_source_ids;
+          return (
+            <fieldset
+              className="defaults-locations"
+              key={purpose}
+              aria-label={purpose === 'input' ? '자료 수집' : '보고서 저장'}
+            >
+              <span className="muted">{purpose === 'input' ? '자료 수집' : '보고서 저장'}</span>
+              <div className="defaults-options">
+                {locations.map((source, index) => (
+                  <label key={source.id} className="report-defaults-check">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(source.id)}
+                      onChange={(event) => toggleSource(source, event.target.checked)}
+                    />
+                    {source.kind === 'drive' ? 'Google Drive' : 'PC 폴더'}
+                    {locations.some((other) => other !== source && other.kind === source.kind) &&
+                      ` ${index + 1}`}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          );
+        })}
         {!sources.isLoading && !sources.error && availableSources.length === 0 && (
           <p className="muted">연결된 위치가 없습니다.</p>
         )}
@@ -261,17 +296,6 @@ export function ReportDefaultsForm({ settings }: { settings: Settings }) {
           </button>
         )}
       </fieldset>
-      <button
-        type="submit"
-        className="primary"
-        disabled={action.busy || defaults.input_modes.length === 0}
-      >
-        기본값 저장
-      </button>
-      {defaults.input_modes.length === 0 && (
-        <p role="alert">자료 입력 방식을 하나 이상 선택하세요.</p>
-      )}
-      <Result error={action.error} notice={action.notice} />
     </form>
   );
 }

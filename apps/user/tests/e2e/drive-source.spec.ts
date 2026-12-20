@@ -142,7 +142,7 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
       if (registrationResponse === 'permission_denied') {
         await route.fulfill({
           status: 403,
-          json: apiError('OAUTH_SCOPE_REQUIRED', '필요한 권한을 다시 승인하세요.'),
+          json: apiError('OAUTH_SCOPE_REQUIRED', '필요한 권한을 다시 승인합니다.'),
         });
         return;
       }
@@ -239,10 +239,10 @@ test('테스트 대역은 Drive 입력·출력 payload와 다중 연결·권한 
     );
     await submit.click();
     expect((await deniedResponsePromise).status()).toBe(403);
-    await expect(registration.getByText('필요한 권한을 다시 승인하세요.')).toBeVisible();
+    await expect(registration.getByText('필요한 권한을 다시 승인합니다.')).toBeVisible();
     expect(registrationBodies[2]).toMatchObject({ kind: 'drive', purpose: 'input' });
     await expect(
-      registration.getByText('서버 응답을 받았습니다. 최신 상태를 확인하세요.'),
+      registration.getByText('서버 응답을 받았습니다. 최신 상태를 확인하시기 바랍니다.'),
     ).toHaveCount(0);
 
     const completedRequests = registrationRequests;
@@ -418,7 +418,7 @@ test('격리 백엔드에서 실제 Drive 입력·출력 등록과 다른 계정
       await registerThroughUi('input');
       await registerThroughUi('output');
       await expect(
-        registration.getByText('서버 응답을 받았습니다. 최신 상태를 확인하세요.'),
+        registration.getByText('서버 응답을 받았습니다. 최신 상태를 확인하시기 바랍니다.'),
       ).toBeVisible();
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.screenshot({

@@ -330,7 +330,7 @@ test('can_decide 누락 계약 응답은 결정 UI를 렌더링하지 않는다'
   await page.getByRole('tab', { name: /기밀 등급 승인/ }).click();
 
   await expect(
-    page.getByRole('tabpanel').getByText('서버 응답을 확인하지 못했어요.'),
+    page.getByRole('tabpanel').getByText('서버 응답을 확인하지 못했습니다.'),
   ).toBeVisible();
   await expect(page.locator('.grade-request form')).toHaveCount(0);
   expect(mock.getDecisionCalls()).toBe(0);
@@ -889,7 +889,7 @@ test('본인 확인 모드는 선택·사유·미리보기를 유지하고 명�
   await page.getByLabel(/이 자료의 기밀 등급만 변경합니다/).check();
   await page.getByRole('button', { name: '직접 변경' }).click();
   await expect(
-    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
+    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.'),
   ).toBeVisible();
   await expect(page.getByLabel('변경 사유')).toHaveValue('');
   expect(mock.getRequestBody()).toMatchObject({
@@ -937,7 +937,7 @@ test('독립 검토 모드는 기존 요청 동작을 사용하고 owner 확인 
   await page.getByLabel('변경 사유').fill('독립 검토 요청');
   await page.getByRole('button', { name: '변경 요청' }).click();
   await expect(
-    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
+    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.'),
   ).toBeVisible();
   expect(mock.getRequestBody()).toMatchObject({
     target_classification: 'L1',
@@ -966,7 +966,7 @@ test('등급 요청 성공 안내는 무관한 조회 완료를 기다리지 않
     await page.getByRole('button', { name: '변경 요청' }).click();
     expect((await requestResponse).status()).toBe(201);
     await expect(
-      page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
+      page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.'),
     ).toBeVisible();
     expect(await mock.waitForSettingsRefresh()).toBe(false);
     expect(mock.getRequestCalls()).toBe(1);
@@ -983,11 +983,11 @@ test('등급 요청 성공 안내는 무관한 조회 완료를 기다리지 않
   await page.getByLabel('변경 사유').fill('독립 검토 요청');
   await page.getByRole('button', { name: '변경 요청' }).click();
   await expect(
-    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인하세요.'),
+    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.'),
   ).toBeVisible();
   await expect(
     page.getByText(
-      '등급 변경 요청은 저장됐습니다. 최신 상태를 불러오지 못했습니다. 목록에서 적용 상태를 확인하세요.',
+      '등급 변경 요청은 저장됐습니다. 최신 상태를 불러오지 못했습니다. 목록에서 적용 상태를 확인합니다.',
     ),
   ).toBeVisible();
   expect(failedRefreshMock.getRequestCalls()).toBe(1);

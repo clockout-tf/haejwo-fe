@@ -11,15 +11,15 @@ describe('검토 Finding 표시', () => {
   it('test_외부_링크_경고와_원문_참조를_기본_영역에_렌더한다', () => {
     expect(safetyWarningLabel('link_warning')).toBe('외부 링크 확인 필요');
 
-    const warning = finding('link_warning', '외부 링크를 검토하세요.', '외부 링크 · 3쪽');
+    const warning = finding('link_warning', '외부 링크를 검토합니다.', '외부 링크 · 3쪽');
     const markup = renderFindings([warning]);
 
     expect(markup).toContain('외부 링크 확인 필요');
-    expect(markup).toContain('외부 링크를 검토하세요.');
+    expect(markup).toContain('외부 링크를 검토합니다.');
     expect(markup).toContain('외부 링크 · 3쪽');
     expect(markup).toContain('document-version-link-warning');
     expect(markup).toContain('허용 원본 열기');
-    expect(markup.indexOf('외부 링크를 검토하세요.')).toBeLessThan(
+    expect(markup.indexOf('외부 링크를 검토합니다.')).toBeLessThan(
       markup.indexOf('<details class="review-check"><summary>AI 검수 후보'),
     );
     expect(markup).toContain('AI 검수 후보 <small>0개</small>');

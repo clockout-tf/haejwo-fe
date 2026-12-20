@@ -89,12 +89,12 @@ export function useStorageCheck(revisionId: string) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   async function submit() {
     const sourceIds = uniqueBackupSourceIds(selectedIds);
-    if (!sourceIds.length) throw new Error('저장 위치를 선택해 주세요.');
+    if (!sourceIds.length) throw new Error('저장 위치를 선택하시기 바랍니다.');
     const currentSources = await loadEligibleSources();
     const unavailableIds = unavailableBackupSourceIds(sourceIds, currentSources);
     if (unavailableIds.length) {
       throw new Error(
-        '선택한 저장 위치가 해제되었거나 사용할 수 없습니다. 저장 위치를 다시 확인해 주세요.',
+        '선택한 저장 위치가 해제되었거나 사용할 수 없습니다. 저장 위치를 다시 확인하시기 바랍니다.',
       );
     }
     return call('checkBackup', {
@@ -157,7 +157,7 @@ export function BackupSourcePicker({
           <p>본인에게 등록된 활성 보고서 저장 위치만 선택할 수 있습니다.</p>
           <p className="muted">
             위치를 찾을 수 없으면{' '}
-            <a href="/mypage?section=sources">저장 위치를 등록하거나 다시 확인하세요</a>.
+            <a href="/mypage?section=sources">저장 위치를 등록하거나 다시 확인합니다</a>.
           </p>
         </>
       )}
@@ -166,7 +166,7 @@ export function BackupSourcePicker({
       )}
       {sources.error && (
         <div role="alert">
-          저장 위치를 불러오지 못했습니다. 다시 시도하거나 저장 위치를 확인해 주세요.
+          저장 위치를 불러오지 못했습니다. 다시 시도하거나 저장 위치를 확인하시기 바랍니다.
           <button
             type="button"
             disabled={sources.isFetching}
@@ -179,8 +179,8 @@ export function BackupSourcePicker({
       {!sources.isLoading && !sources.error && !sources.hasNextPage && available.length === 0 && (
         <p role="status">
           {compact
-            ? '사용할 수 있는 저장 위치가 없어요.'
-            : '등록된 활성 보고서 저장 위치가 없습니다. 저장 위치를 먼저 등록해 주세요.'}
+            ? '사용할 수 있는 저장 위치가 없습니다.'
+            : '등록된 활성 보고서 저장 위치가 없습니다. 저장 위치를 먼저 등록하시기 바랍니다.'}
         </p>
       )}
       <fieldset

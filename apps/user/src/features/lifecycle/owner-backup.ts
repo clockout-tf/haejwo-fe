@@ -16,8 +16,8 @@ export async function restoreOwnerBackup(
   if (!json || !manifest || (owner.kind === 'company' && !pdf)) {
     throw new Error(
       owner.kind === 'company'
-        ? '회사 백업의 PDF, 구조화 JSON, 서명 목록을 선택하세요.'
-        : '구조화 JSON과 서명 목록을 선택하세요.',
+        ? '회사 백업의 PDF, 구조화 JSON, 서명 목록을 선택합니다.'
+        : '구조화 JSON과 서명 목록을 선택합니다.',
     );
   }
   const context = { purpose: 'backup', owner } as const;

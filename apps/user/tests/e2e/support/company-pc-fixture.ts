@@ -68,7 +68,7 @@ export async function registerCompanyFlow(
   const answers = Object.fromEntries(
     analyzed.questions.map((question) => {
       const answer = blankWeeklyAnswer(question, candidate);
-      if (!answer) throw new Error(`회사 양식 확인 항목의 목적을 검증하세요: ${question.id}`);
+      if (!answer) throw new Error(`회사 양식 확인 항목의 목적을 검증합니다: ${question.id}`);
       return [question.id, answer];
     }),
   );

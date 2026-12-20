@@ -29,3 +29,8 @@
     height: 48px;
   }
 }
+
+.message button {
+  display: block;
+  margin-inline-start: auto;
+}

@@ -42,14 +42,14 @@ export function PersonalCompletion({
     report.classification.confirmation_state !== 'confirmed'
       ? '등급 확인이 끝날 때까지 개인 PDF 출력이 제한됩니다.'
       : report.classification.effective_classification === 'L3'
-        ? 'L3 기밀 보고서는 개인 PDF로 출력할 수 없습니다.'
+        ? '기밀 보고서는 개인 PDF로 출력할 수 없습니다.'
         : null;
   const pdfDownloadMessage = !canDownloadPdf
     ? report.classification.confirmation_state !== 'confirmed'
       ? '등급 확인이 끝날 때까지 개인 PDF 다운로드가 제한됩니다.'
       : report.classification.effective_classification === 'L3'
-        ? 'L3 기밀 보고서의 개인 PDF 다운로드는 제한됩니다.'
-        : 'L2 내부용 보고서의 개인 PDF 다운로드는 제한됩니다.'
+        ? '기밀 보고서의 개인 PDF 다운로드는 제한됩니다.'
+        : '내부용 보고서의 개인 PDF 다운로드는 제한됩니다.'
     : null;
   return (
     <section className="panel" aria-label="개인 보고서 완료">
@@ -68,7 +68,7 @@ export function PersonalCompletion({
                       path: { revision_id: revision.id },
                       body: { expected_revision_id: revision.id, purpose: 'personal_export' },
                     }),
-                  'PDF 출력 요청을 접수했습니다. 준비된 파일에서 확인하세요.',
+                  'PDF 출력 요청을 접수했습니다. 준비된 파일에서 확인합니다.',
                 )
               }
             >

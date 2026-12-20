@@ -1,32 +1,6 @@
 .personal-templates-anchor {
   scroll-margin-top: 88px;
 }
-.template-catalog-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-.template-catalog-navigation a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  color: var(--text);
-  text-decoration: none;
-}
-.template-catalog-navigation a:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-.template-catalog-navigation a:focus-visible {
-  outline: 3px solid var(--focus, var(--primary));
-  outline-offset: 2px;
-}
 .personal-templates-toolbar,
 .template-card-heading,
 .template-card-actions,
@@ -41,6 +15,7 @@
 }
 .personal-templates-toolbar p {
   margin: 0;
+  word-break: keep-all;
 }
 .personal-template-gallery {
   display: grid;
@@ -156,7 +131,13 @@
 .template-wizard-step p {
   margin: 0;
 }
+.template-basics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(86px, 24%);
+  gap: 12px;
+}
 .template-wizard-step label {
+  margin: 0;
   min-width: 0;
   font-weight: 650;
 }
@@ -233,4 +214,52 @@
   .personal-template-form-actions > button {
     flex: 1 1 8rem;
   }
+}
+
+#personal-templates > section > h2 {
+  margin-bottom: 12px;
+}
+#personal-templates > section > .empty {
+  padding-block: 8px;
+  margin: 0;
+}
+#personal-templates .personal-template-gallery:empty {
+  display: none;
+}
+#personal-templates .personal-templates-toolbar button {
+  flex-shrink: 0;
+}
+#official-template-list {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+#flow-template-registration {
+  scroll-margin-top: 88px;
+}
+#flow-template-registration > .panel {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.template-methods button.secondary {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  gap: 4px;
+  padding: 16px;
+  text-align: start;
+  white-space: normal;
+  word-break: keep-all;
+}
+.template-methods button.secondary:hover {
+  border-color: var(--primary);
+  background: var(--canvas);
+}
+.template-methods .muted {
+  font-weight: 400;
+}
+#flow-template-registration form > button[type="submit"] {
+  justify-self: end;
 }

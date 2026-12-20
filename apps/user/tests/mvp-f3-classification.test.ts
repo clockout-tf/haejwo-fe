@@ -16,9 +16,9 @@ const summary: ClassificationSummary = {
 };
 
 test('기밀 등급 표시에서 현재·유효 등급과 미확정·단일 열람 제한을 함께 알린다', () => {
-  expect(classificationLabel('L3')).toBe('L3 · 기밀');
+  expect(classificationLabel('L3')).toBe('기밀');
   expect(classificationSummaryLabel(summary)).toBe(
-    'L2 · 내부용 · 적용 등급 L3 · 기밀 · 미확정 · 단일 열람 제한',
+    '내부용 · 적용 등급 기밀 · 미확정 · 단일 열람 제한',
   );
 });
 
@@ -32,7 +32,7 @@ test('정상 확인된 동일 등급은 중복 표현하지 않는다', () => {
       owner_only_read: false,
       sole_viewer_user_id: null,
     }),
-  ).toBe('L1 · 일반');
+  ).toBe('일반');
 });
 
 test('서버 변경 모드마다 본인 확인·독립 승인·불가 행동을 구분한다', () => {

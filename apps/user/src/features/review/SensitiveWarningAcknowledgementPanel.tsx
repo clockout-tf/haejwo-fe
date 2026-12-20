@@ -91,7 +91,7 @@ export function SensitiveWarningAcknowledgementPanel({
         );
         if (await refresh()) {
           setError('');
-          setNotice('최신 검토 상세를 불러왔습니다. 새 버전의 경고를 확인하세요.');
+          setNotice('최신 검토 상세를 불러왔습니다. 새 버전의 경고를 확인합니다.');
         }
       } else if (cause instanceof ApiError && cause.status === 403) {
         setError(
@@ -100,7 +100,7 @@ export function SensitiveWarningAcknowledgementPanel({
       } else if (cause instanceof ApiError && cause.status === 503) {
         setError('보호 정보 확인을 완료하지 못해 보류했습니다. 자동으로 다시 시도하지 않았습니다.');
       } else {
-        setError('경고 확인을 기록하지 못했습니다. 최신 검토 상태를 확인하세요.');
+        setError('경고 확인을 기록하지 못했습니다. 최신 검토 상태를 확인합니다.');
       }
     } finally {
       running.current = false;
@@ -158,7 +158,7 @@ export function SensitiveWarningAcknowledgementPanel({
           <p role="note">현재 배정과 권한 상태에서는 이 경고를 확인할 수 없습니다.</p>
         ))}
       {conflict && !refreshFailed && (
-        <p role="status">최신 검토 정보를 다시 불러왔습니다. 새로 표시된 경고를 확인하세요.</p>
+        <p role="status">최신 검토 정보를 다시 불러왔습니다. 새로 표시된 경고를 확인합니다.</p>
       )}
       {error && <p role="alert">{error}</p>}
       {refreshFailed && (

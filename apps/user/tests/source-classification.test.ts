@@ -35,30 +35,30 @@ const defaults: SourceClassificationDefault[] = [
 
 describe('자동 수집 기본 등급의 소유 경계', () => {
   test('개인·회사·회사 소속 팀·독립 조직의 서버 설정을 각 경계에서 조회한다', () => {
-    expect(sourceClassificationLabel(defaults, { kind: 'personal' }, 'user')).toBe('L1 · 일반');
+    expect(sourceClassificationLabel(defaults, { kind: 'personal' }, 'user')).toBe('일반');
     expect(
       sourceClassificationLabel(
         defaults,
         { kind: 'company', company_id: 'company', org_id: null },
         'user',
       ),
-    ).toBe('L3 · 기밀');
+    ).toBe('기밀');
     expect(
       sourceClassificationLabel(
         defaults,
         { kind: 'company', company_id: 'company', org_id: 'team' },
         'user',
       ),
-    ).toBe('L3 · 기밀');
+    ).toBe('기밀');
     expect(sourceClassificationLabel(defaults, { kind: 'team', org_id: 'team' }, 'user')).toBe(
-      'L2 · 내부용',
+      '내부용',
     );
   });
 
   test('서버의 명시적 미설정과 범위 응답 부재를 구분한다', () => {
     expect(
       sourceClassificationLabel(defaults, { kind: 'team', org_id: 'independent' }, 'user'),
-    ).toBe('미설정 · 미확정 L2');
+    ).toBe('미설정 · 내부용(미확정)');
     expect(sourceClassificationLabel(defaults, { kind: 'team', org_id: 'missing' }, 'user')).toBe(
       '확인 불가',
     );

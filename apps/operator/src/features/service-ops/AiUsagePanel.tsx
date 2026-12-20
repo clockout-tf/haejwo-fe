@@ -125,7 +125,7 @@ export function AiUsagePanel() {
 
   function refresh() {
     if (!targetId) {
-      setValidationError('먼저 정확한 이메일로 조회하거나 팀에서 구성원을 고르세요.');
+      setValidationError('먼저 정확한 이메일로 조회하거나 팀에서 구성원을 선택합니다.');
       return;
     }
     const periodError = aiPeriodError(period.start, period.end);
@@ -249,7 +249,7 @@ export function AiUsagePanel() {
           </OpsQueryState>
         ) : (
           <p className={styles.muted}>
-            조회 대상과 기간을 정한 뒤 [AI 사용량 새로고침]을 누르면 결과가 여기에 보여요.
+            조회 대상과 기간을 정한 뒤 [AI 사용량 새로고침]을 누르면 결과가 여기에 표시됩니다.
           </p>
         )}
       </OpsPanel>

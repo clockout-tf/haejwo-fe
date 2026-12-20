@@ -16,35 +16,35 @@ export function AiErrorGuidance({ code }: { code: string }) {
 function responseFailureTitle(error: ResponseFormatError): string {
   switch (error.operation) {
     case 'commitEdit':
-      return '정식 버전이 저장됐는지 확인할 수 없어요.';
+      return '정식 버전이 저장됐는지 확인할 수 없습니다.';
     case 'saveDraft':
-      return '초안이 임시 저장됐는지 확인할 수 없어요.';
+      return '초안이 임시 저장됐는지 확인할 수 없습니다.';
     case 'requestRecheck':
-      return '임시본 재검수 요청이 접수됐는지 확인할 수 없어요.';
+      return '임시본 재검수 요청이 접수됐는지 확인할 수 없습니다.';
     case 'cancelEdit':
-      return '수정이 취소됐는지 확인할 수 없어요.';
+      return '수정이 취소됐는지 확인할 수 없습니다.';
     case 'prepareOutputs':
-      return 'PDF 준비 상태를 확인하지 못했어요.';
+      return 'PDF 준비 상태를 확인하지 못했습니다.';
     case 'setReviewer':
-      return '검토자 지정 결과를 확인하지 못했어요.';
+      return '검토자 지정 결과를 확인하지 못했습니다.';
     case 'requestReview':
-      return '검토 요청 상태를 확인하지 못했어요.';
+      return '검토 요청 상태를 확인하지 못했습니다.';
     default:
-      return '서버 응답을 확인하지 못했어요.';
+      return '서버 응답을 확인하지 못했습니다.';
   }
 }
 
 function responseFailureGuidance(error: ResponseFormatError): string {
   switch (error.operation) {
     case 'commitEdit':
-      return '다시 확정하기 전에 버전 이력에서 방금 수정한 내용이 저장됐는지 확인해 주세요.';
+      return '다시 확정하기 전에 버전 이력에서 방금 수정한 내용이 저장됐는지 확인하시기 바랍니다.';
     case 'saveDraft':
     case 'cancelEdit':
-      return '수정한 내용이 사라질 수 있어요. 화면을 닫기 전에 변경한 내용을 따로 복사해 두세요.';
+      return '수정한 내용이 사라질 수 있습니다. 화면을 닫기 전에 변경한 내용을 따로 복사해 둡니다.';
     case 'requestRecheck':
-      return '다시 요청하기 전에 AI 검수 후보에 새 결과가 있는지 확인해 주세요.';
+      return '다시 요청하기 전에 AI 검수 후보에 새 결과가 있는지 확인하시기 바랍니다.';
     default:
-      return '이미 처리됐을 수 있어요. 다시 요청하기 전에 화면을 새로고침해 상태를 확인해 주세요.';
+      return '이미 처리됐을 수 있습니다. 다시 요청하기 전에 화면을 새로고침해 상태를 확인하시기 바랍니다.';
   }
 }
 
@@ -89,7 +89,7 @@ export function Panel({
   sub,
   action,
 }: {
-  title: string;
+  title: ReactNode;
   children: ReactNode;
   sub?: string;
   action?: ReactNode;
@@ -217,7 +217,7 @@ export function FileButton({
     <DownloadButton
       label={`다운로드 · ${file.filename}`}
       onClick={() =>
-        void download(file).catch(() => alert('파일 접근 권한 및 보존 상태를 확인하세요.'))
+        void download(file).catch(() => alert('파일 접근 권한 및 보존 상태를 확인합니다.'))
       }
     />
   );

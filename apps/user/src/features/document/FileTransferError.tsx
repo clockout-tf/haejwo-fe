@@ -3,12 +3,12 @@ import { ApiError } from '@/shared/api/client';
 type FileFailure = { name: string; cause: unknown };
 export class FileTransferError extends Error {
   constructor(readonly failures: FileFailure[]) {
-    super('파일 전송 결과를 확인해 주세요.');
+    super('파일 전송 결과를 확인하시기 바랍니다.');
   }
 }
 
 function UploadProblem({ name, cause }: FileFailure) {
-  const message = cause instanceof Error ? cause.message : '전송 상태를 확인할 수 없어요.';
+  const message = cause instanceof Error ? cause.message : '전송 상태를 확인할 수 없습니다.';
   const mismatch = message.startsWith('서버 데이터 형식이 계약과 다릅니다.');
   const info = cause instanceof ApiError ? cause.info : undefined;
   const uncertain = mismatch || info?.external_result === 'unknown';
@@ -18,7 +18,7 @@ function UploadProblem({ name, cause }: FileFailure) {
       <strong>{name}</strong>
       <p>
         {uncertain
-          ? '전송 결과를 확인할 수 없어요. 다시 보내기 전에 자료 목록을 확인해 주세요.'
+          ? '전송 결과를 확인할 수 없습니다. 다시 보내기 전에 자료 목록을 확인하시기 바랍니다.'
           : message}
       </p>
       {details && (

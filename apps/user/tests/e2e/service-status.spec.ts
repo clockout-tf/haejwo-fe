@@ -18,7 +18,7 @@ async function interceptHealth(page: Page) {
 
 async function expectPublicSupportVisible(page: Page) {
   await expect(page.getByRole('heading', { name: '고객 문의' })).toBeVisible();
-  await expect(page.getByText(/이메일로 문의해 주세요|문의 이메일은 준비 중입니다/)).toBeVisible();
+  await expect(page.getByRole('link', { name: /@/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: '서비스 상태' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '문의 남기기' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '내 문의' })).toHaveCount(0);
@@ -35,7 +35,10 @@ function monitorMemberTicketApi(page: Page) {
   return requests;
 }
 
-test('고객 지원 화면에서 실제 서버의 서비스 상태를 확인한다', async ({ page }) => {
+test('비회원 고객 지원 화면에서 실제 서버의 서비스 상태를 확인한다', async ({ page }) => {
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
+  );
   const health = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/v1/health',
   );

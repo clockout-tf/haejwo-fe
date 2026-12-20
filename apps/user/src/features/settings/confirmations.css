@@ -1,0 +1,198 @@
+.confirmation-inbox {
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.confirmation-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
+}
+.confirmation-list {
+  min-width: 0;
+  border-right: 1px solid var(--line);
+}
+.confirmation-list h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 20px 22px;
+  margin: 0;
+}
+.confirmation-list h2 small {
+  color: var(--secondary-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.confirmation-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.confirmation-list li {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.confirmation-list > button {
+  display: block;
+  margin: 12px auto;
+}
+.correction button {
+  justify-self: end;
+}
+.confirmation-list li button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  align-items: baseline;
+  text-align: left;
+  padding: 16px 22px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  white-space: normal;
+}
+.confirmation-list li button:hover {
+  background: var(--selection-bg);
+}
+@container (min-width: 711px) {
+  .confirmation-list li button[aria-pressed="true"] {
+    background: var(--selection-bg);
+    box-shadow: inset 3px 0 var(--primary);
+  }
+}
+.confirmation-list li button:focus-visible {
+  outline-offset: -3px;
+}
+.confirmation-list li strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+}
+.confirmation-list li small {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--secondary-text);
+  font-variant-numeric: tabular-nums;
+}
+.confirmation-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--secondary-text);
+}
+.confirmation-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.confirmation-state[data-status="unconfirmed"] {
+  color: var(--danger);
+}
+.confirmation-state[data-status="confirmed"] {
+  color: var(--success);
+}
+.confirmation-detail {
+  min-width: 0;
+  padding: clamp(20px, 3cqi, 36px);
+  align-self: start;
+  position: sticky;
+  top: 72px;
+}
+.confirmation-detail h2 {
+  margin: 8px 0 18px;
+  font-size: 22px;
+  line-height: 1.4;
+}
+.confirmation-detail .back-to-inbox {
+  display: none;
+}
+.confirmation-facts {
+  display: grid;
+  gap: 14px;
+  padding: 18px 0;
+  margin: 0 0 8px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.confirmation-facts:empty {
+  display: none;
+}
+.confirmation-facts > div {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: 4px 12px;
+}
+.confirmation-facts dt {
+  color: var(--secondary-text);
+}
+.confirmation-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.correction,
+.correction-sent {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+}
+.correction summary {
+  padding-block: 14px;
+  color: var(--primary);
+  font-weight: 650;
+  cursor: pointer;
+}
+.correction form {
+  display: grid;
+  gap: 12px;
+}
+.correction label {
+  margin: 0;
+  gap: 8px;
+}
+.correction-sent {
+  padding-top: 14px;
+  color: var(--success);
+}
+@container (max-width: 710px) {
+  .confirmation-layout {
+    display: block;
+  }
+  .confirmation-list {
+    border: 0;
+  }
+  .confirmation-list li button {
+    padding-inline: 16px;
+  }
+  .confirmation-detail {
+    position: static;
+  }
+  .confirmation-layout[data-selected="false"] .confirmation-detail,
+  .confirmation-layout[data-selected="true"] .confirmation-list {
+    display: none;
+  }
+  .confirmation-detail .back-to-inbox {
+    display: block;
+    margin: -6px 0 12px;
+    padding-left: 0;
+  }
+}
+@container (max-width: 370px) {
+  .confirmation-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.confirmation-inbox > .empty {
+  padding-inline: clamp(16px, 3vw, 24px);
+}

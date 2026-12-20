@@ -145,7 +145,7 @@ export function RecordingPanel({
         void interruptAttempt(attempt).catch(() => {
           if (mounted.current)
             setNote(
-              '취소한 녹음의 서버 상태를 확인하지 못했습니다. 녹음 복구에서 상태를 확인하세요.',
+              '취소한 녹음의 서버 상태를 확인하지 못했습니다. 녹음 복구에서 상태를 확인합니다.',
             );
         });
       }
@@ -180,7 +180,7 @@ export function RecordingPanel({
     };
   }, [cancelStartAttempt, refresh]);
   async function recover(meta: Meta) {
-    if (!user) throw new ApiError('로그인 후 녹음을 복구하세요.');
+    if (!user) throw new ApiError('로그인 후 녹음을 복구합니다.');
     const remote = await call('getRecording', { path: { recording_id: meta.recordingId } });
     const rows = (await records(user.id, 'audio'))
       .map((r) => r.value)
@@ -213,7 +213,7 @@ export function RecordingPanel({
     );
     if (expected === 0 || duration === 0) {
       throw new ApiError(
-        '복구 가능한 녹음 조각이 없습니다. 새 녹음을 시작하거나 업무를 종료하세요.',
+        '복구 가능한 녹음 조각이 없습니다. 새 녹음을 시작하거나 업무를 종료합니다.',
       );
     }
     const finished = await call('finishRecording', {
@@ -237,7 +237,7 @@ export function RecordingPanel({
       active.current ||
       startAttempt.current
     )
-      throw new ApiError('녹음 시작 조건을 확인하세요.');
+      throw new ApiError('녹음 시작 조건을 확인합니다.');
     if (
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === 'undefined' ||
@@ -260,7 +260,7 @@ export function RecordingPanel({
       } catch (error) {
         if (error instanceof DOMException && error.name === 'NotAllowedError')
           throw new ApiError(
-            '마이크 권한이 거부되었습니다. 브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도하세요.',
+            '마이크 권한이 거부되었습니다. 브라우저 사이트 설정에서 마이크를 허용한 뒤 다시 시도합니다.',
           );
         throw error;
       }
@@ -363,7 +363,7 @@ export function RecordingPanel({
                 await send(uid, chunk);
                 setNote(`서버 전송 확인 · ${index + 1} 조각`);
               } catch {
-                setNote('미전송 조각을 로컬에 보존했습니다. 연결 복구 후 재전송하세요.');
+                setNote('미전송 조각을 로컬에 보존했습니다. 연결 복구 후 재전송합니다.');
               }
             });
           } catch {
@@ -398,9 +398,9 @@ export function RecordingPanel({
               return;
             }
             await recover(meta);
-            if (mounted.current) setNote('녹음 저장 완료 · 아래에서 전사 상태를 확인하세요.');
+            if (mounted.current) setNote('녹음 저장 완료 · 아래에서 전사 상태를 확인합니다.');
           })
-          .catch(() => setNote('녹음 종료/전송 확인 필요. 복구 버튼에서 서버 상태를 확인하세요.'))
+          .catch(() => setNote('녹음 종료/전송 확인 필요. 복구 버튼에서 서버 상태를 확인합니다.'))
           .finally(() => {
             finishingRef.current = false;
             if (mounted.current) {
@@ -433,7 +433,7 @@ export function RecordingPanel({
       if (attempt.recordingId && !attempt.recordingStarted)
         await interruptAttempt(attempt).catch(() => {
           if (mounted.current)
-            setNote('녹음을 시작하지 못했고 서버 상태 확인도 실패했습니다. 복구에서 확인하세요.');
+            setNote('녹음을 시작하지 못했고 서버 상태 확인도 실패했습니다. 복구에서 확인합니다.');
         });
       if (startAttempt.current === attempt) startAttempt.current = null;
       if (mounted.current) setStarting(false);
@@ -474,8 +474,8 @@ export function RecordingPanel({
           : recording
             ? '● 녹음 중 · 5초 단위 저장/전송'
             : starting
-              ? '녹음 시작 대기 중 · 선택 해제나 홈 이동 시 취소돼요.'
-              : note || '창을 닫으면 녹음이 멈춰요.'}
+              ? '녹음 시작 대기 중 · 선택 해제나 홈 이동 시 취소됩니다.'
+              : note || '창을 닫으면 녹음이 멈춥니다.'}
       </p>
       {recovery.map((m) => (
         <div className="item" key={m.recordingId}>
@@ -492,7 +492,7 @@ export function RecordingPanel({
                 } finally {
                   onRecordingChange(false);
                 }
-              }, '저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인하세요.')
+              }, '저장된 녹음 전송 및 전사 등록 요청 완료. 전사 상태를 확인합니다.')
             }
           >
             저장 구간 복구

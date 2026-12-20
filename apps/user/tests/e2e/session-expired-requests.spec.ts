@@ -64,7 +64,9 @@ test.describe('세션 만료', () => {
     await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
     await context.clearCookies();
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(page.getByText('세션이 종료되었습니다. 다시 로그인해주세요.')).toBeVisible();
+    await expect(
+      page.getByText('세션이 종료되었습니다. 다시 로그인하시기 바랍니다.'),
+    ).toBeVisible();
     await expectNoRepeatedMe(page, me);
   });
 });

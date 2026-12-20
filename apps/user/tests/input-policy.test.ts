@@ -33,7 +33,7 @@ test('직접 자료의 최초 등급을 고르지 않으면 입력을 등록하�
   const api = vi.mocked(call);
   api.mockReset();
   await expect(addDirectInput('run', new File(['자료'], 'source.txt'))).rejects.toThrow(
-    '자료의 기밀 등급을 선택하세요.',
+    '자료의 기밀 등급을 선택합니다.',
   );
   expect(api).not.toHaveBeenCalled();
 });

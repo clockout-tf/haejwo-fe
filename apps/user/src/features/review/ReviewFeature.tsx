@@ -12,7 +12,7 @@ import { ReviewFindings } from './ReviewFindings';
 import { SensitiveWarningAcknowledgementPanel } from './SensitiveWarningAcknowledgementPanel';
 
 const CLASSIFICATION_DENIED_REASON =
-  '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다. 최신 승인 권한을 확인한 뒤 다시 진행하세요.';
+  '보고서의 기밀 분류 또는 확인 상태에 따라 서버가 승인을 차단했습니다. 최신 승인 권한을 확인한 뒤 다시 진행합니다.';
 
 export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void }) {
   const practice = useFlowPracticeNavigation();
@@ -69,7 +69,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
         if (data?.can_approve) setClassificationDeniedReason('');
         else
           setClassificationDeniedReason(
-            '최신 서버 조회에서도 현재 승인 권한이 확인되지 않았습니다. 승인 권한을 다시 확인한 뒤 진행하세요.',
+            '최신 서버 조회에서도 현재 승인 권한이 확인되지 않았습니다. 승인 권한을 다시 확인한 뒤 진행합니다.',
           );
       },
       () => setRefreshError(true),
@@ -79,7 +79,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
     <section className="review-detail" aria-label="검토 상세">
       {conflict && (
         <div className="error" role="status">
-          검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단하세요.
+          검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단합니다.
           <button
             type="button"
             className="secondary"
@@ -100,7 +100,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
             {q.isFetching ? '최신 상태 확인 중' : '최신 검토 상태 다시 조회'}
           </button>
           {refreshError && (
-            <p role="alert">최신 검토 상태를 확인하지 못했습니다. 다시 조회해 주세요.</p>
+            <p role="alert">최신 검토 상태를 확인하지 못했습니다. 다시 조회하시기 바랍니다.</p>
           )}
         </div>
       )}
@@ -133,7 +133,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   {
                     element: '#flow-practice-review-heading',
                     popover: {
-                      title: '요청된 보고서를 확인하세요',
+                      title: '요청된 보고서를 확인합니다',
                       description:
                         '보고서 제목과 버전을 확인한 뒤 본문을 읽습니다. 수정 중 상태면 확정할 수 없습니다.',
                       side: 'bottom',
@@ -142,7 +142,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                   {
                     element: '#flow-practice-review-content',
                     popover: {
-                      title: '본문과 근거를 대조하세요',
+                      title: '본문과 근거를 대조합니다',
                       description:
                         '원문 근거, 변경 사항, 검토 의견, 수신 범위와 고정 PDF를 확인합니다.',
                       side: 'left',
@@ -152,7 +152,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                     element: '#flow-practice-review-approve',
                     advanceOn: 'click',
                     popover: {
-                      title: '검토 결과를 결정하세요',
+                      title: '검토 결과를 결정합니다',
                       description:
                         '전체 실습을 이어가려면 승인 버튼을 누르고 확인창에서 승인합니다. Flow 실습 계정은 승인 뒤 수신 화면으로 자동 이동합니다. 반려하면 보고서는 전달되지 않습니다.',
                       side: 'top',
@@ -164,8 +164,8 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                 {d.review.editing
                   ? '작성자가 수정 중입니다. 미확정 변경은 승인할 수 없습니다.'
                   : hasDelivery
-                    ? '최신 정식 버전과 전달 범위를 확인하세요.'
-                    : '최신 정식 버전과 고정 PDF를 확인하세요.'}
+                    ? '최신 정식 버전과 전달 범위를 확인합니다.'
+                    : '최신 정식 버전과 고정 PDF를 확인합니다.'}
               </div>
               <div className="review-grid" id="flow-practice-review-content">
                 <Panel title="보고서 초안">
@@ -264,7 +264,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                       <Empty text="허용된 추가 첨부가 없습니다." />
                     )}
                   </details>
-                  <p className="muted">수정이 필요한 내용은 작성자에게 요청하세요.</p>
+                  <p className="muted">수정이 필요한 내용은 작성자에게 요청합니다.</p>
                   {d.blocking_codes.length > 0 && (
                     <p className="error">승인 제한: {d.blocking_codes.join(', ')}</p>
                   )}
@@ -281,7 +281,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
                       </button>
                       {refreshError && (
                         <p role="alert">
-                          최신 승인 권한을 확인하지 못했습니다. 다시 조회해 주세요.
+                          최신 승인 권한을 확인하지 못했습니다. 다시 조회하시기 바랍니다.
                         </p>
                       )}
                     </div>
@@ -290,7 +290,7 @@ export function ReviewDetail({ id, onDone }: { id: string; onDone: () => void })
               </div>
               {rejecting && (
                 <Panel title="반려 내용 작성">
-                  <p>수정이 필요한 항목과 사유를 선택하세요.</p>
+                  <p>수정이 필요한 항목과 사유를 선택합니다.</p>
                   {items.map((s) => (
                     <label key={s.id}>
                       <input

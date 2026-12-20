@@ -25,7 +25,8 @@ export function ServiceStatus() {
             <div>
               {isUnavailable ? (
                 <p className="error" role="alert">
-                  현재 서비스 상태를 확인할 수 없습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.
+                  현재 서비스 상태를 확인할 수 없습니다. 연결 상태를 확인한 뒤 다시 시도하시기
+                  바랍니다.
                 </p>
               ) : (
                 <p className="notice" role="status">

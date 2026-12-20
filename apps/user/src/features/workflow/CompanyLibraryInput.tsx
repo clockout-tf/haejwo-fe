@@ -66,7 +66,7 @@ export function CompanyLibraryInput({
                 disabled={action.busy}
                 onChange={(event) => setRoleId(event.target.value)}
               >
-                {!selectedRole && <option value="">역할을 선택하세요</option>}
+                {!selectedRole && <option value="">역할을 선택합니다</option>}
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>
                     {role.id}
@@ -79,7 +79,7 @@ export function CompanyLibraryInput({
           <label>
             회사 자료
             <select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
-              <option value="">회사의 원본을 선택하세요</option>
+              <option value="">회사의 원본을 선택합니다</option>
               {files.map((file) => (
                 <option key={file.id} value={file.version_id ?? ''}>
                   {file.title}

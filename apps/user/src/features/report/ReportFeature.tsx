@@ -78,7 +78,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '#flow-practice-report-edit',
     advanceOn: 'click',
     popover: {
-      title: '보고서 수정을 시작하세요',
+      title: '보고서 수정을 시작합니다',
       description: '편집을 열면 본문, 전달 대상, 후속 업무를 같은 화면에서 수정할 수 있습니다.',
       side: 'top' as const,
     },
@@ -87,7 +87,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '#flow-practice-editor-body',
     waitForElement: 3000,
     popover: {
-      title: '보고서 본문을 직접 수정하세요',
+      title: '보고서 본문을 직접 수정합니다',
       description:
         '문서 안의 제목·본문·표를 선택해 실제 내용을 수정합니다. 입력은 임시본에 자동 저장되며, 검토 전에는 정식 버전을 확정해야 합니다.',
       side: 'right' as const,
@@ -97,7 +97,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '[data-flow-practice="delivery-tab"]',
     advanceOn: 'click',
     popover: {
-      title: '전달 대상을 설정하세요',
+      title: '전달 대상을 설정합니다',
       description:
         '전달 대상 옆의 추가를 눌러 Flow 수신자를 지정합니다. 대상 변경 뒤에는 새 검토와 승인이 필요합니다.',
       side: 'bottom' as const,
@@ -106,8 +106,8 @@ const reportDraftPracticeSteps: DriveStep[] = [
   {
     element: '#flow-practice-delivery-editor',
     popover: {
-      title: '실습 수신자를 지정하세요',
-      description: '이메일을 입력하고 공개할 보고서 항목을 선택하세요.',
+      title: '실습 수신자를 지정합니다',
+      description: '이메일을 입력하고 공개할 보고서 항목을 선택합니다.',
       side: 'right' as const,
     },
   },
@@ -115,16 +115,16 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '#flow-practice-recipient-email',
     waitForElement: 3000,
     popover: {
-      title: '받는 사람 이메일을 입력하세요',
+      title: '받는 사람 이메일을 입력합니다',
       description:
-        '가상 수신 계정 주소 recipient@example.test를 입력하고 공개 범위를 확인하세요. 수신 대상이 저장되어야 승인 뒤 받은 보고서에 표시됩니다.',
+        '가상 수신 계정 주소 recipient@example.test를 입력하고 공개 범위를 확인합니다. 수신 대상이 저장되어야 승인 뒤 받은 보고서에 표시됩니다.',
       side: 'right' as const,
     },
   },
   {
     element: '#flow-practice-recipient-visibility',
     popover: {
-      title: '수신자에게 공개할 항목을 고르세요',
+      title: '수신자에게 공개할 항목을 선택합니다',
       description:
         '보고서에서 전달해도 되는 항목을 선택합니다. 원문 근거와 내부 메모는 공개 범위에 포함하지 않아도 됩니다.',
       side: 'right' as const,
@@ -133,7 +133,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
   {
     element: '[data-flow-practice="followups-panel"]',
     popover: {
-      title: '완료 증빙 조건을 정하세요',
+      title: '완료 증빙 조건을 정합니다',
       description:
         '할 일과 확인 방식을 입력합니다. 새 업무는 Flow 수신 계정이 담당자로 자동 지정됩니다. 조건이 갖춰지면 저장 뒤 검토·승인 단계로 이동합니다.',
       side: 'right' as const,
@@ -143,7 +143,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '#flow-practice-followup-key',
     waitForElement: 3000,
     popover: {
-      title: '후속 업무를 식별할 키를 입력하세요',
+      title: '후속 업무를 식별할 키를 입력합니다',
       description: '보고서 안에서 중복되지 않는 짧은 키를 입력합니다. 예: flow-evidence-1',
       side: 'right' as const,
     },
@@ -151,7 +151,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
   {
     element: '#flow-practice-followup-description',
     popover: {
-      title: '수신자가 할 일을 적으세요',
+      title: '수신자가 할 일을 적습니다',
       description:
         '무엇을 완료해야 하는지 한 문장으로 적습니다. 이 문구가 수신자의 증빙 목록에 표시됩니다.',
       side: 'right' as const,
@@ -160,9 +160,9 @@ const reportDraftPracticeSteps: DriveStep[] = [
   {
     element: '#flow-practice-followup-recipient',
     popover: {
-      title: '담당자가 Flow 수신자인지 확인하세요',
+      title: '담당자가 Flow 수신자인지 확인합니다',
       description:
-        '처음 추가한 후속 업무는 수신 역할 계정이 기본 담당자입니다. 버튼이 활성화되어 있으면 눌러 이 계정으로 배정하세요.',
+        '처음 추가한 후속 업무는 수신 역할 계정이 기본 담당자입니다. 버튼이 활성화되어 있으면 눌러 이 계정으로 배정합니다.',
       side: 'right' as const,
     },
   },
@@ -170,7 +170,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '#flow-practice-followup-condition',
     waitForElement: 3000,
     popover: {
-      title: '제출 완료 조건을 적으세요',
+      title: '제출 완료 조건을 적습니다',
       description:
         '증빙 조건에는 무엇을 제출하면 완료인지 적습니다. 기본 판정 방식은 제출 여부를 확인합니다.',
       side: 'right' as const,
@@ -180,7 +180,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '#flow-practice-save-draft',
     advanceOn: 'click',
     popover: {
-      title: '수정한 버전을 저장하세요',
+      title: '수정한 버전을 저장합니다',
       description: '정식 버전을 확정하면 검토 요청 준비 단계로 이동할 수 있습니다.',
       side: 'top' as const,
     },
@@ -189,7 +189,7 @@ const reportDraftPracticeSteps: DriveStep[] = [
     element: '#flow-practice-next-stage',
     advanceOn: 'click',
     popover: {
-      title: '검토 요청 준비로 이동하세요',
+      title: '검토 요청 준비로 이동합니다',
       description:
         '검토자를 지정하고 PDF를 준비한 다음 요청을 보내면 검토자 화면에 실제 업무가 나타납니다.',
       side: 'top' as const,
@@ -234,7 +234,7 @@ function createReportPracticeSteps({
         element: '#apply-draft-recipients',
         advanceOn: 'click',
         popover: {
-          title: '전달 대상을 적용하세요',
+          title: '전달 대상을 적용합니다',
           description: '초안에 전달 대상을 반영합니다.',
           side: 'top',
         },
@@ -246,7 +246,7 @@ function createReportPracticeSteps({
       element: '#flow-practice-followup-add',
       advanceOn: 'click',
       popover: {
-        title: '후속 업무를 추가하세요',
+        title: '후속 업무를 추가합니다',
         description: '후속 업무 추가를 누르면 식별 키와 할 일, 제출 조건을 입력할 수 있습니다.',
         side: 'right',
       },
@@ -261,8 +261,8 @@ function createReportPracticeSteps({
         element: '#flow-practice-followup-edit',
         advanceOn: 'click',
         popover: {
-          title: '후속 업무를 여세요',
-          description: '첫 업무 옆의 수정을 누르세요.',
+          title: '후속 업무를 엽니다',
+          description: '첫 업무 옆의 수정을 누릅니다.',
           side: 'left',
         },
       },
@@ -275,7 +275,7 @@ function createReportPracticeSteps({
       element: '#flow-practice-apply-followup',
       advanceOn: 'click',
       popover: {
-        title: '후속 업무를 반영하세요',
+        title: '후속 업무를 반영합니다',
         description: '입력한 내용을 초안에 반영합니다.',
         side: 'top',
       },
@@ -289,7 +289,7 @@ function createReportPracticeSteps({
       element: '#flow-practice-followup-add-condition',
       advanceOn: 'click',
       popover: {
-        title: '증빙 조건을 추가하세요',
+        title: '증빙 조건을 추가합니다',
         description:
           '증빙 조건 추가를 누른 뒤 제출 완료로 볼 내용을 적습니다. 추가 정보 입력 항목은 실습에 필요하지 않으면 비워 둡니다.',
         side: 'right',
@@ -361,8 +361,8 @@ function DocumentEvidence({ source, draft }: { source: SourceRef; draft?: boolea
                   {query.data.classification.confirmation_state === 'unconfirmed'
                     ? '등급 확인이 끝날 때까지 원문 근거 파일 다운로드가 제한됩니다.'
                     : query.data.classification.effective_classification === 'L3'
-                      ? 'L3 기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.'
-                      : 'L2 내부용 원본의 파일 다운로드는 제한됩니다.'}
+                      ? '기밀 원본의 보고서 근거 파일 다운로드는 제한됩니다.'
+                      : '내부용 원본의 파일 다운로드는 제한됩니다.'}
                 </p>
               ) : (
                 <>
@@ -376,7 +376,7 @@ function DocumentEvidence({ source, draft }: { source: SourceRef; draft?: boolea
                   <FileButton file={query.data.version.file} />
                   {!draft && (
                     <p className="muted">
-                      원본 다운로드로 읽기 전용 근거를 확인하세요. 자동 위치 이동은 지원하지
+                      원본 다운로드로 읽기 전용 근거를 확인합니다. 자동 위치 이동은 지원하지
                       않습니다.
                     </p>
                   )}
@@ -1014,7 +1014,7 @@ export function ReportPanel({
               <>
                 <Panel title="보고서" action={closeButton}>
                   <p className="error">
-                    최신 정식 버전이 없습니다. 유효한 과거 버전을 명시 복원하세요. 이전 버전을 자동
+                    최신 정식 버전이 없습니다. 유효한 과거 버전을 명시 복원합니다. 이전 버전을 자동
                     승격하지 않습니다.
                   </p>
                 </Panel>
@@ -1165,7 +1165,7 @@ function ReportVersionHistory({
                                       expected_latest_id: latestRevisionId,
                                     },
                                   }),
-                                '과거 버전 복원을 요청했습니다. 최신 보고서 상태를 확인하세요.',
+                                '과거 버전 복원을 요청했습니다. 최신 보고서 상태를 확인합니다.',
                               );
                             }
                           }}
@@ -1406,7 +1406,7 @@ function LegacyReportTable({
           style={{ flex: '1 1 auto', gridColumn: 'auto', gridRow: 'auto', minHeight: 0 }}
         >
           <p className="flow-table-editor-context">
-            셀 내용을 수정하고 필요하면 행이나 열을 추가하세요. 적용하기 전까지 보고서에는 반영되지
+            셀 내용을 수정하고 필요하면 행이나 열을 추가합니다. 적용하기 전까지 보고서에는 반영되지
             않습니다.
           </p>
           {editorDraft && (
@@ -1698,7 +1698,7 @@ export function ReportEditor({
     if (serialized === saved.current) return true;
     const errs = validate({ $ref: '#/components/schemas/EditDraft' }, snapshot);
     if (errs.length) {
-      setNote('임시 저장 전 필드 형식을 확인하세요.');
+      setNote('임시 저장 전 필드 형식을 확인합니다.');
       return false;
     }
     const saving = (async () => {
@@ -1925,13 +1925,13 @@ export function ReportEditor({
       </header>
       {saveHold === 'sensitive' && (
         <p role="status">
-          민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장하세요.
+          민감정보 검사로 임시 저장이 보류되었습니다. 내용을 수정한 뒤 직접 저장합니다.
         </p>
       )}
       {saveHold === 'unavailable' && (
         <p role="status">
           민감정보 검사 서비스가 응답하지 않아 자동 저장을 중지했습니다. 검사 복구 후 다시
-          저장하세요.
+          저장합니다.
         </p>
       )}
       {saveHold && !conflict && (
@@ -1992,7 +1992,7 @@ export function ReportEditor({
             onClick={() =>
               void action.run(async () => {
                 const s = await call('getEdit', { path: { edit_id: session.id } });
-                if (!confirm('현재 로컬 입력을 버리고 서버 임시본을 열까요?')) return;
+                if (!confirm('현재 로컬 입력을 버리고 서버 임시본을 엽니다.')) return;
                 if (s.draft) {
                   setDraft(s.draft);
                   saved.current = JSON.stringify(s.draft);
@@ -2100,7 +2100,7 @@ export function ReportEditor({
               disabled={disabled || action.busy}
               onClick={() =>
                 void action.run(async () => {
-                  if (!confirm('미확정 변경을 취소할까요?')) return;
+                  if (!confirm('미확정 변경을 취소합니다.')) return;
                   await call('cancelEdit', {
                     path: { edit_id: session.id },
                     body: {
@@ -2126,7 +2126,7 @@ export function ReportEditor({
                 if (followupErrors.length) {
                   revealFollowups();
                   throw new ApiError(
-                    '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인하세요.',
+                    '정식 버전을 확정할 수 없습니다. 후속 업무별 담당자와 증빙 조건을 확인합니다.',
                   );
                 }
                 const finalizedDraft = {
@@ -2212,7 +2212,7 @@ function ReviewPreparation({
   const reviewRequestPending = Boolean(assignment?.pending_review_id);
   const outputPolicyMessage =
     currentReport.classification.effective_classification === 'L3'
-      ? 'L3 기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'
+      ? '기밀 보고서는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'
       : currentReport.classification.confirmation_state !== 'confirmed'
         ? '등급 확인이 완료되기 전에는 검토용 PDF 준비와 검토 요청을 진행할 수 없습니다.'
         : '서버 출력 정책을 확인하지 못해 검토용 PDF를 준비할 수 없습니다.';
@@ -2220,8 +2220,8 @@ function ReviewPreparation({
     ? currentReport.classification.confirmation_state !== 'confirmed'
       ? '등급 확인이 끝날 때까지 기존 PDF 다운로드가 제한됩니다.'
       : currentReport.classification.effective_classification === 'L3'
-        ? 'L3 기밀 보고서의 기존 PDF 다운로드는 제한됩니다.'
-        : '현재 보고서는 내부용이라 PDF를 다운로드할 수 없어요.'
+        ? '기밀 보고서의 기존 PDF 다운로드는 제한됩니다.'
+        : '현재 보고서는 내부용이라 PDF를 다운로드할 수 없습니다.'
     : null;
   const reviewFollowups =
     revision.body && 'followups' in revision.body ? revision.body.followups : [];
@@ -2279,7 +2279,7 @@ function ReviewPreparation({
                 element: '#flow-practice-review-body-fix',
                 advanceOn: 'click',
                 popover: {
-                  title: '후속 업무를 먼저 확정하세요',
+                  title: '후속 업무를 먼저 확정합니다',
                   description:
                     '후속 업무의 담당자와 증빙 조건이 확정되어야 검토 요청을 보낼 수 있습니다. 버튼을 누르면 후속 업무 목록이 열립니다.',
                   side: 'top' as const,
@@ -2290,9 +2290,9 @@ function ReviewPreparation({
               {
                 element: '#flow-practice-reviewer-picker',
                 popover: {
-                  title: '1. 검토자를 지정하세요',
+                  title: '1. 검토자를 지정합니다',
                   description:
-                    'Flow 실습 계정의 검토자 닉네임은 "검토자_실습"입니다. 검색 결과에서 닉네임 옆의 ‘검토자로 지정’을 누르세요.',
+                    'Flow 실습 계정의 검토자 닉네임은 "검토자_실습"입니다. 검색 결과에서 닉네임 옆의 ‘검토자로 지정’을 누릅니다.',
                   side: 'right' as const,
                 },
               },
@@ -2300,7 +2300,7 @@ function ReviewPreparation({
                 element: '#flow-practice-review-request',
                 advanceOn: 'click',
                 popover: {
-                  title: '2. 실제 검토 요청을 보내세요',
+                  title: '2. 실제 검토 요청을 보냅니다',
                   description:
                     '요청 버튼이 활성화되면 누릅니다. 접수 뒤 상단의 검토 역할로 전환하면 검토 대기함에 이 보고서가 나타납니다.',
                   side: 'top' as const,
@@ -2309,7 +2309,7 @@ function ReviewPreparation({
               {
                 element: '#flow-practice-role-reviewer',
                 popover: {
-                  title: '3. 검토자로 이동하세요',
+                  title: '3. 검토자로 이동합니다',
                   description:
                     '요청이 접수된 뒤에 검토 역할을 선택합니다. 검토자는 보고서와 근거를 확인한 다음 승인 또는 반려를 직접 결정합니다.',
                   side: 'bottom' as const,
@@ -2320,21 +2320,21 @@ function ReviewPreparation({
   );
   let requestStatus = '지정한 검토자에게 요청을 보냅니다.';
   if (changingReviewer && reviewRequestPending) {
-    requestStatus = '새 검토자를 지정하기 전까지 기존 요청이 유지돼요.';
+    requestStatus = '새 검토자를 지정하기 전까지 기존 요청이 유지됩니다.';
   } else if (reviewRequestPending) {
     requestStatus = '검토 요청이 접수되어 검토자 응답을 기다리고 있습니다.';
   } else if (reviewStateChecking) {
     requestStatus = '현재 업무가 검토 요청을 받을 수 있는지 확인하고 있습니다.';
   } else if (workflowQueryFailed) {
     requestStatus =
-      '현재 업무 상태를 확인하지 못했습니다. 화면을 새로고침한 뒤 다시 확인해 주세요.';
+      '현재 업무 상태를 확인하지 못했습니다. 화면을 새로고침한 뒤 다시 확인하시기 바랍니다.';
   } else if (workCannotBeReviewed && revision.completion_policy === 'private_finalize') {
     requestStatus = '이 보고서는 개인 완료 방식이라 독립 검토를 요청할 수 없습니다.';
   } else if (activeRun.data?.status === 'review_pending') {
-    requestStatus = '이 보고서는 이미 검토 대기 중입니다. 검토 결과를 기다려 주세요.';
+    requestStatus = '이 보고서는 이미 검토 대기 중입니다. 검토자가 응답하면 결과가 표시됩니다.';
   } else if (workCannotBeReviewed) {
     requestStatus =
-      '이 업무는 이미 승인되었거나 종료되었습니다. 진행 중인 업무의 보고서를 열어 주세요.';
+      '이 업무는 이미 승인되었거나 종료되었습니다. 진행 중인 업무의 보고서를 열어 주시기 바랍니다.';
   } else if (!outputPolicyAllows) {
     requestStatus = outputPolicyMessage;
   } else if (!reviewBodyReady) {
@@ -2343,7 +2343,7 @@ function ReviewPreparation({
         ? `후속 업무 ${unresolvedFollowupCount}건의 담당자와 증빙 조건을 확정해야 검토를 요청할 수 있습니다.`
         : '보고서의 확정 정보를 확인한 뒤 검토를 요청할 수 있습니다.';
   } else if (!reviewerReady) {
-    requestStatus = '닉네임을 검색하고 ‘검토자로 지정’을 눌러 주세요.';
+    requestStatus = '닉네임을 검색하고 ‘검토자로 지정’을 눌러 주시기 바랍니다.';
   } else if (reviewerName) {
     requestStatus = reviewerName + ' 님에게 검토를 요청합니다.';
   }
@@ -2409,7 +2409,9 @@ function ReviewPreparation({
         !canPrepareReviewOutput(latest.classification)
       ) {
         await reportQuery.refetch();
-        throw new ApiError('보고서 상태가 변경됐어요. 버전과 검토자를 다시 확인해 주세요.');
+        throw new ApiError(
+          '보고서 상태가 변경되었습니다. 버전과 검토자를 다시 확인하시기 바랍니다.',
+        );
       }
       setProgress('검토 요청 보내는 중…');
       const result = await call('requestReview', {
@@ -2429,7 +2431,7 @@ function ReviewPreparation({
     : !outputPolicyAllows
       ? '준비 불가'
       : !assignedReviewerId
-        ? '검토자를 지정하면 PDF 생성이 시작돼요.'
+        ? '검토자를 지정하면 PDF 생성이 시작됩니다.'
         : prepareAssigned
           ? pdfStatus
           : '준비 대기 중';
@@ -2464,7 +2466,7 @@ function ReviewPreparation({
             </>
           ) : (
             <>
-              {reviewRequestPending && <p>검토자를 변경하면 기존 검토 요청이 취소돼요.</p>}
+              {reviewRequestPending && <p>검토자를 변경하면 기존 검토 요청이 취소됩니다.</p>}
               <ReviewerPicker
                 reportId={currentReport.id}
                 onCancelChange={changingReviewer ? () => setChangingReviewer(false) : undefined}

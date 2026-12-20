@@ -36,7 +36,7 @@ export async function uploadFile(
   });
   const uploaded = await call('uploadContent', { path: { upload_id: reservation.id }, body: file });
   if (uploaded.status !== 'staged' || uploaded.sha256 !== hash)
-    throw new ApiError('업로드의 실제 바이트 상태를 확인하세요.');
+    throw new ApiError('업로드의 실제 바이트 상태를 확인합니다.');
   return uploaded;
 }
 export function supportedDirectFile(filename: string, allowStructured: boolean): boolean {
@@ -74,14 +74,14 @@ export async function addDirectInput(
   } = {},
 ) {
   if (role && !acceptsCalculationFile(file.name, role))
-    throw new ApiError(`${role.id} 역할에 허용된 형식의 자료를 선택하세요.`);
+    throw new ApiError(`${role.id} 역할에 허용된 형식의 자료를 선택합니다.`);
   if (!role && !supportedDirectFile(file.name, allowStructured))
     throw new ApiError(
       allowStructured
         ? 'PDF, DOCX, TXT, CSV, JSON, JSONL 파일만 선택하세요.'
         : 'PDF, DOCX, TXT 파일만 선택하세요. 스캔 PDF OCR은 지원하지 않습니다.',
     );
-  if (!initialClassification) throw new ApiError('자료의 기밀 등급을 선택하세요.');
+  if (!initialClassification) throw new ApiError('자료의 기밀 등급을 선택합니다.');
   if (existing) {
     await call('resolveInput', { path: { input_id: existing.id }, body: { action: 'retry' } });
   }

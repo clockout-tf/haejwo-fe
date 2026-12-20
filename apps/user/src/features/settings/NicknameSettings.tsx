@@ -42,8 +42,9 @@ export function NicknameSettings() {
             />
           </label>
           <p className="muted">
-            한글, 영문, 숫자, 밑줄, 하이픈으로 2~30자를 입력하세요. 닉네임을 바꿔도 기존 검토 배정은
-            유지됩니다.
+            한글, 영문, 숫자, 밑줄, 하이픈을 사용해 2~30자로 입력합니다.
+            <br />
+            닉네임을 바꿔도 기존 검토 배정은 유지됩니다.
           </p>
           <button
             type="submit"

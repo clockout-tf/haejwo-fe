@@ -214,23 +214,26 @@ export function isOpsKey(key: QueryKey) {
 /* ───────── 틀: 위 막대 · 왼쪽 메뉴 · 제목 줄 ───────── */
 
 export const PAGE_TEXT: Record<Exclude<OpsMenuTab, 'overview'>, [string, string]> = {
-  theme: ['테마', '운영 화면의 모양을 골라요. 고른 테마와 배치는 이 브라우저에만 저장돼요.'],
+  theme: ['테마', '운영 화면의 모양을 선택합니다. 고른 테마와 배치는 이 브라우저에만 저장됩니다.'],
   teams: [
     '팀 관리',
-    '팀을 등록하고, 팀 상태와 소속을 바꿔요. 모든 변경은 서버가 확인한 뒤에 성공으로 표시돼요.',
+    '팀을 등록하고, 팀 상태와 소속을 바꿉니다. 모든 변경은 서버가 확인한 뒤에 성공으로 표시됩니다.',
   ],
   companies: [
     '회사',
-    '회사 기록을 조회하고 정리해요. 모든 변경은 서버가 확인한 뒤에 성공으로 표시돼요.',
+    '회사 기록을 조회하고 정리합니다. 모든 변경은 서버가 확인한 뒤에 성공으로 표시됩니다.',
   ],
   ai: [
     '개인 AI 사용량',
-    '한 사람씩, UTC 기간으로 조회해요. 대상이나 기간을 바꿔도 자동으로 조회하지 않아요.',
+    '한 사람씩, UTC 기간으로 조회합니다. 대상이나 기간을 바꿔도 자동으로 조회하지 않습니다.',
   ],
-  storage: ['저장량', '서비스 전체 · 개인 · 활성 팀 범위로 봐요. 기준이 다른 값은 더하지 않아요.'],
+  storage: [
+    '저장량',
+    '서비스 전체 · 개인 · 활성 팀 범위로 봅니다. 기준이 다른 값은 더하지 않습니다.',
+  ],
   support: [
     '고객 문의',
-    '접수된 문의를 보고 답변을 등록해요. 이메일 발송 상태는 문의 상세에서 확인해요.',
+    '접수된 문의를 보고 답변을 등록합니다. 이메일 발송 상태는 문의 상세에서 확인합니다.',
   ],
 };
 
@@ -311,8 +314,8 @@ export function OpsPulseShell({
   const [title, sub] =
     tab === 'overview'
       ? [
-          `안녕하세요, ${accountName}님`,
-          '오늘의 서비스 운영 현황이에요. [새로고침]을 눌러야 다시 불러와요.',
+          `안녕합니다, ${accountName}님`,
+          '오늘의 서비스 운영 현황입니다. [새로고침]을 눌러야 다시 불러옵니다.',
         ]
       : PAGE_TEXT[tab];
 
@@ -808,7 +811,7 @@ function Chip({
 const PRINCIPLES: Array<[string, string, string, string]> = [
   ['자동 갱신 없음', '처음 들어올 때와 [새로고침]을 누를 때만', '조회', 'var(--pz-ico-r1)'],
   ['시각은 모두 UTC', '값마다 기준 시각(as of)을 함께', 'UTC', 'var(--pz-ico-r2)'],
-  ['모르는 값은 “미확인”', '0으로 채우지 않아요', '표시', 'var(--pz-ico-r3)'],
+  ['모르는 값은 “미확인”', '0으로 채우지 않습니다', '표시', 'var(--pz-ico-r3)'],
   ['기준이 다른 값은 따로', '물리↔논리, 확인↔예약 비용', '합산 안 함', 'var(--pz-ico-r4)'],
   ['서버 확인 후 성공 표시', '오류는 코드와 요청 ID로', '409', 'var(--pz-ico-r1)'],
   ['모두 감사 기록', '조회 · 변경 · 거부', '기록', 'var(--pz-ico-r2)'],
@@ -1040,7 +1043,7 @@ function ElevenOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
                 </span>
                 <span className={p.rowText}>
                   <b>관리자 0명인 활성 팀 {activeWithoutAdminCount}개</b>
-                  <small>팀 관리에서 첫 관리자를 지정하세요</small>
+                  <small>팀 관리에서 첫 관리자를 지정합니다</small>
                 </span>
                 <i aria-hidden="true">
                   <Icon name="arrow" size={14} />
@@ -1084,7 +1087,7 @@ function ElevenOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
                       관리자 0명<sup>{noAdminTeams.length}</sup>
                     </span>
                     {noAdminTeams.length === 0 && (
-                      <p className={p.emptyRow}>관리자 0명인 활성 팀이 없어요.</p>
+                      <p className={p.emptyRow}>관리자 0명인 활성 팀이 없습니다.</p>
                     )}
                     {noAdminTeams.map((team) => (
                       <button
@@ -1119,7 +1122,7 @@ function ElevenOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
                       삭제 대기<sup>{retiredTeams.length}</sup>
                     </span>
                     {retiredTeams.length === 0 && (
-                      <p className={p.emptyRow}>삭제 대기 팀이 없어요.</p>
+                      <p className={p.emptyRow}>삭제 대기 팀이 없습니다.</p>
                     )}
                     {retiredTeams.map((team) => {
                       const dday = team.purge_due_at
@@ -1230,8 +1233,8 @@ function ElevenOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
               </button>
             </span>
             <strong className={p.elPinkTitle}>
-              새 팀을 등록할까요?
-              <span>첫 관리자는 정확히 조회해요.</span>
+              새 팀을 등록합니다.
+              <span>첫 관리자는 정확히 조회합니다.</span>
             </strong>
             <ol className={p.elSteps}>
               <li>
@@ -1365,11 +1368,11 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
   const physical = usage.data?.scope === 'service' ? usage.data.physical : undefined;
 
   const hero: Record<Exclude<OpsTab, 'support'>, [string, string]> = {
-    overview: ['오늘도 차분하게 점검해요', '숫자는 새로고침할 때만 바뀌어요.'],
-    teams: ['변경은 서버가 확인한 뒤에', '성공 표시는 서버 응답을 받은 다음에만 보여요.'],
-    companies: ['회사 기록은 신중하게', '정리 결과는 서버 응답을 받은 다음에만 보여요.'],
-    ai: ['한 사람씩 조회해요', '[AI 사용량 새로고침]을 눌러야 숫자가 바뀌어요.'],
-    storage: ['기준이 다른 값은 따로', '물리 용량과 논리 합계를 더하지 않아요.'],
+    overview: ['오늘도 차분하게 점검합니다', '숫자는 새로고침할 때만 바뀝니다.'],
+    teams: ['변경은 서버가 확인한 뒤에', '성공 표시는 서버 응답을 받은 다음에만 표시됩니다.'],
+    companies: ['회사 기록은 신중하게', '정리 결과는 서버 응답을 받은 다음에만 표시됩니다.'],
+    ai: ['한 사람씩 조회합니다', '[AI 사용량 새로고침]을 눌러야 숫자가 바뀝니다.'],
+    storage: ['기준이 다른 값은 따로', '물리 용량과 논리 합계를 더하지 않습니다.'],
   };
   if (tab === 'support') return null;
   const [headline, sub] = hero[tab];
@@ -1390,7 +1393,7 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
               mark="!"
               tone="coral"
               title={`팀 관리자 0명인 팀 ${activeWithoutAdminCount}${more}개`}
-              sub="관리자를 지정해야 해요"
+              sub="관리자를 지정해야 합니다"
             />
             <ThreeNote
               mark="↻"
@@ -1409,7 +1412,7 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
               sub={
                 physical?.status === 'available'
                   ? `측정 ${formatOpsDateTime(physical.as_of)}`
-                  : '미확인 · 0으로 보여 주지 않아요'
+                  : '미확인 · 0으로 보여 주지 않습니다'
               }
             />
           </div>
@@ -1417,7 +1420,7 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
             <h2>권한이 없을 때 (403)</h2>
             <small>
               이 화면 대신 &quot;서비스 관리자 권한이 없습니다&quot;와 [내 업무 화면으로] 버튼을
-              보여 줘요.
+              표시합니다.
             </small>
           </div>
         </>
@@ -1431,13 +1434,13 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
               mark="!"
               tone="coral"
               title={`팀 관리자 0명인 팀 ${activeWithoutAdminCount}${more}개`}
-              sub="목록에서 강조돼요"
+              sub="목록에서 강조됩니다"
             />
             <ThreeNote
               mark="↻"
               tone="teal"
               title={`삭제 대기 팀 ${retiredCount}${more}개`}
-              sub="소속 변경은 막혀 있어요"
+              sub="소속 변경은 막혀 있습니다"
             />
           </div>
           <div className={p.thGroup} data-line="">
@@ -1446,7 +1449,7 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
               <Icon name="shield" size={14} />팀 등록 결과를 서버에서 확인했습니다.
             </p>
             <small>
-              오류는 코드와 요청 ID를 함께 보여 줘요. 모든 조회·변경·거부는 감사 기록돼요.
+              오류는 코드와 요청 ID를 함께 표시합니다. 모든 조회·변경·거부는 감사 기록됩니다.
             </small>
           </div>
         </>
@@ -1455,24 +1458,24 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
       {tab === 'ai' && (
         <>
           <div className={p.thGroup}>
-            <h2>알아 두세요</h2>
+            <h2>참고 사항</h2>
             <ThreeNote
               mark="✕"
               tone="grey"
-              title="팀별 AI 비용은 제공하지 않아요"
-              sub="전체·팀별 합계도 없어요"
+              title="팀별 AI 비용은 제공하지 않습니다"
+              sub="전체·팀별 합계도 없습니다"
             />
             <ThreeNote
               mark="="
               tone="orange"
               title="확인 비용 ≠ 예약 비용"
-              sub="기준이 달라 더하지 않아요"
+              sub="기준이 달라 더하지 않습니다"
             />
             <ThreeNote
               mark="?"
               tone="teal"
               title={'모르는 값은 "미확인"'}
-              sub="0으로 채우지 않아요"
+              sub="0으로 채우지 않습니다"
             />
           </div>
           <div className={p.thGroup} data-line="">
@@ -1481,7 +1484,7 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
               <Icon name="alert" size={14} />
               활성 가입 계정이 없습니다.
             </p>
-            <small>같은 이메일로 계정이 여러 개면 422로 알려 줘요.</small>
+            <small>같은 이메일로 계정이 여러 개면 422로 알려 줍니다.</small>
           </div>
         </>
       )}
@@ -1489,14 +1492,19 @@ function ThreeRail({ tab }: { tab: OpsTab }) {
       {tab === 'storage' && (
         <div className={p.thGroup}>
           <h2>읽는 법</h2>
-          <ThreeNote mark="P" tone="coral" title="물리 = S3 실측" sub="측정 시각과 함께 봐요" />
+          <ThreeNote mark="P" tone="coral" title="물리 = S3 실측" sub="측정 시각과 함께 봅니다" />
           <ThreeNote
             mark="L"
             tone="orange"
             title="논리 = 개인별 합계"
             sub="서비스·개인·팀 범위로 조회"
           />
-          <ThreeNote mark="R" tone="teal" title="예약 = 업로드 예약" sub="점선 칸 · 따로 보여요" />
+          <ThreeNote
+            mark="R"
+            tone="teal"
+            title="예약 = 업로드 예약"
+            sub="점선 칸 · 따로 표시됩니다"
+          />
         </div>
       )}
     </aside>
@@ -1567,7 +1575,7 @@ function ThreeOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
         <article className={p.thPanel}>
           <div className={p.thPanelHead}>
             <h2>저장량 구성</h2>
-            <small>물리 용량과 논리 합계는 기준이 달라 더하지 않아요</small>
+            <small>물리 용량과 논리 합계는 기준이 달라 더하지 않습니다</small>
             <button type="button" className={p.thLink} onClick={() => onNavigate('storage')}>
               저장량 화면 →
             </button>
@@ -1599,7 +1607,7 @@ function ThreeOverview({ onNavigate }: { onNavigate: (tab: OpsTab) => void }) {
             <OpsCat size={44} />
             <span>
               <b>S3 물리 용량이 확인되지 않을 때</b>
-              <small>막대 대신 &quot;미확인&quot;으로 표시하고 0으로 그리지 않아요.</small>
+              <small>막대 대신 &quot;미확인&quot;으로 표시하고 0으로 그리지 않습니다.</small>
             </span>
           </div>
         </article>
@@ -1753,7 +1761,7 @@ function PulseOverviewBoard({ onNavigate }: { onNavigate: (tab: OpsTab) => void 
               <Chip title="물리" sub="왼쪽 카드" dot="var(--pz-chip-physical)" />
             </span>
             <span className={p.at} style={{ left: '22%', bottom: '2%' }}>
-              <Chip title="합산 안 함" sub="기준이 달라요" dot="#fff" />
+              <Chip title="합산 안 함" sub="기준이 다릅니다" dot="#fff" />
             </span>
           </div>
           <button
@@ -1848,7 +1856,7 @@ function PulseOverviewBoard({ onNavigate }: { onNavigate: (tab: OpsTab) => void 
                       관리자 0명<sup>{noAdminTeams.length}</sup>
                     </span>
                     {noAdminTeams.length === 0 && (
-                      <p className={p.emptyRow}>관리자 0명인 활성 팀이 없어요.</p>
+                      <p className={p.emptyRow}>관리자 0명인 활성 팀이 없습니다.</p>
                     )}
                     {noAdminTeams.map((team) => (
                       <button
@@ -1863,7 +1871,7 @@ function PulseOverviewBoard({ onNavigate }: { onNavigate: (tab: OpsTab) => void 
                         <span className={p.rowText}>
                           <b>{team.name}</b>
                           <small>
-                            활성 · 구성원 {team.active_member_count}명 · 팀 관리자가 없어요
+                            활성 · 구성원 {team.active_member_count}명 · 팀 관리자가 없습니다
                           </small>
                         </span>
                         <span className={`${p.tag} ${p.tagPink}`}>관리자 지정 필요</span>
@@ -1878,7 +1886,7 @@ function PulseOverviewBoard({ onNavigate }: { onNavigate: (tab: OpsTab) => void 
                       삭제 대기<sup>{retiredTeams.length}</sup>
                     </span>
                     {retiredTeams.length === 0 && (
-                      <p className={p.emptyRow}>삭제 대기 팀이 없어요.</p>
+                      <p className={p.emptyRow}>삭제 대기 팀이 없습니다.</p>
                     )}
                     {retiredTeams.map((team) => {
                       const dday = team.purge_due_at
@@ -1977,8 +1985,8 @@ function PulseOverviewBoard({ onNavigate }: { onNavigate: (tab: OpsTab) => void 
               </button>
             </span>
             <strong className={p.pinkTitle}>
-              새 팀을 등록할까요?
-              <span>첫 관리자는 이메일로 정확히 조회해요.</span>
+              새 팀을 등록합니다.
+              <span>첫 관리자는 이메일로 정확히 조회합니다.</span>
             </strong>
             <button type="button" className={p.fakeInput} onClick={() => onNavigate('teams')}>
               <span>팀 이름 (최대 100자)</span>
@@ -2080,7 +2088,7 @@ export function PulseAi() {
 
   function refresh() {
     if (!targetId) {
-      setValidationError('먼저 정확한 이메일로 조회하거나 팀에서 구성원을 고르세요.');
+      setValidationError('먼저 정확한 이메일로 조회하거나 팀에서 구성원을 선택합니다.');
       return;
     }
     const periodError = aiPeriodError(period.start, period.end);
@@ -2103,7 +2111,7 @@ export function PulseAi() {
   // 시안 3: 기간 카드에 큰 일수·점 그림 없이 날짜 칸 2개 + 안내 + 새로고침, 숫자는 색 카드 4장, 분홍 안내 카드는 오른쪽 안내 칸으로
   const three = useOpsThemeValue() === '3';
   const periodNote =
-    '기본 기간은 오늘−6일 ~ 오늘이에요. 대상이나 기간을 바꿔도 [AI 사용량 새로고침]을 눌러야 불러와요.';
+    '기본 기간은 오늘−6일 ~ 오늘입니다. 대상이나 기간을 바꿔도 [AI 사용량 새로고침]을 눌러야 불러옵니다.';
 
   return (
     <section className={p.page} aria-label="개인 AI 사용량 조회">
@@ -2262,7 +2270,7 @@ export function PulseAi() {
             tone="dashed"
             label="미확정 예약 비용"
             value={`$ ${value((data) => usdMicros(data.ai.reserved_cost_microusd).replace('USD ', ''))}`}
-            sub="확인 비용과 더하지 않아요"
+            sub="확인 비용과 더하지 않습니다"
           />
         </div>
       ) : (
@@ -2313,7 +2321,7 @@ export function PulseAi() {
               미확정 예약 비용
               <span className={`${p.tag} ${p.tagPink}`}>더하지 않음</span>
             </span>
-            <p className={p.tinyText}>아직 확정되지 않은 예약이라 확인 비용과 합산하지 않아요.</p>
+            <p className={p.tinyText}>아직 확정되지 않은 예약이라 확인 비용과 합산하지 않습니다.</p>
             <strong className={`${p.money} ${p.moneyIndigo}`}>
               <small>$</small>
               {value((data) => usdMicros(data.ai.reserved_cost_microusd).replace('USD ', ''))}
@@ -2368,15 +2376,15 @@ export function PulseAi() {
             <GradLight second />
             <span className={p.gradHead}>
               <OpsCat size={32} />
-              <b>알아 두세요</b>
+              <b>참고 사항</b>
             </span>
             <strong className={p.pinkTitle}>
               팀별 AI 비용은
-              <span>제공하지 않아요.</span>
+              <span>제공하지 않습니다.</span>
             </strong>
             <p>
-              조회는 한 사람씩만 할 수 있어요. 확인 비용과 미확정 예약 비용은 기준이 달라 더하지
-              않아요.
+              조회는 한 사람씩만 할 수 있습니다. 확인 비용과 미확정 예약 비용은 기준이 달라 더하지
+              않습니다.
             </p>
           </article>
         )}
@@ -2454,7 +2462,7 @@ export function PulseStorage() {
           ))}
         </div>
         <span className={p.tinyText}>
-          조건을 바꾸면 [저장량 새로고침]을 눌러 주세요 · 단위는 B~TB 자동 변환
+          조건을 바꾸면 [저장량 새로고침]을 눌러 주시기 바랍니다 · 단위는 B~TB 자동 변환
         </span>
         <button type="button" className={p.darkPill} disabled={!canRefresh} onClick={refresh}>
           <Icon name="refresh" size={16} />
@@ -2465,7 +2473,7 @@ export function PulseStorage() {
       {three ? (
         <div className={p.thService}>
           <h2 className={p.thH2}>
-            서비스 전체 <small>물리 용량과 논리·예약은 기준이 달라 더하지 않아요</small>
+            서비스 전체 <small>물리 용량과 논리·예약은 기준이 달라 더하지 않습니다</small>
           </h2>
           <OpsQueryState query={service}>
             <span />
@@ -2497,7 +2505,7 @@ export function PulseStorage() {
               <small>
                 {measured
                   ? `측정 ${formatOpsDateTime(physical.as_of)} · 예약량 미포함`
-                  : 'S3 물리 용량 카드에 0 대신 "미확인"을 보여 주고, 측정 시각도 비워 둬요.'}
+                  : 'S3 물리 용량 카드에 0 대신 "미확인"을 보여 주고, 측정 시각도 비워 둡니다.'}
               </small>
             </span>
             <span className={p.thUnknown} data-ok={measured ? '' : undefined}>
@@ -2537,12 +2545,12 @@ export function PulseStorage() {
                 dot="#a98be8"
                 dashed
               />
-              <Chip title="합산 안 함" sub="물리 · 논리 · 예약은 기준이 달라요" dot="#fff" />
+              <Chip title="합산 안 함" sub="물리 · 논리 · 예약은 기준이 다릅니다" dot="#fff" />
             </div>
             <HexLines />
             <span className={p.gradNote}>
               <Icon name="question" size={14} />
-              측정할 수 없으면 0 대신 “미확인”으로 보여요 · 기준{' '}
+              측정할 수 없으면 0 대신 “미확인”으로 표시됩니다 · 기준{' '}
               {serviceData ? formatOpsDateTime(serviceData.as_of) : '—'}
             </span>
           </article>
@@ -2557,7 +2565,7 @@ export function PulseStorage() {
               <span>
                 {physical?.status === 'available'
                   ? `측정 ${formatOpsDateTime(physical.as_of)} · 예약량 미포함`
-                  : '측정값을 가져오지 못했어요. 0으로 보여 주지 않아요.'}
+                  : '측정값을 가져오지 못했습니다. 0으로 보여 주지 않습니다.'}
               </span>
             </div>
           </article>
@@ -2673,8 +2681,8 @@ export function PulseStorage() {
             ))}
           </div>
           <p className={p.tinyText}>
-            <Icon name="question" size={13} /> 두 묶음을 더한 팀 합계는 보여 주지 않아요. 팀 필터는
-            현재 팀 소속으로 분류한 개인 사용량이며 파일 소유권·업무 귀속을 뜻하지 않아요.
+            <Icon name="question" size={13} /> 두 묶음을 더한 팀 합계는 보여 주지 않습니다. 팀
+            필터는 현재 팀 소속으로 분류한 개인 사용량이며 파일 소유권·업무 귀속을 뜻하지 않습니다.
             {teamData && ` · 기준 ${formatOpsDateTime(teamData.as_of)}`}
           </p>
           {teams.hasNextPage && (
@@ -2739,7 +2747,7 @@ function PulseTicketDetail({ ticketId }: { ticketId: string }) {
                   });
                   requestKey.current = null;
                   setBody('');
-                }, '답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인하세요.');
+                }, '답변을 저장했습니다. 이메일 상태는 문의 상세에서 확인합니다.');
               }}
             >
               <GradLight />
@@ -2755,7 +2763,7 @@ function PulseTicketDetail({ ticketId }: { ticketId: string }) {
                 <textarea
                   required
                   rows={5}
-                  placeholder="답변을 입력하세요"
+                  placeholder="답변 입력"
                   disabled={reply.busy}
                   value={body}
                   onChange={(event) => {
@@ -2768,7 +2776,7 @@ function PulseTicketDetail({ ticketId }: { ticketId: string }) {
                 {reply.notice ? (
                   <Chip
                     title="답변을 저장했습니다"
-                    sub="이메일 상태는 문의 상세에서 확인하세요"
+                    sub="이메일 상태는 문의 상세에서 확인합니다"
                     dot="var(--pz-chip-ok)"
                   />
                 ) : (
@@ -2786,7 +2794,7 @@ function PulseTicketDetail({ ticketId }: { ticketId: string }) {
                     : '답변을 저장하지 못했습니다.'}
                 </p>
               )}
-              <span className={p.gradSub}>중복 저장을 막기 위해 등록 중에는 버튼이 잠겨요.</span>
+              <span className={p.gradSub}>중복 저장을 막기 위해 등록 중에는 버튼이 잠깁니다.</span>
             </form>
           )}
 
@@ -2935,7 +2943,9 @@ export function PulseSupport() {
         ) : (
           <article className={p.card}>
             <h2 className={p.h2Big}>문의 상세</h2>
-            <p className={p.tinyText}>왼쪽 목록에서 문의를 고르면 내용과 답변이 여기에 보여요.</p>
+            <p className={p.tinyText}>
+              왼쪽 목록에서 문의를 고르면 내용과 답변이 여기에 표시됩니다.
+            </p>
           </article>
         )}
       </div>

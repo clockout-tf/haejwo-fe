@@ -7,6 +7,7 @@ import { call, download } from '@/shared/api/client';
 import type { OwnerRef, Registration } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { DownloadButton, PageMore, Panel, QueryState, Result } from '@/shared/ui';
+import { FileSelection } from '@/shared/ui/FileSelection';
 import { RegistrationRatioForm } from './RegistrationRatioForm';
 import { registrationActions } from './registration-actions';
 import { calculatedRatioAnswer, canConfigureRegistrationRatio } from './registration-ratio';
@@ -103,16 +104,15 @@ export function TemplateRegistrationPanel({
             onChange={(event) => setTitle(event.target.value)}
           />
         </label>
-        <label>
+        <FileSelection
+          file={source}
+          required
+          accept=".pdf,.docx"
+          onChange={(event) => setSource(event.target.files?.[0])}
+        >
           PDF·DOCX 파일 한 개
-          <input
-            required
-            type="file"
-            accept=".pdf,.docx"
-            onChange={(event) => setSource(event.target.files?.[0])}
-          />
-        </label>
-        {source && !supported && <p role="alert">PDF 또는 DOCX 파일을 선택하세요.</p>}
+        </FileSelection>
+        {source && !supported && <p role="alert">PDF 또는 DOCX 파일만 등록할 수 있습니다.</p>}
         <button type="submit" disabled={!supported || !owner || !title.trim() || action.busy}>
           파일 해석 요청
         </button>
@@ -255,7 +255,7 @@ function RegistrationCandidate({ state }: { state: Registration }) {
       {structureLocked && (
         <p role="alert">
           지원하지 않는 필수 구조가 있어 이 후보를 검증하거나 활성화할 수 없습니다. 원본 구조를
-          수정한 파일로 새로 등록하세요.
+          수정한 파일로 새로 등록합니다.
         </p>
       )}
       {state.issues.map((item, index) => (
@@ -279,7 +279,7 @@ function RegistrationCandidate({ state }: { state: Registration }) {
                 value={answers[question.id] ?? ''}
                 onChange={(event) => setAnswers({ ...answers, [question.id]: event.target.value })}
               >
-                <option value="">선택하세요</option>
+                <option value="">선택</option>
                 {question.options.map((option) => (
                   <option key={option}>{option}</option>
                 ))}

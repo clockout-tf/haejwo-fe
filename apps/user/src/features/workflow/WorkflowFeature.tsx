@@ -49,9 +49,9 @@ const activeWorkPracticeSteps = [
   {
     element: '#flow-practice-active-work',
     popover: {
-      title: '진행 중인 보고서를 이어서 작성하세요',
+      title: '진행 중인 보고서를 이어서 작성합니다',
       description:
-        'Flow 실습 계정에는 이어서 사용할 수 있는 업무가 있습니다. 목록에서 이어갈 업무를 선택하세요.',
+        'Flow 실습 계정에는 이어서 사용할 수 있는 업무가 있습니다. 목록에서 이어갈 업무를 선택합니다.',
       side: 'bottom' as const,
     },
   },
@@ -60,7 +60,7 @@ const activeWorkPracticeSteps = [
     advanceOn: 'click',
     popover: {
       title: '업무 목록 보기',
-      description: '목록에서 업무 열기를 누른 뒤 보고서를 이어서 작성하세요.',
+      description: '목록에서 업무 열기를 누른 뒤 보고서를 이어서 작성합니다.',
       side: 'top' as const,
     },
   },
@@ -86,7 +86,7 @@ const prepareRecipientIdentityPracticeSteps = [
     popover: {
       title: '수신 계정을 한 번 준비합니다',
       description:
-        '증빙을 이 계정에 배정할 수 있도록 수신 역할을 한 번 여세요. 받은 보고서가 아직 없으면 화면 안내를 따라 작성으로 돌아옵니다.',
+        '증빙을 이 계정에 배정할 수 있도록 수신 역할을 한 번 엽니다. 받은 보고서가 아직 없으면 화면 안내를 따라 작성으로 돌아옵니다.',
       side: 'bottom' as const,
     },
   },
@@ -97,9 +97,9 @@ const runReportPracticeSteps = [
     element: '#flow-practice-open-report, [data-open-draft]',
     advanceOn: 'click',
     popover: {
-      title: '생성된 보고서를 여세요',
+      title: '생성된 보고서를 엽니다',
       description:
-        '보고서를 확인하고 본문 수정을 시작합니다. 입력 준비가 필요한 상태라면 먼저 필수 자료를 추가하세요.',
+        '보고서를 확인하고 본문 수정을 시작합니다. 입력 준비가 필요한 상태라면 먼저 필수 자료를 추가합니다.',
       side: 'top' as const,
     },
   },
@@ -343,8 +343,8 @@ export function NewWorkflow({
         {selected && directOnly && (
           <small className="mode-limit" id="template-mode-limit">
             {companyWork
-              ? '회사 업무는 이 화면에서 자료로 시작할 수 있어요.'
-              : '이 양식은 파일 입력 전용이에요. 녹음하려면 회의록 등 녹음이 가능한 양식을 선택하세요.'}
+              ? '회사 업무는 이 화면에서 자료로 시작할 수 있습니다.'
+              : '이 양식은 파일 입력 전용입니다. 녹음하려면 회의록 등 녹음이 가능한 양식을 선택합니다.'}
           </small>
         )}
         <div className="desk-start-actions">
@@ -425,7 +425,7 @@ export function NewWorkflow({
                       : '공용 DOCX 양식으로 작성합니다. 회사 라이브러리에서 자료를 선택하거나 직접 파일을 올릴 수 있습니다.'
                     : directOnly
                       ? '이 양식의 자료를 직접 입력합니다.'
-                      : '녹음과 자료를 함께 사용할 수 있어요.'}
+                      : '녹음과 자료를 함께 사용할 수 있습니다.'}
                 </p>
               </div>
               <button
@@ -578,7 +578,7 @@ export function NewWorkflow({
                         )
                       }
                     >
-                      <option value="">선택하세요</option>
+                      <option value="">선택</option>
                       <option value="true">예</option>
                       <option value="false">아니오</option>
                     </select>
@@ -643,7 +643,7 @@ export function NewWorkflow({
                   />
                 </label>
                 <small>브라우저 현지 시간 기준으로 입력합니다.</small>
-                {invalidPeriod && <p className="error">보고 시작과 종료 시각을 확인하세요.</p>}
+                {invalidPeriod && <p className="error">보고 시작과 종료 시각을 확인합니다.</p>}
               </details>
               <Result error={action.error} notice={action.notice} />
               <div className="dialog-actions">
@@ -738,12 +738,12 @@ export function RecentWork({ onOpen }: { onOpen: (id: string) => void }) {
             window.dispatchEvent(new PopStateEvent('popstate'));
           }}
         >
-          업무 목록 보기 →
+          업무 목록 보기
         </button>
       </div>
 
       <p id="recent-help-content" hidden={!help}>
-        아래 업무를 열고 ‘업무 종료’를 선택하세요.
+        아래 업무를 열고 ‘업무 종료’를 선택합니다.
       </p>
       <RecentEntries onOpen={onOpen} />
     </div>
@@ -822,7 +822,7 @@ export function RunPanel({
             q.refetch({ throwOnError: true }),
           ]);
         },
-        '최신 처리 상태를 확인했어요.',
+        '최신 처리 상태를 확인했습니다.',
         { invalidateQueries: false },
       ),
     inputs: inputs.data?.items ?? [],
@@ -830,7 +830,7 @@ export function RunPanel({
     onRetry: (jobId: string) =>
       void action.run(
         () => call('retryJob', { path: { job_id: jobId }, body: {} }),
-        '실패한 작업의 복구를 요청했어요.',
+        '실패한 작업의 복구를 요청했습니다.',
       ),
   };
   const noneSelected =
@@ -930,9 +930,12 @@ export function RunPanel({
       setSelectionToastRun(runId);
     } catch (error) {
       setInputSelectionRefreshError(
-        new Error('자료 선택을 마쳤지만 최신 상태를 불러오지 못했어요. 다시 조회해 주세요.', {
-          cause: error,
-        }),
+        new Error(
+          '자료 선택을 마쳤지만 최신 상태를 불러오지 못했습니다. 다시 조회하시기 바랍니다.',
+          {
+            cause: error,
+          },
+        ),
       );
     } finally {
       setInputSelectionRefreshing(false);
@@ -1001,7 +1004,7 @@ export function RunPanel({
                         height={144}
                         src="/desk-assets/mascots/hooray.webp"
                       />
-                      <h3 role="status">완성된 보고서를 확인하세요</h3>
+                      <h3 role="status">완성된 보고서를 확인합니다</h3>
                       <button
                         type="button"
                         id="flow-practice-open-report"
@@ -1028,8 +1031,8 @@ export function RunPanel({
                       />
                       <h3 role="status">
                         {draftState === 'checking'
-                          ? '보고서를 검수하고 있어요'
-                          : '보고서를 작성하고 있어요'}
+                          ? '보고서를 검수하고 있습니다'
+                          : '보고서를 작성하고 있습니다'}
                       </h3>
                       <span className="draft-pulse" aria-hidden="true">
                         <i />
@@ -1053,7 +1056,7 @@ export function RunPanel({
                   </div>
                   {progress && (
                     <p role="status" className="processing-banner">
-                      <strong>{progress}</strong> · 처리가 끝나면 업무를 종료할 수 있어요.
+                      <strong>{progress}</strong> · 처리가 끝나면 업무를 종료할 수 있습니다.
                     </p>
                   )}
                   {q.data.error && (
@@ -1079,7 +1082,7 @@ export function RunPanel({
                                 expected_assignment_epoch: expectedAssignmentEpoch,
                               },
                             }),
-                          '회사 업무 재개를 요청했어요. 최신 상태를 확인해 주세요.',
+                          '회사 업무 재개를 요청했습니다. 최신 상태를 확인하시기 바랍니다.',
                         );
                       }}
                     >
@@ -1115,18 +1118,18 @@ export function RunPanel({
                                   <span>
                                     <strong>{m.id === 'direct' ? '파일' : m.label}</strong>
                                     {m.id === 'recording' && (
-                                      <small>녹음 종료 후 자동으로 전사해요.</small>
+                                      <small>녹음 종료 후 자동으로 전사합니다.</small>
                                     )}
                                   </span>
                                 </label>
                               ))}
                           </div>
                           {!selectedModes.length && (
-                            <p role="alert">이 업무에 사용할 입력 방식을 하나 이상 선택하세요.</p>
+                            <p role="alert">이 업무에 사용할 입력 방식을 하나 이상 선택합니다.</p>
                           )}
                           {selectedModes.includes('recording') && otherRecording && (
                             <p role="status">
-                              다른 업무의 녹음을 마친 후 이 업무에서 녹음할 수 있어요.
+                              다른 업무의 녹음을 마친 후 이 업무에서 녹음할 수 있습니다.
                             </p>
                           )}
                           {selectedModes.includes('recording') && !otherRecording && (
@@ -1154,7 +1157,7 @@ export function RunPanel({
                                   </p>
                                 ))
                               ) : (
-                                <p>연결한 폴더에서 업무 조건에 맞는 자료를 찾아요.</p>
+                                <p>연결한 폴더에서 업무 조건에 맞는 자료를 찾습니다.</p>
                               )}
                             </details>
                           )}
@@ -1198,11 +1201,11 @@ export function RunPanel({
                           emptyMessage={
                             selectedModes.includes('direct')
                               ? selectedModes.includes('automatic')
-                                ? '전송하거나 자동 수집한 자료가 여기에 표시돼요.'
-                                : '파일을 전송하면 여기에 표시돼요.'
+                                ? '전송하거나 자동 수집한 자료가 여기에 표시됩니다.'
+                                : '파일을 전송하면 여기에 표시됩니다.'
                               : selectedModes.includes('automatic')
-                                ? '수집한 자료가 아직 없어요.'
-                                : '선택한 자료가 없어요.'
+                                ? '수집한 자료가 아직 없습니다.'
+                                : '선택한 자료가 없습니다.'
                           }
                           omittedInputs={omittedInputs}
                           selectionBusy={inputSelectionRefreshing || action.busy}
@@ -1266,7 +1269,7 @@ export function RunPanel({
                     <div className="prepare-actions">
                       {editable && (
                         <div className="selection-submit">
-                          {noneSelected && <p>자료를 하나 이상 선택해 주세요.</p>}
+                          {noneSelected && <p>자료를 하나 이상 선택해야 합니다.</p>}
                           <button
                             type="submit"
                             disabled={
@@ -1305,7 +1308,7 @@ export function RunPanel({
                           onClick={() => {
                             if (
                               confirm(
-                                '이 업무를 종료할까요? 진행 중인 작업은 취소되고 이어서 작성할 수 없어요. 승인된 보고서는 유지돼요.',
+                                '이 업무를 종료합니다. 진행 중인 작업은 취소되고 이어서 작성할 수 없습니다. 승인된 보고서는 유지됩니다.',
                               )
                             )
                               void action.run(() =>
@@ -1325,7 +1328,7 @@ export function RunPanel({
         </QueryState>
         {selectionToastRun === runId && (
           <div className="toast selection-toast" role="status" aria-atomic="true">
-            자료 선택을 마쳤어요. 자료가 준비되면 보고서를 작성해요.
+            자료 선택을 마쳤습니다. 자료가 준비되면 보고서를 작성합니다.
           </div>
         )}
         {inputSelectionRefreshing && (
@@ -1362,13 +1365,13 @@ export function History({ onReport }: { onReport: (id: string) => void }) {
             ),
         )}
         {searching ? (
-          <p role="status">승인 기록을 찾고 있어요.</p>
+          <p role="status">승인 기록을 찾고 있습니다.</p>
         ) : (
           <>
             <PageMore query={q} />
             {!q.hasNextPage && (
               <p className="history-empty muted" role="status">
-                {range.active ? '이 기간에 승인된 기록이 없어요.' : '보고서 이력이 없어요.'}
+                {range.active ? '이 기간에 승인된 기록이 없습니다.' : '보고서 이력이 없습니다.'}
               </p>
             )}
           </>
@@ -1405,7 +1408,7 @@ function WorkflowHistoryEntry({
     <article className="workflow-history-entry">
       <QueryState query={query}>
         {searching ? (
-          <p role="status">승인 기록을 찾고 있어요.</p>
+          <p role="status">승인 기록을 찾고 있습니다.</p>
         ) : (
           <QueryState query={report}>
             <div className="workflow-history-copy">

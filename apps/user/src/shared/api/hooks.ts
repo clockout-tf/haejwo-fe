@@ -86,7 +86,7 @@ export function useAction() {
   };
   async function run<T>(
     fn: () => Promise<T>,
-    message = '서버 응답을 받았습니다. 최신 상태를 확인하세요.',
+    message = '서버 응답을 받았습니다. 최신 상태를 확인하시기 바랍니다.',
     options: RunOptions = {},
   ): Promise<T | undefined> {
     if (running.current) return;
@@ -112,9 +112,12 @@ export function useAction() {
       );
       if (outcome.refresh.status === 'failed') {
         setError(
-          new Error('변경은 저장됐지만 최신 상태를 다시 불러오지 못했습니다. 다시 조회하세요.', {
-            cause: outcome.refresh.error,
-          }),
+          new Error(
+            '변경은 저장됐지만 최신 상태를 다시 불러오지 못했습니다. 다시 조회해야 합니다.',
+            {
+              cause: outcome.refresh.error,
+            },
+          ),
         );
       }
       setNotice(outcome.refresh.status === 'failed' ? '저장 완료 · 최신 상태 확인 필요' : message);

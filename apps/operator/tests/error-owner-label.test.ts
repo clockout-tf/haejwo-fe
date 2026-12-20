@@ -9,7 +9,7 @@ import { ErrorState } from '../src/shared/ui';
 function error(owner: ErrorInfo['resolution_owner']) {
   const info: ErrorInfo = {
     code: 'METHOD_NOT_ALLOWED',
-    message: '요청 메서드를 확인해 주세요.',
+    message: '요청 메서드를 확인하시기 바랍니다.',
     request_id: 'test-request-id',
     retryable: false,
     origin: 'backend',

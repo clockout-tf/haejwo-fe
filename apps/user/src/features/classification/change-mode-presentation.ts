@@ -24,7 +24,7 @@ export function classificationChangePresentation(
     case 'unavailable':
       return {
         title: '현재 등급 변경 불가',
-        description: '서버가 변경 경로를 허용하지 않았습니다. 접근 경계를 유지하세요.',
+        description: '서버가 변경 경로를 허용하지 않았습니다. 접근 경계를 유지합니다.',
         actionLabel: '등급 변경 불가',
         canSubmit: false,
       };
