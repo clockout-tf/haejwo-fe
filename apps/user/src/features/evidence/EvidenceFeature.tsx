@@ -343,7 +343,13 @@ function EvidenceDetail({
             disabled={action.busy}
             required={!!params && 'require_link' in params && params.require_link === true}
             value={links}
-            onChange={(e) => setLinks(e.target.value)}
+            onChange={(e) => {
+              const input = e.currentTarget;
+              input.setCustomValidity(
+                input.required && !input.value.trim() ? '공백만 입력할 수 없습니다.' : '',
+              );
+              setLinks(input.value);
+            }}
           />
         </label>
       )}
@@ -359,7 +365,13 @@ function EvidenceDetail({
             !!params && 'require_description' in params && params.require_description === true
           }
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            const input = e.currentTarget;
+            input.setCustomValidity(
+              input.required && !input.value.trim() ? '공백만 입력할 수 없습니다.' : '',
+            );
+            setDescription(input.value);
+          }}
           placeholder="완료한 내용과 결과"
         />
       </label>
@@ -428,7 +440,16 @@ function EvidenceDetail({
                             .filter(Boolean),
                           description,
                           values: Object.fromEntries(
-                            Object.entries(values).filter(([, value]) => value !== null),
+                            t.conditions.required_information.flatMap(({ key, type }) => {
+                              if (!Object.hasOwn(values, key) || values[key] == null) return [];
+                              const value = values[key];
+                              return [
+                                [
+                                  key,
+                                  type === 'number' || type === 'integer' ? Number(value) : value,
+                                ],
+                              ];
+                            }),
                           ),
                         },
                       }),
@@ -467,7 +488,11 @@ function EvidenceDetail({
                               id={fieldId}
                               disabled={action.busy}
                               required={field.required}
-                              value={String(values[field.key] ?? '')}
+                              value={
+                                Object.hasOwn(values, field.key)
+                                  ? String(values[field.key] ?? '')
+                                  : ''
+                              }
                               onChange={(event) =>
                                 setValues((old) => ({
                                   ...old,
@@ -497,18 +522,30 @@ function EvidenceDetail({
                                       ? 'url'
                                       : 'text'
                               }
-                              value={String(values[field.key] ?? '')}
-                              onChange={(event) =>
-                                setValues((old) => ({
-                                  ...old,
-                                  [field.key]:
-                                    event.target.value === ''
-                                      ? null
-                                      : field.type === 'number' || field.type === 'integer'
-                                        ? Number(event.target.value)
-                                        : event.target.value,
-                                }))
+                              value={
+                                Object.hasOwn(values, field.key)
+                                  ? String(values[field.key] ?? '')
+                                  : ''
                               }
+                              onChange={(event) => {
+                                const input = event.currentTarget;
+                                const value = input.value;
+                                const numeric = field.type === 'number' || field.type === 'integer';
+                                const unsafe =
+                                  numeric &&
+                                  value !== '' &&
+                                  (!Number.isFinite(input.valueAsNumber) ||
+                                    (Number.isInteger(input.valueAsNumber) &&
+                                      !Number.isSafeInteger(input.valueAsNumber)));
+                                input.setCustomValidity(
+                                  unsafe
+                                    ? '정확하게 표현할 수 있는 범위의 숫자를 입력해 주세요.'
+                                    : value && !value.trim()
+                                      ? '공백만 입력할 수 없습니다.'
+                                      : '',
+                                );
+                                setValues((old) => ({ ...old, [field.key]: value || null }));
+                              }}
                             />
                           )}
                         </label>
