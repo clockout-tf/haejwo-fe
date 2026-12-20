@@ -76,6 +76,17 @@ export function CompanyScheduleForm({
   const template = templates.find(({ id }) => id === templateId);
   const templateSupported = !!template && isCompanyScheduleTemplateSupported(context, template);
   const isFlowTemplate = template?.definition_format === 'flow_v2';
+  const automaticSupported =
+    isFlowTemplate &&
+    (template?.calculation_mode === 'declarative' || template?.calculation_mode === 'domain');
+  const mappedSources = new Set(
+    inputRoleMappingsForStart(template?.input_roles ?? [], sourceIds, roleMappings).flatMap(
+      (mapping) => mapping.source_ids,
+    ),
+  );
+  const sourcesReady =
+    sourceIds.length === 0 ||
+    (automaticSupported && sourceIds.every((id) => mappedSources.has(id)));
   const flowFields = isFlowTemplate ? scopeFields(template?.editor_definition?.scope_schema) : [];
   const hasFlowScopeSchema =
     isFlowTemplate && scopeSchemaIsRepresentable(template?.editor_definition?.scope_schema);
@@ -114,6 +125,7 @@ export function CompanyScheduleForm({
             !templateSupported ||
             !template ||
             !scopeReady ||
+            !sourcesReady ||
             !localTime ||
             (teamId && !teams.some(({ id }) => id === teamId))
           )
@@ -195,7 +207,11 @@ export function CompanyScheduleForm({
                 required
                 value={templateId}
                 aria-describedby="company-schedule-template-support-note"
-                onChange={(event) => setTemplateId(event.target.value)}
+                onChange={(event) => {
+                  setTemplateId(event.target.value);
+                  setSourceIds([]);
+                  setRoleMappings([]);
+                }}
               >
                 <option value="">양식을 선택합니다</option>
                 {templates.map((item) => {
@@ -217,45 +233,55 @@ export function CompanyScheduleForm({
                 idPrefix="company-schedule-scope"
               />
             )}
-            <details open={sourceIds.length > 0}>
-              <summary>자동 수집 출처</summary>
-              <QueryState query={sources}>
-                {availableSources.map((source) => (
-                  <label className="schedule-check" key={source.id}>
-                    <input
-                      type="checkbox"
-                      checked={sourceIds.includes(source.id)}
-                      onChange={(event) => {
-                        const ids = event.target.checked
-                          ? [...sourceIds, source.id]
-                          : sourceIds.filter((id) => id !== source.id);
-                        setSourceIds(ids);
-                        setRoleMappings((previous) =>
-                          previous.flatMap((mapping) => {
-                            const source_ids = mapping.source_ids.filter((id) => ids.includes(id));
-                            return source_ids.length ? [{ ...mapping, source_ids }] : [];
-                          }),
-                        );
-                      }}
-                    />
-                    {source.kind === 'drive' ? 'Google Drive' : 'PC'} · {source.locator}
-                  </label>
-                ))}
-                {!availableSources.length && !sources.hasNextPage && (
-                  <p>마이페이지의 연결과 자료에서 입력 폴더를 먼저 등록하세요.</p>
+            {automaticSupported && (
+              <details open={sourceIds.length > 0}>
+                <summary>자동 수집 출처</summary>
+                <p className="muted">
+                  PC 폴더는 연결과 자료에서 해당 회사에 지정한 본인 입력 폴더만 사용할 수 있습니다.
+                </p>
+                <QueryState query={sources}>
+                  {availableSources.map((source) => (
+                    <label className="schedule-check" key={source.id}>
+                      <input
+                        type="checkbox"
+                        checked={sourceIds.includes(source.id)}
+                        onChange={(event) => {
+                          const ids = event.target.checked
+                            ? [...sourceIds, source.id]
+                            : sourceIds.filter((id) => id !== source.id);
+                          setSourceIds(ids);
+                          setRoleMappings((previous) =>
+                            previous.flatMap((mapping) => {
+                              const source_ids = mapping.source_ids.filter((id) =>
+                                ids.includes(id),
+                              );
+                              return source_ids.length ? [{ ...mapping, source_ids }] : [];
+                            }),
+                          );
+                        }}
+                      />
+                      {source.kind === 'drive' ? 'Google Drive' : 'PC'} · {source.locator}
+                    </label>
+                  ))}
+                  {!availableSources.length && !sources.hasNextPage && (
+                    <p>마이페이지의 연결과 자료에서 입력 폴더를 먼저 등록하세요.</p>
+                  )}
+                  {sources.hasNextPage && <PageMore query={sources} />}
+                </QueryState>
+                {template && sourceIds.length > 0 && (
+                  <InputRoleSourceMappings
+                    roles={template.input_roles ?? []}
+                    sources={availableSources}
+                    selectedSourceIds={sourceIds}
+                    value={roleMappings}
+                    onChange={setRoleMappings}
+                  />
                 )}
-                {sources.hasNextPage && <PageMore query={sources} />}
-              </QueryState>
-              {template && sourceIds.length > 0 && (
-                <InputRoleSourceMappings
-                  roles={template.input_roles ?? []}
-                  sources={availableSources}
-                  selectedSourceIds={sourceIds}
-                  value={roleMappings}
-                  onChange={setRoleMappings}
-                />
-              )}
-            </details>
+                {!sourcesReady && (
+                  <p role="status">선택한 출처를 자료 역할에 연결해야 저장할 수 있습니다.</p>
+                )}
+              </details>
+            )}
             {isFlowTemplate && !hasFlowScopeSchema && (
               <p role="status">
                 양식의 업무 범위 조건을 화면에서 검증할 수 없어 예약을 차단했습니다.
@@ -319,7 +345,10 @@ export function CompanyScheduleForm({
             onChange={(event) => setLocalTime(event.target.value)}
           />
         </label>
-        <button type="submit" disabled={!scope || !templateSupported || !scopeReady || action.busy}>
+        <button
+          type="submit"
+          disabled={!scope || !templateSupported || !scopeReady || !sourcesReady || action.busy}
+        >
           회사 정기 일정 저장
         </button>
         {supportMessage && <p role="alert">{supportMessage}</p>}
