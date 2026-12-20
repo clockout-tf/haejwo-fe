@@ -316,6 +316,7 @@ function EvidenceDetail({
   const action = useAction();
   const [links, setLinks] = useState('');
   const [description, setDescription] = useState('');
+  const pendingSubmission = useRef<{ payload: string; key: string } | null>(null);
   const [values, setValues] = useState<EvidenceSubmit['values']>({});
   const timezone = user?.timezone;
   const t = q.data;
@@ -427,36 +428,38 @@ function EvidenceDetail({
               }
               onSubmit={(e) => {
                 e.preventDefault();
+                const body: EvidenceSubmit = {
+                  approval_id: t.approval_id,
+                  links: links
+                    .split('\n')
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                  description,
+                  values: Object.fromEntries(
+                    t.conditions.required_information.flatMap(({ key, type }) => {
+                      if (!Object.hasOwn(values, key) || values[key] == null) return [];
+                      const value = values[key];
+                      return [
+                        [key, type === 'number' || type === 'integer' ? Number(value) : value],
+                      ];
+                    }),
+                  ),
+                };
+                const payload = JSON.stringify(body);
+                if (pendingSubmission.current?.payload !== payload) {
+                  pendingSubmission.current = { payload, key: crypto.randomUUID() };
+                }
+                const { key } = pendingSubmission.current;
                 void action
                   .run(
-                    () =>
-                      call('submitEvidence', {
-                        path: { task_id: id },
-                        body: {
-                          approval_id: t.approval_id,
-                          links: links
-                            .split('\n')
-                            .map((s) => s.trim())
-                            .filter(Boolean),
-                          description,
-                          values: Object.fromEntries(
-                            t.conditions.required_information.flatMap(({ key, type }) => {
-                              if (!Object.hasOwn(values, key) || values[key] == null) return [];
-                              const value = values[key];
-                              return [
-                                [
-                                  key,
-                                  type === 'number' || type === 'integer' ? Number(value) : value,
-                                ],
-                              ];
-                            }),
-                          ),
-                        },
-                      }),
+                    () => call('submitEvidence', { path: { task_id: id }, body, key }),
                     '증빙을 제출했습니다. 판정 상태를 확인합니다.',
                   )
                   .then((result) => {
-                    if (result) onDraftChange?.(false);
+                    if (result) {
+                      pendingSubmission.current = null;
+                      onDraftChange?.(false);
+                    }
                   });
               }}
             >
@@ -627,6 +630,7 @@ function EvidenceDetail({
                         ))}
                       </dl>
                       {t.status === 'in_review' &&
+                        submissions.data?.items[0]?.id === submission.id &&
                         user?.id === t.judge_id &&
                         user.id !== t.assignee_id &&
                         user.id !== submission.submitted_by && (
