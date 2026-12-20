@@ -15,26 +15,7 @@ export function CompanyPcOutputPicker({
   onRemoveUnavailable: (sourceIds: string[]) => void;
 }) {
   const device = useDevice();
-  const localDelivery =
-    process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_LOCAL_TEST_LOGIN === 'true';
-  const sources = usePagedApi('listSources', { query: { limit: 100 } }, localDelivery);
-  if (!localDelivery) {
-    if (!selected.length) return null;
-    return (
-      <div className="stack">
-        <p role="status">
-          회사 보고서는 PC 폴더에 저장할 수 없습니다. 검토를 요청하려면 저장 위치를 해제해야 합니다.
-        </p>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => onRemoveUnavailable([...selected])}
-        >
-          PC 저장 위치 해제
-        </button>
-      </div>
-    );
-  }
+  const sources = usePagedApi('listSources', { query: { limit: 100 } });
   const outputs = availableCompanyPcOutputs(sources.data?.items ?? []);
   const unavailable =
     sources.data && !sources.hasNextPage && !sources.isFetching && !sources.error
