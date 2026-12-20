@@ -596,6 +596,7 @@ function EvidenceDetail({
                           <div className="evidence-judgment">
                             <SchemaForm
                               op="judgeEvidence"
+                              fields={['outcome', 'reason']}
                               path={{ task_id: id }}
                               initial={{
                                 submission_id: submission.id,
