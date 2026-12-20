@@ -263,7 +263,7 @@ export function QueryState({
     return (
       <>
         <ErrorState error={query.error} />
-        <button type="submit" onClick={() => void query.refetch()}>
+        <button type="button" onClick={() => void query.refetch()}>
           다시 조회
         </button>
       </>
