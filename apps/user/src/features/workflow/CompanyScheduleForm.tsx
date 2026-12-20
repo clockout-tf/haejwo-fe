@@ -10,6 +10,7 @@ import type {
 } from '@/shared/api/generated/types';
 import { useAction, usePagedApi } from '@/shared/api/hooks';
 import { PageMore, QueryState, Result } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import {
   companyScheduleConfig,
   companyScheduleTemplateSupportMessage,
@@ -322,7 +323,9 @@ export function CompanyScheduleForm({
           회사 정기 일정 저장
         </button>
         {supportMessage && <p role="alert">{supportMessage}</p>}
-        {personalCatalog.isLoading && <p role="status">회사 양식을 확인하고 있습니다.</p>}
+        {personalCatalog.isLoading && (
+          <LoadingSkeleton variant="line" label="회사 양식을 확인하고 있습니다." />
+        )}
         <Result error={action.error || personalCatalog.error} notice={action.notice} />
       </form>
     </details>

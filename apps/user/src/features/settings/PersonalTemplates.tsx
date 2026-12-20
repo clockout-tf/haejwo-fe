@@ -6,6 +6,7 @@ import { call } from '@/shared/api/client';
 import type { PersonalTemplate, Template } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, ErrorState, Panel } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { registrationMode } from './registration-actions';
 import { TemplateRegistrationPanel } from './TemplateRegistrationPanel';
 import { publicTemplatesForDisplay } from './templateSelection';
@@ -194,7 +195,9 @@ export function PersonalTemplates() {
               새 개인 양식 등록
             </button>
           </div>
-          {list.isLoading && <p role="status">개인 양식을 불러오는 중입니다.</p>}
+          {list.isLoading && (
+            <LoadingSkeleton variant="line" label="개인 양식을 불러오는 중입니다." />
+          )}
           {list.isError && <ErrorState error={list.error} />}
           {dashboard.isError && (
             <div role="alert" className="error">
@@ -313,7 +316,9 @@ export function PersonalTemplates() {
           title={`공용 양식 · ${publicTemplates.length}종`}
           sub="기본 양식과 추가 등록된 공용 양식을 함께 표시합니다."
         >
-          {dashboard.isLoading && <p role="status">공용 양식을 불러오는 중입니다.</p>}
+          {dashboard.isLoading && (
+            <LoadingSkeleton variant="line" label="공용 양식을 불러오는 중입니다." />
+          )}
           {dashboard.isError && <ErrorState error={dashboard.error} />}
           {!personalListComplete && (
             <p role="status">개인 양식 목록을 모두 확인한 후 공용 양식을 표시합니다.</p>

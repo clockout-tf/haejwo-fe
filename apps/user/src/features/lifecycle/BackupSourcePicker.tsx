@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { call } from '@/shared/api/client';
 import type { BackupCheck } from '@/shared/api/generated/types';
 import { usePagedApi } from '@/shared/api/hooks';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { BackupJobStatus, useBackupJob } from './BackupJob';
 
 import {
@@ -160,7 +161,9 @@ export function BackupSourcePicker({
           </p>
         </>
       )}
-      {sources.isLoading && <p role="status">저장 위치를 불러오는 중입니다.</p>}
+      {sources.isLoading && (
+        <LoadingSkeleton variant="line" label="저장 위치를 불러오는 중입니다." />
+      )}
       {sources.error && (
         <div role="alert">
           저장 위치를 불러오지 못했습니다. 다시 시도하거나 저장 위치를 확인해 주세요.

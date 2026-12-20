@@ -21,6 +21,7 @@ import { useAction, useApi } from '@/shared/api/hooks';
 import { deviceId } from '@/shared/browser/storage';
 import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { GoogleOAuthCancellationNotice } from './GoogleOAuthCancellationNotice';
 import { requestGoogleLogin } from './google-login';
 import { Sync } from './Sync';
@@ -390,9 +391,8 @@ export function SessionGate({
   }, [user, qc]);
   if (query.isPending && !expired)
     return (
-      <main className="session-loading" aria-live="polite">
-        <ThemeLogo />
-        <p>안전하게 연결하고 있어요.</p>
+      <main>
+        <LoadingSkeleton variant="page" label="안전하게 연결하고 있어요." />
       </main>
     );
   if (!user && signedOut !== undefined) return <>{signedOut}</>;

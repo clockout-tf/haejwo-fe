@@ -1,4 +1,5 @@
 'use client';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import './prepare-inputs.css';
 import './draft-focus.css';
 import Image from 'next/image';
@@ -335,7 +336,9 @@ export function NewWorkflow({
             )}
           </select>
         </label>
-        {personalCatalog.isLoading && <p role="status">개인 등록 양식을 확인하고 있습니다.</p>}
+        {personalCatalog.isLoading && (
+          <LoadingSkeleton variant="line" label="개인 등록 양식을 확인하고 있습니다." />
+        )}
         {personalCatalog.error && <Result error={personalCatalog.error} notice="" />}
         {selected && directOnly && (
           <small className="mode-limit" id="template-mode-limit">
@@ -547,7 +550,9 @@ export function NewWorkflow({
                   </div>
                 </QueryState>
               )}
-              {isFlow && !definition && <p role="status">양식의 업무 범위를 확인하고 있습니다.</p>}
+              {isFlow && !definition && (
+                <LoadingSkeleton variant="line" label="양식의 업무 범위를 확인하고 있습니다." />
+              )}
               {templateDetail.error && !definition && (
                 <Result error={templateDetail.error} notice="" />
               )}
@@ -1324,7 +1329,7 @@ export function RunPanel({
           </div>
         )}
         {inputSelectionRefreshing && (
-          <p role="status">자료 선택을 마치고 최신 상태를 확인하고 있어요.</p>
+          <LoadingSkeleton variant="line" label="자료 선택을 마치고 최신 상태를 확인하고 있어요." />
         )}
         <Result
           error={inputSelectionRefreshError || action.error}
