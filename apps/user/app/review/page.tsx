@@ -9,6 +9,7 @@ import { ReviewDetail } from '@/features/review';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, QueryState, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { MemberSessionGate } from '../member-session-gate';
 
 function AssignedReviews() {
@@ -219,7 +220,13 @@ function Reviews() {
 export default function Page() {
   return (
     <MemberSessionGate>
-      <Suspense fallback={<main role="status">검토 목록을 불러오는 중…</main>}>
+      <Suspense
+        fallback={
+          <main>
+            <LoadingSkeleton variant="page" label="검토 목록을 불러오는 중…" />
+          </main>
+        }
+      >
         <Reviews />
       </Suspense>
     </MemberSessionGate>

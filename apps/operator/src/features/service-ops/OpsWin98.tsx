@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 import type { OpsTeam } from '@/shared/api/generated/types';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { teamListData, useOpsServiceUsage, useOpsTeams } from './api';
 import { formatOpsBytes, formatOpsDateTime, summarizeTeams } from './format';
 import { OpsQueryState } from './OpsAccess';
@@ -1521,9 +1522,7 @@ export function OpsWin98Login({
               </span>
             </div>
             {checking ? (
-              <p className={styles.w98Checking} role="status">
-                안전하게 운영 계정을 확인하고 있어요.
-              </p>
+              <LoadingSkeleton variant="line" label="안전하게 운영 계정을 확인하고 있어요." />
             ) : (
               <button
                 className={styles.w98LoginButton}

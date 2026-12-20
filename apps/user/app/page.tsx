@@ -31,6 +31,7 @@ import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
 import { EvidenceManagement, ReportInbox } from './ReportInbox';
 
@@ -595,7 +596,12 @@ function Main() {
     if (selection.kind === 'receipt' || selection.kind === 'evidence')
       panel?.focus({ preventScroll: true });
   }, [activeStageLocation, selection.kind]);
-  if (!view) return <main role="status">화면을 불러오는 중…</main>;
+  if (!view)
+    return (
+      <main>
+        <LoadingSkeleton variant="page" label="화면을 불러오는 중…" />
+      </main>
+    );
 
   const viewTitle = {
     desk: '업무 데스크',

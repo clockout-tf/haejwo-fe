@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { call } from '@/shared/api/client';
 import type { FileRef } from '@/shared/api/generated/types';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
 export function sourceLocation(locator: string): string {
   const page = /^page:(\d+)$/.exec(locator);
@@ -83,8 +84,10 @@ export function DraftSource({ file, locator }: { file: FileRef; locator: string 
             </>
           ) : preview.text !== undefined ? (
             <pre>{preview.text}</pre>
+          ) : preview.error ? (
+            <p role="status">{preview.error}</p>
           ) : (
-            <p role="status">{preview.error || '원본을 불러오고 있습니다.'}</p>
+            <LoadingSkeleton label="원본을 불러오고 있습니다." />
           )}
         </dialog>
       )}

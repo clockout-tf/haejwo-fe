@@ -3,6 +3,7 @@ import { ApiError, download, ResponseFormatError, StaleResponseError } from '@/s
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type { VersionDiff } from '@/shared/api/generated/types';
 import { ThemeMascot } from '@/shared/theme/ThemeProvider';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { getAiErrorGuidance } from './ai-error-guidance';
 import { formatErrorOwner } from './errorOwner';
 import { keyed } from './keys';
@@ -239,13 +240,7 @@ export function QueryState({
   query: { isPending: boolean; error: unknown; data?: unknown; refetch: () => unknown };
   children: ReactNode;
 }) {
-  if (query.isPending)
-    return (
-      <div className="query-loading" role="status">
-        <span aria-hidden="true" className="loading-dot" />
-        불러오는 중…
-      </div>
-    );
+  if (query.isPending) return <LoadingSkeleton />;
   const preserveCachedView = query.error instanceof StaleResponseError && query.data !== undefined;
   if (query.error && !preserveCachedView)
     return (

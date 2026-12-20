@@ -10,6 +10,7 @@ import type {
 } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { ErrorState, Result } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { ReviewerPicker } from '@/shared/ui/ReviewerPicker';
 import './report-defaults.css';
 
@@ -229,7 +230,9 @@ export function ReportDefaultsForm({ settings }: { settings: Settings }) {
           <a href="/mypage?section=sources">자료 연결 관리</a>
         </p>
         {sources.error && <ErrorState error={sources.error} />}
-        {sources.isLoading && <p role="status">연결된 위치를 불러오는 중입니다.</p>}
+        {sources.isLoading && (
+          <LoadingSkeleton variant="line" label="연결된 위치를 불러오는 중입니다." />
+        )}
         {availableSources.map((source, index) => (
           <label key={source.id} className="report-defaults-check">
             <input

@@ -11,6 +11,7 @@ import type {
 } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { CompanyFlowScheduleStatus } from './CompanyFlowScheduleStatus';
 import { CompanyScheduleForm, CompanyScheduleScopeFields } from './CompanyScheduleForm';
@@ -351,7 +352,9 @@ function ScheduleTemplateSelection({
           </p>
         )}
         {supportMessage && <p role="alert">{supportMessage}</p>}
-        {personalCatalog.isLoading && <p role="status">등록한 양식을 확인하고 있습니다.</p>}
+        {personalCatalog.isLoading && (
+          <LoadingSkeleton variant="line" label="등록한 양식을 확인하고 있습니다." />
+        )}
         {templates.length === 0 && <p>사용 가능한 양식이 없습니다.</p>}
       </QueryState>
       <fieldset>

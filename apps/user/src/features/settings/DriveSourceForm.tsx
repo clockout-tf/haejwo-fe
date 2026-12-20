@@ -4,6 +4,7 @@ import { call } from '@/shared/api/client';
 import type { Integration } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
 import { Result } from '@/shared/ui';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
 const DRIVE_READ_SCOPES = new Set(['drive_read', 'https://www.googleapis.com/auth/drive.readonly']);
 const DRIVE_WRITE_SCOPES = new Set(['drive_write', 'https://www.googleapis.com/auth/drive.file']);
@@ -138,7 +139,7 @@ export function DriveSourceForm({
           Drive 폴더 등록
         </button>
       </form>
-      {loading && <p role="status">추가 연동 정보를 불러오는 중입니다.</p>}
+      {loading && <LoadingSkeleton variant="line" label="추가 연동 정보를 불러오는 중입니다." />}
       <Result error={action.error} notice={action.notice} />
     </section>
   );

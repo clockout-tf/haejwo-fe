@@ -13,6 +13,7 @@ import {
 import { ApiError, onOpsAccessDenied } from '@/shared/api/client';
 import type { User } from '@/shared/api/generated/types';
 import { formatErrorOwner } from '@/shared/ui/errorOwner';
+import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { OpsCat } from './OpsBrand';
 import { clearOperatorCache } from './operator-cache';
 import styles from './service-ops.module.css';
@@ -96,13 +97,7 @@ export function OpsQueryState({
   children: ReactNode;
 }) {
   useOpsError(query.error);
-  if (query.isPending)
-    return (
-      <div className="query-loading" role="status">
-        <span aria-hidden="true" className="loading-dot" />
-        불러오는 중…
-      </div>
-    );
+  if (query.isPending) return <LoadingSkeleton />;
   if (query.error)
     return (
       <>
