@@ -124,9 +124,12 @@ export function DirectUpload({
               type="file"
               aria-label="직접 자료 입력"
               multiple={!roles}
-              disabled={!!roles && !selectedRole}
+              disabled={action.busy || (!!roles && !selectedRole)}
               accept={acceptedExtensions.join(',')}
-              onChange={(e) => setFiles(Array.from(e.target.files || []))}
+              onChange={(e) => {
+                setFiles(Array.from(e.currentTarget.files || []));
+                e.currentTarget.value = '';
+              }}
             />
             <span className="file-pick-action">
               <svg
@@ -183,7 +186,12 @@ export function DirectUpload({
       )}
       {companyOwner && <p>이 업무에 올린 파일은 회사 소유 자료로 저장됩니다.</p>}
       <label className="file-consent">
-        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={consent}
+          disabled={action.busy}
+          onChange={(e) => setConsent(e.target.checked)}
+        />
         <span>보고서 생성·검수용 파일 전송 동의(서버·승인된 외부 AI)</span>
       </label>
       <button
