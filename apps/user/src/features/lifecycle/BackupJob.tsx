@@ -7,7 +7,9 @@ import { Result } from '@/shared/ui';
 import { CompletionToast } from '@/shared/ui/CompletionToast';
 
 function progressing(status: JobRef['status'] | undefined) {
-  return status === 'pending' || status === 'running' || status === 'retry_wait';
+  return (
+    status === 'pending' || status === 'running' || status === 'retry_wait' || status === 'blocked'
+  );
 }
 
 export function useBackupJob(revisionId: string, operation: 'listBackups' | 'listBackupChecks') {
@@ -55,6 +57,7 @@ export function useBackupJob(revisionId: string, operation: 'listBackups' | 'lis
     refresh,
     refreshing: query.isFetching,
     busy,
+    waitingForDevice: status === 'blocked',
     uncertain,
     failed,
     complete,
@@ -95,7 +98,7 @@ export function BackupJobStatus({
   return (
     <p className="backup-job-status" role="status">
       <span aria-hidden="true" className="loading-dot" />
-      {label} 중
+      {task.waitingForDevice ? `${label} · PC 기기 처리 대기 중` : `${label} 중`}
     </p>
   );
 }
