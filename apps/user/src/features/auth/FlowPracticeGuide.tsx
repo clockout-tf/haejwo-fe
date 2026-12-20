@@ -20,8 +20,11 @@ export function FlowPracticeGuide({
   const guide = useRef<Driver | null>(null);
   const latestSteps = useRef(steps);
   const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   latestSteps.current = steps;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry attempts must restart the failed import
   useEffect(() => {
     if (!enabled) {
       guide.current = null;
@@ -64,6 +67,7 @@ export function FlowPracticeGuide({
     if (autoStart) claimAutoGuide();
 
     setReady(false);
+    setLoadFailed(false);
     void import('driver.js')
       .then(({ driver }) => {
         if (disposed) return;
@@ -101,7 +105,10 @@ export function FlowPracticeGuide({
           waitForAutoGuide();
         }
       })
-      .catch(releaseAutoGuide);
+      .catch(() => {
+        releaseAutoGuide();
+        if (!disposed) setLoadFailed(true);
+      });
 
     return () => {
       disposed = true;
@@ -114,9 +121,19 @@ export function FlowPracticeGuide({
       releaseAutoGuide();
       if (guide.current === instance) guide.current = null;
     };
-  }, [enabled, tourId]);
+  }, [enabled, tourId, attempt]);
 
   if (!enabled) return null;
+  if (loadFailed)
+    return (
+      <button
+        type="button"
+        className="secondary flow-practice-guide-button"
+        onClick={() => setAttempt((previous) => previous + 1)}
+      >
+        실습 안내 다시 불러오기
+      </button>
+    );
   return (
     <button
       type="button"
