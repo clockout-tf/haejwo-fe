@@ -1,13 +1,18 @@
 'use client';
 
-import { useState } from 'react';
-import { useApi } from '@/shared/api/hooks';
+import { useQuery } from '@tanstack/react-query';
+import { call } from '@/shared/api/client';
 import { Panel, QueryState } from '@/shared/ui';
 
 const timestamp = new Intl.DateTimeFormat('ko-KR', {
   dateStyle: 'medium',
   timeStyle: 'short',
   timeZone: 'Asia/Seoul',
+});
+const utcTimestamp = new Intl.DateTimeFormat('ko-KR', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
 });
 function storageSize(bytes: number): string {
   const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
@@ -19,14 +24,22 @@ function storageSize(bytes: number): string {
 }
 
 export function CompanyUsagePanel({ companyId }: { companyId: string }) {
-  const [dates] = useState(() => {
-    const today = new Date();
-    return {
-      start_at: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)).toISOString(),
-      end_at: today.toISOString(),
-    };
+  const usage = useQuery({
+    queryKey: ['company-current-usage', companyId],
+    queryFn: ({ signal }) => {
+      const now = new Date();
+      return call('getCompanyUsage', {
+        path: { company_id: companyId },
+        query: {
+          start_at: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString(),
+          end_at: now.toISOString(),
+        },
+        signal,
+      });
+    },
+    retry: false,
+    staleTime: 0,
   });
-  const usage = useApi('getCompanyUsage', { path: { company_id: companyId }, query: dates });
   const data = usage.data;
   return (
     <Panel
@@ -64,10 +77,10 @@ export function CompanyUsagePanel({ companyId }: { companyId: string }) {
                 <h3>AI 토큰 사용량</h3>
                 <p className="muted company-usage-time">
                   <time dateTime={data.ai.start_at}>
-                    {timestamp.format(new Date(data.ai.start_at))} ~
+                    {utcTimestamp.format(new Date(data.ai.start_at))} ~
                   </time>{' '}
                   <time dateTime={data.ai.end_at}>
-                    {timestamp.format(new Date(data.ai.end_at))}
+                    {utcTimestamp.format(new Date(data.ai.end_at))} (UTC 월 기준)
                   </time>
                 </p>
               </div>
