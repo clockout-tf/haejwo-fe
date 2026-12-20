@@ -18,6 +18,8 @@ import { CompanyScheduleForm, CompanyScheduleScopeFields } from './CompanySchedu
 import {
   companyScheduleTemplateSupportMessage,
   isCompanyScheduleTemplateSupported,
+  type ScheduleMutationIdentity,
+  scheduleMutationIdentity,
 } from './company-schedule';
 import { ScheduleDialog } from './ScheduleDialog';
 import { scheduleTemplateChange } from './scheduleTemplate';
@@ -35,6 +37,7 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
   const dashboard = useApi('getDashboard');
   const user = useSession();
   const action = useAction();
+  const updateRequest = useRef<ScheduleMutationIdentity | null>(null);
   const [form, setForm] = useState(false);
   const [editing, setEditing] = useState('');
   return (
@@ -109,15 +112,25 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
                       disabled={action.busy}
                       onClick={() => {
                         const enabled = !s.config.enabled;
+                        const body = {
+                          expected_schedule_version: s.schedule_version,
+                          config: { ...s.config, enabled },
+                        };
                         void action.run(
-                          () =>
-                            call('updateSchedule', {
+                          async () => {
+                            const request = scheduleMutationIdentity(
+                              { id: s.id, body },
+                              updateRequest.current,
+                            );
+                            updateRequest.current = request;
+                            const updated = await call('updateSchedule', {
                               path: { schedule_id: s.id },
-                              body: {
-                                expected_schedule_version: s.schedule_version,
-                                config: { ...s.config, enabled },
-                              },
-                            }),
+                              body,
+                              key: request.key,
+                            });
+                            updateRequest.current = null;
+                            return updated;
+                          },
                           enabled ? '회사 일정을 재개했습니다.' : '회사 일정을 중지했습니다.',
                         );
                       }}
@@ -149,6 +162,7 @@ function OccurrenceList({
 }) {
   const q = usePagedApi('listOccurrences', { path: { schedule_id: schedule.id } });
   const action = useAction();
+  const cancelRequest = useRef<ScheduleMutationIdentity | null>(null);
   const [choosingTemplate, setChoosingTemplate] = useState(false);
   const pendingTemplateChange = useRef<PendingScheduleTemplateChange | null>(null);
   return (
@@ -182,9 +196,17 @@ function OccurrenceList({
               className="secondary"
               onClick={() => {
                 if (confirm('미실행 회차를 취소합니다.'))
-                  void action.run(() =>
-                    call('cancelOccurrence', { path: { occurrence_id: o.id }, body: {} }),
-                  );
+                  void action.run(async () => {
+                    const request = scheduleMutationIdentity({ id: o.id }, cancelRequest.current);
+                    cancelRequest.current = request;
+                    const result = await call('cancelOccurrence', {
+                      path: { occurrence_id: o.id },
+                      body: {},
+                      key: request.key,
+                    });
+                    cancelRequest.current = null;
+                    return result;
+                  });
               }}
             >
               취소

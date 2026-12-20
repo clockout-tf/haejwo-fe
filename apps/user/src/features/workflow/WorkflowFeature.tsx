@@ -115,6 +115,7 @@ export function NewWorkflow({
   onSchedule: (templateId?: string) => void;
 }) {
   const action = useAction();
+  const startRequest = useRef<{ payload: string; key: string } | null>(null);
   const user = useSession();
   const sources = useCompleteList('listSources', { query: { limit: 100 } });
   const [template, setTemplate] = useState(
@@ -218,28 +219,29 @@ export function NewWorkflow({
     const selectedRoleMappings = automatic
       ? inputRoleMappingsForStart(selected.input_roles ?? [], sourceIds, roleMappings)
       : [];
-    const result = await call('startWorkflow', {
-      body: {
-        template_id: selected.id,
-        input_modes: inputModes,
-        source_ids: automatic ? sourceIds : [],
-        ...(automatic ? { title_query: titleQuery } : {}),
-        ...(selectedRoleMappings.length > 0 ? { role_mappings: selectedRoleMappings } : {}),
-        ...(start ? { period_start: new Date(start).toISOString() } : {}),
-        ...(end ? { period_end: new Date(end).toISOString() } : {}),
-        ...(deadline ? { deadline_at: new Date(deadline).toISOString() } : {}),
-        ...(supportsCompanyContext
-          ? {
-              work_context: workContext,
-              ...(isFlow ? { scope_values: startScope } : {}),
-              completion_policy:
-                canCompletePrivately && privateCompletion
-                  ? 'private_finalize'
-                  : 'independent_review',
-            }
-          : {}),
-      },
-    });
+    const body: StartInput = {
+      template_id: selected.id,
+      input_modes: inputModes,
+      source_ids: automatic ? sourceIds : [],
+      ...(automatic ? { title_query: titleQuery } : {}),
+      ...(selectedRoleMappings.length > 0 ? { role_mappings: selectedRoleMappings } : {}),
+      ...(start ? { period_start: new Date(start).toISOString() } : {}),
+      ...(end ? { period_end: new Date(end).toISOString() } : {}),
+      ...(deadline ? { deadline_at: new Date(deadline).toISOString() } : {}),
+      ...(supportsCompanyContext
+        ? {
+            work_context: workContext,
+            ...(isFlow ? { scope_values: startScope } : {}),
+            completion_policy:
+              canCompletePrivately && privateCompletion ? 'private_finalize' : 'independent_review',
+          }
+        : {}),
+    };
+    const payload = JSON.stringify(body);
+    if (startRequest.current?.payload !== payload)
+      startRequest.current = { payload, key: crypto.randomUUID() };
+    const result = await call('startWorkflow', { body, key: startRequest.current.key });
+    startRequest.current = null;
     setSelecting(false);
     onStart(result.run.id, inputModes);
   }
