@@ -2,7 +2,7 @@
 
 import { call } from '@/shared/api/client';
 import type { Report, Revision } from '@/shared/api/generated/types';
-import { useAction, useApi } from '@/shared/api/hooks';
+import { useAction, useApi, useCompleteList } from '@/shared/api/hooks';
 import { FileButton, QueryState, Result } from '@/shared/ui';
 import { canDownloadClassifiedFile } from './classification-output-policy';
 import { canFinalizeActiveRun, canPreparePersonalPdf } from './personal-completion-policy';
@@ -31,9 +31,9 @@ export function PersonalCompletion({
     historyRun.completion_policy === 'private_finalize';
   const canPreparePdf = canPreparePersonalPdf(report.classification);
   const canDownloadPdf = canDownloadClassifiedFile(report.classification);
-  const outputs = useApi(
+  const outputs = useCompleteList(
     'listOutputs',
-    { path: { revision_id: revision.id } },
+    { path: { revision_id: revision.id }, query: { limit: 100 } },
     finalized && canDownloadPdf,
   );
   const action = useAction();
