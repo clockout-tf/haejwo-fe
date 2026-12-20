@@ -10,6 +10,7 @@ import {
   claimReviewNotice,
   commitReviewNoticeClaim,
   isAccountWithdrawn,
+  openOptionalChannel,
   releaseLease,
   releaseReviewNoticeClaim,
 } from '@/shared/browser/storage';
@@ -320,10 +321,7 @@ export function NotificationCard({
       leader = false,
       checking = false,
       lastRenew = 0;
-    const channel =
-      typeof BroadcastChannel !== 'undefined'
-        ? new BroadcastChannel(`haejwo-lease-${userId}`)
-        : null;
+    const channel = openOptionalChannel(`haejwo-lease-${userId}`);
     const hide = () => {
       const wasLeader = leader;
       leader = false;

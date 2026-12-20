@@ -86,6 +86,27 @@ export async function records(userId: string, kind: string): Promise<SavedRecord
   });
 }
 
+// Background sync and reminder leases keep working when cross-tab messaging is blocked.
+export function openOptionalChannel(name: string): BroadcastChannel | null {
+  try {
+    return typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(name);
+  } catch {
+    return null;
+  }
+}
+
+export async function finishWithdrawal(userId: string, broadcast = true) {
+  try {
+    await purgeAccount(userId, broadcast);
+  } catch {
+    window.alert(
+      '탈퇴는 완료됐지만 이 기기에 일부 자료가 남아 있습니다. 브라우저 설정에서 이 사이트의 데이터를 삭제해 주세요.',
+    );
+  } finally {
+    window.location.replace('/');
+  }
+}
+
 // Only called following a confirmed account withdrawal, not ordinary logout or an ambiguous 401.
 export async function purgeAccount(userId: string, broadcast = true) {
   withdrawnAccounts.add(userId);
@@ -102,16 +123,19 @@ export async function purgeAccount(userId: string, broadcast = true) {
     // A blocked localStorage/channel must not prevent IndexedDB cleanup.
     // Propagate failure so the caller cannot report complete deletion.
     try {
-      for (const key of [
-        `haejwo-device-${userId}`,
-        `haejwo.personalization:${userId}`,
-        `haejwo.calendar.decorations:${userId}`,
-        `haejwo.desk.layout:${userId}`,
-        `haejwo.desk.layout:${userId}:desktop`,
-        `haejwo.desk.layout:${userId}:mobile`,
-      ])
-        localStorage.removeItem(key);
-      sessionStorage.removeItem(`haejwo.reminder.sound:${userId}`);
+      try {
+        for (const key of [
+          `haejwo-device-${userId}`,
+          `haejwo.personalization:${userId}`,
+          `haejwo.calendar.decorations:${userId}`,
+          `haejwo.desk.layout:${userId}`,
+          `haejwo.desk.layout:${userId}:desktop`,
+          `haejwo.desk.layout:${userId}:mobile`,
+        ])
+          localStorage.removeItem(key);
+      } finally {
+        sessionStorage.removeItem(`haejwo.reminder.sound:${userId}`);
+      }
     } finally {
       await transaction<void>('readwrite', (store, done) => {
         const request = store.getAll();

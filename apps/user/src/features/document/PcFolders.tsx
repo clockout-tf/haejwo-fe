@@ -15,7 +15,7 @@ import {
   safeRelativePath,
 } from '@/shared/browser/pc';
 import { records, remove, save } from '@/shared/browser/storage';
-import { Result, Status } from '@/shared/ui';
+import { QueryState, Result, Status } from '@/shared/ui';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 import { uploadFile } from './upload';
 export function PcFolders() {
@@ -77,41 +77,43 @@ export function PcFolders() {
           PC 폴더 등록
         </button>
       </div>
-      {q.data?.items
-        .filter((s) => s.kind === 'pc')
-        .map((s) => (
-          <div className="item connection-entry" key={s.id}>
-            <span>
-              {s.purpose === 'input' ? '자료 수집' : '보고서 저장'} ·{' '}
-              {s.device_id === device ? '현재 기기' : '다른 기기'}{' '}
-              {s.status !== 'active' && <Status value={s.status} />}
-            </span>
-            <div className="folder-actions">
-              {s.purpose === 'input' && s.status === 'active' && <PcSourceAction folder={s.id} />}
-              {device && s.device_id === device && s.status !== 'disconnected' && (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={action.busy}
-                  onClick={() =>
-                    void action.run(() => reapprove(s), '폴더 접근 권한을 승인했습니다.', {
-                      invalidateQueries: false,
-                    })
-                  }
-                >
-                  폴더 권한 재승인
-                </button>
-              )}
-              <DisconnectControl
-                kind="source"
-                id={s.id}
-                name={`PC 폴더 · ${s.purpose === 'input' ? '자료 수집' : '보고서 저장'} · ${s.device_id === device ? '현재 기기' : '다른 기기'}`}
-                status={s.status}
-                onDisconnected={() => removeLocalHandle(s)}
-              />
+      <QueryState query={q}>
+        {q.data?.items
+          .filter((s) => s.kind === 'pc')
+          .map((s) => (
+            <div className="item connection-entry" key={s.id}>
+              <span>
+                {s.purpose === 'input' ? '자료 수집' : '보고서 저장'} ·{' '}
+                {s.device_id === device ? '현재 기기' : '다른 기기'}{' '}
+                {s.status !== 'active' && <Status value={s.status} />}
+              </span>
+              <div className="folder-actions">
+                {s.purpose === 'input' && s.status === 'active' && <PcSourceAction folder={s.id} />}
+                {device && s.device_id === device && s.status !== 'disconnected' && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={action.busy}
+                    onClick={() =>
+                      void action.run(() => reapprove(s), '폴더 접근 권한을 승인했습니다.', {
+                        invalidateQueries: false,
+                      })
+                    }
+                  >
+                    폴더 권한 재승인
+                  </button>
+                )}
+                <DisconnectControl
+                  kind="source"
+                  id={s.id}
+                  name={`PC 폴더 · ${s.purpose === 'input' ? '자료 수집' : '보고서 저장'} · ${s.device_id === device ? '현재 기기' : '다른 기기'}`}
+                  status={s.status}
+                  onDisconnected={() => removeLocalHandle(s)}
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+      </QueryState>
       <Result error={action.error} notice={action.notice} />
     </div>
   );
@@ -139,6 +141,7 @@ export function PcAgent() {
             query: { limit: 100 },
           })
         ).items;
+        let failed = false;
         for (const cmd of cmds) {
           if (!alive || document.hidden) break;
           if (cmd.status !== 'pending') continue;
@@ -146,16 +149,23 @@ export function PcAgent() {
             (s) => s.id === cmd.source_id && s.device_id === device && s.kind === 'pc',
           );
           if (!source) continue;
-          await executeClaimedCommand(
-            cmd,
-            source,
-            userId,
-            device,
-            () => alive,
-            () => alive && !document.hidden,
-          );
+          try {
+            await executeClaimedCommand(
+              cmd,
+              source,
+              userId,
+              device,
+              () => alive,
+              () => alive && !document.hidden,
+            );
+          } catch {
+            failed = true;
+          }
         }
-        if (alive) setError('');
+        if (alive)
+          setError(
+            failed ? '일부 PC 작업의 결과를 확인하지 못했습니다. 연결 상태를 확인해 주세요.' : '',
+          );
       } catch {
         if (alive) setError('PC 연결 상태를 확인합니다. 명령 결과를 임의 반복하지 않습니다.');
       } finally {
@@ -202,7 +212,7 @@ async function executeClaimedCommand(
     if (mode === 'read' && source.purpose !== 'input' && claim.command.action !== 'check')
       throw new Error('PC_PERMISSION_REVOKED');
     if (!isActive()) throw new Error('PC_OFFLINE');
-    result = { ...base, ...(await execute(claim.command, dir, claim.claim_token)) };
+    result = { ...base, ...(await execute(claim.command, dir, claim.claim_token, isActive)) };
   } catch (e) {
     const code =
       e instanceof Error &&
@@ -222,8 +232,14 @@ async function execute(
   cmd: PcCommand,
   dir: import('@/shared/browser/pc').DirectoryHandle,
   claimToken: string,
+  isActive: () => boolean,
 ): Promise<Pick<PcResult, 'outcome' | 'files' | 'upload_ids'>> {
-  if (!cmd.claim_until || Date.parse(cmd.claim_until) <= Date.now()) throw new Error('PC_OFFLINE');
+  const expires = Date.parse(cmd.claim_until ?? '');
+  function requireActiveClaim() {
+    if (!isActive() || !Number.isFinite(expires) || expires <= Date.now())
+      throw new Error('PC_OFFLINE');
+  }
+  requireActiveClaim();
   if (cmd.action === 'list') return { outcome: 'succeeded', files: await listFiles(dir) };
   const path = cmd.target.relative_locator;
   if (typeof path !== 'string') throw new Error('명령 대상 상대 경로 미정의');
@@ -241,27 +257,34 @@ async function execute(
     const name = parts[0];
     const incoming = new File([blob], name);
     if ((await fileInfo(incoming, path)).sha256 !== expected) throw new Error('해시 불일치');
-    try {
-      const existing = await readRelative(dir, path);
-      const info = await fileInfo(existing, path);
-      if (info.sha256 === expected) return { outcome: 'succeeded', files: [info] };
-      throw new Error('동일 파일명 다른 내용. 덮어쓰기 금지');
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'NotFoundError')) throw e;
-    }
-    if (Date.parse(cmd.claim_until) <= Date.now() || document.hidden) throw new Error('PC_OFFLINE');
-    const handle = await dir.getFileHandle(name, { create: true });
-    const stream = await handle.createWritable();
-    try {
-      await stream.write(blob);
-      await stream.close();
-    } catch (e) {
-      await stream.abort().catch(() => undefined);
-      throw e;
-    }
-    const actual = await handle.getFile();
-    const info = await fileInfo(actual, path);
-    return { outcome: info.sha256 === expected ? 'succeeded' : 'unknown', files: [info] };
+    const write = async (): Promise<Pick<PcResult, 'outcome' | 'files'>> => {
+      requireActiveClaim();
+      try {
+        const existing = await readRelative(dir, path);
+        const info = await fileInfo(existing, path);
+        if (info.sha256 === expected) return { outcome: 'succeeded', files: [info] };
+        throw new Error('동일 파일명 다른 내용. 덮어쓰기 금지');
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === 'NotFoundError')) throw e;
+      }
+      requireActiveClaim();
+      const handle = await dir.getFileHandle(name, { create: true });
+      const stream = await handle.createWritable();
+      try {
+        requireActiveClaim();
+        await stream.write(blob);
+        requireActiveClaim();
+        await stream.close();
+      } catch (e) {
+        await stream.abort().catch(() => undefined);
+        throw e;
+      }
+      const actual = await handle.getFile();
+      const info = await fileInfo(actual, path);
+      return { outcome: info.sha256 === expected ? 'succeeded' : 'unknown', files: [info] };
+    };
+    // Serialize the existence check and commit across tabs for identical backup names.
+    return navigator.locks ? navigator.locks.request(`haejwo:pc-write:${name}`, write) : write();
   }
   let file: File;
   try {
@@ -273,6 +296,7 @@ async function execute(
   }
   const info = await fileInfo(file, path);
   if (cmd.action === 'check') return { outcome: 'succeeded', files: [info] };
+  requireActiveClaim();
   const uploaded = await uploadFile(file, { purpose: 'pc_result', target_id: cmd.id });
   return { outcome: 'succeeded', files: [info], upload_ids: [uploaded.id] };
 }

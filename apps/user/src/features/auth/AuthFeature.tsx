@@ -131,7 +131,11 @@ export function SessionGate({
   const prev = useRef<string | undefined>(undefined);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   useEffect(() => {
-    setSidebarOpen(sessionStorage.getItem('desk-sidebar') !== 'compact');
+    try {
+      setSidebarOpen(sessionStorage.getItem('desk-sidebar') !== 'compact');
+    } catch {
+      setSidebarOpen(true);
+    }
   }, []);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [activeView, setActiveView] = useState('');
@@ -692,7 +696,11 @@ export function SessionGate({
               title={sidebarOpen ? '사이드바 닫기' : '사이드바 열기'}
               onClick={() => {
                 setSidebarOpen(!sidebarOpen);
-                sessionStorage.setItem('desk-sidebar', sidebarOpen ? 'compact' : 'expanded');
+                try {
+                  sessionStorage.setItem('desk-sidebar', sidebarOpen ? 'compact' : 'expanded');
+                } catch {
+                  /* Keep the in-memory sidebar state. */
+                }
               }}
             >
               <svg

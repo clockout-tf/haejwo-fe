@@ -65,39 +65,63 @@ export function TeamMemberPicker({ onPick }: { onPick: (userId: string | null) =
   return (
     <fieldset className={styles.memberPicker}>
       <legend>또는 팀에서 구성원 고르기</legend>
-      <select
-        aria-label="구성원을 고를 팀"
-        value={orgId}
-        onChange={(event) => {
-          setOrgId(event.target.value);
-          setUserId('');
-          onPick(null);
-        }}
-      >
-        <option value="">팀 선택</option>
-        {teamItems.map((team) => (
-          <option key={team.id} value={team.id}>
-            {team.name}
-            {team.status === 'retired' ? ' (삭제 대기)' : ''}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="조회할 구성원"
-        value={userId}
-        disabled={!orgId || members.isPending}
-        onChange={(event) => {
-          setUserId(event.target.value);
-          onPick(event.target.value || null);
-        }}
-      >
-        <option value="">{orgId && members.isPending ? '불러오는 중…' : '구성원 선택'}</option>
-        {memberItems.map((member) => (
-          <option key={member.user_id} value={member.user_id}>
-            {member.user_id.slice(0, 13)} · {memberStateLabel(member.state)}
-          </option>
-        ))}
-      </select>
+      <OpsQueryState query={teams}>
+        <select
+          aria-label="구성원을 고를 팀"
+          value={orgId}
+          onChange={(event) => {
+            setOrgId(event.target.value);
+            setUserId('');
+            onPick(null);
+          }}
+        >
+          <option value="">팀 선택</option>
+          {teamItems.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
+              {team.status === 'retired' ? ' (삭제 대기)' : ''}
+            </option>
+          ))}
+        </select>
+        {teams.hasNextPage && (
+          <button
+            type="button"
+            disabled={teams.isFetchingNextPage}
+            onClick={() => void teams.fetchNextPage()}
+          >
+            팀 목록 더 불러오기
+          </button>
+        )}
+      </OpsQueryState>
+      {orgId && (
+        <OpsQueryState query={members}>
+          <select
+            aria-label="조회할 구성원"
+            value={userId}
+            disabled={!orgId || members.isPending}
+            onChange={(event) => {
+              setUserId(event.target.value);
+              onPick(event.target.value || null);
+            }}
+          >
+            <option value="">{orgId && members.isPending ? '불러오는 중…' : '구성원 선택'}</option>
+            {memberItems.map((member) => (
+              <option key={member.user_id} value={member.user_id}>
+                {member.user_id.slice(0, 13)} · {memberStateLabel(member.state)}
+              </option>
+            ))}
+          </select>
+          {members.hasNextPage && (
+            <button
+              type="button"
+              disabled={members.isFetchingNextPage}
+              onClick={() => void members.fetchNextPage()}
+            >
+              구성원 목록 더 불러오기
+            </button>
+          )}
+        </OpsQueryState>
+      )}
     </fieldset>
   );
 }

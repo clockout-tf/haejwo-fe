@@ -73,6 +73,26 @@ function isMeta(value: unknown): value is Meta {
     typeof value.stopped === 'boolean'
   );
 }
+// The browser releases this lock when its tab closes, allowing crash recovery.
+async function acquireRecordingLock(recordingId: string): Promise<() => void> {
+  if (!navigator.locks) throw new ApiError('녹음 잠금을 지원하는 브라우저가 필요합니다.');
+  return new Promise((resolve, reject) => {
+    let release!: () => void;
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    void navigator.locks
+      .request(`recording:${recordingId}`, { ifAvailable: true }, async (lock) => {
+        if (!lock) {
+          reject(new ApiError('다른 탭에서 이 녹음을 사용 중입니다.'));
+          return;
+        }
+        resolve(release);
+        await held;
+      })
+      .catch(reject);
+  });
+}
 async function send(userId: string, chunk: Chunk) {
   const form = new FormData();
   form.append('file', chunk.blob, `chunk-${chunk.seq}.webm`);
@@ -253,6 +273,7 @@ export function RecordingPanel({
     const uid = user.id;
     setStarting(true);
     let pendingRecorder: MediaRecorder | null = null;
+    let releaseRecordingLock: (() => void) | undefined;
     try {
       let media: MediaStream;
       try {
@@ -288,6 +309,7 @@ export function RecordingPanel({
         await interruptAttempt(attempt);
         throw new ApiError('마이크 권한 요청이 취소되었습니다.');
       }
+      releaseRecordingLock = await acquireRecordingLock(r.id);
       const mediaRecorder = new MediaRecorder(media, { mimeType: 'audio/webm;codecs=opus' });
       pendingRecorder = mediaRecorder;
       recorder.current = mediaRecorder;
@@ -402,6 +424,7 @@ export function RecordingPanel({
           })
           .catch(() => setNote('녹음 종료/전송 확인 필요. 복구 버튼에서 서버 상태를 확인합니다.'))
           .finally(() => {
+            releaseRecordingLock?.();
             finishingRef.current = false;
             if (mounted.current) {
               setFinishing(false);
@@ -427,6 +450,7 @@ export function RecordingPanel({
         if (mediaRecorder.state === 'recording') mediaRecorder.stop();
       }, MAX_DURATION);
     } catch (e) {
+      releaseRecordingLock?.();
       stopAttemptStream(attempt);
       if (recorder.current === pendingRecorder && !attempt.recordingStarted)
         recorder.current = null;
@@ -488,7 +512,12 @@ export function RecordingPanel({
                 if (finishingRef.current) throw new ApiError('이미 녹음을 저장하고 있습니다.');
                 onRecordingChange(true);
                 try {
-                  await recover(m);
+                  const release = await acquireRecordingLock(m.recordingId);
+                  try {
+                    await recover(m);
+                  } finally {
+                    release();
+                  }
                 } finally {
                   onRecordingChange(false);
                 }

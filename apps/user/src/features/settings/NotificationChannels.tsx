@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { call } from '@/shared/api/client';
 import type { Integration } from '@/shared/api/generated/types';
-import { useAction, usePagedApi } from '@/shared/api/hooks';
-import { PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { useAction, useCompleteList } from '@/shared/api/hooks';
+import { Panel, QueryState, Result, Status } from '@/shared/ui';
 import { ConnectionButton } from '@/shared/ui/ConnectionButton';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 
@@ -28,7 +28,7 @@ async function startConnection(provider: Provider) {
 }
 
 export function NotificationChannels({ integrations }: { integrations: Integration[] }) {
-  const channels = usePagedApi('listChannels');
+  const channels = useCompleteList('listChannels', { query: { limit: 100 } });
   const action = useAction();
   const [message, setMessage] = useState('');
   const handled = useRef(false);
@@ -40,7 +40,12 @@ export function NotificationChannels({ integrations }: { integrations: Integrati
     if (!state || (!code && !url.searchParams.has('error'))) return;
     handled.current = true;
     document.getElementById('notification-services')?.scrollIntoView({ block: 'center' });
-    const pending = sessionStorage.getItem(pendingKey);
+    let pending: string | null = null;
+    try {
+      pending = sessionStorage.getItem(pendingKey);
+    } catch {
+      // Strip OAuth parameters below even if this tab cannot access storage.
+    }
     const provider = (['slack', 'discord'] as const).find((name) => pending === `${name}:${state}`);
     for (const key of ['state', 'code', 'error', 'error_description']) url.searchParams.delete(key);
     url.searchParams.set('section', 'connections');
@@ -49,7 +54,14 @@ export function NotificationChannels({ integrations }: { integrations: Integrati
       setMessage('인증 요청을 확인할 수 없습니다. 이 창에서 다시 연결하시기 바랍니다.');
       return;
     }
-    sessionStorage.removeItem(pendingKey);
+    try {
+      sessionStorage.removeItem(pendingKey);
+    } catch {
+      setMessage(
+        '브라우저 저장소에 접근할 수 없습니다. 이 사이트의 저장소를 허용한 후 다시 연결해 주세요.',
+      );
+      return;
+    }
     if (!code) {
       setMessage(`${providers[provider]} 연결을 취소했습니다.`);
       return;
@@ -137,7 +149,6 @@ export function NotificationChannels({ integrations }: { integrations: Integrati
             </div>
           );
         })}
-        <PageMore query={channels} />
       </QueryState>
       {message && <p role="status">{message}</p>}
       <Result error={action.error} notice={action.notice} />
