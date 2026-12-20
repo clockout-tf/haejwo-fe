@@ -1,12 +1,13 @@
 'use client';
 
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DriveStep } from 'driver.js';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { Modal } from '@/features/personalization';
 import { ApiError, call, download, NETWORK_FAILURE_MESSAGE } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
-import type { Approval, FileRef, Report } from '@/shared/api/generated/types';
+import type { Approval, FileRef, ReceivedReport, Report } from '@/shared/api/generated/types';
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import {
   DownloadButton,
@@ -290,6 +291,20 @@ function Delivery({
   history?: boolean;
 }) {
   const query = useApi('getDelivery', { path: { approval_id: id } });
+  const { refetch } = query;
+  const inProgress = Boolean(
+    query.data?.messages.some((message) =>
+      ['pending', 'sending', 'retry_wait'].includes(message.status),
+    ) ||
+      query.data?.storage.some((task) =>
+        ['pending', 'writing', 'retry_wait'].includes(task.status),
+      ),
+  );
+  useEffect(() => {
+    if (!inProgress || query.isError) return;
+    const timer = setInterval(() => void refetch({ cancelRefetch: false }), 5000);
+    return () => clearInterval(timer);
+  }, [inProgress, query.isError, refetch]);
   const singleEmailStatus =
     query.data?.messages.length === 1 &&
     !query.data.storage.length &&
@@ -298,6 +313,14 @@ function Delivery({
     <QueryState query={{ ...query, error: deliveryReadError(query.error) }}>
       {query.data && (
         <section className="delivery-detail" aria-label="전달 진행 상태">
+          <button
+            type="button"
+            className="secondary"
+            disabled={query.isFetching}
+            onClick={() => void refetch()}
+          >
+            전달 상태 새로고침
+          </button>
           {!singleEmailStatus && (
             <div className="delivery-aggregate">
               <div>
@@ -601,6 +624,26 @@ function ReceivedDetail({ id, inbox }: { id: string; inbox: boolean }) {
   const query = useApi('getReceivedReport', { path: { recipient_id: id } });
   const action = useAction();
   const report = query.data;
+  const queryClient = useQueryClient();
+  const viewRequested = useRef(false);
+  const [viewKey] = useState(() => crypto.randomUUID());
+  const view = useMutation({
+    mutationFn: () =>
+      call('recordReceiptView', { path: { recipient_id: id }, body: {}, key: viewKey }),
+    onSuccess: (receipt) => {
+      queryClient.setQueryData<ReceivedReport>(
+        ['getReceivedReport', { recipient_id: id }, {}],
+        (old) => (old ? { ...old, viewed_at: receipt.viewed_at ?? old.viewed_at } : old),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['listReceivedReports'] });
+    },
+  });
+  const { mutate: recordView } = view;
+  useEffect(() => {
+    if (!report || report.viewed_at || report.confirmed_at || viewRequested.current) return;
+    viewRequested.current = true;
+    recordView();
+  }, [report, recordView]);
   const timezone = useSession()?.timezone;
   const confirmButton = report && (
     <button
@@ -647,6 +690,14 @@ function ReceivedDetail({ id, inbox }: { id: string; inbox: boolean }) {
               {report.viewed_at
                 ? '열람 기록이 있습니다. 내용을 확인했다면 수신 확인을 남겨 주시기 바랍니다.'
                 : '수신 확인을 누르면 열람 기록도 함께 저장됩니다.'}
+            </p>
+          )}
+          {view.isError && !report.viewed_at && !report.confirmed_at && (
+            <p role="alert">
+              열람 기록을 저장하지 못했습니다. 수신 확인은 별도로 진행할 수 있습니다.{' '}
+              <button type="button" className="secondary" onClick={() => recordView()}>
+                열람 기록 다시 저장
+              </button>
             </p>
           )}
           {inbox ? (
