@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDevice, useSession } from '@/features/auth';
 import { call } from '@/shared/api/client';
 import type { AbsenceList, Request, Settings, SyncState, User } from '@/shared/api/generated/types';
-import { useAction, useApi } from '@/shared/api/hooks';
+import { useAction, useApi, useCompleteList } from '@/shared/api/hooks';
+import { collectPages } from '@/shared/api/pagination';
 import {
   acquireLease,
   claimReviewNotice,
@@ -220,7 +221,7 @@ export function NotificationCard({
   const device = useDevice();
   const sync = useApi('getSync');
   const settings = useApi('getSettings');
-  const absences = useApi('listAbsences');
+  const absences = useCompleteList('listAbsences', { query: { limit: 100 } });
   const [shown, setShown] = useState<Request>();
   const [enabled, setEnabled] = useState(false);
   const ctx = useRef<AudioContext | null>(null);
@@ -392,7 +393,7 @@ export function NotificationCard({
             call('getMe', { expectedUserId: userId }),
             call('getSync', { expectedUserId: userId }),
             call('getSettings', { expectedUserId: userId }),
-            call('listAbsences', { expectedUserId: userId }),
+            collectPages('listAbsences', { query: { limit: 100 }, expectedUserId: userId }),
           ]);
           const now = Date.parse(freshSync.server_time);
           const freshRequest = isOpenPendingReview(freshSync, request.id);

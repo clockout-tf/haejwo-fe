@@ -30,7 +30,7 @@ import { History, NewWorkflow, RecentWork, RunPanel, ScheduleDialog } from '@/fe
 import { ActiveWork } from '@/features/workflow/ActiveWork';
 import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
-import { useAction, useApi } from '@/shared/api/hooks';
+import { useAction, useApi, useCompleteList } from '@/shared/api/hooks';
 import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
@@ -579,7 +579,7 @@ function Main() {
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
   const d = dashboard.data;
-  const sources = useApi('listSources', { query: { limit: 100 } });
+  const sources = useCompleteList('listSources', { query: { limit: 100 } });
   const inputNames =
     sources.data?.items
       .filter(

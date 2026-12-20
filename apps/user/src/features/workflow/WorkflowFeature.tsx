@@ -17,7 +17,7 @@ import type {
   StartInput,
   WorkContext,
 } from '@/shared/api/generated/types';
-import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
+import { useAction, useApi, useCompleteList, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
@@ -116,7 +116,7 @@ export function NewWorkflow({
 }) {
   const action = useAction();
   const user = useSession();
-  const sources = useApi('listSources', { query: { limit: 100 } });
+  const sources = useCompleteList('listSources', { query: { limit: 100 } });
   const [template, setTemplate] = useState(
     dashboard.defaults.template_id || dashboard.templates[0]?.id || '',
   );
@@ -774,8 +774,8 @@ export function RunPanel({
     { path: { workflow_id: q.data?.workflow_id || '' } },
     !!q.data?.workflow_id,
   );
-  const inputs = useApi('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
-  const jobs = useApi('listRunJobs', { path: { run_id: runId }, query: { limit: 100 } });
+  const inputs = useCompleteList('listInputs', { path: { run_id: runId }, query: { limit: 100 } });
+  const jobs = useCompleteList('listRunJobs', { path: { run_id: runId }, query: { limit: 100 } });
   const action = useAction();
   const [inputSelectionRefreshing, setInputSelectionRefreshing] = useState(false);
   const [selectionToastRun, setSelectionToastRun] = useState<string | null>(null);
