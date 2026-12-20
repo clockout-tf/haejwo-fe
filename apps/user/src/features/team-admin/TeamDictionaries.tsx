@@ -26,10 +26,12 @@ function DictionaryEditor({
   orgId,
   original,
   onSaved,
+  onSavingChange,
 }: {
   orgId: string;
   original?: Dictionary;
   onSaved: (saved: Dictionary) => void;
+  onSavingChange: (saving: boolean) => void;
 }) {
   const action = useAction();
   const { register, control, handleSubmit } = useForm<Draft>({
@@ -54,12 +56,17 @@ function DictionaryEditor({
         ...(pronunciation?.trim() ? { pronunciation: pronunciation.trim() } : {}),
       })),
     };
-    const saved = await action.run(() =>
-      original
-        ? call('updateDictionary', { path: { org_id: orgId, dictionary_id: original.id }, body })
-        : call('createDictionary', { path: { org_id: orgId }, body }),
-    );
-    if (saved) onSaved(saved);
+    onSavingChange(true);
+    try {
+      const saved = await action.run(() =>
+        original
+          ? call('updateDictionary', { path: { org_id: orgId, dictionary_id: original.id }, body })
+          : call('createDictionary', { path: { org_id: orgId }, body }),
+      );
+      if (saved) onSaved(saved);
+    } finally {
+      onSavingChange(false);
+    }
   });
   const conflict = action.error instanceof ApiError && action.error.status === 409;
   return (
@@ -162,6 +169,7 @@ export function TeamDictionaries({ orgId }: { orgId: string }) {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string>();
   const [editing, setEditing] = useState<Dictionary | 'new' | null>(null);
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   function edit(target: Dictionary | 'new') {
     setNotice('');
@@ -194,13 +202,16 @@ export function TeamDictionaries({ orgId }: { orgId: string }) {
       <Modal
         open={!!editing}
         title={editing === 'new' ? '단어집 등록' : '단어집 편집'}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          if (!saving) setEditing(null);
+        }}
         wide
         iconClose
       >
         {editing && (
           <DictionaryEditor
             orgId={orgId}
+            onSavingChange={setSaving}
             original={editing === 'new' ? undefined : editing}
             onSaved={(saved) => {
               setEditing(null);
