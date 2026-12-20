@@ -101,6 +101,8 @@ export function Schedules({ defaults, timezone }: { defaults: ReportDefaults; ti
                   {!companyScope && (
                     <SchemaForm
                       op="updateSchedule"
+                      fields={['config']}
+                      onSuccess={() => setEditing('')}
                       path={{ schedule_id: s.id }}
                       initial={{ expected_schedule_version: s.schedule_version, config: s.config }}
                       label="일정 변경"
