@@ -1,6 +1,6 @@
 import { useSession } from '@/features/auth';
 import type { Request, ReviewSummary } from '@/shared/api/generated/types';
-import { usePagedApi } from '@/shared/api/hooks';
+import { useCompleteList } from '@/shared/api/hooks';
 import { Empty } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { requestNames } from './ReminderFeature';
@@ -20,14 +20,14 @@ function deadline(request: Request) {
 
 export function useRequestDetails(items: Request[], reviews: ReviewSummary[]) {
   const user = useSession();
-  const reports = usePagedApi(
+  const reports = useCompleteList(
     'listReceivedReports',
-    {},
+    { query: { limit: 100 } },
     items.some((item) => item.kind === 'receipt'),
   );
-  const tasks = usePagedApi(
+  const tasks = useCompleteList(
     'listEvidence',
-    {},
+    { query: { limit: 100 } },
     items.some((item) => item.kind === 'evidence'),
   );
   return (request: Request) => {
@@ -44,9 +44,11 @@ export function useRequestDetails(items: Request[], reviews: ReviewSummary[]) {
       requestNames[request.kind];
     const label =
       request.kind === 'evidence'
-        ? user && task?.assignee_id === user.id
-          ? '증빙 작성'
-          : '증빙 확인'
+        ? !task || !user
+          ? '증빙 열기'
+          : task.assignee_id === user.id
+            ? '증빙 작성'
+            : '증빙 확인'
         : (actions[request.kind] ?? '업무 열기');
     return { request, title, label };
   };

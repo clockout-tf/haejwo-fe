@@ -136,14 +136,8 @@ export function Integrations({
   const [googleDeleteSlot, setGoogleDeleteSlot] = useState<HTMLDivElement | null>(null);
   const sourceAction = useAction();
   useEffect(() => {
-    if (
-      (section === 'all' || section === 'sources') &&
-      q.hasNextPage &&
-      !q.isFetchingNextPage &&
-      !q.isFetchNextPageError
-    )
-      void q.fetchNextPage();
-  }, [q.fetchNextPage, q.hasNextPage, q.isFetchingNextPage, q.isFetchNextPageError, section]);
+    if (q.hasNextPage && !q.isFetchingNextPage && !q.isFetchNextPageError) void q.fetchNextPage();
+  }, [q.fetchNextPage, q.hasNextPage, q.isFetchingNextPage, q.isFetchNextPageError]);
   const googleAccounts = q.data?.items.filter((item) => item.provider === 'google');
   const inputSources = sources.data?.items.filter((source) => source.purpose === 'input');
   return (
