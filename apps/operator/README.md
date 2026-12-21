@@ -23,7 +23,7 @@ npm run start
 - 운영 API 계약은 `src/shared/api/generated/`에 생성합니다. 계약과 서버 권한 확인은 프런트엔드 UI가 대신하지 않습니다.
 - 회원 origin과 다른 세션 쿠키 및 게이트웨이를 사용합니다. 회원 게이트웨이는 `/api/v1/ops/*`와 `/ops` 경로를 차단합니다.
 
-API 계약을 새로 생성하거나 검사하려면 저장소 옆 `../haejwo-docs/openapi.yaml`이 필요합니다.
+API 계약을 새로 생성하거나 검사하려면 FE 루트 기준 `../backend/docs/openapi.yaml`이 필요합니다.
 
 ```sh
 npm run api:generate

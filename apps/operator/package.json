@@ -17,8 +17,8 @@
     "verify:deps": "node scripts/verify-dependencies.mjs --locked",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "api:generate": "python3 scripts/generate_api_contract.py ../../../haejwo-docs/openapi.yaml",
-    "api:check": "python3 scripts/generate_api_contract.py ../../../haejwo-docs/openapi.yaml --check"
+    "api:generate": "python3 scripts/generate_api_contract.py ../../../backend/docs/openapi.yaml",
+    "api:check": "python3 scripts/generate_api_contract.py ../../../backend/docs/openapi.yaml --check"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
