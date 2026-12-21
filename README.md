@@ -81,7 +81,14 @@ npm run dev:mock
 (cd apps/operator && npm run api:generate)
 ```
 
-두 명령은 저장소 옆 `../haejwo-docs/openapi.yaml`을 읽습니다. 생성 결과는 해당 앱의 `src/shared/api/generated/`에 저장됩니다. `npm run api:check`는 생성 결과가 현재 계약과 일치하는지 검사합니다.
+두 앱은 같은 [BE OpenAPI 원본](https://github.com/clockout-tf/haejwo-be/blob/dev/docs/openapi.yaml)을 읽습니다. FE 루트 기준 경로는 `../backend/docs/openapi.yaml`입니다. Python 3과 PyYAML이 필요합니다. 두 앱의 `scripts/openapi-source.json`에 고정한 SHA-256이 원본과 일치해야 합니다. 운영자 앱은 등록된 작업만 생성합니다.
+
+생성 결과는 각 앱의 `src/shared/api/generated/`에 저장됩니다. 다음 명령으로 두 앱을 검사합니다.
+
+```sh
+(cd apps/user && npm run api:check)
+(cd apps/operator && npm run api:check)
+```
 
 ## Docker 및 운영 배포
 

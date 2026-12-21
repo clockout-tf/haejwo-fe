@@ -1,4 +1,4 @@
-"""haejwo-docs openapi.yaml에서 운영자용 API 계약을 생성한다.
+"""haejwo-be docs/openapi.yaml에서 운영자용 API 계약을 생성한다.
 
 사용법 (Python 3.14, PyYAML 6.0.3 — 기술 스택 B36과 같은 버전):
   python3 scripts/generate_api_contract.py <openapi.yaml>          # 운영자용 계약 생성
@@ -296,7 +296,7 @@ def generate(source):
         else f'(commit {revision})'
     )
     header = (
-        f'// Generated from haejwo-docs openapi.yaml v{doc["info"]["version"]} '
+        f'// Generated from {metadata["repository"]} openapi.yaml v{doc["info"]["version"]} '
         f'{source_revision}. Do not edit.'
     )
     contract = build_contract(
