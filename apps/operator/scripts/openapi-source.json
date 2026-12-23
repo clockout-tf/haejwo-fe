@@ -1,6 +1,7 @@
 {
-  "revision": "752f9e9c08d8b07c60ab9981db5792ef9d3dede5",
-  "sha256": "a60f8e6d0cc077cbf11290fd05a1f4a422abc67ca0bcce05488bd7d1789f21e2",
+  "repository": "haejwo-be",
+  "revision": "WORKTREE@711c0860933f356934250abad43cfd0a268d8be3b9d2faf3dbd1b2c944d54422",
+  "sha256": "711c0860933f356934250abad43cfd0a268d8be3b9d2faf3dbd1b2c944d54422",
   "operator_operation_ids": [
     "createOpsCompany",
     "createOpsSupportReply",

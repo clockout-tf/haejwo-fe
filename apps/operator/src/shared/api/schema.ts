@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { contract } from '@/shared/api/generated/contract';
 import type { Schema } from './contract-types';
 
+// CSP 환경에서 동적 코드 생성을 시도하지 않는다.
+z.config({ jitless: true });
+
 export type { Schema } from './contract-types';
 
 const schemas = contract.schemas;
