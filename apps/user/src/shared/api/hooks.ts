@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import type { OperationId } from '@/shared/api/generated/types';
 import { call, StaleResponseError, type TypedOptions } from './client';
@@ -43,6 +49,9 @@ function retryStaleRead(failures: number, error: Error): boolean {
   return failures === 0 && error instanceof StaleResponseError;
 }
 
+// Reuse reads across components mounting together. Mutations and sync still invalidate immediately.
+const mountWindowMs = 1000;
+
 export function useApi<K extends OperationId>(op: K, opts: TypedOptions<K> = {}, enabled = true) {
   return useQuery({
     queryKey: [op, opts.path || {}, opts.query || {}],
@@ -50,7 +59,7 @@ export function useApi<K extends OperationId>(op: K, opts: TypedOptions<K> = {},
     enabled,
     retry: op === 'getRequest' ? false : retryStaleRead,
     retryDelay: 250,
-    staleTime: 0,
+    staleTime: op === 'getDashboard' || op === 'getSettings' ? mountWindowMs : 0,
   });
 }
 export function useCompleteList<K extends ListOperation>(
@@ -58,12 +67,36 @@ export function useCompleteList<K extends ListOperation>(
   opts: TypedOptions<K> = {},
   enabled = true,
 ) {
-  return useQuery({
+  return useQuery({ ...completeListOptions(op, opts), enabled });
+}
+export function completeListOptions<K extends ListOperation>(op: K, opts: TypedOptions<K> = {}) {
+  return queryOptions({
     queryKey: [op, opts.path || {}, opts.query || {}, 'complete'],
     queryFn: ({ signal }) => collectPages(op, opts, signal),
-    enabled,
+    staleTime: op === 'listSources' ? mountWindowMs : 0,
     retry: retryStaleRead,
     retryDelay: 250,
+  });
+}
+
+export function pageOptions<K extends ListOperation>(op: K, opts: TypedOptions<K> = {}) {
+  return infiniteQueryOptions({
+    queryKey: [op, opts.path || {}, opts.query || {}, 'pages'],
+    queryFn: ({ signal, pageParam }) => fetchPage(op, opts, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage, _pages, _lastParam, params) =>
+      lastPage.next_cursor && !params.includes(lastPage.next_cursor)
+        ? lastPage.next_cursor
+        : undefined,
+    retry: retryStaleRead,
+    retryDelay: 250,
+    staleTime:
+      op === 'listWorkflows' ||
+      op === 'listReceivedReports' ||
+      op === 'listEvidence' ||
+      op === 'listConfirmations'
+        ? mountWindowMs
+        : 0,
   });
 }
 
@@ -72,19 +105,7 @@ export function usePagedApi<K extends ListOperation>(
   opts: TypedOptions<K> = {},
   enabled = true,
 ) {
-  const query = useInfiniteQuery({
-    queryKey: [op, opts.path || {}, opts.query || {}, 'pages'],
-    queryFn: ({ signal, pageParam }) => fetchPage(op, opts, pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage, _pages, _lastParam, params) =>
-      lastPage.next_cursor && !params.includes(lastPage.next_cursor)
-        ? lastPage.next_cursor
-        : undefined,
-    enabled,
-    retry: retryStaleRead,
-    retryDelay: 250,
-    staleTime: 0,
-  });
+  const query = useInfiniteQuery({ ...pageOptions(op, opts), enabled });
   return {
     ...query,
     data: query.data && {

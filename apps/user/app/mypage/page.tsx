@@ -1,6 +1,7 @@
 'use client';
 import './connections.css';
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { GoogleOAuthCancellationNotice, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle, PersonalBackup } from '@/features/lifecycle';
@@ -16,7 +17,7 @@ import {
 import { NicknameSettings } from '@/features/settings/NicknameSettings';
 import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
 import { Schedules } from '@/features/workflow';
-import { useApi } from '@/shared/api/hooks';
+import { pageOptions, useApi } from '@/shared/api/hooks';
 import { Panel, QueryState } from '@/shared/ui';
 import './connections.css';
 import { MemberSessionGate } from '../member-session-gate';
@@ -55,12 +56,24 @@ function RetentionSettings() {
 function MyPage() {
   const user = useSession();
   const settings = useApi('getSettings');
-  const [active, setActive] = useState<MyPageSection>('profile');
-  useEffect(() => {
+  const [active, setActive] = useState<MyPageSection>(() => {
+    if (typeof window === 'undefined') return 'profile';
     const q = new URLSearchParams(window.location.search);
-    if ((q.has('code') || q.has('error')) && q.has('state')) setActive('connections');
-    else setActive(resolveMyPageSection(q.get('section')));
+    if ((q.has('code') || q.has('error')) && q.has('state')) return 'connections';
+    return resolveMyPageSection(q.get('section'));
+  });
+  useEffect(() => {
+    const restoreSection = () =>
+      setActive(resolveMyPageSection(new URLSearchParams(window.location.search).get('section')));
+    window.addEventListener('popstate', restoreSection);
+    return () => window.removeEventListener('popstate', restoreSection);
   }, []);
+  const client = useQueryClient();
+  useLayoutEffect(() => {
+    if (active === 'connections' && user?.id) {
+      void client.prefetchInfiniteQuery(pageOptions('listIntegrations'));
+    }
+  }, [active, client, user?.id]);
   useEffect(() => {
     if (active !== 'report') return;
     const params = new URLSearchParams(window.location.search);

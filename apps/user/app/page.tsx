@@ -1,14 +1,17 @@
 'use client';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   type CSSProperties,
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { SessionGate, useSession } from '@/features/auth';
 import { workspaceView } from '@/features/auth/workspace-navigation';
+import { prefetchWorkspace } from '@/features/auth/workspace-prefetch';
 import { DeliveryOverview, ReceivedReports } from '@/features/delivery';
 import { PcAgent } from '@/features/document';
 import { EvidenceTasks } from '@/features/evidence';
@@ -143,7 +146,18 @@ function Main() {
   const recordingRunId = useRef<string | null>(null);
   const inputModesByRun = useRef(new Map<string, StartInput['input_modes']>());
   const preferReportOnOpen = useRef(false);
-  const [view, setView] = useState<WorkdeskView | null>(null);
+  const [view, setView] = useState<WorkdeskView | null>(() =>
+    typeof window === 'undefined' ? null : workdeskView(),
+  );
+  const client = useQueryClient();
+  useLayoutEffect(() => {
+    // Start the selected list before background effects compete for connections.
+    if (user?.id && !new URLSearchParams(window.location.search).has('panel')) {
+      const destination = workdeskView();
+      // The dashboard must start before secondary source lookups on a fresh load.
+      if (destination !== 'desk') prefetchWorkspace(client, destination);
+    }
+  }, [client, user?.id]);
   const [deliveryNav, setDeliveryNav] = useState<HTMLElement | null>(null);
   const [schedule, setSchedule] = useState<string | null>(null);
   const [scheduleSaved, setScheduleSaved] = useState(false);
@@ -591,7 +605,7 @@ function Main() {
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
   const d = dashboard.data;
-  const sources = useCompleteList('listSources', { query: { limit: 100 } });
+  const sources = useCompleteList('listSources', { query: { limit: 100 } }, view === 'desk');
   const inputNames =
     sources.data?.items
       .filter(

@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 711c0860933f356934250abad43cfd0a268d8be3b9d2faf3dbd1b2c944d54422). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 0e7f4c724b1656b6b028672ac425396ed757893a7ff3d6b3ea1a26f9ae69b8cc). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -805,6 +805,17 @@ export const contract: Contract<OperationId> = {
       "summary": "업무 전체 이력 조회",
       "pathParams": [],
       "queryParams": [
+        {
+          "name": "projection",
+          "in": "query",
+          "description": "업무 이력에 필요한 열람 가능 보고서의 요약을 포함합니다.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "history"
+            ]
+          }
+        },
         {
           "name": "cursor",
           "in": "query",
@@ -3874,13 +3885,13 @@ export const contract: Contract<OperationId> = {
           "name": "limit",
           "in": "query",
           "required": false,
+          "description": "회사 관리자가 구성원 검색과 권한 판정에 사용할 명단의 페이지 크기입니다.",
           "schema": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 100,
+            "maximum": 1000,
             "default": 20
-          },
-          "description": "한 번에 조회할 항목 수"
+          }
         }
       ],
       "body": {},
@@ -6267,6 +6278,30 @@ export const contract: Contract<OperationId> = {
             }
           ],
           "description": "현재 활성 작성 실행 식별자"
+        },
+        "history_summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "latest_approved_at"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "latest_approved_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         },
         "latest_report_id": {
           "anyOf": [
@@ -18662,7 +18697,7 @@ export const contract: Contract<OperationId> = {
           "items": {
             "$ref": "#/components/schemas/CompanyMember"
           },
-          "maxItems": 200
+          "maxItems": 1000
         },
         "next_cursor": {
           "anyOf": [

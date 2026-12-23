@@ -16,6 +16,7 @@ import type {
   ScopeValues,
   StartInput,
   WorkContext,
+  Workflow,
 } from '@/shared/api/generated/types';
 import { useAction, useApi, useCompleteList, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
@@ -1345,7 +1346,7 @@ export function RunPanel({
   );
 }
 export function History({ onReport }: { onReport: (id: string) => void }) {
-  const q = usePagedApi('listWorkflows', { query: { limit: 20 } });
+  const q = usePagedApi('listWorkflows', { query: { limit: 20, projection: 'history' } });
   const range = useHistoryRange(useSession()?.timezone);
   const searching = useHistoryPages(range.active, q);
   const [selected, setSelected] = useState<string>();
@@ -1371,6 +1372,7 @@ export function History({ onReport }: { onReport: (id: string) => void }) {
               <WorkflowHistoryEntry
                 key={item.id}
                 reportId={item.latest_report_id}
+                summary={item.history_summary}
                 range={range}
                 onVisibility={recordVisibility}
                 expanded={selected === item.id}
@@ -1396,23 +1398,84 @@ export function History({ onReport }: { onReport: (id: string) => void }) {
   );
 }
 
-function WorkflowHistoryEntry({
-  reportId,
-  range,
-  expanded,
-  onToggle,
-  onOpenReport,
-  onVisibility,
-}: {
+type HistoryEntryProps = {
   reportId: string;
   range: ReturnType<typeof useHistoryRange>;
   expanded: boolean;
   onToggle: () => void;
   onOpenReport: (id: string) => void;
   onVisibility: (key: string, visible: boolean) => void;
+};
+
+function HistoryHeader({
+  title,
+  latest,
+  count,
+  reportId,
+  range,
+  expanded,
+  onToggle,
+  onOpenReport,
+}: HistoryEntryProps & {
+  title?: string;
+  latest?: string | null;
+  count?: number;
 }) {
-  const path = { report_id: reportId };
   const timezone = useSession()?.timezone;
+  return (
+    <>
+      <div className="workflow-history-copy">
+        <h3>{title?.trim() || '제목 없는 보고서'}</h3>
+        <p className="muted">
+          {expanded && count ? (
+            <>승인 이력 {count}건</>
+          ) : latest ? (
+            <>
+              {range.active ? '기간 내 승인' : '최근 승인'} ·{' '}
+              <DateTime value={latest} timezone={timezone} />
+            </>
+          ) : (
+            '승인 이력 없음'
+          )}
+        </p>
+      </div>
+      <div className="workflow-history-actions">
+        <button type="button" className="quiet" onClick={() => onOpenReport(reportId)}>
+          보고서
+        </button>
+        {!!latest && (
+          <button
+            type="button"
+            className={expanded ? 'secondary' : undefined}
+            aria-expanded={expanded}
+            aria-controls={`workflow-runs-${reportId}`}
+            onClick={onToggle}
+          >
+            {expanded ? '닫기' : '열기'}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+function WorkflowHistoryEntry({
+  summary,
+  ...props
+}: HistoryEntryProps & { summary?: Workflow['history_summary'] }) {
+  if (summary && !props.range.active && !props.expanded) {
+    return (
+      <article className="workflow-history-entry">
+        <HistoryHeader {...props} title={summary.title} latest={summary.latest_approved_at} />
+      </article>
+    );
+  }
+  return <HistoryDetails {...props} />;
+}
+
+function HistoryDetails(props: HistoryEntryProps) {
+  const { reportId, range, expanded, onVisibility } = props;
+  const path = { report_id: reportId };
   const query = usePagedApi('listApprovals', { path, query: { limit: 100 } });
   const searching = useHistoryPages(true, query);
   const approvals = (query.data?.items ?? [])
@@ -1431,37 +1494,12 @@ function WorkflowHistoryEntry({
           <p role="status">승인 기록을 찾고 있습니다.</p>
         ) : (
           <QueryState query={report}>
-            <div className="workflow-history-copy">
-              <h3>{report.data?.current_revision?.title.trim() || '제목 없는 보고서'}</h3>
-              <p className="muted">
-                {expanded && approvals.length ? (
-                  <>승인 이력 {approvals.length}건</>
-                ) : approvals.length ? (
-                  <>
-                    {range.active ? '기간 내 승인' : '최근 승인'} ·{' '}
-                    <DateTime value={approvals[0].approved_at} timezone={timezone} />
-                  </>
-                ) : (
-                  '승인 이력 없음'
-                )}
-              </p>
-            </div>
-            <div className="workflow-history-actions">
-              <button type="button" className="quiet" onClick={() => onOpenReport(reportId)}>
-                보고서
-              </button>
-              {!!approvals.length && (
-                <button
-                  type="button"
-                  className={expanded ? 'secondary' : undefined}
-                  aria-expanded={expanded}
-                  aria-controls={`workflow-runs-${reportId}`}
-                  onClick={onToggle}
-                >
-                  {expanded ? '닫기' : '열기'}
-                </button>
-              )}
-            </div>
+            <HistoryHeader
+              {...props}
+              title={report.data?.current_revision?.title}
+              latest={approvals[0]?.approved_at}
+              count={approvals.length}
+            />
             {expanded && report.data && !!approvals.length && (
               <div id={`workflow-runs-${reportId}`} className="workflow-history-details">
                 <DeliveryHistory key={range.key} report={report.data} approvals={approvals} />

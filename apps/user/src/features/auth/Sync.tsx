@@ -1,11 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { ApiError, call, resetApi } from '@/shared/api/client';
 import type { User } from '@/shared/api/generated/types';
 import { isRecord } from '@/shared/api/schema';
 import { reconcileLocalRecords } from '@/shared/browser/reconcile';
 import { finishWithdrawal, openOptionalChannel } from '@/shared/browser/storage';
 import { connectSessionEvents } from './session-events';
+
+// The root provider survives client navigation. Observe the authenticated account
+// without starting a session request on public pages.
+export function SessionSync() {
+  const client = useQueryClient();
+  const cache = client.getQueryCache();
+  const user = useSyncExternalStore(
+    cache.subscribe,
+    () => client.getQueryData<User>(['getMe', {}, {}]),
+    () => undefined,
+  );
+  return user?.status === 'active' ? <Sync key={user.id} user={user} /> : null;
+}
 
 export function Sync({ user }: { user: User }) {
   const qc = useQueryClient();
