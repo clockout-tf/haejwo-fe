@@ -62,6 +62,12 @@ function MyPage() {
     if ((q.has('code') || q.has('error')) && q.has('state')) return 'connections';
     return resolveMyPageSection(q.get('section'));
   });
+  useEffect(() => {
+    const restoreSection = () =>
+      setActive(resolveMyPageSection(new URLSearchParams(window.location.search).get('section')));
+    window.addEventListener('popstate', restoreSection);
+    return () => window.removeEventListener('popstate', restoreSection);
+  }, []);
   const client = useQueryClient();
   useLayoutEffect(() => {
     if (active === 'connections' && user?.id) {

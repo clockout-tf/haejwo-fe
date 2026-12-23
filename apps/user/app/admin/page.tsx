@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { CompanyAdministration } from '@/features/company-admin';
 import { adminScope } from '@/features/company-admin/admin-scope';
@@ -12,11 +13,12 @@ import './admin.css';
 
 function Admin() {
   const user = useSession();
+  const params = useSearchParams();
   const dashboard = useApi('getDashboard', {}, !!user);
   const { companies, independent, companyMode } = adminScope(
     user?.admin_org_ids ?? [],
     dashboard.data?.company_contexts,
-    typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('view'),
+    params.get('view'),
   );
   const [org, setOrg] = useState('');
   const [companyId, setCompanyId] = useState('');
@@ -104,7 +106,11 @@ function Admin() {
 export default function Page() {
   return (
     <MemberSessionGate>
-      <Admin />
+      <Suspense
+        fallback={<LoadingSkeleton variant="page" label="관리 권한을 확인하고 있습니다." />}
+      >
+        <Admin />
+      </Suspense>
     </MemberSessionGate>
   );
 }

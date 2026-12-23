@@ -4,7 +4,6 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { TemplateRegistrationPanel } from '@/features/settings';
 import { ApiError } from '@/shared/api/client';
 import type { MyCompany } from '@/shared/api/generated/types';
-import { fetchPage } from '@/shared/api/pagination';
 import { QueryState } from '@/shared/ui';
 import { useHistoryPages } from '@/shared/ui/HistoryRange';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
@@ -14,6 +13,7 @@ import { CompanyMembers } from './CompanyMembers';
 import { CompanyTeams } from './CompanyTeams';
 import { CompanyUsagePanel } from './CompanyUsagePanel';
 import { CompanyWorkSummary } from './CompanyWorkSummary';
+import { companyMemberOptions } from './companyMemberOptions';
 import './company-admin.css';
 
 const sections = ['소속과 팀', '업무와 일정', '자료와 양식', '사용량'] as const;
@@ -22,22 +22,7 @@ type Section = (typeof sections)[number];
 export function CompanyAdministration({ scope }: { scope: MyCompany }) {
   const { company } = scope;
   const { active, visited, select } = useVisitedSection<Section>('소속과 팀');
-  const roster = useInfiniteQuery({
-    queryKey: ['listCompanyMembers', { company_id: company.id }, 'directory-pages'],
-    initialPageParam: null as string | null,
-    queryFn: ({ signal, pageParam }) =>
-      fetchPage(
-        'listCompanyMembers',
-        { path: { company_id: company.id }, query: { limit: 1000 } },
-        pageParam,
-        signal,
-      ),
-    getNextPageParam: (last, _pages, _param, params) => {
-      if (last.next_cursor && params.includes(last.next_cursor)) return undefined;
-      return last.next_cursor ?? undefined;
-    },
-    retry: false,
-  });
+  const roster = useInfiniteQuery(companyMemberOptions(company.id));
   const pending = useHistoryPages(true, roster);
   const cursor = roster.data?.pages.at(-1)?.next_cursor;
   const repeated = cursor && roster.data?.pageParams.includes(cursor);

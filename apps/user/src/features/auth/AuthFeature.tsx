@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import type { Driver } from 'driver.js';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
   type MouseEvent,
@@ -15,17 +15,20 @@ import {
 import { preload } from 'react-dom';
 import { workspaceView } from '@/features/auth/workspace-navigation';
 import { adminScope } from '@/features/company-admin/admin-scope';
+import { companyMemberOptions } from '@/features/company-admin/companyMemberOptions';
 import { DeskEffects } from '@/features/personalization';
-import { ApiError, call, onSessionExpired, resetApi } from '@/shared/api/client';
+import { dictionaryOptions } from '@/features/team-admin/dictionaryOptions';
+import { ApiError, call, onSessionExpired, prepareFirstPage, resetApi } from '@/shared/api/client';
 import type { LoginStart, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
+import { rememberScopes } from '@/shared/api/navigation-reads';
 import { deviceId } from '@/shared/browser/storage';
 import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { GoogleOAuthCancellationNotice } from './GoogleOAuthCancellationNotice';
 import { requestGoogleLogin } from './google-login';
-import { Sync } from './Sync';
+
 import { expireSession } from './session-expiration';
 import { getWorkspaceNavigation, type WorkspaceDestination } from './workspace-navigation';
 import { prefetchWorkspace } from './workspace-prefetch';
@@ -67,6 +70,26 @@ const flowPracticeNicknames: Record<FlowPracticeRole, string> = {
 };
 const FLOW_PRACTICE_REVIEWER_READY_KEY = 'haejwo.flow-practice-reviewer-ready';
 const FLOW_PRACTICE_ACCOUNT_ID_KEY = 'haejwo.flow-practice-account-id';
+
+prepareFirstPage();
+
+const workspaceWorker = '/workspace-shell.js';
+async function warmPageShells(): Promise<void> {
+  if ('connection' in navigator && (navigator.connection as { saveData?: boolean })?.saveData)
+    return;
+  try {
+    const workers = navigator.serviceWorker;
+    const registration = await workers.getRegistration('/');
+    if (registration?.active && new URL(registration.active.scriptURL).pathname !== workspaceWorker)
+      return;
+    if (!registration) await workers.register(workspaceWorker, { updateViaCache: 'none' });
+    const ready = await workers.ready;
+    if (ready.active && new URL(ready.active.scriptURL).pathname === workspaceWorker)
+      ready.active.postMessage('warm-shells');
+  } catch {
+    // Network navigation remains available in private or restricted browsing.
+  }
+}
 
 function NavigationIcon({ name }: { name: string }) {
   return (
@@ -124,6 +147,7 @@ export function SessionGate({
   if (typeof window === 'undefined') {
     preload('/api/v1/me', { as: 'fetch', crossOrigin: 'use-credentials', fetchPriority: 'high' });
   }
+  const router = useRouter();
   const pathname = usePathname().replace(/\/+$/, '') || '/';
   const [expired, setExpired] = useState(false);
   // 세션이 끝나면 계정 확인을 멈춘다. 캐시를 비운 뒤 다시 조회하면 401→종료 처리→재조회가 반복된다(#83).
@@ -155,6 +179,26 @@ export function SessionGate({
   );
   const user = !expired && query.data?.status === 'active' ? query.data : null;
   const dashboard = useApi('getDashboard', {}, Boolean(user));
+  useEffect(() => {
+    if (!user || !dashboard.data) return;
+    const scope = adminScope(user.admin_org_ids ?? [], dashboard.data.company_contexts, null);
+    rememberScopes(user.id, scope.independent[0], scope.companies[0]?.company.id);
+  }, [user, dashboard.data]);
+  useEffect(() => {
+    if (!user?.id || process.env.HAEJWO_STATIC_EXPORT !== 'true' || !('serviceWorker' in navigator))
+      return;
+    const task = window.setTimeout(warmPageShells, 250);
+    return () => window.clearTimeout(task);
+  }, [user?.id]);
+  useEffect(() => {
+    if (!user?.id) return;
+    const timer = window.setTimeout(() => {
+      for (const path of ['/review', '/mypage?section=profile', '/', '/admin']) {
+        if (path.split('?')[0] !== pathname) router.prefetch(path);
+      }
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, router, pathname]);
   const activePracticeRole =
     process.env.NEXT_PUBLIC_LOCAL_TEST_LOGIN === 'true'
       ? flowPracticeRoles.find(({ role }) => user?.email === `${role}@example.test`)
@@ -603,7 +647,17 @@ export function SessionGate({
       return;
     const currentUrl = new URL(window.location.href);
     const targetUrl = new URL(event.currentTarget.href);
-    if (currentUrl.pathname !== '/' || targetUrl.pathname !== '/') return;
+    if (currentUrl.pathname !== '/' || targetUrl.pathname !== '/') {
+      event.preventDefault();
+      setMobileNavigationOpen(false);
+      if ((pathname === '/admin' || pathname === '/mypage') && targetUrl.pathname === pathname) {
+        window.history.pushState({}, '', targetUrl);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        return;
+      }
+      router.push(targetUrl.pathname + targetUrl.search + targetUrl.hash);
+      return;
+    }
     event.preventDefault();
     setActiveView(view);
     setMobileNavigationOpen(false);
@@ -633,7 +687,10 @@ export function SessionGate({
     companies.length > 0,
   );
   function preloadWorkspace(id: WorkspaceDestination) {
-    if (pathname !== '/' || destinationIsCurrent(id) || !user) return;
+    if (destinationIsCurrent(id) || !user) return;
+    if (id === 'admin' && independent[0]) void qc.prefetchQuery(dictionaryOptions(independent[0]));
+    if (id === 'companyAdmin' && companies[0])
+      void qc.prefetchInfiniteQuery(companyMemberOptions(companies[0].company.id));
     prefetchWorkspace(qc, id);
   }
   function renderNavigationLink(
@@ -657,7 +714,11 @@ export function SessionGate({
       <a
         key={item.id}
         href={item.href}
-        onMouseEnter={() => preloadWorkspace(item.id)}
+        onMouseEnter={() => {
+          if (pathname !== new URL(item.href, window.location.href).pathname)
+            router.prefetch(item.href);
+          preloadWorkspace(item.id);
+        }}
         onFocus={() => preloadWorkspace(item.id)}
         title={sidebarOpen ? undefined : label}
         aria-label={label}
@@ -666,8 +727,7 @@ export function SessionGate({
           if (groupTitle) {
             setExpandedNavigationGroups((current) => ({ ...current, [groupTitle]: true }));
           }
-          if (view !== null) selectView(view, event);
-          else setMobileNavigationOpen(false);
+          selectView(view ?? '', event);
         }}
       >
         <NavigationIcon name={item.icon} />
@@ -690,11 +750,10 @@ export function SessionGate({
             : null
         }
       >
-        <Sync key={user.id} user={user} />
         <DeskEffects userId={user.id} />
         <header className="app-header">
           <div className="header-inner">
-            <a className="brand" href="/">
+            <a className="brand" href="/" onClick={(event) => selectView('', event)}>
               <ThemeLogo />
               해줘
             </a>

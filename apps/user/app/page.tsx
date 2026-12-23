@@ -146,12 +146,16 @@ function Main() {
   const recordingRunId = useRef<string | null>(null);
   const inputModesByRun = useRef(new Map<string, StartInput['input_modes']>());
   const preferReportOnOpen = useRef(false);
-  const [view, setView] = useState<WorkdeskView | null>(null);
+  const [view, setView] = useState<WorkdeskView | null>(() =>
+    typeof window === 'undefined' ? null : workdeskView(),
+  );
   const client = useQueryClient();
   useLayoutEffect(() => {
     // Start the selected list before background effects compete for connections.
     if (user?.id && !new URLSearchParams(window.location.search).has('panel')) {
-      prefetchWorkspace(client, workdeskView());
+      const destination = workdeskView();
+      // The dashboard must start before secondary source lookups on a fresh load.
+      if (destination !== 'desk') prefetchWorkspace(client, destination);
     }
   }, [client, user?.id]);
   const [deliveryNav, setDeliveryNav] = useState<HTMLElement | null>(null);
