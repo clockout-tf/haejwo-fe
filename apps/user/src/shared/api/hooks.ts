@@ -1,5 +1,6 @@
 import {
   infiniteQueryOptions,
+  queryOptions,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -66,11 +67,13 @@ export function useCompleteList<K extends ListOperation>(
   opts: TypedOptions<K> = {},
   enabled = true,
 ) {
-  return useQuery({
+  return useQuery({ ...completeListOptions(op, opts), enabled });
+}
+export function completeListOptions<K extends ListOperation>(op: K, opts: TypedOptions<K> = {}) {
+  return queryOptions({
     queryKey: [op, opts.path || {}, opts.query || {}, 'complete'],
     queryFn: ({ signal }) => collectPages(op, opts, signal),
     staleTime: op === 'listSources' ? mountWindowMs : 0,
-    enabled,
     retry: retryStaleRead,
     retryDelay: 250,
   });
