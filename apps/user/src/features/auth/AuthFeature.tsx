@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { preload } from 'react-dom';
 import { workspaceView } from '@/features/auth/workspace-navigation';
 import { adminScope } from '@/features/company-admin/admin-scope';
 import { DeskEffects } from '@/features/personalization';
@@ -27,6 +28,7 @@ import { requestGoogleLogin } from './google-login';
 import { Sync } from './Sync';
 import { expireSession } from './session-expiration';
 import { getWorkspaceNavigation, type WorkspaceDestination } from './workspace-navigation';
+import { prefetchWorkspace } from './workspace-prefetch';
 
 const localTestRoles = [
   { role: 'flow', label: 'Flow 실습 계정' },
@@ -119,6 +121,9 @@ export function SessionGate({
   children: ReactNode;
   signedOut?: ReactNode;
 }) {
+  if (typeof window === 'undefined') {
+    preload('/api/v1/me', { as: 'fetch', crossOrigin: 'use-credentials', fetchPriority: 'high' });
+  }
   const pathname = usePathname().replace(/\/+$/, '') || '/';
   const [expired, setExpired] = useState(false);
   // 세션이 끝나면 계정 확인을 멈춘다. 캐시를 비운 뒤 다시 조회하면 401→종료 처리→재조회가 반복된다(#83).
@@ -627,6 +632,10 @@ export function SessionGate({
     !!dashboard.data?.active_run || activeView === 'active',
     companies.length > 0,
   );
+  function preloadWorkspace(id: WorkspaceDestination) {
+    if (pathname !== '/' || destinationIsCurrent(id) || !user) return;
+    prefetchWorkspace(qc, id);
+  }
   function renderNavigationLink(
     item: { id: WorkspaceDestination; label: string; icon: string; href: string },
     groupTitle?: string,
@@ -648,6 +657,8 @@ export function SessionGate({
       <a
         key={item.id}
         href={item.href}
+        onMouseEnter={() => preloadWorkspace(item.id)}
+        onFocus={() => preloadWorkspace(item.id)}
         title={sidebarOpen ? undefined : label}
         aria-label={label}
         aria-current={destinationIsCurrent(item.id) ? 'page' : undefined}

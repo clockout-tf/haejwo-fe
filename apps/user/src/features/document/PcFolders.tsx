@@ -131,9 +131,6 @@ export function PcAgent() {
       busy = true;
       try {
         await call('heartbeatDevice', { body: { device_id: device } });
-        const sources = (
-          await collectPages('listSources', { expectedUserId: userId, query: { limit: 100 } })
-        ).items;
         const cmds = (
           await collectPages('listPcCommands', {
             expectedUserId: userId,
@@ -141,6 +138,11 @@ export function PcAgent() {
             query: { limit: 100 },
           })
         ).items;
+        if (!alive || document.hidden) return;
+        const sources = cmds.some((cmd) => cmd.status === 'pending')
+          ? (await collectPages('listSources', { expectedUserId: userId, query: { limit: 100 } }))
+              .items
+          : [];
         let failed = false;
         for (const cmd of cmds) {
           if (!alive || document.hidden) break;
