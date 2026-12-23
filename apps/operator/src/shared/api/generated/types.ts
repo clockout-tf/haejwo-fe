@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 711c0860933f356934250abad43cfd0a268d8be3b9d2faf3dbd1b2c944d54422). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 0e7f4c724b1656b6b028672ac425396ed757893a7ff3d6b3ea1a26f9ae69b8cc). Do not edit.
 export type SupportReplyInput = { "body": string };
 export type SupportReply = { "id": string; "body": string; "delivery_status": "pending" | "sending" | "accepted" | "failed" | "unknown" };
 export type SupportTicket = { "id": string; "type": string; "body": string; "status": "open" | "answered"; "replies": Array<SupportReply> };

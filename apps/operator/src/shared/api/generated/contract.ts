@@ -1,4 +1,4 @@
-// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 711c0860933f356934250abad43cfd0a268d8be3b9d2faf3dbd1b2c944d54422). Do not edit.
+// Generated from haejwo-be openapi.yaml v1.23.0 (working tree SHA 0e7f4c724b1656b6b028672ac425396ed757893a7ff3d6b3ea1a26f9ae69b8cc). Do not edit.
 import type { Contract } from '../contract-types';
 import type { OperationId } from './types';
 
@@ -3451,7 +3451,7 @@ export const contract: Contract<OperationId> = {
           "items": {
             "$ref": "#/components/schemas/CompanyMember"
           },
-          "maxItems": 200
+          "maxItems": 1000
         },
         "next_cursor": {
           "anyOf": [
