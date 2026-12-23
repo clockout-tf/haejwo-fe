@@ -7,11 +7,11 @@ import { Modal } from '@/features/personalization';
 import { ApiError, call } from '@/shared/api/client';
 import type { Dictionary, DictionaryEntry, DictionaryInput } from '@/shared/api/generated/types';
 import { useAction } from '@/shared/api/hooks';
-import { walkPages } from '@/shared/api/pagination';
 import { Empty, Panel, QueryState, Result } from '@/shared/ui';
 import { CompletionToast } from '@/shared/ui/CompletionToast';
 import { AliasInput, type AliasValue, mergeAliases } from './AliasInput';
 import { DictionaryBrowser } from './DictionaryBrowser';
+import { dictionaryOptions } from './dictionaryOptions';
 
 const blankEntry = (): EditEntry => ({
   term: '',
@@ -151,21 +151,7 @@ function DictionaryEditor({
 }
 
 export function TeamDictionaries({ orgId }: { orgId: string }) {
-  const dictionaries = useQuery({
-    queryKey: ['listDictionaries', { org_id: orgId }, 'directory'],
-    queryFn: async ({ signal }) => {
-      const items: Dictionary[] = [];
-      for await (const dictionary of walkPages(
-        'listDictionaries',
-        { path: { org_id: orgId }, query: { limit: 100 } },
-        signal,
-      )) {
-        items.push(dictionary);
-      }
-      return items;
-    },
-    retry: false,
-  });
+  const dictionaries = useQuery(dictionaryOptions(orgId));
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string>();
   const [editing, setEditing] = useState<Dictionary | 'new' | null>(null);

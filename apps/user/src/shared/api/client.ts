@@ -3,6 +3,12 @@ import { contract } from '@/shared/api/generated/contract';
 import type { Error as ErrorInfo, OperationId, Operations } from '@/shared/api/generated/types';
 import type { OperationMeta } from './contract-types';
 import { getSafeErrorMessage } from './error-message';
+import {
+  discardNavigationReads,
+  prepareNavigation,
+  rememberAccount,
+  takeNavigationRead,
+} from './navigation-reads';
 import { isRecord, validate } from './schema';
 
 type Meta = OperationMeta;
@@ -66,6 +72,7 @@ let oauthStartGeneration = 0;
 let latestVersion = -1;
 let sessionListener: (() => void) | undefined;
 export function resetApi(): void {
+  rememberAccount('');
   csrf = '';
   epoch += 1;
   latestVersion = -1;
@@ -128,16 +135,26 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
     headers['Content-Type'] = m.contentType;
   const binary = isBinaryResponse(m);
   try {
-    const res = await http.request<unknown>({
-      method: m.method,
-      url: pathFor(op, opts.path),
-      params: opts.query,
-      data: opts.body ?? (m.contentType === 'application/json' ? {} : undefined),
-      headers,
-      signal: opts.signal,
-      responseType: binary ? 'blob' : 'json',
-      timeout: op === 'uploadContent' || op === 'putAudioChunk' ? 120_000 : 60_000,
-    });
+    if (m.method !== 'GET') discardNavigationReads();
+    const url = pathFor(op, opts.path);
+    const pending =
+      m.method === 'GET' && sessionUserId === requestUser
+        ? takeNavigationRead(requestUser, http.getUri({ url, params: opts.query }))
+        : undefined;
+    const earlyResponse = pending && (await pending);
+    if (pending && (!isResponseCurrent() || opts.signal?.aborted)) throw new axios.CanceledError();
+    const res =
+      earlyResponse ??
+      (await http.request<unknown>({
+        method: m.method,
+        url,
+        params: opts.query,
+        data: opts.body ?? (m.contentType === 'application/json' ? {} : undefined),
+        headers,
+        signal: opts.signal,
+        responseType: binary ? 'blob' : 'json',
+        timeout: op === 'uploadContent' || op === 'putAudioChunk' ? 120_000 : 60_000,
+      }));
     if (!isResponseCurrent()) throw new ApiError('계정이 변경되어 이전 응답을 폐기했습니다.');
     if (binary) {
       if (!(res.data instanceof Blob)) throw new ApiError('파일 응답 형식 오류');
@@ -165,6 +182,7 @@ export async function callRaw(op: OperationId, opts: CallOptions = {}): Promise<
         throw new ApiError('계정이 변경되었습니다. 다시 로그인해야 합니다.');
       }
       sessionUserId = envelope.data.id;
+      rememberAccount(sessionUserId);
       if (typeof res.headers['x-csrf-token'] === 'string') csrf = res.headers['x-csrf-token'];
     }
     return envelope.data;
@@ -211,4 +229,10 @@ export function saveBlob(blob: Blob, filename: string): void {
   a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function prepareFirstPage(): void {
+  prepareNavigation(http, (id, path) =>
+    operations[id].method === 'GET' && !operations[id].csrf ? pathFor(id, path) : undefined,
+  );
 }
