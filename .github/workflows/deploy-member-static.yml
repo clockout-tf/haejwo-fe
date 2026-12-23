@@ -1,10 +1,15 @@
-# 회원 FE 정적 산출물을 S3에 올린다. 수동 실행(workflow_dispatch)·main 전용. 유지보수: 인프라(CODEOWNERS).
+# 회원 FE 정적 산출물을 DEV S3에 올린다. main 전용. 유지보수: 인프라(CODEOWNERS).
+# 자동: main push → 필수 검사 통과, 마지막 배포와 API 계약 동일이면 배포(scripts/member-deploy-gate.mjs).
+# 수동: API 계약이 바뀌었거나 직전 배포가 실패했으면 BE를 확인한 뒤 버튼으로 실행한다.
+# 중지: 저장소 변수 DEV_FE_AUTO_DEPLOY=off (보안 시험 중, BE를 이전 버전으로 되돌린 경우). 수동 버튼은 계속 동작한다.
 # AWS 권한: haejwo-infra terraform/frontend-deploy.tf 의 haejwo-dev-fe-deploy 역할(OIDC, FE main 불변 sub만 신뢰).
 # 순서(infra #5 B'): 빌드 → CSP 매니페스트 → 덮어쓸 객체만 백업(HTML 메타데이터 포함) → 자산 → HTML(+csp) 마지막 → 확인.
 # 실행 권한: 저장소 Write 권한자 누구나 버튼을 누를 수 있다. "BE 연동 배포는 인프라가 실행"은 운영 규칙이다.
 name: Deploy member FE (S3)
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       be_version_checked:
@@ -40,9 +45,37 @@ env:
   SUPPORT_EMAIL: haejwo.help@gmail.com
 
 jobs:
-  build:
-    if: github.ref == 'refs/heads/main' && inputs.be_version_checked
+  gate:
+    if: github.event_name == 'push' && vars.DEV_FE_AUTO_DEPLOY != 'off'
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      deploy: ${{ steps.gate.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 필수 검사 대기와 API 계약 비교
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/member-deploy-gate.mjs
+
+  build:
+    needs: gate
+    # 수동 실행에서는 gate가 건너뛰어지므로 !cancelled()가 필요하다.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.be_version_checked) ||
+       (github.event_name == 'push' && needs.gate.outputs.deploy == 'true'))
+    runs-on: ubuntu-24.04
+    outputs:
+      current: ${{ steps.current.outputs.current }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build static export (수동 매뉴얼과 같은 Docker 단계)
@@ -78,9 +111,23 @@ jobs:
             ${{ runner.temp }}/csp-manifest.json
           retention-days: 14
           if-no-files-found: error
+      - name: 자동 배포면 아직 최신 main인지 확인
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            [ "$head" = "$GITHUB_SHA" ] || { current=false; echo "::notice::새 커밋이 있어 이번 배포는 건너뜁니다"; }
+          fi
+          echo "current=$current" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: build
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.build.outputs.current == 'true' &&
+      (github.event_name == 'workflow_dispatch' || vars.DEV_FE_AUTO_DEPLOY != 'off')
     runs-on: ubuntu-24.04
     # Environment 승인은 쓰지 않음(12/18 결정: main 기준). 쓰려면 IAM sub를 …:environment:<이름>으로 바꿔야 함.
     permissions:
@@ -155,7 +202,8 @@ jobs:
           echo "invalidation=$ID completed" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify pages and CSP headers
         env:
-          CSP_HEADER: ${{ inputs.csp_header }}
+          # CSP를 강제로 전환하면 저장소 변수 DEV_FE_CSP_HEADER도 content-security-policy로 바꾼다(자동 배포용).
+          CSP_HEADER: ${{ inputs.csp_header || vars.DEV_FE_CSP_HEADER || 'content-security-policy-report-only' }}
         run: |
           for p in /favicon.ico /logo.png /api/v1/health; do
             c=$(curl -s -o /dev/null -w '%{http_code}' "$SITE$p"); echo "$p $c"; test "$c" = 200
