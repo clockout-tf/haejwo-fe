@@ -1,0 +1,52 @@
+name: PROD 회원 FE OIDC 업로드 시험
+
+# 저장소 기본 브랜치는 dev다. 이 파일이 main에 처음 반영될 때만 시험한다.
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/prod-fe-oidc-probe.yml]
+
+permissions: {}
+
+concurrency:
+  group: prod-member-fe-oidc-probe
+  cancel-in-progress: false
+
+jobs:
+  upload-probe:
+    if: github.repository == 'clockout-tf/haejwo-fe' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: prod-member-fe
+    permissions:
+      id-token: write
+    env:
+      PROD_FE_BUCKET: haejwo-prod-fe-208905719663
+      PROD_AWS_ACCOUNT: '208905719663'
+      AWS_REGION: ap-northeast-2
+      AWS_PAGER: ''
+    steps:
+      - name: PROD 배포 역할 사용
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_PROD_FE_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: prod-fe-probe-${{ github.run_id }}
+          allowed-account-ids: '208905719663'
+      - name: 임시 객체 한 개 업로드 및 대조
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          identity=$(aws sts get-caller-identity --query Arn --output text)
+          [[ "$identity" == "arn:aws:sts::$PROD_AWS_ACCOUNT:assumed-role/haejwo-prod-fe-deploy/"* ]]
+          object_key="_deploy-checks/oidc/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.txt"
+          printf 'PROD FE OIDC upload probe\nrun=%s attempt=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/prod-probe.txt"
+          aws s3api put-object --bucket "$PROD_FE_BUCKET" --key "$object_key" \
+            --expected-bucket-owner "$PROD_AWS_ACCOUNT" --if-none-match '*' \
+            --content-type 'text/plain; charset=utf-8' --cache-control 'no-store' \
+            --body "$RUNNER_TEMP/prod-probe.txt" >/dev/null
+          aws s3api get-object --bucket "$PROD_FE_BUCKET" --key "$object_key" \
+            --expected-bucket-owner "$PROD_AWS_ACCOUNT" "$RUNNER_TEMP/prod-probe-readback.txt" >/dev/null
+          cmp -s "$RUNNER_TEMP/prod-probe.txt" "$RUNNER_TEMP/prod-probe-readback.txt"
+          printf '업로드 및 대조 완료 · `s3://%s/%s`\n' "$PROD_FE_BUCKET" "$object_key" >> "$GITHUB_STEP_SUMMARY"
