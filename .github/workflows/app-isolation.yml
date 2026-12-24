@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: 26.13.1
       - run: node scripts/verify-app-isolation.mjs
-      - run: node --test scripts/app-import-boundary.test.mjs scripts/app-contract-boundary.test.mjs scripts/app-image-boundary.test.mjs scripts/member-deploy-gate.test.mjs
+      - run: node --test scripts/app-import-boundary.test.mjs scripts/app-contract-boundary.test.mjs scripts/app-image-boundary.test.mjs scripts/member-deploy-gate.test.mjs scripts/member-prod-gate.test.mjs
 
   isolated-apps:
     runs-on: ubuntu-24.04

@@ -1,0 +1,160 @@
+# 회원 화면을 PROD S3에 올린다. 유지보수: 인프라(CODEOWNERS).
+# 버튼 실행 → 자동 확인 → 빌드 → 사람 승인(Environment prod-member-fe) → 백업 → 업로드 → 확인.
+# 원복: restore_run_id에 되돌리려는 배포의 실행 번호를 넣는다. 그 배포 직전에 받아 둔 백업을 올린다(14일 보관).
+# PROD 백엔드를 올리면 저장소 변수 PROD_BE_SHA도 같은 커밋으로 바꾼다.
+# AWS 권한: haejwo-infra terraform/prod/frontend-deploy.tf 의 haejwo-prod-fe-deploy(삭제 권한 없음).
+name: Deploy member FE (PROD)
+run-name: ${{ inputs.restore_run_id && format('PROD 원복 · {0}', inputs.restore_run_id) || 'PROD 배포' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      restore_run_id:
+        description: "원복할 때만 입력. 되돌리려는 배포의 실행 번호(run id)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: member-fe-deploy-prod
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  AWS_REGION: ap-northeast-2
+  AWS_PAGER: ""
+  BUCKET: haejwo-prod-fe-208905719663
+  SITE: https://prod.haejwo.de5.net
+  SUPPORT_EMAIL: haejwo.help@gmail.com
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && inputs.restore_run_id == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 최신 main, 필수 검사, DEV 확인본, PROD API 계약 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROD_BE_SHA: ${{ vars.PROD_BE_SHA }}
+        run: node scripts/member-prod-gate.mjs
+
+  build:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 정적 화면 빌드와 HTML별 CSP 계산
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/docker-config
+        run: |
+          mkdir -p "$DOCKER_CONFIG" "$RUNNER_TEMP/release"
+          docker build --target static-export --build-arg SUPPORT_EMAIL="$SUPPORT_EMAIL" \
+            -o type=local,dest="$RUNNER_TEMP/release/files" apps/user
+          test "$(find "$RUNNER_TEMP/release/files" -name '*.map' | wc -l)" -eq 0
+          grep -q "mailto:$SUPPORT_EMAIL" "$RUNNER_TEMP/release/files/support/index.html"
+          python3 -I scripts/frontend-csp-manifest.py "$RUNNER_TEMP/release/files" > "$RUNNER_TEMP/release/csp.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prod-release
+          path: ${{ runner.temp }}/release
+          retention-days: 14
+          if-no-files-found: error
+
+  deploy:
+    needs: [check, build]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.build.result == 'success' || inputs.restore_run_id != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: prod-member-fe # 승인자가 승인해야 시작한다. AWS 역할도 이 이름만 신뢰한다.
+      url: https://prod.haejwo.de5.net
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 올리기 전 설정 확인 (하나라도 어긋나면 중단)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISTRIBUTION: ${{ vars.PROD_FE_DISTRIBUTION_ID }}
+          RESTORE_RUN_ID: ${{ inputs.restore_run_id }}
+        run: |
+          stop() { echo "::error title=PROD 배포 중단::$1"; exit 1; }
+          [ -n "$DISTRIBUTION" ] || stop "저장소 변수 PROD_FE_DISTRIBUTION_ID가 없습니다"
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/prod-member-fe" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')
+          [ "$reviewers" -gt 0 ] || stop "prod-member-fe Environment에 승인자가 없습니다"
+          curl -fsS --max-time 20 -o /dev/null -D "$RUNNER_TEMP/headers" "$SITE/"
+          grep -qi '^content-security-policy-report-only:' "$RUNNER_TEMP/headers" || stop "PROD CSP Report-Only가 꺼져 있습니다. infra에서 먼저 켜세요"
+          if [ -n "$RESTORE_RUN_ID" ]; then
+            [[ "$RESTORE_RUN_ID" =~ ^[0-9]+$ ]] || stop "restore_run_id는 숫자여야 합니다"
+            source=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESTORE_RUN_ID" --jq '[.path, .head_branch, .event] | join(" ")')
+            [ "$source" = ".github/workflows/deploy-member-prod.yml main workflow_dispatch" ] || stop "이 워크플로가 main에서 실행한 배포 번호가 아닙니다"
+          fi
+      - name: 올릴 화면 받기 (원복이면 그 배포 직전 백업)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.restore_run_id && 'prod-backup' || 'prod-release' }}
+          run-id: ${{ inputs.restore_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/release
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_PROD_FE_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: prod-fe-deploy-${{ github.run_id }}
+          allowed-account-ids: "208905719663"
+      - name: 덮어쓸 파일 백업 (버킷에 버전 관리 없음)
+        run: python3 -I scripts/member-prod-s3.py backup "$RUNNER_TEMP/release" "$RUNNER_TEMP/backup"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prod-backup
+          path: ${{ runner.temp }}/backup
+          retention-days: 14
+          if-no-files-found: error
+      - name: 정적 파일 업로드 (삭제 없음)
+        working-directory: ${{ runner.temp }}/release/files
+        run: |
+          if [ -d _next/static ]; then
+            aws s3 sync _next/static "s3://$BUCKET/_next/static" --cache-control "public,max-age=31536000,immutable" --only-show-errors
+          fi
+          aws s3 sync . "s3://$BUCKET" --exclude "*" --include "fonts/*" --include "theme-fonts/*" --include "desk-assets/*" --include "logo.png" --cache-control "public,max-age=86400" --only-show-errors
+          aws s3 sync . "s3://$BUCKET" --exclude "_next/static/*" --exclude "fonts/*" --exclude "theme-fonts/*" --exclude "desk-assets/*" --exclude "logo.png" --exclude "*.html" --cache-control "no-cache" --only-show-errors
+      - name: HTML을 마지막에 업로드
+        run: python3 -I scripts/member-prod-s3.py upload-html "$RUNNER_TEMP/release"
+      - name: CloudFront 캐시 비우기
+        env:
+          DISTRIBUTION: ${{ vars.PROD_FE_DISTRIBUTION_ID }}
+        run: |
+          id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*" --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION" --id "$id"
+      - name: 모든 화면의 내용과 CSP Report-Only 확인
+        run: python3 -I scripts/member-prod-s3.py verify "$RUNNER_TEMP/release"
+      - name: 결과 기록
+        if: always()
+        run: |
+          {
+            echo "### PROD 회원 화면 · ${{ job.status }}"
+            echo "- 원복하려면 이 실행 번호를 restore_run_id에 입력: \`$GITHUB_RUN_ID\`"
+          } >> "$GITHUB_STEP_SUMMARY"
