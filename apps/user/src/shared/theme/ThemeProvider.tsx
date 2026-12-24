@@ -2,74 +2,40 @@
 import Image from 'next/image';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 
+/**
+ * 회원 화면 테마. 시안 1(바이올렛)부터 적용하고, 나머지 시안 테마는 T 다이얼에 하나씩 더한다.
+ * dot: T 다이얼 구슬 색 · shot: 미리보기 그림
+ */
 export const presets = {
-  smooooth: {
-    label: 'Smooooth · 라벤더',
-    description: '라벤더와 둥근 모서리',
-    icon: '●',
+  violet: {
+    label: '바이올렛',
+    description: '흰 바탕 · 보라 포인트의 차분한 기본 화면',
+    dot: '#9b5cf0',
+    shot: '/desk-assets/themeshots/violet.webp',
   },
-  'rofl-smooooth': {
-    label: 'Smooooth · 잎사귀',
-    description: '잎사귀 색과 둥근 표면',
-    icon: '●',
-  },
-  pixel: {
-    label: 'Pixel · 격자',
-    description: '픽셀 격자와 각진 그림자',
-    icon: '▦',
-  },
-  'rofl-sci-fi': {
-    label: 'Sci-Fi · 각진 패널',
-    description: '어두운 패널과 잘린 모서리',
-    icon: '⌁',
-  },
-  minimal: {
-    label: 'Minimal · 흑백',
-    description: '흑백과 얇은 구분선',
-    icon: '○',
-  },
-  'rofl-ukiyo-e': {
-    label: 'Ukiyo-e · 먹빛 글씨',
-    description: '먹빛 글씨와 붉은 해',
-    icon: '印',
-  },
-  'rofl-platformer': {
-    label: 'Platformer · 푸른 하늘',
-    description: '푸른 하늘과 금색 블록 버튼',
-    icon: '▰',
-  },
-  terminal: {
-    label: 'Terminal · 두 가지 색',
-    description: '두 가지 색의 명령창',
-    icon: '>_',
-  },
-  'rofl-sketch': {
-    label: 'Sketch · 손그림',
-    description: '모눈종이와 손그림 테두리',
-    icon: '✎',
-  },
-  '3d': {
-    label: '3D · 보라색 버튼',
-    description: '입체 테두리와 보라색 버튼',
-    icon: '◈',
+  /** 회원 메인 시안 5 · 네오 브루탈 하늘·주황(색과 꾸밈은 app/theme-sky.css) */
+  sky: {
+    label: '하늘·주황',
+    description: '하늘 바탕 · 주황 포인트 · 굵은 테두리의 또렷한 화면',
+    dot: '#ff8946',
+    shot: '/desk-assets/themeshots/sky.webp',
   },
 } as const;
 export type ThemeName = keyof typeof presets;
-const ThemeContext = createContext<{ theme: ThemeName; setTheme: (theme: ThemeName) => void }>({
-  theme: 'smooooth',
+export const defaultTheme: ThemeName = 'violet';
+type ThemeState = {
+  theme: ThemeName;
+  setTheme: (theme: ThemeName) => void;
+};
+const ThemeContext = createContext<ThemeState>({
+  theme: defaultTheme,
   setTheme: () => {},
 });
 export const useTheme = () => useContext(ThemeContext);
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemeName>('smooooth');
+  const [theme, setTheme] = useState<ThemeName>(defaultTheme);
   useEffect(() => {
-    const stylesheet = document.createElement('link');
-    stylesheet.rel = 'stylesheet';
-    stylesheet.href = `/theme-fonts/${theme}.css`;
-    stylesheet.dataset.themeFonts = theme;
-    document.head.append(stylesheet);
     document.documentElement.dataset.theme = theme;
-    return () => stylesheet.remove();
   }, [theme]);
   return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
 }
@@ -105,6 +71,5 @@ export function ThemeMascot() {
 }
 
 export function ThemeIcon() {
-  const { theme } = useTheme();
-  return <span aria-hidden="true">{presets[theme].icon}</span>;
+  return <span aria-hidden="true">◈</span>;
 }

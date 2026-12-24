@@ -8,6 +8,7 @@ import type { EvidenceCondition, EvidenceSubmit, EvidenceTask } from '@/shared/a
 import { useAction, useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, PageMore, Panel, QueryState, Result } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
+import { DeskMascot } from '@/shared/ui/DeskMascot';
 import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
@@ -28,6 +29,33 @@ const evidenceStatusLabels: Record<EvidenceTask['status'], string> = {
   unverified: '확인 불가',
   cancelled: '취소',
 };
+
+/** 목록 꼬리표 색: 제출할 일(노랑) · 확인 중(보라) · 완료(초록) · 그 밖(회색) */
+const evidenceTone: Partial<Record<EvidenceTask['status'], string>> = {
+  waiting: 'is-wait',
+  unsatisfied: 'is-wait',
+  validating: 'is-info',
+  in_review: 'is-info',
+  satisfied: 'is-done',
+};
+
+function EvidenceIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 15l2 2 4-4" />
+    </svg>
+  );
+}
 
 function EvidenceStatus({ value }: { value: EvidenceTask['status'] }) {
   return (
@@ -61,6 +89,17 @@ export function EvidenceTasks({
   const practiceTask = q.data?.items.find((task) => task.id === id) || q.data?.items[0];
   const isPracticeAssignee = practiceTask?.assignee_id === user?.id;
   const selected = q.data?.items.find((task) => task.id === id);
+  // 오른쪽 칸에서 증빙을 쓰는 중에 다른 업무를 열면, 입력이 사라지기 전에 한 번 묻는다.
+  const hasDraft = useRef(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  function choose(next: string) {
+    if (inbox && hasDraft.current && next !== id) {
+      setPendingId(next);
+      return;
+    }
+    hasDraft.current = false;
+    setId(next);
+  }
   const evidencePracticeSteps: DriveStep[] = hasTasks
     ? [
         {
@@ -149,7 +188,6 @@ export function EvidenceTasks({
       ];
   const content = (
     <>
-      {inbox && <HistoryRange label="제출 마감" active={range.active} onApply={range.setRange} />}
       <QueryState query={q}>
         {practice?.role === 'recipient' && q.data && (hasTasks || hasRecipientReports) && (
           <FlowPracticeGuide
@@ -166,17 +204,27 @@ export function EvidenceTasks({
                 id={index === 0 ? 'flow-practice-evidence-first' : undefined}
                 type="button"
                 className="resource-list-entry"
-                aria-haspopup={inbox ? 'dialog' : undefined}
-                aria-pressed={inbox ? undefined : id === task.id}
+                aria-pressed={id === task.id}
                 aria-expanded={id === task.id}
                 aria-controls={id === task.id ? 'flow-practice-evidence-detail' : undefined}
-                onClick={() => setId((current) => (current === task.id ? '' : task.id))}
+                onClick={() => choose(id === task.id ? '' : task.id)}
               >
+                {inbox && (
+                  <span className="hz-li-ico" aria-hidden="true">
+                    <EvidenceIcon />
+                  </span>
+                )}
                 <span className="resource-list-copy">
                   <strong>{task.conditions.description || '증빙 제출 요청'}</strong>
-                  <small>
-                    <EvidenceStatus value={task.status} />
-                  </small>
+                  {inbox ? (
+                    <small className={`hz-tag ${evidenceTone[task.status] ?? ''}`}>
+                      {evidenceStatusLabels[task.status]}
+                    </small>
+                  ) : (
+                    <small>
+                      <EvidenceStatus value={task.status} />
+                    </small>
+                  )}
                   <small className="submission-deadline">
                     {task.deadline_at ? (
                       <>
@@ -224,20 +272,67 @@ export function EvidenceTasks({
           ))}
         {searching ? <LoadingSkeleton variant="line" label="조회 중…" /> : <PageMore query={q} />}
       </QueryState>
-      {inbox ? (
-        <EvidenceDialog
-          id={id}
-          title={selected?.conditions.description || '증빙 요청'}
-          onClose={() => setId('')}
-        />
-      ) : (
-        id && q.data && !selected && <EvidenceDetail key={id} id={id} inbox={false} />
-      )}
+      {!inbox && id && q.data && !selected && <EvidenceDetail key={id} id={id} inbox={false} />}
     </>
   );
-  return inbox ? (
-    content
-  ) : (
+  if (inbox)
+    return (
+      <div className="hz-library">
+        <HistoryRange label="제출 마감" active={range.active} onApply={range.setRange} />
+        <div className="hz-split">
+          <div className="hz-list hz-library-list">{content}</div>
+          <aside className="hz-aside" aria-label="선택한 증빙">
+            {id ? (
+              <EvidenceDetail
+                key={id}
+                id={id}
+                inbox
+                onDraftChange={(dirty) => {
+                  hasDraft.current = dirty;
+                }}
+              />
+            ) : (
+              <section className="hz-pane hz-pane-empty">
+                <DeskMascot name="cat-question" width={96} height={89} />
+                <p>
+                  왼쪽 목록에서 업무를 고르면 <b>제출 조건과 증빙 작성</b>이 여기에 열려요.
+                </p>
+              </section>
+            )}
+            <div className="hz-note">
+              <DeskMascot name="cat-review" width={54} height={50} />
+              <p>
+                제출하면 <b>판정 결과</b>가 목록 꼬리표에 바로 보여요.
+              </p>
+            </div>
+          </aside>
+        </div>
+        <Modal
+          open={pendingId !== null}
+          title="작성 중인 증빙이 있습니다"
+          onClose={() => setPendingId(null)}
+        >
+          <p>다른 업무를 열면 입력한 내용이 사라집니다.</p>
+          <div className="row">
+            <button type="button" onClick={() => setPendingId(null)}>
+              계속 작성
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                hasDraft.current = false;
+                setId(pendingId ?? '');
+                setPendingId(null);
+              }}
+            >
+              입력 내용 버리기
+            </button>
+          </div>
+        </Modal>
+      </div>
+    );
+  return (
     <Panel title="후속 업무 증빙" sub="해야 할 일, 마감, 제출·판정 상태를 확인합니다.">
       {content}
     </Panel>
@@ -326,6 +421,7 @@ function EvidenceDetail({
   const submitButton = (
     <button
       id="flow-practice-evidence-submit-button"
+      className={inbox ? 'hz-ob is-primary hz-ob-full' : undefined}
       disabled={action.busy}
       type="submit"
       form="flow-practice-evidence-submit"
@@ -382,18 +478,27 @@ function EvidenceDetail({
     <QueryState query={q}>
       {t && (
         <section
-          className="evidence-detail"
+          className={inbox ? 'hz-pane evidence-detail' : 'evidence-detail'}
           id="flow-practice-evidence-detail"
           aria-labelledby="evidence-task-title"
         >
-          <div className="evidence-detail-heading">
-            <div>
-              <p className="eyebrow">선택한 후속 업무</p>
+          {inbox ? (
+            <>
+              <span className={`hz-tag ${evidenceTone[t.status] ?? ''}`}>
+                {evidenceStatusLabels[t.status]}
+              </span>
               <h3 id="evidence-task-title">{t.conditions.description || '증빙 제출 요청'}</h3>
+            </>
+          ) : (
+            <div className="evidence-detail-heading">
+              <div>
+                <p className="eyebrow">선택한 후속 업무</p>
+                <h3 id="evidence-task-title">{t.conditions.description || '증빙 제출 요청'}</h3>
+              </div>
+              <EvidenceStatus value={t.status} />
             </div>
-            <EvidenceStatus value={t.status} />
-          </div>
-          <dl className="evidence-task-summary">
+          )}
+          <dl className={inbox ? 'evidence-task-summary receipt-record' : 'evidence-task-summary'}>
             <dt>확인 방식</dt>
             <dd>{ruleNames[t.conditions.rule_key]}</dd>
             <dt>마감</dt>

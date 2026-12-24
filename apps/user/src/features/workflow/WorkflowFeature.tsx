@@ -3,7 +3,7 @@ import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import './prepare-inputs.css';
 import './draft-focus.css';
 import Image from 'next/image';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { DeliveryHistory } from '@/features/delivery';
 import { DirectUpload, InputList } from '@/features/document';
@@ -60,8 +60,8 @@ const activeWorkPracticeSteps = [
     element: '#flow-practice-open-active-work',
     advanceOn: 'click',
     popover: {
-      title: '업무 목록 보기',
-      description: '목록에서 업무 열기를 누른 뒤 보고서를 이어서 작성합니다.',
+      title: '전체 보기',
+      description: '진행 중인 업무 목록에서 업무 열기를 누른 뒤 보고서를 이어서 작성합니다.',
       side: 'top' as const,
     },
   },
@@ -110,10 +110,13 @@ export function NewWorkflow({
   dashboard,
   onStart,
   onSchedule,
+  stats,
 }: {
   dashboard: Dashboard;
   onStart: (id: string, modes: StartInput['input_modes']) => void;
   onSchedule: (templateId?: string) => void;
+  /** 업무 데스크 숫자 카드(검토 요청·진행 중·확인할 일) */
+  stats?: ReactNode;
 }) {
   const action = useAction();
   const startRequest = useRef<{ payload: string; key: string } | null>(null);
@@ -248,10 +251,44 @@ export function NewWorkflow({
   }
   const invalidPeriod = !!start !== !!end || (!!start && !!end && start >= end);
   return (
-    <div className="desk-work-stack">
-      <Panel title="새 업무">
+    <section
+      className="hz-hero"
+      id="new-work"
+      tabIndex={-1}
+      data-card="work"
+      aria-labelledby="new-work-title"
+    >
+      <div className="hz-hero-main">
+        <h2 id="new-work-title" className="visually-hidden">
+          새 업무
+        </h2>
+        <p className="hz-hero-title">
+          버튼 하나면
+          <br />
+          보고서가 시작돼요
+        </p>
+        <div className="hz-hero-sub desk-start-links">
+          <p>양식을 고르고 녹음이나 자료로 시작하세요.</p>
+          <button type="button" className="hz-schedule" onClick={() => onSchedule(selected?.id)}>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 10h18M12 14v3l2 1" />
+            </svg>
+            정기 보고 설정
+          </button>
+        </div>
         {supportsCompanyContext && companies.length > 0 && (
-          <>
+          <div className="hz-scope">
             <label className="desk-template-select">
               <span>업무 소유 범위</span>
               <select
@@ -295,65 +332,54 @@ export function NewWorkflow({
                 </select>
               </label>
             )}
-          </>
+          </div>
         )}
         {!scopeWritable && selectedCompany?.company.status === 'admin_vacant' && (
           <CompanyReadOnly companyId={selectedCompany.company.id} />
         )}
-        <label className="desk-template-select">
-          <span>보고 양식</span>
-          <select
-            name="report-template"
-            aria-describedby={selected && directOnly ? 'template-mode-limit' : undefined}
-            value={selected?.id ?? ''}
-            disabled={!templates.length}
-            onChange={(event) => setTemplate(event.target.value)}
-          >
-            {!templates.length && <option value="">사용 가능한 양식 없음</option>}
-            {sharedTemplateOptions.length > 0 && (
-              <optgroup label={`공용 양식 · ${sharedTemplateOptions.length}종`}>
-                {sharedTemplateOptions.map((item) => (
-                  <option value={item.id} key={item.id}>
-                    {item.title} · v{item.version}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {personalTemplateOptions.length > 0 && (
-              <optgroup label={`내 등록 양식 · ${personalTemplateOptions.length}종`}>
-                {personalTemplateOptions.map((item) => (
-                  <option value={item.id} key={item.id}>
-                    {item.title} · v{item.version}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {companyTemplateOptions.length > 0 && (
-              <optgroup label={`회사 양식 · ${companyTemplateOptions.length}종`}>
-                {companyTemplateOptions.map((item) => (
-                  <option value={item.id} key={item.id}>
-                    {item.title} · v{item.version}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-        </label>
-        {personalCatalog.isLoading && (
-          <LoadingSkeleton variant="line" label="개인 등록 양식을 확인하고 있습니다." />
-        )}
-        {personalCatalog.error && <Result error={personalCatalog.error} notice="" />}
-        {selected && directOnly && (
-          <small className="mode-limit" id="template-mode-limit">
-            {companyWork
-              ? '회사 업무는 이 화면에서 자료로 시작할 수 있습니다.'
-              : '이 양식은 파일 입력 전용입니다. 녹음하려면 회의록 등 녹음이 가능한 양식을 선택합니다.'}
-          </small>
-        )}
-        <div className="desk-start-actions">
+        <div className="hz-go">
+          <label className="desk-template-select hz-template">
+            <span className="visually-hidden">보고 양식</span>
+            <select
+              name="report-template"
+              aria-describedby={selected && directOnly ? 'template-mode-limit' : undefined}
+              value={selected?.id ?? ''}
+              disabled={!templates.length}
+              onChange={(event) => setTemplate(event.target.value)}
+            >
+              {!templates.length && <option value="">사용 가능한 양식 없음</option>}
+              {sharedTemplateOptions.length > 0 && (
+                <optgroup label={`공용 양식 · ${sharedTemplateOptions.length}종`}>
+                  {sharedTemplateOptions.map((item) => (
+                    <option value={item.id} key={item.id}>
+                      {item.title} · v{item.version}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {personalTemplateOptions.length > 0 && (
+                <optgroup label={`내 등록 양식 · ${personalTemplateOptions.length}종`}>
+                  {personalTemplateOptions.map((item) => (
+                    <option value={item.id} key={item.id}>
+                      {item.title} · v{item.version}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {companyTemplateOptions.length > 0 && (
+                <optgroup label={`회사 양식 · ${companyTemplateOptions.length}종`}>
+                  {companyTemplateOptions.map((item) => (
+                    <option value={item.id} key={item.id}>
+                      {item.title} · v{item.version}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
           <button
             type="button"
-            className="primary-wide"
+            className="hz-primary"
             disabled={!selected || !scopeWritable || directOnly}
             onClick={(event) => openInputSelection('recording', event.currentTarget)}
           >
@@ -374,7 +400,7 @@ export function NewWorkflow({
           </button>
           <button
             type="button"
-            className="primary-wide"
+            className="hz-secondary"
             disabled={!selected || !scopeWritable}
             onClick={(event) => openInputSelection('materials', event.currentTarget)}
           >
@@ -393,292 +419,332 @@ export function NewWorkflow({
             자료로 시작
           </button>
         </div>
-        <div className="desk-start-links">
-          <button type="button" className="text-button" onClick={() => onSchedule(selected?.id)}>
-            정기 보고 설정
-          </button>
-          <Image
-            className="desk-work-mascot"
-            src="/desk-assets/mascots/kickoff.webp"
-            alt=""
-            width="52"
-            height="52"
-            unoptimized
+        {personalCatalog.isLoading && (
+          <LoadingSkeleton variant="line" label="개인 등록 양식을 확인하고 있습니다." />
+        )}
+        {personalCatalog.error && <Result error={personalCatalog.error} notice="" />}
+        {selected && directOnly && (
+          <small className="mode-limit" id="template-mode-limit">
+            {companyWork
+              ? '회사 업무는 이 화면에서 자료로 시작할 수 있습니다.'
+              : '이 양식은 파일 입력 전용입니다. 녹음하려면 회의록 등 녹음이 가능한 양식을 선택합니다.'}
+          </small>
+        )}
+        {stats}
+      </div>
+      <div className="hz-hero-art" aria-hidden="true">
+        <span className="hz-hero-disc" />
+        <span className="hz-bubble">같이 써 볼까요?</span>
+        <picture>
+          <source
+            srcSet="/desk-assets/mascots/cat-laptop-still.webp"
+            media="(prefers-reduced-motion: reduce)"
           />
-        </div>
-        {selecting && (
-          <dialog
-            className="flow-dialog"
-            ref={dialog}
-            aria-labelledby="input-step-title"
-            onCancel={(e) => {
+          {/* biome-ignore lint/performance/noImgElement: 움직이는 그림을 동작 줄이기 설정에 맞춰 바꾼다 */}
+          <img
+            src="/desk-assets/mascots/cat-laptop.webp"
+            alt=""
+            width={230}
+            height={230}
+            decoding="async"
+          />
+        </picture>
+      </div>
+      {selecting && (
+        <dialog
+          className="flow-dialog"
+          ref={dialog}
+          aria-labelledby="input-step-title"
+          onCancel={(e) => {
+            e.preventDefault();
+            cancelSelection();
+          }}
+        >
+          <div className="dialog-heading">
+            <div>
+              <p className="eyebrow">새 업무 · 2/2</p>
+              <h2 id="input-step-title">입력 방식 선택</h2>
+              <p className="muted">
+                {selected?.title} ·{' '}
+                {companyWork
+                  ? isFlow
+                    ? '계산형 양식은 업무 범위를 확인한 뒤 자료 입력으로 시작합니다.'
+                    : '공용 DOCX 양식으로 작성합니다. 회사 라이브러리에서 자료를 선택하거나 직접 파일을 올릴 수 있습니다.'
+                  : directOnly
+                    ? '이 양식의 자료를 직접 입력합니다.'
+                    : '녹음과 자료를 함께 사용할 수 있습니다.'}
+              </p>
+            </div>
+            <button
+              type="submit"
+              className="quiet"
+              aria-label="닫기"
+              disabled={action.busy}
+              onClick={cancelSelection}
+            >
+              ×
+            </button>
+          </div>
+          <form
+            onSubmit={(e) => {
               e.preventDefault();
-              cancelSelection();
+              void action.run(startWorkflow);
             }}
           >
-            <div className="dialog-heading">
-              <div>
-                <p className="eyebrow">새 업무 · 2/2</p>
-                <h2 id="input-step-title">입력 방식 선택</h2>
-                <p className="muted">
-                  {selected?.title} ·{' '}
-                  {companyWork
-                    ? isFlow
-                      ? '계산형 양식은 업무 범위를 확인한 뒤 자료 입력으로 시작합니다.'
-                      : '공용 DOCX 양식으로 작성합니다. 회사 라이브러리에서 자료를 선택하거나 직접 파일을 올릴 수 있습니다.'
-                    : directOnly
-                      ? '이 양식의 자료를 직접 입력합니다.'
-                      : '녹음과 자료를 함께 사용할 수 있습니다.'}
-                </p>
-              </div>
-              <button
-                type="submit"
-                className="quiet"
-                aria-label="닫기"
-                disabled={action.busy}
-                onClick={cancelSelection}
-              >
-                ×
-              </button>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void action.run(startWorkflow);
-              }}
-            >
-              {!directOnly && (
-                <>
-                  <fieldset className="mode-fieldset">
-                    <legend>녹음</legend>
-                    <label className="mode-option">
+            {!directOnly && (
+              <>
+                <fieldset className="mode-fieldset">
+                  <legend>녹음</legend>
+                  <label className="mode-option">
+                    <input
+                      type="checkbox"
+                      checked={chosen.includes('recording')}
+                      onChange={(e) =>
+                        setChosen((old) =>
+                          e.target.checked
+                            ? [...old, 'recording']
+                            : old.filter((v) => v !== 'recording'),
+                        )
+                      }
+                    />
+                    <span>
+                      <strong>녹음</strong>
+                      <small>개인·회의 음성으로 보고서 만들기</small>
+                    </span>
+                  </label>
+                </fieldset>
+                <fieldset className="mode-fieldset">
+                  <legend>자료 입력</legend>
+                  <div className="mode-grid">
+                    {modes
+                      .filter((m) => m.id !== 'recording')
+                      .map((m) => (
+                        <label className="mode-option" key={m.id}>
+                          <input
+                            type="checkbox"
+                            checked={chosen.includes(m.id)}
+                            onChange={(e) =>
+                              setChosen((old) =>
+                                e.target.checked ? [...old, m.id] : old.filter((v) => v !== m.id),
+                              )
+                            }
+                          />
+                          <span>
+                            <strong>{m.label}</strong>
+                            <small>{m.hint}</small>
+                          </span>
+                        </label>
+                      ))}
+                  </div>
+                </fieldset>
+              </>
+            )}
+            {automatic && (
+              <QueryState query={sources}>
+                <div className="subtle">
+                  <h3>자동 수집 폴더</h3>
+                  <label>
+                    제목 검색 조건
+                    <input
+                      maxLength={200}
+                      value={titleQuery}
+                      onChange={(e) => setTitleQuery(e.target.value)}
+                      placeholder="전체 제목"
+                    />
+                  </label>
+                  <p className="muted">선택한 폴더와 제목·기간 조건으로 자료를 수집합니다.</p>
+                  {available.map((s) => (
+                    <label key={s.id}>
                       <input
                         type="checkbox"
-                        checked={chosen.includes('recording')}
+                        checked={ids.includes(s.id)}
                         onChange={(e) =>
-                          setChosen((old) =>
-                            e.target.checked
-                              ? [...old, 'recording']
-                              : old.filter((v) => v !== 'recording'),
+                          setIds((old) =>
+                            e.target.checked ? [...old, s.id] : old.filter((x) => x !== s.id),
                           )
                         }
                       />
-                      <span>
-                        <strong>녹음</strong>
-                        <small>개인·회의 음성으로 보고서 만들기</small>
-                      </span>
+                      {s.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} ·{' '}
+                      {s.kind === 'drive' ? s.locator : '등록된 폴더'}
+                      <small className="muted">
+                        {' '}
+                        · 서버 기본 등급{' '}
+                        {sourceClassificationLabel(
+                          s.classification_defaults,
+                          workContext,
+                          user?.id,
+                        )}
+                      </small>
                     </label>
-                  </fieldset>
-                  <fieldset className="mode-fieldset">
-                    <legend>자료 입력</legend>
-                    <div className="mode-grid">
-                      {modes
-                        .filter((m) => m.id !== 'recording')
-                        .map((m) => (
-                          <label className="mode-option" key={m.id}>
-                            <input
-                              type="checkbox"
-                              checked={chosen.includes(m.id)}
-                              onChange={(e) =>
-                                setChosen((old) =>
-                                  e.target.checked ? [...old, m.id] : old.filter((v) => v !== m.id),
-                                )
-                              }
-                            />
-                            <span>
-                              <strong>{m.label}</strong>
-                              <small>{m.hint}</small>
-                            </span>
-                          </label>
-                        ))}
-                    </div>
-                  </fieldset>
-                </>
-              )}
-              {automatic && (
-                <QueryState query={sources}>
-                  <div className="subtle">
-                    <h3>자동 수집 폴더</h3>
-                    <label>
-                      제목 검색 조건
-                      <input
-                        maxLength={200}
-                        value={titleQuery}
-                        onChange={(e) => setTitleQuery(e.target.value)}
-                        placeholder="전체 제목"
-                      />
-                    </label>
-                    <p className="muted">선택한 폴더와 제목·기간 조건으로 자료를 수집합니다.</p>
-                    {available.map((s) => (
-                      <label key={s.id}>
-                        <input
-                          type="checkbox"
-                          checked={ids.includes(s.id)}
-                          onChange={(e) =>
-                            setIds((old) =>
-                              e.target.checked ? [...old, s.id] : old.filter((x) => x !== s.id),
-                            )
-                          }
-                        />
-                        {s.kind === 'drive' ? 'Google Drive' : 'PC 폴더'} ·{' '}
-                        {s.kind === 'drive' ? s.locator : '등록된 폴더'}
-                        <small className="muted">
-                          {' '}
-                          · 서버 기본 등급{' '}
-                          {sourceClassificationLabel(
-                            s.classification_defaults,
-                            workContext,
-                            user?.id,
-                          )}
-                        </small>
-                      </label>
-                    ))}
-                    {!available.length && <Empty text="연결된 입력 폴더가 없습니다." />}
-                    {selected?.input_roles && selected.input_roles.length > 0 && (
-                      <InputRoleSourceMappings
-                        roles={selected.input_roles}
-                        sources={available}
-                        selectedSourceIds={sourceIds}
-                        value={roleMappings}
-                        onChange={(mappings) => {
-                          if (!selected) return;
-                          setRoleMappingsByTemplate((previous) => ({
-                            ...previous,
-                            [selected.id]: mappings,
-                          }));
-                        }}
-                      />
-                    )}
-                    <a href="/mypage?section=sources">폴더 등록 및 권한 확인 →</a>
-                  </div>
-                </QueryState>
-              )}
-              {isFlow && !definition && (
-                <LoadingSkeleton variant="line" label="양식의 업무 범위를 확인하고 있습니다." />
-              )}
-              {templateDetail.error && !definition && (
-                <Result error={templateDetail.error} notice="" />
-              )}
-              {fields.map((field) => (
-                <label key={field.id} htmlFor={`scope-${field.id}`}>
-                  {field.label} {field.required && '(필수)'}
-                  {field.input === 'unsupported' ? (
-                    <span id={`scope-${field.id}`}>
-                      현재 화면에서 지원하지 않는 범위 형식입니다.
-                    </span>
-                  ) : field.input === 'boolean' ? (
-                    <select
-                      id={`scope-${field.id}`}
-                      value={
-                        scope[field.id] === undefined || scope[field.id] === null
-                          ? ''
-                          : String(scope[field.id])
-                      }
-                      onChange={(event) =>
-                        setScopeValue(
-                          field.id,
-                          event.target.value === '' ? null : event.target.value === 'true',
-                        )
-                      }
-                    >
-                      <option value="">선택</option>
-                      <option value="true">예</option>
-                      <option value="false">아니오</option>
-                    </select>
-                  ) : (
-                    <input
-                      id={`scope-${field.id}`}
-                      required={field.required}
-                      type={field.input === 'integer' ? 'number' : field.input}
-                      value={String(scope[field.id] ?? '')}
-                      maxLength={field.maxLength}
-                      onChange={(event) => {
-                        const input = event.target;
-                        setScopeValue(
-                          field.id,
-                          input.value === ''
-                            ? null
-                            : field.input === 'integer'
-                              ? input.valueAsNumber
-                              : input.value,
-                        );
+                  ))}
+                  {!available.length && <Empty text="연결된 입력 폴더가 없습니다." />}
+                  {selected?.input_roles && selected.input_roles.length > 0 && (
+                    <InputRoleSourceMappings
+                      roles={selected.input_roles}
+                      sources={available}
+                      selectedSourceIds={sourceIds}
+                      value={roleMappings}
+                      onChange={(mappings) => {
+                        if (!selected) return;
+                        setRoleMappingsByTemplate((previous) => ({
+                          ...previous,
+                          [selected.id]: mappings,
+                        }));
                       }}
                     />
                   )}
-                </label>
-              ))}
-              {canCompletePrivately && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={privateCompletion}
-                    onChange={(event) => setPrivateCompletion(event.target.checked)}
-                  />
-                  개인 보고서로 완료
-                </label>
-              )}
-              <details className="subtle">
-                <summary>보고 기간 및 마감 설정</summary>
-                <div className="field-row">
-                  <label>
-                    보고 시작
-                    <input
-                      type="datetime-local"
-                      value={start}
-                      onChange={(e) => setStart(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    보고 종료
-                    <input
-                      type="datetime-local"
-                      value={end}
-                      onChange={(e) => setEnd(e.target.value)}
-                    />
-                  </label>
+                  <a href="/mypage?section=sources">폴더 등록 및 권한 확인 →</a>
                 </div>
+              </QueryState>
+            )}
+            {isFlow && !definition && (
+              <LoadingSkeleton variant="line" label="양식의 업무 범위를 확인하고 있습니다." />
+            )}
+            {templateDetail.error && !definition && (
+              <Result error={templateDetail.error} notice="" />
+            )}
+            {fields.map((field) => (
+              <label key={field.id} htmlFor={`scope-${field.id}`}>
+                {field.label} {field.required && '(필수)'}
+                {field.input === 'unsupported' ? (
+                  <span id={`scope-${field.id}`}>현재 화면에서 지원하지 않는 범위 형식입니다.</span>
+                ) : field.input === 'boolean' ? (
+                  <select
+                    id={`scope-${field.id}`}
+                    value={
+                      scope[field.id] === undefined || scope[field.id] === null
+                        ? ''
+                        : String(scope[field.id])
+                    }
+                    onChange={(event) =>
+                      setScopeValue(
+                        field.id,
+                        event.target.value === '' ? null : event.target.value === 'true',
+                      )
+                    }
+                  >
+                    <option value="">선택</option>
+                    <option value="true">예</option>
+                    <option value="false">아니오</option>
+                  </select>
+                ) : (
+                  <input
+                    id={`scope-${field.id}`}
+                    required={field.required}
+                    type={field.input === 'integer' ? 'number' : field.input}
+                    value={String(scope[field.id] ?? '')}
+                    maxLength={field.maxLength}
+                    onChange={(event) => {
+                      const input = event.target;
+                      setScopeValue(
+                        field.id,
+                        input.value === ''
+                          ? null
+                          : field.input === 'integer'
+                            ? input.valueAsNumber
+                            : input.value,
+                      );
+                    }}
+                  />
+                )}
+              </label>
+            ))}
+            {canCompletePrivately && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={privateCompletion}
+                  onChange={(event) => setPrivateCompletion(event.target.checked)}
+                />
+                개인 보고서로 완료
+              </label>
+            )}
+            <details className="subtle">
+              <summary>보고 기간 및 마감 설정</summary>
+              <div className="field-row">
                 <label>
-                  업무 마감
+                  보고 시작
                   <input
                     type="datetime-local"
-                    value={deadline}
-                    onChange={(e) => setDeadline(e.target.value)}
+                    value={start}
+                    onChange={(e) => setStart(e.target.value)}
                   />
                 </label>
-                <small>브라우저 현지 시간 기준으로 입력합니다.</small>
-                {invalidPeriod && <p className="error">보고 시작과 종료 시각을 확인합니다.</p>}
-              </details>
-              <Result error={action.error} notice={action.notice} />
-              <div className="dialog-actions">
-                <button
-                  className="secondary"
-                  type="button"
-                  disabled={action.busy}
-                  onClick={cancelSelection}
-                >
-                  취소
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    !selected ||
-                    !scopeReady ||
-                    !scopeWritable ||
-                    !inputModes.length ||
-                    action.busy ||
-                    (automatic && (!sourceIds.length || sources.isPending || !!sources.error)) ||
-                    invalidPeriod
-                  }
-                >
-                  {action.busy ? '업무 준비 중…' : '선택한 업무 시작'}
-                </button>
+                <label>
+                  보고 종료
+                  <input
+                    type="datetime-local"
+                    value={end}
+                    onChange={(e) => setEnd(e.target.value)}
+                  />
+                </label>
               </div>
-            </form>
-          </dialog>
-        )}
-        {!selecting && <Result error={action.error} notice={action.notice} />}
-      </Panel>
-    </div>
+              <label>
+                업무 마감
+                <input
+                  type="datetime-local"
+                  value={deadline}
+                  onChange={(e) => setDeadline(e.target.value)}
+                />
+              </label>
+              <small>브라우저 현지 시간 기준으로 입력합니다.</small>
+              {invalidPeriod && <p className="error">보고 시작과 종료 시각을 확인합니다.</p>}
+            </details>
+            <Result error={action.error} notice={action.notice} />
+            <div className="dialog-actions">
+              <button
+                className="secondary"
+                type="button"
+                disabled={action.busy}
+                onClick={cancelSelection}
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  !selected ||
+                  !scopeReady ||
+                  !scopeWritable ||
+                  !inputModes.length ||
+                  action.busy ||
+                  (automatic && (!sourceIds.length || sources.isPending || !!sources.error)) ||
+                  invalidPeriod
+                }
+              >
+                {action.busy ? '업무 준비 중…' : '선택한 업무 시작'}
+              </button>
+            </div>
+          </form>
+        </dialog>
+      )}
+      {!selecting && <Result error={action.error} notice={action.notice} />}
+    </section>
+  );
+}
+
+/** 업무 데스크 '할 일' 칸의 Flow 실습 안내(최근 업무 칸과 같은 안내) */
+export function DeskPracticeGuide() {
+  const practice = useFlowPracticeNavigation();
+  return (
+    <FlowPracticeGuide
+      enabled={practice?.role === 'flow'}
+      tourId={
+        !practice?.reviewerReady
+          ? 'author-prepare-reviewer-identity'
+          : !practice.recipientUserId
+            ? 'author-prepare-recipient-identity'
+            : 'author-active-work'
+      }
+      steps={
+        !practice?.reviewerReady
+          ? prepareReviewerIdentityPracticeSteps
+          : !practice.recipientUserId
+            ? prepareRecipientIdentityPracticeSteps
+            : activeWorkPracticeSteps
+      }
+      label="작성 실습 안내 다시 보기"
+    />
   );
 }
 

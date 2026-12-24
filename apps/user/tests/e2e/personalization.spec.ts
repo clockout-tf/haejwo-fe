@@ -18,19 +18,8 @@ const reviewerState = process.env.E2E_REVIEWER_STATE;
 const runId = process.env.HAEJWO_E2E_RUN_ID;
 const baseURL = process.env.E2E_BASE_URL;
 
-// 상세 기능 명세의 화면 개인화 목록. 제품 코드와 따로 적어 두어 목록이 줄거나 바뀌면 실패한다.
-const themeIds = [
-  'smooooth',
-  'rofl-smooooth',
-  'pixel',
-  'rofl-sci-fi',
-  'minimal',
-  'rofl-ukiyo-e',
-  'rofl-platformer',
-  'terminal',
-  'rofl-sketch',
-  '3d',
-];
+// 회원 메인 시안 테마 목록(#271: 시안 1 바이올렛, 시안 5 하늘·주황). 제품 코드와 따로 적어 두어 목록이 바뀌면 실패한다.
+const themeIds = ['violet', 'sky'];
 const deskMascots = [
   { id: 'coffee', image: 'coffee.webp' },
   { id: 'rest', image: 'rest.webp' },
@@ -41,7 +30,6 @@ const deskMascots = [
   { id: 'working', image: 'working.webp' },
   { id: 'overdue', image: 'overdue.webp' },
 ];
-const appearancePath = '/mypage?section=appearance';
 const mobileViewport = { width: 390, height: 844 };
 const desktopViewport = { width: 1280, height: 900 };
 
@@ -76,26 +64,21 @@ async function currentActorId(page: Page, role: TestActorRole) {
 }
 
 async function openAppearance(page: Page) {
-  await page.goto(appearancePath);
-  await expect(page.getByRole('button', { name: '테마', exact: true })).toBeVisible();
+  await page.goto('/');
+  await expect(themeDial(page)).toBeAttached();
 }
 
-function themeDialog(page: Page) {
-  return page.getByRole('dialog', { name: '화면 테마' });
+// T 다이얼: 화면 오른쪽 가운데의 테마 구슬 묶음(진짜 선택 단추)
+function themeDial(page: Page) {
+  return page.getByRole('group', { name: '화면 테마' });
 }
 
-async function chooseTheme(page: Page, id: string) {
-  await page.getByRole('button', { name: '테마', exact: true }).click();
-  const dialog = themeDialog(page);
-  await expect(dialog).toBeVisible();
-  await dialog.locator(`input[type="radio"][value="${id}"]`).check();
-  await dialog.getByRole('button', { name: '화면 테마 닫기' }).click();
-  await expect(dialog).toBeHidden();
+function themeLink(page: Page) {
+  return page.getByRole('banner').getByRole('link', { name: '테마', exact: true });
 }
 
 async function expectTheme(page: Page, id: string) {
   await expect(page.locator('html')).toHaveAttribute('data-theme', id);
-  await expect(page.locator(`link[data-theme-fonts="${id}"]`)).toHaveCount(1);
 }
 
 function settingsDialog(page: Page) {
@@ -116,7 +99,8 @@ function defaultLast<T>(items: T[]) {
 }
 
 function walker(page: Page) {
-  return page.getByRole('button', { name: /^날아다니는 마스코트/ });
+  // 마스코트 본체만 고른다(멈추면 옆에 '다시 움직이기'·'숨기기' 단추가 함께 나온다).
+  return page.getByRole('button', { name: /^날아다니는 마스코트\./ });
 }
 
 function mascotSource(id: string) {
@@ -132,45 +116,70 @@ async function savedPreferences(page: Page, userId: string) {
   );
 }
 
-async function layoutOrder(page: Page) {
-  return page
-    .locator('[data-layout-card]')
-    .evaluateAll((items) => items.map((item) => item.getAttribute('data-layout-card')));
-}
-
-test('테마 10종은 각각 선택되고 새로고침 후에도 유지된다', async ({ browser }) => {
-  test.setTimeout(180_000);
+test('T 다이얼은 시안 테마를 키보드로 고르고 새로고침 후에도 유지한다', async ({ browser }) => {
   const base = await verifyIsolatedServer(baseURL || '', runId);
   const context = await openContext(browser, base, authorState || '');
   try {
     const page = await context.newPage();
     await dismissReminders(page);
     const authorId = await currentActorId(page, 'author');
+    // Given: 예전 테마 10종 중 하나로 저장된 계정
+    await page.goto('/');
+    await page.evaluate(
+      ([key]) => localStorage.setItem(key, JSON.stringify({ theme: 'rofl-sketch' })),
+      [`haejwo.personalization:${authorId}`],
+    );
     await openAppearance(page);
-    await page.getByRole('button', { name: '테마', exact: true }).click();
+    // Then: 예전 값은 기본 테마(바이올렛)로 돌아간다
+    await expectTheme(page, 'violet');
+    const dial = themeDial(page);
     expect(
-      await themeDialog(page)
+      await dial
         .locator('input[type="radio"]')
         .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)),
-      '테마 10종 목록',
+      '시안 테마 목록',
     ).toEqual(themeIds);
-    await themeDialog(page).getByRole('button', { name: '화면 테마 닫기' }).click();
     for (const id of defaultLast(themeIds)) {
-      const fonts = await page.request.get(`/theme-fonts/${id}.css`);
-      expect(fonts.status(), `${id} 테마 글꼴 파일`).toBe(200);
-
-      await chooseTheme(page, id);
+      // When: 키보드로 T 다이얼에 들어가 테마를 고른다
+      const radio = dial.getByRole('radio', { name: /테마$/ }).nth(themeIds.indexOf(id));
+      await radio.focus();
+      await page.keyboard.press('Space');
+      await expect(radio).toBeChecked();
+      await expect(dial.locator('.hz-dial-card').nth(themeIds.indexOf(id))).toBeVisible();
       await expectTheme(page, id);
       expect((await savedPreferences(page, authorId))?.theme).toBe(id);
-
       await page.reload();
-      await expect(page.getByRole('button', { name: '테마', exact: true })).toBeVisible();
       await expectTheme(page, id);
-      await page.getByRole('button', { name: '테마', exact: true }).click();
-      await expect(themeDialog(page).locator(`input[type="radio"][value="${id}"]`)).toBeChecked();
-      await expect(themeDialog(page).locator('input[type="radio"]:checked')).toHaveCount(1);
-      await themeDialog(page).getByRole('button', { name: '화면 테마 닫기' }).click();
+      await expect(themeDial(page).locator(`input[value="${id}"]`)).toBeChecked();
     }
+    // Esc로 다이얼을 닫으면 초점이 빠진다
+    await themeDial(page).locator('input:checked').focus();
+    await page.keyboard.press('Escape');
+    await expect(themeDial(page).locator('input:checked')).not.toBeFocused();
+  } finally {
+    await context.close();
+  }
+});
+
+test('테마 버튼은 테마 페이지를 열고 고른 테마를 사용 중으로 보여 준다', async ({ browser }) => {
+  const base = await verifyIsolatedServer(baseURL || '', runId);
+  const context = await openContext(browser, base, authorState || '');
+  try {
+    const page = await context.newPage();
+    await dismissReminders(page);
+    await openAppearance(page);
+    await expect(page.getByRole('button', { name: '어두운 화면' })).toHaveCount(0);
+    await themeLink(page).click();
+    await expect(page).toHaveURL(/\/theme$/);
+    await expect(page.getByRole('heading', { level: 1, name: '테마' })).toBeVisible();
+    await expect(themeLink(page)).toHaveAttribute('aria-current', 'page');
+    const list = page.getByRole('group', { name: '화면 테마 목록' });
+    const violet = list.getByRole('radio', { name: '바이올렛' });
+    await expect(violet).toBeChecked();
+    await expect(list.getByText('사용 중')).toBeVisible();
+    await violet.focus();
+    await page.keyboard.press('Space');
+    await expectTheme(page, 'violet');
   } finally {
     await context.close();
   }
@@ -231,6 +240,50 @@ test('마스코트 8종은 선택·새로고침 복원·끄기가 유지된다',
     settings = await openScreenSettings(page);
     await expect(enabled()).toBeChecked();
     await expect(walker(page)).toHaveAttribute('src', mascotSource(lastMascot));
+  } finally {
+    await context.close();
+  }
+});
+
+test('돌아다니는 마스코트를 한 번 누르면 그 자리에 멈추고 X를 누르면 사라진다', async ({
+  browser,
+}) => {
+  const base = await verifyIsolatedServer(baseURL || '', runId);
+  const context = await openContext(browser, base, authorState || '', {
+    reducedMotion: 'no-preference',
+  });
+  try {
+    const page = await context.newPage();
+    await dismissReminders(page);
+    const authorId = await currentActorId(page, 'author');
+    await page.goto('/');
+    const mascot = walker(page);
+    await expect(mascot).toBeVisible();
+    // When: 한 번 누른다(다른 단추 위를 지나는 동안은 누를 수 없게 비켜 주므로, 누를 수 있을 때 누른다)
+    await expect(async () => {
+      expect(await mascot.evaluate((element) => getComputedStyle(element).pointerEvents)).not.toBe(
+        'none',
+      );
+      await mascot.click({ force: true });
+      // Then: 그 자리에 멈추고 숨기기 단추가 보인다
+      await expect(mascot).toHaveAttribute('data-movement', 'held', { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    const before = await mascot.evaluate((element) => element.style.transform);
+    await page.waitForTimeout(1500);
+    expect(await mascot.evaluate((element) => element.style.transform)).toBe(before);
+    const hide = page.getByRole('button', { name: '날아다니는 마스코트 숨기기' });
+    await expect(hide).toBeVisible();
+    // When: X를 누른다 → Then: 사라지고, 다시 열어도 숨김이 유지된다
+    await hide.click();
+    await expect(mascot).toHaveCount(0);
+    expect((await savedPreferences(page, authorId))?.companionEnabled).toBe(false);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeAttached();
+    await expect(mascot).toHaveCount(0);
+    // 화면 설정에서 다시 켤 수 있다
+    const settings = await openScreenSettings(page);
+    await settings.getByLabel('화면을 날아다니는 마스코트 표시').check();
+    await expect(mascot).toHaveCount(1);
   } finally {
     await context.close();
   }
@@ -307,9 +360,7 @@ test('같은 브라우저에서 계정을 바꾸면 개인화 설정이 계정�
     const authorCookies = await context.cookies();
 
     await openAppearance(page);
-    await chooseTheme(page, 'terminal');
     await (await openScreenSettings(page)).getByLabel('날아다닐 마스코트').selectOption('overdue');
-    await expectTheme(page, 'terminal');
     await expect(walker(page)).toHaveAttribute('src', mascotSource('overdue'));
 
     // 로그아웃 없이 쿠키만 검토자 것으로 바꿔 같은 브라우저 저장소를 공유하는 상황을 만든다.
@@ -319,7 +370,7 @@ test('같은 브라우저에서 계정을 바꾸면 개인화 설정이 계정�
     const reviewerId = await currentActorId(page, 'reviewer');
     assertDistinctActors([authorId, reviewerId]);
     expect(await savedPreferences(page, reviewerId)).toBeNull();
-    await expectTheme(page, 'smooooth');
+    await expectTheme(page, 'violet');
     await expect((await openScreenSettings(page)).getByLabel('날아다닐 마스코트')).toHaveValue(
       'coffee',
     );
@@ -329,12 +380,11 @@ test('같은 브라우저에서 계정을 바꾸면 개인화 설정이 계정�
     await context.addCookies(authorCookies);
     await openAppearance(page);
     await currentActorId(page, 'author');
-    await expectTheme(page, 'terminal');
     await expect((await openScreenSettings(page)).getByLabel('날아다닐 마스코트')).toHaveValue(
       'overdue',
     );
     expect(await savedPreferences(page, authorId)).toMatchObject({
-      theme: 'terminal',
+      theme: 'violet',
       mascot: 'overdue',
     });
   } finally {
@@ -342,72 +392,51 @@ test('같은 브라우저에서 계정을 바꾸면 개인화 설정이 계정�
   }
 });
 
-test('모바일 화면에서 테마 창이 화면 안에 들어오고 카드 배치는 PC와 따로 저장된다', async ({
-  browser,
-}) => {
+test('모바일 화면에서 메뉴·화면 설정·T 다이얼이 화면 안에 들어온다', async ({ browser }) => {
   const base = await verifyIsolatedServer(baseURL || '', runId);
   const context = await openContext(browser, base, authorState || '', {
     viewport: mobileViewport,
     hasTouch: true,
     isMobile: true,
   });
+  function inside(box: { x: number; width: number } | null, label: string) {
+    expect(box, label).not.toBeNull();
+    expect(box?.x ?? -1, label).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? Number.POSITIVE_INFINITY), label).toBeLessThanOrEqual(
+      mobileViewport.width,
+    );
+  }
   try {
     const page = await context.newPage();
     await dismissReminders(page);
-    const authorId = await currentActorId(page, 'author');
+    await currentActorId(page, 'author');
     await openAppearance(page);
 
-    await page.getByRole('button', { name: '테마', exact: true }).click();
-    const dialog = themeDialog(page);
-    await expect(dialog).toBeVisible();
-    const box = await dialog.boundingBox();
-    expect(box, '테마 창 위치').not.toBeNull();
-    expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
-    expect((box?.x ?? 0) + (box?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(
-      mobileViewport.width,
-    );
-    await dialog.locator('input[type="radio"][value="rofl-sketch"]').check();
-    await dialog.getByRole('button', { name: '화면 테마 닫기' }).click();
-    await expectTheme(page, 'rofl-sketch');
+    // 처음에는 왼쪽 메뉴가 닫혀 있고, 메뉴 단추로 연다.
+    const menu = page.getByRole('navigation', { name: '주 메뉴' });
+    await expect(menu).toBeHidden();
+    await page.getByRole('button', { name: '메뉴 열기' }).click();
+    await expect(menu).toBeVisible();
+    // 메뉴는 왼쪽에서 밀려 들어오므로, 다 들어온 뒤의 위치를 잰다.
+    await expect
+      .poll(async () => (await page.locator('#app-navigation').boundingBox())?.x ?? -1)
+      .toBeGreaterThanOrEqual(0);
+    inside(await page.locator('#app-navigation').boundingBox(), '왼쪽 메뉴 위치');
 
-    let settings = await openScreenSettings(page);
-    const settingsBox = await settings.boundingBox();
-    expect(settingsBox, '화면 설정 창 위치').not.toBeNull();
-    expect(settingsBox?.x ?? -1).toBeGreaterThanOrEqual(0);
-    expect(
-      (settingsBox?.x ?? 0) + (settingsBox?.width ?? Number.POSITIVE_INFINITY),
-    ).toBeLessThanOrEqual(mobileViewport.width);
+    const settings = await openScreenSettings(page);
+    inside(await settings.boundingBox(), '화면 설정 창 위치');
+    await settings.getByRole('button', { name: /닫기/ }).click();
 
-    // 처음에는 모바일·PC 모두 기본 순서다.
-    const desktopOrder = await layoutOrder(page);
-    expect(desktopOrder).toHaveLength(4);
-    await settings.getByRole('button', { name: '현재 기본값 위로' }).click();
-    await expect.poll(() => layoutOrder(page)).not.toEqual(desktopOrder);
-    const mobileOrder = await layoutOrder(page);
-    expect(mobileOrder.indexOf('defaults')).toBe(desktopOrder.indexOf('defaults') - 1);
-    const saved = await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key) || 'null'),
-      `haejwo.desk.layout:${authorId}:mobile`,
-    );
-    expect(saved?.order).toEqual(mobileOrder);
-    expect(
-      await page.evaluate(
-        (key) => localStorage.getItem(key),
-        `haejwo.desk.layout:${authorId}:desktop`,
-      ),
-    ).toBeNull();
-
-    await page.reload();
-    settings = await openScreenSettings(page);
-    expect(await layoutOrder(page)).toEqual(mobileOrder);
-    await expectTheme(page, 'rofl-sketch');
-
-    // 같은 계정이라도 PC 크기 화면의 카드 순서는 모바일 변경의 영향을 받지 않는다.
-    await page.setViewportSize(desktopViewport);
-    await expect.poll(() => layoutOrder(page)).toEqual(desktopOrder);
-    await page.setViewportSize(mobileViewport);
-    await expect.poll(() => layoutOrder(page)).toEqual(mobileOrder);
+    inside(await themeDial(page).boundingBox(), 'T 다이얼 위치');
+    await setViewportAndExpectMenu(page);
   } finally {
     await context.close();
   }
 });
+
+// PC 크기로 넓히면 메뉴 단추 없이 왼쪽 메뉴가 항상 보인다.
+async function setViewportAndExpectMenu(page: Page) {
+  await page.setViewportSize(desktopViewport);
+  await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '메뉴 열기' })).toBeHidden();
+}

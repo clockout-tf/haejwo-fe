@@ -245,7 +245,7 @@ test('겸임 관리자는 제목 아래 링크 없이 사이드바에서 관리 
   const menu = page.getByRole('navigation', { name: '주 메뉴' });
   const headerLinks = page.locator('.admin-heading').getByRole('link');
   for (const name of ['팀 관리자', '회사 관리자']) {
-    const link = menu.getByRole('link', { name, exact: true });
+    const link = menu.getByRole('link', { name: new RegExp(`^${name}`) });
     await link.click();
     await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
     await expect(link).toHaveAttribute('aria-current', 'page');

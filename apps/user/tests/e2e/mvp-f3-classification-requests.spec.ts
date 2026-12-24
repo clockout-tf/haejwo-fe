@@ -239,8 +239,8 @@ async function mockReportClassification(
 
 async function openReportClassification(page: Page) {
   await page.goto('/?view=history');
-  await page.getByRole('button', { name: '보고서 열기' }).click();
-  await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
+  await page.getByRole('button', { name: '보고서', exact: true }).click();
+  await page.getByRole('button', { name: '기밀 등급 변경 요청', exact: true }).click();
 }
 
 async function mockClassificationDecisionPermission(page: Page, canDecide?: boolean) {
@@ -858,8 +858,8 @@ test('보고서 등급 변경 409는 미리보기를 폐기하고 최신 보고�
     return envelope({ items: [], next_cursor: null });
   });
   await page.goto('/?view=history');
-  await page.getByRole('button', { name: '보고서 열기' }).click();
-  await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
+  await page.getByRole('button', { name: '보고서', exact: true }).click();
+  await page.getByRole('button', { name: '기밀 등급 변경 요청', exact: true }).click();
   await page.getByLabel('변경할 등급').selectOption('L1');
   await page.getByRole('button', { name: '영향 미리보기' }).click();
   await expect(page.getByText('미리보기 정책 버전이 변경되었습니다.')).toBeVisible();

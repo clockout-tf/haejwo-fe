@@ -1,0 +1,620 @@
+/*
+ * 회원 화면 테마: 시안 5 · 네오 브루탈 하늘·주황 · 마스코트 · 와이드
+ * (메뉴는 왼쪽 벽, 본문은 가운데 큰 카드 한 장)
+ *
+ * - 배치는 바이올렛(member-shell.css)과 같고, html[data-theme="sky"]일 때만 색·굵은 테두리·딱딱한 그림자를 바꾼다.
+ * - 색 이름은 시안 5의 th-sky 값(ac·hero·sk·lt·wm·ac2·ln·y·dk·ink·mute)을 그대로 쓴다.
+ * - 시안의 Lexend 글꼴은 영문 전용이고 파일이 없어, 한글과 같은 Noto Sans KR을 그대로 쓴다.
+ */
+:root[data-theme="sky"] {
+  --hz-bg: #b2d5fb;
+  --hz-lt: #f4f9ff;
+  --hz-ac: #ff8946;
+  --hz-ac-tx: #141414;
+  accent-color: #ff8946;
+  --hz-hero: #ff905d;
+  --hz-hero-tx: #141414;
+  --hz-sk: #b2d5fb;
+  --hz-wm: #fff6ec;
+  --hz-ac2: #ffd9c2;
+  --hz-ln: #d6e9fb;
+  --hz-y: #ffe066;
+  --hz-dk: #c2410c;
+  --hz-ink: #141414;
+  --hz-mute: #4a4a4a;
+  --hz-mute2: #5b5b5b;
+  --hz-side: #fff;
+  --hz-side-tx: #141414;
+  --hz-side-on: #ff8946;
+  --hz-side-on-tx: #141414;
+  --hz-c1: #ff905d;
+  --hz-c1-tx: #141414;
+  --hz-c2: #b2d5fb;
+  --hz-c2-tx: #141414;
+  --hz-c3: #ffe066;
+  --hz-c3-tx: #141414;
+  --hz-bd: #141414;
+  --hz-r: 14px;
+  --hz-shd: none;
+  --hz-card: #f4f9ff;
+  --hz-focus: #141414;
+  --hz-sel: #ffd9c2;
+  --hz-sel2: #fff6ec;
+  --hz-line2: #d6e9fb;
+  --hz-hover: #fff6ec;
+  --hz-head: #f4f9ff;
+  /* 앱 공통 색(기존 단추·상태 표시·선택 바탕)도 주황으로. 주황 위 글씨는 검정이 잘 읽힌다 */
+  --brand: #ff8946;
+  --brandDark: #f07a35;
+  --button-text: #141414;
+  --selection-bg: #fff6ec;
+  --overlay-bg: #14141480;
+  /* 굵은 선과 딱딱한 그림자 */
+  --sk-line: 2px solid #141414;
+  --sk-hard: 4px 4px 0 #141414;
+  --sk-hard-sm: 2px 2px 0 #141414;
+  /* 본문 카드(가운데 한 장) 안쪽에서 계산하는 하위 화면 최소 높이.
+     캘린더 종이는 제목 줄 아래(168px)부터 본문 카드 안쪽 아래(여백 30 + 테두리 2 + 그림자 5 + 바깥 16)까지 */
+  --hz-sub-gap: 16px;
+  --hz-sub-min: calc(100dvh - 221px);
+}
+
+:root[data-theme="sky"] .hz-app :focus-visible {
+  outline: 2px solid #141414;
+  outline-offset: 2px;
+}
+
+/* ───────── 왼쪽 메뉴: 굵은 선 벽 ───────── */
+:root[data-theme="sky"] .hz-app .hz-side {
+  z-index: 2;
+  border-right: var(--sk-line);
+  box-shadow: 4px 0 0 #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-chip {
+  border: var(--sk-line);
+  box-shadow: var(--sk-hard-sm);
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-group-toggle:hover .hz-chip,
+:root[data-theme="sky"] .hz-app .hz-group-toggle:focus-visible .hz-chip {
+  box-shadow: 3px 3px 0 #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-group-toggle i {
+  border-top: 2px dashed #141414;
+  opacity: 0.35;
+}
+:root[data-theme="sky"] .hz-app .hz-chevron {
+  border: var(--sk-line);
+  box-shadow: var(--sk-hard-sm);
+}
+:root[data-theme="sky"] .hz-app .hz-admin {
+  border-top-color: rgb(20 20 20 / 0.35);
+}
+:root[data-theme="sky"] .hz-app .hz-link {
+  border-width: 2px;
+}
+:root[data-theme="sky"] .hz-app .hz-link:hover {
+  background: var(--hz-lt);
+}
+:root[data-theme="sky"] .hz-app .hz-link[aria-current="page"] {
+  border-color: #141414;
+  background: var(--hz-ac);
+  box-shadow: 3px 3px 0 #141414;
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-group-2 .hz-link[aria-current="page"] {
+  background: var(--hz-sk);
+}
+:root[data-theme="sky"] .hz-app .hz-group-3 .hz-link[aria-current="page"] {
+  background: var(--hz-y);
+}
+:root[data-theme="sky"] .hz-app .hz-permission {
+  border: 1.5px solid #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-live {
+  border: var(--sk-line);
+  background: var(--hz-hero);
+}
+:root[data-theme="sky"] .hz-app .hz-buddy {
+  border: var(--sk-line);
+  box-shadow: none;
+}
+:root[data-theme="sky"] .hz-app .hz-new-work {
+  border: var(--sk-line);
+  box-shadow: 5px 5px 0 #141414;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+:root[data-theme="sky"] .hz-app .hz-new-work:hover {
+  box-shadow: 7px 7px 0 #141414;
+  transform: translate(-2px, -2px);
+}
+:root[data-theme="sky"] .hz-app .hz-new-work:active {
+  box-shadow: 0 0 0 #141414;
+  transform: translate(5px, 5px);
+}
+:root[data-theme="sky"] .hz-app .hz-new-work-plus {
+  border: var(--sk-line);
+}
+/* 시안 5의 별: 하늘색 원 안의 검은 별 */
+:root[data-theme="sky"] .hz-app .hz-new-work-star {
+  border: var(--sk-line);
+  border-radius: 50%;
+  background: var(--hz-sk);
+  color: #141414;
+  filter: none;
+}
+:root[data-theme="sky"] .hz-app .hz-me {
+  border: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .hz-round {
+  border: var(--sk-line);
+}
+
+/* ───────── 가운데 본문: 하늘 바탕 위 큰 카드 한 장 ───────── */
+:root[data-theme="sky"] .hz-app .hz-main {
+  padding: 16px;
+}
+:root[data-theme="sky"] .hz-app:has(.hz-sub, .review-inbox, .calendar-sheet) .hz-main {
+  padding-bottom: 16px;
+}
+:root[data-theme="sky"] .hz-app .hz-content {
+  box-sizing: border-box;
+  min-height: calc(100dvh - 32px);
+  padding: 22px 24px 30px;
+  border: var(--sk-line);
+  border-radius: 16px;
+  background: var(--hz-lt);
+}
+/* 오른쪽 위 도구: 카드 안쪽 위 오른쪽에 붙인다(카드 바깥 16 + 테두리 2 + 안쪽 24) */
+:root[data-theme="sky"] .hz-app .hz-top {
+  top: 40px;
+  right: calc(42px + max(0px, (100% - 32px - var(--hz-max)) / 2));
+}
+:root[data-theme="sky"] .hz-app .hz-icon {
+  border: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .hz-icon:hover {
+  background: var(--hz-ac);
+}
+:root[data-theme="sky"] .hz-app .hz-icon[aria-current="page"] {
+  background: #141414;
+  color: #fff;
+}
+:root[data-theme="sky"] .hz-app .hz-today:hover {
+  box-shadow: inset 0 -2px 0 var(--hz-hero);
+}
+/* 바이올렛의 안쪽 흰 카드는 본문 카드와 겹치므로 테두리·바탕을 걷어 낸다 */
+:root[data-theme="sky"] .hz-app .hz-desk,
+:root[data-theme="sky"] .hz-app .hz-sub,
+:root[data-theme="sky"] .hz-app .review-workspace > .review-inbox.panel {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* ───────── 업무 데스크 ───────── */
+:root[data-theme="sky"] .hz-app .hz-hero {
+  border: var(--sk-line);
+  border-radius: 16px;
+  box-shadow: 5px 5px 0 #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-hero-disc {
+  border: var(--sk-line);
+  background: var(--hz-sk);
+  opacity: 1;
+}
+:root[data-theme="sky"] .hz-app .hz-bubble {
+  border: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .hz-bubble::after {
+  bottom: -9px;
+  border-right: var(--sk-line);
+  border-bottom: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .hz-schedule {
+  border: 2px dashed #141414;
+  background: var(--hz-wm);
+}
+:root[data-theme="sky"] .hz-app .hz-template select,
+:root[data-theme="sky"] .hz-app .hz-scope select {
+  border: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .hz-primary {
+  border: var(--sk-line);
+  background: #141414;
+  box-shadow: 3px 3px 0 #fff;
+  color: #fff;
+}
+:root[data-theme="sky"] .hz-app .hz-primary:hover:not(:disabled) {
+  background: #141414;
+  transform: translate(-1px, -1px);
+}
+:root[data-theme="sky"] .hz-app .hz-secondary {
+  border: var(--sk-line);
+  box-shadow: 3px 3px 0 #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-secondary:hover:not(:disabled) {
+  background: var(--hz-wm);
+  transform: translate(-1px, -1px);
+}
+:root[data-theme="sky"] .hz-app .hz-hero .mode-limit {
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-stat {
+  border: var(--sk-line);
+  box-shadow: none;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+:root[data-theme="sky"] .hz-app .hz-stat.is-accent {
+  background: var(--hz-ac2);
+}
+:root[data-theme="sky"] .hz-app .hz-stat.is-soft {
+  background: var(--hz-ln);
+}
+:root[data-theme="sky"] .hz-app .hz-stat:hover {
+  box-shadow: var(--sk-hard);
+  transform: translate(-2px, -2px);
+}
+:root[data-theme="sky"] .hz-app .hz-panel {
+  border: var(--sk-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+:root[data-theme="sky"] .hz-app .hz-panel-head {
+  border-bottom: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .hz-panel-head.is-accent {
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-tag,
+:root[data-theme="sky"] .hz-app .hz-row .status {
+  border: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .hz-row-action {
+  border: var(--sk-line);
+  box-shadow: var(--sk-hard-sm);
+}
+:root[data-theme="sky"] .hz-app .hz-row:hover .hz-row-action {
+  background: var(--hz-ac);
+}
+:root[data-theme="sky"] .hz-app .hz-check-head {
+  border-bottom: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .hz-quick-link {
+  border: var(--sk-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+:root[data-theme="sky"] .hz-app .hz-quick-link:hover {
+  color: #141414;
+}
+
+/* ───────── 하위 화면 공통 ───────── */
+:root[data-theme="sky"] .hz-app .hz-sub .panel,
+:root[data-theme="sky"] .hz-app .hz-list,
+:root[data-theme="sky"] .hz-app .review-inbox .hz-list.review-list,
+:root[data-theme="sky"] .hz-app .hz-library-list,
+:root[data-theme="sky"] .hz-app .review-inbox #review-panel-1 .grade-request {
+  border: var(--sk-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+:root[data-theme="sky"] .hz-app .hz-gh {
+  border-top: var(--sk-line);
+  background: var(--hz-lt);
+}
+:root[data-theme="sky"] .hz-app .hz-list-group:first-child .hz-gh {
+  border-top: 0;
+  border-bottom: 0;
+}
+/* 보기 단추(전체·보고서…)와 검토 탭: 굵은 선 알약 */
+:root[data-theme="sky"] .hz-app .hz-seg,
+:root[data-theme="sky"] .hz-app .review-inbox .report-editor-tabs {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+:root[data-theme="sky"] .hz-app .hz-seg button,
+:root[data-theme="sky"] .hz-app .review-inbox .report-editor-tabs > [role="tab"] {
+  min-height: 34px;
+  padding: 4px 14px;
+  border: var(--sk-line);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--sk-hard-sm);
+  color: #141414;
+  font-weight: 700;
+}
+:root[data-theme="sky"] .hz-app .hz-seg button:hover,
+:root[data-theme="sky"] .hz-app .review-inbox .report-editor-tabs > [role="tab"]:hover {
+  background: var(--hz-wm);
+}
+:root[data-theme="sky"] .hz-app .hz-seg button[aria-pressed="true"],
+:root[data-theme="sky"]
+  .hz-app
+  .review-inbox
+  .report-editor-tabs
+  > [role="tab"][aria-selected="true"] {
+  background: #141414;
+  color: #fff;
+}
+:root[data-theme="sky"] .hz-app .hz-seg em,
+:root[data-theme="sky"] .hz-app .review-inbox .report-editor-tabs > [role="tab"] span {
+  color: inherit;
+}
+:root[data-theme="sky"] .hz-app .hz-seg button[aria-pressed="true"] em {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1.5px solid #fff;
+  border-radius: 999px;
+  background: var(--hz-ac);
+  color: #141414;
+  font-size: 11px;
+  line-height: 1;
+}
+:root[data-theme="sky"] .hz-app .hz-ob {
+  border: var(--sk-line);
+  box-shadow: var(--sk-hard-sm);
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-ob:hover:not(:disabled) {
+  background: var(--hz-wm);
+}
+:root[data-theme="sky"] .hz-app .hz-ob.is-primary {
+  background: var(--hz-ac);
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-ob.is-primary:hover:not(:disabled) {
+  background: var(--hz-hero);
+}
+:root[data-theme="sky"] .hz-app .hz-due.is-hot {
+  color: var(--hz-dk);
+}
+:root[data-theme="sky"] .hz-app .hz-li-ico {
+  border: var(--sk-line);
+  background: var(--hz-wm);
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-pane {
+  border: var(--sk-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--sk-hard);
+}
+:root[data-theme="sky"] .hz-app .hz-note {
+  border: 2px dashed #141414;
+  background: var(--hz-wm);
+}
+:root[data-theme="sky"] .hz-app .hz-tag.is-wait {
+  background: var(--hz-ac2);
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-tag.is-done {
+  background: var(--hz-ln);
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-tag.is-info {
+  background: var(--hz-sk);
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-tag.is-accent {
+  background: var(--hz-ac);
+  color: #141414;
+}
+:root[data-theme="sky"]
+  .hz-app
+  .hz-sub
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea),
+:root[data-theme="sky"]
+  .hz-app
+  .mypage-workspace
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  border: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .review-row-go {
+  color: #141414;
+}
+
+/* 마이페이지: 오른쪽 내용 상자와 왼쪽 목록 */
+:root[data-theme="sky"] .hz-app .mypage-workspace .settings-content,
+:root[data-theme="sky"] .hz-app .mypage-workspace .settings-nav {
+  border: var(--sk-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+:root[data-theme="sky"] .hz-app .mypage-workspace .settings-content .panel {
+  border: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .mypage-workspace .settings-link.selected {
+  background: var(--hz-ac);
+  color: #141414;
+}
+@media (min-width: 901px) {
+  :root[data-theme="sky"] .hz-app:has(.mypage-workspace) .hz-main {
+    padding-bottom: 16px;
+  }
+}
+
+/* 캘린더: 종이 한 장 대신 굵은 선 카드 */
+:root[data-theme="sky"] .hz-app .calendar-studio {
+  --calendar-paper: #fff;
+  --calendar-soft-line: #9bb3cc;
+}
+:root[data-theme="sky"] .hz-app .calendar-sheet {
+  border: var(--sk-line);
+  border-radius: 16px;
+  box-shadow: 5px 5px 0 #141414;
+}
+:root[data-theme="sky"] .hz-app .calendar-sheet::before {
+  border: var(--sk-line);
+  background: var(--hz-y);
+}
+:root[data-theme="sky"] .hz-app .desk-calendar-day.is-selected {
+  border: var(--sk-line);
+  background: var(--hz-wm);
+  box-shadow: var(--sk-hard-sm);
+}
+:root[data-theme="sky"] .hz-app .desk-calendar-day.is-today .desk-calendar-day-number {
+  box-shadow: inset 0 0 0 2px #141414;
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .desk-calendar-day.is-selected .desk-calendar-day-number {
+  background: var(--hz-ac);
+  box-shadow: inset 0 0 0 2px #141414;
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .calendar-month-step,
+:root[data-theme="sky"] .hz-app .calendar-tool-button {
+  border: var(--sk-line);
+  box-shadow: var(--sk-hard-sm);
+}
+:root[data-theme="sky"] .hz-app .calendar-sidebar .request-list > .panel,
+:root[data-theme="sky"] .hz-app .calendar-tool-tray {
+  border: var(--sk-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+
+/* 테마 페이지 카드 */
+:root[data-theme="sky"] .hz-app .hz-theme-card {
+  border: var(--sk-line);
+  box-shadow: none;
+}
+:root[data-theme="sky"] .hz-app .hz-theme-card:hover {
+  box-shadow: var(--sk-hard);
+  transform: translate(-2px, -2px);
+}
+:root[data-theme="sky"] .hz-app .hz-theme-card[data-selected] {
+  background: var(--hz-wm);
+  box-shadow: var(--sk-hard);
+}
+
+/* ───────── 하위 화면 맨 위 색 배너(시안 5) ───────── */
+:root[data-theme="sky"] .hz-app .hz-ban {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 132px;
+  overflow: hidden;
+  padding: 18px 22px;
+  border: var(--sk-line);
+  border-radius: 16px;
+  background: var(--hz-hero);
+  box-shadow: 5px 5px 0 #141414;
+  color: #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-ban.is-sky {
+  background: var(--hz-sk);
+}
+:root[data-theme="sky"] .hz-app .review-workspace > .hz-ban,
+:root[data-theme="sky"] .hz-app .mypage-workspace > .hz-ban {
+  margin: 0 0 18px;
+}
+:root[data-theme="sky"] .hz-app .hz-ban-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+:root[data-theme="sky"] .hz-app .hz-ban-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+:root[data-theme="sky"] .hz-app .hz-ban-sub {
+  margin: 0;
+  font-size: 15px;
+}
+:root[data-theme="sky"] .hz-app .hz-ban-lead {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: var(--sk-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--sk-hard-sm);
+  font-size: 22px;
+  font-weight: 800;
+}
+:root[data-theme="sky"] .hz-app .hz-ban-art {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 190px;
+}
+:root[data-theme="sky"] .hz-app .hz-ban-disc {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 176px;
+  height: 176px;
+  border: var(--sk-line);
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+:root[data-theme="sky"] .hz-app .hz-ban.is-sky .hz-ban-disc {
+  background: var(--hz-ac2);
+}
+:root[data-theme="sky"] .hz-app .hz-ban .hz-mv {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 136px;
+  transform: translate(-50%, -50%);
+}
+@media (max-width: 600px) {
+  :root[data-theme="sky"] .hz-app .hz-ban {
+    min-height: 0;
+    padding: 16px;
+  }
+  :root[data-theme="sky"] .hz-app .hz-ban-title {
+    font-size: 20px;
+  }
+  :root[data-theme="sky"] .hz-app .hz-ban-art {
+    display: none;
+  }
+}
+
+/* 휴대폰 */
+@media (max-width: 900px) {
+  :root[data-theme="sky"] .hz-app .hz-main {
+    padding: 12px;
+  }
+  :root[data-theme="sky"] .hz-app .hz-content {
+    min-height: calc(100dvh - 24px);
+    padding: 16px;
+  }
+  :root[data-theme="sky"] .hz-app .hz-side {
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="sky"] .hz-app .hz-new-work,
+  :root[data-theme="sky"] .hz-app .hz-stat,
+  :root[data-theme="sky"] .hz-app .hz-theme-card {
+    transition: none;
+    transform: none;
+  }
+}

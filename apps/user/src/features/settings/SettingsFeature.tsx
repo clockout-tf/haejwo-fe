@@ -20,6 +20,7 @@ import {
   levelNames,
   unsetClassificationLabel,
 } from '@/shared/ui/classification-policy';
+import { DateTime } from '@/shared/ui/DateTime';
 import { DisconnectControl } from '@/shared/ui/DisconnectControl';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
 import { AbsenceForm } from './AbsenceForm';
@@ -368,8 +369,9 @@ export function Absences() {
         {q.data?.items.map((a) => (
           <div key={a.id} className="item">
             <p>
-              {absenceTypeLabels[a.absence_type || 'unspecified']} · {a.start_at} ~ {a.end_at} (
-              {a.timezone})
+              {absenceTypeLabels[a.absence_type || 'unspecified']} ·{' '}
+              <DateTime value={a.start_at} timezone={a.timezone} /> ~{' '}
+              <DateTime value={a.end_at} timezone={a.timezone} /> ({a.timezone})
             </p>
             <div className="row">
               <button

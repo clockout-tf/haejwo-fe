@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DriveStep } from 'driver.js';
 import { useEffect, useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
-import { Modal } from '@/features/personalization';
 import { ApiError, call, download, NETWORK_FAILURE_MESSAGE } from '@/shared/api/client';
 import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type { Approval, FileRef, ReceivedReport, Report } from '@/shared/api/generated/types';
@@ -22,6 +21,7 @@ import {
 } from '@/shared/ui';
 import { CompletionToast } from '@/shared/ui/CompletionToast';
 import { DateTime } from '@/shared/ui/DateTime';
+import { DeskMascot } from '@/shared/ui/DeskMascot';
 import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { reconciliationState } from './reconciliation';
@@ -449,6 +449,35 @@ function Delivery({
   );
 }
 
+type ReceiptFilter = 'all' | 'open' | 'confirmed';
+const receiptFilters: [ReceiptFilter, string][] = [
+  ['all', '받은 보고서'],
+  ['open', '확인 대기'],
+  ['confirmed', '수신 확인 완료'],
+];
+function matchesReceipt(report: ReceivedReport, filter: ReceiptFilter) {
+  if (filter === 'open') return !report.confirmed_at;
+  if (filter === 'confirmed') return Boolean(report.confirmed_at);
+  return true;
+}
+function ReportIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4" />
+    </svg>
+  );
+}
+
 export function ReceivedReports({
   initialId,
   inbox = false,
@@ -462,8 +491,11 @@ export function ReceivedReports({
   const timezone = useSession()?.timezone;
   const range = useHistoryRange(timezone);
   const searching = useHistoryPages(inbox && range.active, query);
-  const visibleItems =
-    query.data?.items.filter((report) => range.includes(report.expires_at)) ?? [];
+  const [filter, setFilter] = useState<ReceiptFilter>('all');
+  const rangedItems = query.data?.items.filter((report) => range.includes(report.expires_at)) ?? [];
+  const visibleItems = inbox
+    ? rangedItems.filter((report) => matchesReceipt(report, filter))
+    : rangedItems;
   const hasReports = Boolean(query.data?.items.length);
   const practiceReport =
     query.data?.items.find((report) => report.recipient_id === id) || query.data?.items[0];
@@ -526,7 +558,6 @@ export function ReceivedReports({
       ];
   const content = (
     <>
-      {inbox && <HistoryRange label="보존 기한" active={range.active} onApply={range.setRange} />}
       <QueryState query={query}>
         {practice?.role === 'recipient' && query.data && (
           <FlowPracticeGuide
@@ -543,8 +574,7 @@ export function ReceivedReports({
                 id={index === 0 ? 'flow-practice-received-first' : undefined}
                 type="button"
                 className="resource-list-entry"
-                aria-haspopup={inbox ? 'dialog' : undefined}
-                aria-pressed={inbox ? undefined : id === report.recipient_id}
+                aria-pressed={id === report.recipient_id}
                 aria-expanded={id === report.recipient_id}
                 aria-controls={
                   id === report.recipient_id ? 'flow-practice-received-detail' : undefined
@@ -553,10 +583,17 @@ export function ReceivedReports({
                   setId((current) => (current === report.recipient_id ? '' : report.recipient_id))
                 }
               >
+                {inbox && (
+                  <span className="hz-li-ico" aria-hidden="true">
+                    <ReportIcon />
+                  </span>
+                )}
                 <span className="resource-list-copy">
                   <strong>{report.title}</strong>
                   <small
-                    className={inbox ? 'status' : undefined}
+                    className={
+                      inbox ? `hz-tag ${report.confirmed_at ? 'is-done' : 'is-wait'}` : undefined
+                    }
                     data-state={report.confirmed_at ? 'confirmed' : 'open'}
                   >
                     {report.confirmed_at
@@ -591,6 +628,10 @@ export function ReceivedReports({
             <p className="history-empty muted" role="status">
               이 기간에 보존 기한이 끝나는 보고서가 없습니다.
             </p>
+          ) : inbox && rangedItems.length ? (
+            <p className="hz-empty" role="status">
+              이 보기에 해당하는 보고서가 없습니다.
+            </p>
           ) : practice?.role === 'recipient' ? (
             <section className="flow-practice-review-empty" id="flow-practice-received-empty">
               <h3>전달된 보고서가 아직 없습니다</h3>
@@ -615,23 +656,56 @@ export function ReceivedReports({
           <PageMore query={query} />
         )}
       </QueryState>
-      {inbox ? (
-        <Modal
-          open={Boolean(id)}
-          iconClose
-          title={selected?.title || '받은 보고서'}
-          onClose={() => setId('')}
-        >
-          {id && <ReceivedDetail key={id} id={id} inbox />}
-        </Modal>
-      ) : (
-        id && query.data && !selected && <ReceivedDetail key={id} id={id} inbox={false} />
-      )}
+      {!inbox && id && query.data && !selected && <ReceivedDetail key={id} id={id} inbox={false} />}
     </>
   );
-  return inbox ? (
-    content
-  ) : (
+  if (inbox) {
+    const counts = {
+      all: rangedItems.length,
+      open: rangedItems.filter((report) => matchesReceipt(report, 'open')).length,
+      confirmed: rangedItems.filter((report) => matchesReceipt(report, 'confirmed')).length,
+    };
+    return (
+      <div className="hz-library">
+        <HistoryRange label="보존 기한" active={range.active} onApply={range.setRange} />
+        <fieldset className="hz-seg">
+          <legend className="visually-hidden">받은 보고서 보기</legend>
+          {receiptFilters.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+            >
+              {label} <em>{counts[value]}</em>
+            </button>
+          ))}
+        </fieldset>
+        <div className="hz-split">
+          <div className="hz-list hz-library-list">{content}</div>
+          <aside className="hz-aside" aria-label="선택한 보고서">
+            {id ? (
+              <ReceivedDetail key={id} id={id} inbox />
+            ) : (
+              <section className="hz-pane hz-pane-empty">
+                <DeskMascot name="cat-upload" width={96} height={89} />
+                <p>
+                  왼쪽 목록에서 보고서를 고르면 <b>파일과 수신 확인</b>이 여기에 열려요.
+                </p>
+              </section>
+            )}
+            <div className="hz-note">
+              <DeskMascot name="cat-question" width={54} height={50} />
+              <p>
+                후속 증빙이 배정되면 <b>증빙 관리</b>에서 이어서 제출해요.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    );
+  }
+  return (
     <Panel title="받은 보고서" sub="보고서 파일과 수신 확인 상태를 확인합니다.">
       {content}
     </Panel>
@@ -689,6 +763,7 @@ function ReceivedDetail({ id, inbox }: { id: string; inbox: boolean }) {
     <button
       id="flow-practice-confirm-button"
       type="button"
+      className={inbox ? 'hz-ob is-primary hz-ob-full' : undefined}
       disabled={action.busy || Boolean(report.confirmed_at)}
       onClick={() =>
         void action.run(
@@ -708,14 +783,26 @@ function ReceivedDetail({ id, inbox }: { id: string; inbox: boolean }) {
     <QueryState query={query}>
       {report && (
         <section
-          className="received-report-detail"
+          className={inbox ? 'hz-pane received-report-detail' : 'received-report-detail'}
           id="flow-practice-received-detail"
           aria-labelledby="received-report-title"
         >
-          <div className="received-report-heading">
+          {inbox && (
+            <>
+              <span className={`hz-tag ${report.confirmed_at ? 'is-done' : 'is-wait'}`}>
+                {report.confirmed_at
+                  ? '수신 확인 완료'
+                  : report.viewed_at
+                    ? '열람 기록됨 · 수신 확인 필요'
+                    : '수신 확인 필요'}
+              </span>
+              <h3 id="received-report-title">{report.title}</h3>
+            </>
+          )}
+          <div className="received-report-heading" hidden={inbox}>
             <div>
               <p className="eyebrow">선택한 보고서</p>
-              <h3 id="received-report-title">{report.title}</h3>
+              {!inbox && <h3 id="received-report-title">{report.title}</h3>}
             </div>
             <span className="status" data-state={report.confirmed_at ? 'confirmed' : 'open'}>
               {report.confirmed_at
@@ -784,14 +871,16 @@ function ReceivedDetail({ id, inbox }: { id: string; inbox: boolean }) {
             <dd>
               {report.confirmed_at ? (
                 <DateTime value={report.confirmed_at} timezone={timezone} />
-              ) : inbox ? (
-                confirmButton
               ) : (
                 '확인 전'
               )}
             </dd>
           </dl>
-          {!inbox && <div className="row receipt-actions">{confirmButton}</div>}
+          {inbox ? (
+            !report.confirmed_at && confirmButton
+          ) : (
+            <div className="row receipt-actions">{confirmButton}</div>
+          )}
           <ErrorState error={action.error} />
           {action.notice && <CompletionToast label={action.notice} />}
         </section>

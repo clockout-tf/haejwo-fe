@@ -214,7 +214,7 @@ function ActiveRun({
   );
 }
 
-function useActiveRuns() {
+export function useActiveRuns() {
   const user = useSession();
   const dashboard = useApi('getDashboard');
   const list = usePagedApi('listWorkflows', { query: { limit: 100 } });
@@ -233,7 +233,12 @@ function useActiveRuns() {
 
 type OpenRun = { onOpen: (id: string) => void };
 
-function RecentRow({ id, workflow, onOpen }: OpenRun & { id: string; workflow?: Workflow }) {
+function RecentRow({
+  id,
+  workflow,
+  onOpen,
+  desk = false,
+}: OpenRun & { id: string; workflow?: Workflow; desk?: boolean }) {
   const run = useApi('getRun', { path: { run_id: id } });
   const reportId = workflow?.latest_report_id;
   const report = useApi(
@@ -252,6 +257,36 @@ function RecentRow({ id, workflow, onOpen }: OpenRun & { id: string; workflow?: 
     revision.report_id === reportId
       ? revision.title?.trim()
       : undefined;
+  if (desk)
+    return (
+      <QueryState query={run}>
+        {run.data && (
+          <button type="button" className="hz-row" onClick={() => onOpen(id)}>
+            <Status value={run.data.status} />
+            <span className="hz-row-text">
+              <b>{title || (report.isFetching ? '제목 확인 중…' : '제목이 없습니다')}</b>
+              <small>
+                보고 시작일 · <DateTime value={run.data.period_start} />
+              </small>
+            </span>
+            <svg
+              className="hz-row-arrow"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        )}
+      </QueryState>
+    );
   return (
     <QueryState query={run}>
       {run.data && (
@@ -284,6 +319,25 @@ export function RecentEntries({ onOpen }: OpenRun) {
         <RecentRow key={id} id={id} workflow={workflow} onOpen={onOpen} />
       ))}
       {list.data && !recent.length && <p>진행 중인 업무가 없습니다.</p>}
+    </>
+  );
+}
+
+/** 업무 데스크 '할 일' 칸: 진행 중인 업무 최근 3건(최근 업무와 같은 데이터) */
+export function DeskRuns({ onOpen }: OpenRun) {
+  const { runs, list } = useActiveRuns();
+  const recent = Array.from(runs)
+    .sort(
+      ([, a], [, b]) =>
+        (b ? Date.parse(b.created_at) : Infinity) - (a ? Date.parse(a.created_at) : Infinity),
+    )
+    .slice(0, 3);
+  return (
+    <>
+      <QueryState query={list}>{null}</QueryState>
+      {recent.map(([id, workflow]) => (
+        <RecentRow key={id} id={id} workflow={workflow} onOpen={onOpen} desk />
+      ))}
     </>
   );
 }

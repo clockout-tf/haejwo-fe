@@ -138,12 +138,16 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       }
 
       await page.goto('/');
-      await page.getByRole('link', { name: '보고서 보관함' }).click();
+      await page
+        .getByRole('navigation', { name: '주 메뉴' })
+        .getByRole('link', { name: '보고서 보관함' })
+        .click();
       const target = report as NonNullable<typeof report>;
       const rows = page
         .getByRole('list', { name: '받은 보고서 목록' })
         .getByRole('button', { name: target.title });
-      const detail = page.getByRole('dialog', { name: target.title });
+      // 보관함은 시안 1처럼 목록 오른쪽 칸에 선택한 보고서를 연다.
+      const detail = page.getByRole('region', { name: target.title });
       await expect(rows.first()).toBeVisible();
       const rowCount = await rows.count();
       let row = -1;
@@ -163,7 +167,6 @@ test.describe('승인한 업무의 전달과 증빙', () => {
           row = index;
           break;
         }
-        await page.keyboard.press('Escape');
       }
       expect(row).toBeGreaterThanOrEqual(0);
       const confirm = detail.getByRole('button', { name: '수신 확인', exact: true });
@@ -182,7 +185,6 @@ test.describe('승인한 업무의 전달과 증빙', () => {
         await expect(confirm).toHaveCount(0);
       }
       await expect(detail.locator('.receipt-record time').last()).toBeVisible();
-      await page.keyboard.press('Escape');
       await expect(rows.nth(row)).toContainText('수신 확인 완료');
     } finally {
       await context.close();
@@ -254,14 +256,17 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       const taskBefore = await getEvidenceTask(page, '결과 설명으로 증빙');
       expect(taskBefore.status).toBe('waiting');
       await page.goto('/');
-      await page.getByRole('link', { name: '증빙 관리' }).click();
+      await page
+        .getByRole('navigation', { name: '주 메뉴' })
+        .getByRole('link', { name: '증빙 관리' })
+        .click();
       const panel = page.locator('#workdesk-evidence');
       await panel.getByRole('button', { name: '결과 설명으로 증빙' }).click();
       await panel.getByLabel(/완료 내용/).fill('승인된 업무의 결과를 전달했습니다.');
       const response = page.waitForResponse(
         (r) => r.request().method() === 'POST' && r.url().endsWith('/submissions'),
       );
-      await panel.getByRole('button', { name: '증빙 제출' }).click();
+      await panel.getByRole('button', { name: '증빙 제출', exact: true }).click();
       expect((await response).ok()).toBe(true);
       const taskResponse = await page.request.get(`${base}/api/v1/evidence-tasks/${taskBefore.id}`);
       expect(taskResponse.ok()).toBe(true);
@@ -293,7 +298,10 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       expect(taskBefore.assignee_id).toBe(assigneeUser.id);
       expect(taskBefore.status).toBe('waiting');
       await submitter.goto('/');
-      await submitter.getByRole('link', { name: '증빙 관리' }).click();
+      await submitter
+        .getByRole('navigation', { name: '주 메뉴' })
+        .getByRole('link', { name: '증빙 관리' })
+        .click();
       const submitPanel = submitter.locator('#workdesk-evidence');
       await submitPanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
       await submitPanel.getByLabel(/완료 내용/).fill('격리 업무의 증빙 자료를 제출했습니다.');
@@ -302,7 +310,7 @@ test.describe('승인한 업무의 전달과 증빙', () => {
           response.request().method() === 'POST' &&
           /\/evidence-tasks\/[^/]+\/submissions$/.test(response.url()),
       );
-      await submitPanel.getByRole('button', { name: '증빙 제출' }).click();
+      await submitPanel.getByRole('button', { name: '증빙 제출', exact: true }).click();
       expect((await submissionResponse).ok()).toBe(true);
       const submittedTaskResponse = await submitter.request.get(
         `${base}/api/v1/evidence-tasks/${taskBefore.id}`,
@@ -320,7 +328,10 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       expect(judgeTask.judge_id).toBe(judgeUser.id);
       expect(judgeTask.assignee_id).toBe(assigneeUser.id);
       await judge.goto('/');
-      await judge.getByRole('link', { name: '증빙 관리' }).click();
+      await judge
+        .getByRole('navigation', { name: '주 메뉴' })
+        .getByRole('link', { name: '증빙 관리' })
+        .click();
       const judgePanel = judge.locator('#workdesk-evidence');
       await judgePanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
       const submission = judgePanel
@@ -344,7 +355,10 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       expect(decidedTaskResponse.ok()).toBe(true);
       expect((await decidedTaskResponse.json()).data.status).toBe('satisfied');
       await judge.reload();
-      await judge.getByRole('link', { name: '증빙 관리' }).click();
+      await judge
+        .getByRole('navigation', { name: '주 메뉴' })
+        .getByRole('link', { name: '증빙 관리' })
+        .click();
       const refreshedPanel = judge.locator('#workdesk-evidence');
       await refreshedPanel.getByRole('button', { name: '격리 E2E 독립 증빙 판정' }).click();
       const decidedTaskRow = refreshedPanel

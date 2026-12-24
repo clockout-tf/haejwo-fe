@@ -41,7 +41,8 @@ export function RequestList({
   openingRequestId?: string | null;
   showAll?: boolean;
   title?: string;
-  presentation?: 'default' | 'inbox';
+  /** desk: 업무 데스크 '확인할 일' 칸 안에 줄만 그린다(칸 제목은 데스크가 그린다) */
+  presentation?: 'default' | 'inbox' | 'desk';
 }) {
   const openCount = items.filter((r) => r.status === 'open').length;
   const [expanded, setExpanded] = useState(false);
@@ -109,6 +110,46 @@ export function RequestList({
       </button>
     </div>
   );
+  if (presentation === 'desk')
+    return (
+      <div className="request-list request-list-desk">
+        {displayed.map((request) => (
+          <div key={request.id} className="hz-row" data-request-id={request.id}>
+            <span className="hz-row-text">
+              <b>{requestNames[request.kind]}</b>
+              <small>
+                {request.status === 'open'
+                  ? request.deadline_at
+                    ? `${new Date(request.deadline_at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}까지`
+                    : '확인 대기'
+                  : '처리 종료'}
+              </small>
+            </span>
+            <button
+              type="button"
+              className="hz-row-action"
+              aria-label={`${requestNames[request.kind]} 업무 열기`}
+              disabled={openingRequestId !== null}
+              aria-busy={openingRequestId === request.id}
+              onClick={() => onOpen(request)}
+            >
+              {openingRequestId === request.id ? '여는 중…' : '업무 열기'}
+            </button>
+          </div>
+        ))}
+        {items.length > 3 && (
+          <button
+            type="button"
+            className="hz-row hz-row-more"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? '접기' : `나머지 ${items.length - 3}건 보기`}
+          </button>
+        )}
+        {!items.length && <p className="hz-empty">현재 확인할 요청이 없습니다.</p>}
+      </div>
+    );
   return (
     <div className={`request-list request-list-${presentation}`}>
       <Panel

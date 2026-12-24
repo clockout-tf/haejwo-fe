@@ -1,0 +1,2386 @@
+/*
+ * 회원 화면 공통 틀 + 업무 데스크 (회원 메인 · 시안 1 · 바이올렛 · 와이드 1920)
+ * 색 이름은 시안의 이름(ac·hero·sk…)을 그대로 따른다. 새 테마는 :root[data-theme="…"]에 같은 이름의 값만 바꿔 더한다.
+ * 기존 화면 규칙과 섞이지 않도록 모든 규칙을 .hz-app 아래에 둔다.
+ */
+:root,
+:root[data-theme="violet"] {
+  --hz-bg: #f6f5f8;
+  --hz-lt: #fff;
+  --hz-ac: #5630a1;
+  --hz-ac-tx: #fff;
+  /* 브라우저가 그리는 날짜 달력·체크 상자의 고른 색도 보라로 */
+  accent-color: #5630a1;
+  --hz-hero: #f2edfc;
+  --hz-hero-tx: #231e31;
+  --hz-sk: #e9e1fb;
+  --hz-wm: #f7f3ff;
+  --hz-ac2: #efe7ff;
+  --hz-ln: #eeeaf3;
+  --hz-y: #fff1cc;
+  --hz-dk: #c2410c;
+  --hz-ink: #231e31;
+  --hz-mute: #6e687a;
+  --hz-side: #fff;
+  --hz-side-tx: #231e31;
+  --hz-side-on: #f2edfc;
+  --hz-side-on-tx: #5630a1;
+  --hz-c1: #5630a1;
+  --hz-c1-tx: #fff;
+  --hz-c2: #e9e1fb;
+  --hz-c2-tx: #5630a1;
+  --hz-c3: #fff1cc;
+  --hz-c3-tx: #6b4a00;
+  --hz-bd: #e4e0e9;
+  --hz-r: 14px;
+  --hz-shd: 0 1px 2px rgb(35 30 49 / 0.04), 0 6px 18px rgb(86 48 161 / 0.07);
+  --hz-card: #fff;
+  --hz-star: #ffd54a;
+  --hz-focus: #7a52f4;
+  /* 직접 적던 보라 계열 색: 테마마다 바꿀 수 있게 이름을 붙였다 */
+  --hz-sel: #f2edfc;
+  --hz-sel2: #f6f2fd;
+  --hz-line2: #f0edf4;
+  --hz-hover: #fbf9ff;
+  --hz-head: #fbfaff;
+  --hz-mute2: #8b8597;
+  --hz-font: "Noto Sans KR", system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  /* 하위 화면 큰 카드의 최소 높이: 카드 위(제목 줄 아래 156px)부터 화면 아래 여백(--hz-sub-gap)까지.
+     내용이 적어도 카드 아래 끝이 화면 아래에서 같은 거리에 멈춘다. */
+  --hz-sub-gap: 32px;
+  --hz-sub-min: calc(100dvh - 156px - var(--hz-sub-gap));
+  --hz-side-w: 240px;
+  --hz-max: 1280px;
+}
+
+body:has(.hz-app) {
+  background: var(--hz-bg);
+}
+
+/* ───────── 본문으로 건너뛰기 ───────── */
+.hz-skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 2147483600;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--hz-ink);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.hz-skip:focus {
+  transform: none;
+  outline: 3px solid var(--hz-focus);
+  outline-offset: 2px;
+}
+
+/* ───────── 바깥 틀 ───────── */
+.hz-app {
+  display: flex;
+  align-items: stretch;
+  min-height: 100vh;
+  background: var(--hz-bg);
+  color: var(--hz-ink);
+  font-family: var(--hz-font);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.hz-app :focus-visible {
+  outline: 2px solid var(--hz-focus);
+  outline-offset: 2px;
+}
+
+/* ───────── 왼쪽 메뉴 ───────── */
+.hz-app .hz-side {
+  position: sticky;
+  top: 0;
+  flex: 0 0 var(--hz-side-w);
+  width: var(--hz-side-w);
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 14px;
+  background: var(--hz-side);
+  color: var(--hz-side-tx);
+  border-right: 1px solid var(--hz-bd);
+}
+.hz-app .hz-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+  color: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.hz-app .hz-logo img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.hz-app .hz-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  /* 아래 가이드 카드의 고양이 머리(위로 46px 솟음)가 메뉴를 덮지 않게 자리를 남긴다 */
+  margin: 0 0 50px;
+}
+.hz-app .hz-group + .hz-group {
+  margin-top: 4px;
+}
+.hz-app .hz-group-toggle {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 4px 3px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.hz-app .hz-chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  transform: rotate(-3deg);
+}
+.hz-app .hz-group-toggle:hover .hz-chip,
+.hz-app .hz-group-toggle:focus-visible .hz-chip {
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.12);
+  animation: hz-wobble 0.6s ease-in-out infinite;
+}
+.hz-app .hz-group-toggle:focus-visible {
+  outline: 2px solid var(--hz-ac);
+  outline-offset: 2px;
+}
+/* 업무·요청함·개인 이름표: 마우스를 올리면 흔들흔들 */
+@keyframes hz-wobble {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  25% {
+    transform: rotate(4deg);
+  }
+  50% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+.hz-app .hz-group-1 .hz-chip {
+  background: var(--hz-c1);
+  color: var(--hz-c1-tx);
+}
+.hz-app .hz-group-2 .hz-chip {
+  background: var(--hz-c2);
+  color: var(--hz-c2-tx);
+  transform: rotate(2deg);
+}
+.hz-app .hz-group-3 .hz-chip {
+  background: var(--hz-c3);
+  color: var(--hz-c3-tx);
+}
+.hz-app .hz-group-toggle i {
+  flex: 1;
+  height: 0;
+  border-top: 1px solid var(--hz-side-tx);
+  opacity: 0.15;
+}
+.hz-app .hz-chevron {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--hz-ink);
+  transition: transform 0.2s;
+}
+.hz-app .hz-group-toggle[aria-expanded="false"] .hz-chevron {
+  transform: rotate(-90deg);
+}
+.hz-app .hz-group-list,
+.hz-app .hz-admin {
+  display: flex;
+  flex-direction: column;
+}
+.hz-app .hz-group-list[hidden] {
+  display: none;
+}
+.hz-app .hz-admin {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 2px dashed rgb(20 20 20 / 0.2);
+}
+.hz-app .hz-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+.hz-app .hz-link:hover {
+  background: var(--hz-wm);
+}
+.hz-app .hz-link[aria-current="page"] {
+  background: var(--hz-side-on);
+  border-color: var(--hz-bd);
+  color: var(--hz-side-on-tx);
+  font-weight: 700;
+}
+.hz-app .hz-link .app-nav-icon {
+  width: 18px;
+  height: 18px;
+}
+.hz-app .hz-link-admin {
+  color: var(--hz-mute);
+}
+.hz-app .hz-permission {
+  padding: 1px 6px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 999px;
+  background: var(--hz-lt);
+  color: var(--hz-ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+.hz-app .hz-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--hz-ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.hz-app .hz-group-toggle .hz-count {
+  min-width: 20px;
+  height: 20px;
+  margin-left: 0;
+  font-size: 11px;
+}
+.hz-app .hz-live {
+  width: 10px;
+  height: 10px;
+  margin-left: auto;
+  border: 1px solid var(--hz-bd);
+  border-radius: 50%;
+  background: var(--hz-ac);
+  animation: hz-live 1.6s ease-in-out infinite;
+}
+@keyframes hz-live {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.35);
+  }
+}
+
+/* 고양이 그림(시안 1): 눈 반짝임 + 둥실·깡총·갸우뚱 */
+.hz-app .hz-mv {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+}
+.hz-app .hz-mv img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@keyframes hz-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-5px) rotate(-2deg);
+  }
+}
+@keyframes hz-hop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  20% {
+    transform: translateY(-10px) scale(0.97, 1.03);
+  }
+  40% {
+    transform: translateY(0) scale(1.04, 0.96);
+  }
+}
+@keyframes hz-tilt {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  78% {
+    transform: rotate(-8deg);
+  }
+  86% {
+    transform: rotate(7deg);
+  }
+  94% {
+    transform: rotate(-3deg);
+  }
+}
+
+/* 가이드 안내 고양이 */
+.hz-app .hz-buddy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--hz-bd);
+  border-radius: var(--hz-r);
+  background: var(--hz-wm);
+  box-shadow: var(--hz-shd);
+  color: var(--hz-ink);
+  text-align: center;
+  text-decoration: none;
+}
+.hz-app .hz-buddy .hz-mv {
+  width: 110px;
+  margin-top: -46px;
+  animation: hz-bob 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.hz-app .hz-buddy strong {
+  font-weight: 600;
+}
+.hz-app .hz-buddy small {
+  color: var(--hz-mute);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* 새 업무 */
+.hz-app .hz-new-work {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--hz-ac);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+  color: var(--hz-ac-tx);
+  text-decoration: none;
+  transition: transform 0.15s ease;
+}
+.hz-app .hz-new-work:hover {
+  transform: translateY(-2px);
+}
+.hz-app .hz-new-work:active {
+  transform: translateY(1px);
+}
+.hz-app .hz-new-work-plus {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--hz-ink);
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.hz-app .hz-new-work:hover .hz-new-work-plus {
+  transform: rotate(90deg) scale(1.08);
+}
+.hz-app .hz-new-work-star {
+  position: absolute;
+  top: -14px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--hz-star);
+  /* 원 없이 노란 별만: 흰 바탕에서도 보이도록 옅은 그림자 */
+  filter: drop-shadow(0 1px 1.5px rgb(35 30 49 / 0.45));
+  transform: rotate(-12deg);
+  transition: transform 0.35s ease;
+}
+.hz-app .hz-new-work:hover .hz-new-work-star {
+  transform: rotate(20deg) scale(1.1);
+}
+.hz-app .hz-new-work-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.hz-app .hz-new-work-text b {
+  font-size: 17px;
+  font-weight: 800;
+}
+.hz-app .hz-new-work-text small {
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* 사용자 · 화면 설정 · 로그아웃 */
+.hz-app .hz-me {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 12px;
+}
+.hz-app .hz-me b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hz-app .hz-round {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 50%;
+  background: var(--hz-lt);
+  color: var(--hz-ink);
+  cursor: pointer;
+}
+.hz-app .hz-round:hover {
+  background: var(--hz-wm);
+}
+.hz-app .hz-logout {
+  width: auto;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hz-app .hz-round:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.hz-app .hz-logout-error {
+  margin: 0;
+  color: var(--hz-dk);
+  font-size: 13px;
+}
+
+/* ───────── 오른쪽 본문 ───────── */
+.hz-app .hz-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 28px 32px 56px;
+}
+/* 큰 카드가 있는 하위 화면은 아래 여백을 카드 여백과 같게 해 쓸데없는 스크롤이 생기지 않게 한다 */
+.hz-app:has(.hz-sub, .review-inbox, .calendar-sheet) .hz-main {
+  padding-bottom: var(--hz-sub-gap);
+}
+.hz-app .hz-top {
+  position: absolute;
+  top: 28px;
+  right: calc(32px + max(0px, (100% - 64px - var(--hz-max)) / 2));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hz-app .hz-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hz-app .hz-icon {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--hz-ink);
+  cursor: pointer;
+}
+.hz-app .hz-icon:hover {
+  background: var(--hz-wm);
+}
+.hz-app .hz-icon .app-nav-icon {
+  width: 18px;
+  height: 18px;
+}
+.hz-app .hz-icon[aria-current="page"] {
+  background: var(--hz-ink);
+  color: var(--hz-lt);
+}
+.hz-app .hz-menu-toggle,
+.hz-app .hz-scrim {
+  display: none;
+}
+.hz-app .hz-content {
+  max-width: var(--hz-max);
+  margin: 0 auto;
+}
+.hz-app .hz-content:focus {
+  outline: none;
+}
+.hz-app .hz-content > main {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.hz-app .hz-content .workspace-heading {
+  min-height: 42px;
+  margin-bottom: 18px;
+  padding-right: 170px;
+}
+.hz-app .hz-content .workspace-heading h1 {
+  margin: 0;
+  color: var(--hz-ink);
+  font-family: var(--hz-font);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* 업무 데스크 화면 제목: 제목 아래에 날짜(달력 열기) */
+.hz-app .workdesk > .workspace-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+}
+.hz-app .workdesk .workspace-heading-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hz-app .hz-today {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -4px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  color: var(--hz-mute);
+  font-size: 14px;
+  cursor: pointer;
+}
+.hz-app .hz-today:hover {
+  background: #fff;
+  color: var(--hz-ink);
+}
+
+/* ───────── 업무 데스크 ───────── */
+.hz-app .hz-desk {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  min-height: calc(100vh - 190px);
+  padding: 24px 26px 30px;
+  border: 1px solid var(--hz-bd);
+  border-radius: calc(var(--hz-r) + 8px);
+  background: var(--hz-card);
+  box-shadow: var(--hz-shd);
+}
+
+/* 맨 위 보라 칸: 새 업무 */
+.hz-app .hz-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 10px;
+  overflow: hidden;
+  padding: 24px 26px;
+  border: 1px solid var(--hz-bd);
+  border-radius: var(--hz-r);
+  background: var(--hz-hero);
+  box-shadow: var(--hz-shd);
+  color: var(--hz-hero-tx);
+}
+.hz-app .hz-hero:focus {
+  outline: none;
+}
+.hz-app .hz-hero:focus-visible {
+  outline: 2px solid var(--hz-focus);
+  outline-offset: 2px;
+}
+.hz-app .hz-hero-title {
+  margin: 0;
+  color: var(--hz-hero-tx);
+  font-family: var(--hz-font);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.hz-app .hz-hero-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+.hz-app .hz-hero-sub p {
+  margin: 0;
+  font-size: 15px;
+}
+.hz-app .hz-schedule {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 8px;
+  background: var(--hz-wm);
+  color: var(--hz-ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.hz-app .hz-schedule:hover {
+  background: #fff;
+}
+.hz-app .hz-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.hz-app .hz-scope label {
+  margin: 0;
+  min-width: 210px;
+}
+.hz-app .hz-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.hz-app .hz-template {
+  display: block;
+  margin: 0;
+}
+.hz-app .hz-template select,
+.hz-app .hz-scope select {
+  width: auto;
+  min-width: 210px;
+  min-height: 50px;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 10px;
+  background-color: #fff;
+  color: var(--hz-ink);
+  font-family: inherit;
+}
+.hz-app .hz-primary,
+.hz-app .hz-secondary {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hz-app .hz-primary {
+  background: var(--hz-ink);
+  color: #fff;
+}
+.hz-app .hz-secondary {
+  padding: 0 18px;
+  border-color: var(--hz-bd);
+  background: #fff;
+  color: var(--hz-ink);
+}
+.hz-app .hz-primary:hover {
+  background: var(--hz-ac);
+}
+.hz-app .hz-secondary:hover {
+  background: var(--hz-wm);
+}
+.hz-app .hz-primary:disabled,
+.hz-app .hz-secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+.hz-app .hz-hero .mode-limit {
+  display: block;
+  margin-top: 8px;
+  color: var(--hz-mute);
+}
+.hz-app .hz-hero-art {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.hz-app .hz-hero-disc {
+  position: absolute;
+  right: 10px;
+  bottom: -60px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: var(--hz-sk);
+  opacity: 0.55;
+}
+.hz-app .hz-hero-art img {
+  position: relative;
+  width: 230px;
+  height: auto;
+  margin-bottom: -26px;
+}
+.hz-app .hz-bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  transform: rotate(-4deg);
+}
+.hz-app .hz-bubble::after {
+  position: absolute;
+  right: 22px;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  border-right: 1px solid var(--hz-bd);
+  border-bottom: 1px solid var(--hz-bd);
+  background: #fff;
+  content: "";
+  transform: rotate(45deg);
+}
+
+/* 숫자 카드 */
+.hz-app .hz-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+.hz-app .hz-stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 112px;
+  padding: 14px 16px;
+  border: 1px solid var(--hz-bd);
+  border-radius: var(--hz-r);
+  background: #fff;
+  box-shadow: var(--hz-shd);
+  color: var(--hz-ink);
+  text-decoration: none;
+  transition: transform 0.15s;
+}
+/* 예전 색(#efe7ff · #eeeaf3)보다 한 단계 밝게 */
+.hz-app .hz-stat.is-accent {
+  background: #f6f1ff;
+}
+.hz-app .hz-stat.is-soft {
+  background: #f5f3f9;
+}
+.hz-app .hz-stat:hover {
+  transform: translateY(-2px);
+}
+.hz-app .hz-stat > span {
+  font-weight: 600;
+}
+.hz-app .hz-stat b {
+  position: relative;
+  z-index: 1;
+  font-size: 34px;
+  line-height: 1;
+}
+.hz-app .hz-stat b small {
+  margin-left: 2px;
+  color: inherit;
+  font-size: 15px;
+}
+.hz-app .hz-stat .hz-mv {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  width: 96px;
+  transform-origin: 50% 100%;
+}
+/* 검토 요청 · 진행 중 · 확인할 일 캐릭터는 마우스를 올리거나 키보드로 고를 때만 움직인다 */
+.hz-app .hz-stat:hover .hz-mv,
+.hz-app .hz-stat:focus-visible .hz-mv {
+  animation: hz-hop 1s ease-in-out infinite;
+}
+
+/* 할 일 · 확인할 일 */
+.hz-app .hz-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.hz-app .hz-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--hz-bd);
+  border-radius: var(--hz-r);
+  background: #fff;
+  box-shadow: var(--hz-shd);
+}
+.hz-app .hz-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--hz-bd);
+}
+.hz-app .hz-panel-head.is-accent {
+  background: var(--hz-ac);
+  color: var(--hz-ac-tx);
+}
+.hz-app .hz-panel-head.is-soft {
+  background: var(--hz-sk);
+  color: var(--hz-ink);
+}
+.hz-app .hz-panel-head h2 {
+  margin: 0;
+  color: inherit;
+  font-family: var(--hz-font);
+  font-size: 15px;
+  font-weight: 700;
+}
+.hz-app .hz-panel-head a {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+.hz-app .hz-row {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--hz-ln);
+  color: var(--hz-ink);
+  cursor: default;
+}
+.hz-app button.hz-row {
+  cursor: pointer;
+}
+.hz-app .hz-row:hover {
+  background: var(--hz-wm);
+}
+.hz-app .hz-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.hz-app .hz-row-text b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hz-app .hz-row-text small {
+  color: var(--hz-mute);
+  font-size: 13px;
+}
+.hz-app .hz-editing {
+  color: var(--hz-dk);
+  font-style: normal;
+  font-weight: 700;
+}
+.hz-app .hz-tag,
+.hz-app .hz-row .status {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--hz-ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hz-app .hz-tag.is-accent {
+  background: var(--hz-ac);
+  color: var(--hz-ac-tx);
+}
+.hz-app .hz-row .status[data-state="review_pending"] {
+  background: var(--hz-ink);
+  color: #fff;
+}
+.hz-app .hz-row .status[data-state="blocked"] {
+  background: var(--hz-ac2);
+}
+.hz-app .hz-row-action {
+  all: unset;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hz-app .hz-row:hover .hz-row-action {
+  background: var(--hz-ac);
+  color: var(--hz-ac-tx);
+}
+.hz-app .hz-row-arrow {
+  flex: none;
+  color: var(--hz-mute);
+}
+.hz-app .hz-empty {
+  margin: 0;
+  padding: 18px 14px;
+  color: var(--hz-mute);
+}
+.hz-app .hz-check-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--hz-bd);
+  background: var(--hz-wm);
+}
+.hz-app .hz-check-head .hz-mv {
+  width: 64px;
+  animation: hz-tilt 3.4s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+.hz-app .hz-check-head p {
+  margin: 0;
+  font-weight: 600;
+}
+.hz-app .hz-check-head small {
+  display: block;
+  color: var(--hz-mute);
+  font-weight: 500;
+}
+.hz-app .hz-panel > .panel,
+.hz-app .hz-panel .panel {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 바로 가기 */
+.hz-app .hz-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.hz-app .hz-quick-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  overflow: hidden;
+  padding: 0 14px;
+  border: 1px solid var(--hz-bd);
+  border-radius: var(--hz-r);
+  background: #fff;
+  box-shadow: var(--hz-shd);
+  color: var(--hz-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.hz-app .hz-quick-link:hover {
+  background: var(--hz-ac);
+  color: var(--hz-ac-tx);
+}
+.hz-app .hz-quick-link .hz-mv {
+  width: 52px;
+  margin-right: -4px;
+  margin-left: auto;
+}
+.hz-app .hz-quick-link:hover .hz-mv,
+.hz-app .hz-quick-link:focus-visible .hz-mv {
+  animation: hz-hop 1s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+/* ───────── T 다이얼 ───────── */
+.hz-dial {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  position: fixed;
+  top: 50%;
+  right: 10px;
+  z-index: 2147482000;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+}
+.hz-dial::before {
+  position: absolute;
+  top: -40px;
+  left: -44px;
+  width: 112px;
+  height: 108px;
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+.hz-dial:hover::before,
+.hz-dial[data-open]::before {
+  pointer-events: auto;
+}
+.hz-dial-knob {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 50%;
+  background: conic-gradient(#f2f2f2, #bdbdbd, #6b6b6b, #2a2a2a, #8a8a8a, #f2f2f2);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+.hz-dial-knob::after {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: #141414;
+  box-shadow: 0 0 0 1.5px #fff;
+  content: "";
+}
+.hz-dial-knob b {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font:
+    700 9px / 1 "Noto Sans KR",
+    sans-serif;
+}
+.hz-dial-orb {
+  all: unset;
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  z-index: 3;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  cursor: pointer;
+  transform: scale(0.3);
+}
+.hz-dial-orb::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--dot);
+  content: "";
+}
+/* 진짜 선택 단추는 보이지 않게 구슬보다 넓게 깔아 누르기 쉽게 한다 */
+.hz-dial-orb input {
+  position: absolute;
+  inset: -7px;
+  z-index: 1;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  border-radius: 50%;
+  opacity: 0;
+  cursor: pointer;
+}
+.hz-dial-orb:has(input:checked)::before {
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 0 2.5px #141414;
+}
+.hz-dial:hover .hz-dial-orb,
+.hz-dial:focus-within .hz-dial-orb,
+.hz-dial[data-open] .hz-dial-orb {
+  transform: translate(var(--x), var(--y));
+}
+.hz-dial .hz-dial-orb:hover::before,
+.hz-dial-orb:has(input:focus-visible)::before {
+  transform: scale(1.7);
+}
+.hz-dial-orb:has(input:focus-visible)::before {
+  outline: 2px solid #141414;
+  outline-offset: 2px;
+}
+.hz-dial-card {
+  position: absolute;
+  top: calc(3px - var(--y));
+  right: calc(51px + var(--x));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 120px;
+  padding: 5px 5px 7px;
+  border-radius: 9px;
+  background: #141414;
+  color: #fff;
+  font-family: "Noto Sans KR", sans-serif;
+  text-align: left;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.hz-dial-orb:hover .hz-dial-card,
+.hz-dial-orb:has(input:focus-visible) .hz-dial-card,
+.hz-dial:hover .hz-dial-orb:has(input:checked) .hz-dial-card {
+  opacity: 1;
+}
+.hz-dial:has(.hz-dial-orb:hover) .hz-dial-orb:has(input:checked):not(:hover) .hz-dial-card {
+  opacity: 0;
+}
+.hz-dial-card img {
+  display: block;
+  width: 110px;
+  height: 68px;
+  border-radius: 5px;
+  background: #333;
+  object-fit: cover;
+  object-position: left top;
+}
+.hz-dial-card b {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.hz-dial-card small {
+  color: #d4d4d4;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+/* ───────── 좁은 화면 ───────── */
+@media (max-width: 1100px) {
+  .hz-app .hz-hero {
+    grid-template-columns: 1fr;
+  }
+  .hz-app .hz-hero-art {
+    display: none;
+  }
+  .hz-app .hz-pair {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 900px) {
+  .hz-dial {
+    top: auto;
+    right: 14px;
+    bottom: 64px;
+    transform: none;
+  }
+  .hz-app .hz-side {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(280px, 86vw);
+    box-shadow: 0 10px 40px rgb(0 0 0 / 0.2);
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    visibility: hidden;
+  }
+  .hz-app[data-nav-open] .hz-side {
+    transform: none;
+    visibility: visible;
+  }
+  .hz-app[data-nav-open] .hz-scrim {
+    all: unset;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    background: rgb(20 16 30 / 0.4);
+  }
+  .hz-app .hz-main {
+    padding: 16px 16px 48px;
+  }
+  /* 휴대폰: 카드는 제목 줄 아래 200px에서 시작하고 화면 아래 24px에서 멈춘다 */
+  .hz-app {
+    --hz-sub-gap: 24px;
+    --hz-sub-min: calc(100dvh - 200px - var(--hz-sub-gap));
+    --hz-review-top: 170px;
+  }
+  .hz-app .hz-top {
+    position: static;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .hz-app .hz-menu-toggle {
+    display: inline-flex;
+  }
+  .hz-app .hz-content .workspace-heading {
+    padding-right: 0;
+  }
+  .hz-app .hz-desk {
+    padding: 16px;
+  }
+  .hz-app .hz-hero {
+    padding: 20px;
+  }
+  .hz-app .hz-hero-title {
+    font-size: 26px;
+  }
+  .hz-app .hz-stats {
+    grid-template-columns: 1fr;
+  }
+  .hz-app .hz-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ─── 하위 화면(시안 1 · 와이드): 큰 흰 카드 한 장 + 목록 줄 + 오른쪽 요약 ─── */
+.hz-app .hz-pass {
+  display: contents;
+}
+.hz-app .hz-pdesc {
+  margin: 4px 0 0;
+  color: var(--hz-mute);
+  font-size: 15px;
+}
+.hz-app .hz-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  min-height: var(--hz-sub-min);
+  padding: 24px 26px 30px;
+  border: 1px solid var(--hz-bd);
+  border-radius: calc(var(--hz-r) + 8px);
+  background: #fff;
+  box-shadow: var(--hz-shd);
+}
+/* 카드 안의 패널은 카드 대신 얇은 테두리 상자로 */
+.hz-app .hz-sub .panel {
+  margin: 0;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: none;
+}
+.hz-app .hz-sub .panel-head h2,
+.hz-app .hz-sub .panel > header h2 {
+  font-size: 17px;
+  font-weight: 800;
+}
+.hz-app .hz-sub .empty,
+.hz-app .hz-sub .history-empty,
+.hz-app .hz-sub .hz-empty {
+  margin: 0;
+  padding: 28px 20px;
+  color: var(--hz-mute);
+  text-align: center;
+}
+/* 목록 줄: 보관함 · 증빙 · 이력 */
+.hz-app .hz-sub .resource-list > li {
+  border-top-color: var(--hz-line2);
+}
+.hz-app .hz-sub .resource-list-entry {
+  min-height: 72px;
+  padding: 14px 16px;
+  border-radius: 12px;
+}
+.hz-app .hz-sub .resource-list-entry:hover {
+  border-color: transparent;
+  background: var(--hz-hover);
+}
+.hz-app .hz-sub .resource-list-entry[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--hz-sel2);
+  box-shadow: inset 3px 0 0 var(--hz-ac);
+}
+.hz-app .hz-sub .resource-list-copy strong,
+.hz-app .hz-sub .workflow-history-copy h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.hz-app .hz-sub .resource-list-copy small {
+  color: var(--hz-mute);
+  font-size: 13px;
+}
+.hz-app .hz-sub .resource-list-action {
+  color: var(--hz-ac);
+}
+.hz-app .hz-sub .workflow-history-entry {
+  padding: 16px 20px;
+}
+.hz-app .hz-sub .workflow-history-entry + .workflow-history-entry {
+  border-top-color: var(--hz-line2);
+}
+/* 기간 고르기 줄: 이력 · 보관함 · 증빙 */
+.hz-app .hz-sub .history-register.panel {
+  padding: 0;
+  overflow: hidden;
+}
+.hz-app .hz-sub .history-range {
+  margin: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--hz-line2);
+  background: var(--hz-head);
+}
+.hz-app .hz-sub .history-range-actions button {
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--hz-ac);
+  color: #fff;
+  font-weight: 700;
+}
+/* 진행 중인 업무 카드 */
+.hz-app .hz-sub .active-run-card {
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.hz-app .hz-sub .active-run-card:hover {
+  background: var(--hz-hover);
+}
+/* 휴가 관리: 등록 칸 */
+.hz-app .hz-sub[data-view="absences"] .panel {
+  padding: 20px 22px;
+}
+.hz-app .hz-sub label {
+  color: var(--hz-ink);
+}
+
+/* 보고서 보관함(시안 1): 보기 단추 + 왼쪽 목록 + 오른쪽 선택한 보고서 */
+.hz-app .hz-sub #workdesk-evidence.panel,
+.hz-app .hz-sub #workdesk-library.panel {
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hz-app .hz-library {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hz-app .hz-library > .history-range {
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: var(--hz-head);
+}
+.hz-app .hz-library-list {
+  overflow: hidden;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+}
+.hz-app .hz-library-list .resource-list {
+  padding: 0;
+}
+.hz-app .hz-library-list .resource-list > li {
+  padding: 0;
+  border-top-color: var(--hz-line2);
+}
+.hz-app .hz-library-list .resource-list > li:first-child {
+  border-top: 0;
+}
+.hz-app .hz-aside .received-report-detail.hz-pane {
+  margin: 0;
+  padding: 22px;
+  border-top: 1px solid var(--hz-bd);
+}
+.hz-app .hz-library-list .resource-list-entry {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  padding-block: 14px;
+  gap: 2px 14px;
+  min-height: 72px;
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+}
+.hz-app .hz-library-list .resource-list-entry .hz-li-ico {
+  grid-row: 1 / span 2;
+}
+.hz-app .hz-library-list .resource-list-copy {
+  display: contents;
+}
+.hz-app .hz-library-list .resource-list-copy strong {
+  grid-column: 2;
+  align-self: end;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hz-app .hz-library-list .resource-list-copy small:not(.hz-tag) {
+  grid-column: 2;
+  align-self: start;
+}
+.hz-app .hz-library-list .resource-list-copy .hz-tag {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.hz-app .hz-library-list .history-empty,
+.hz-app .hz-library-list .empty {
+  padding: 28px 20px;
+}
+.hz-app .hz-tag.is-wait {
+  border-color: #f1dca0;
+  background: #fff6db;
+  color: #7a5a00;
+}
+.hz-app .hz-tag.is-info {
+  border-color: #d6cbef;
+  background: var(--hz-sel);
+  color: var(--hz-ac);
+}
+.hz-app .hz-tag.is-done {
+  border-color: #bfe3cc;
+  background: #eaf7ef;
+  color: #1f6b3d;
+}
+.hz-app .hz-pane > .hz-tag {
+  align-self: flex-start;
+}
+.hz-app .hz-pane h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.hz-app .hz-pane .inbox-files li {
+  padding: 10px 12px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 12px;
+  background: var(--hz-head);
+}
+.hz-app .hz-pane .inbox-files li + li {
+  margin-top: 8px;
+}
+.hz-app .hz-pane .receipt-record {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+.hz-app .hz-pane .receipt-record dt {
+  color: var(--hz-mute);
+}
+.hz-app .hz-pane .receipt-record dd {
+  margin: 0;
+  font-weight: 600;
+}
+.hz-app .hz-ob.hz-ob-full {
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+}
+.hz-app .hz-pane-empty {
+  align-items: center;
+  padding: 28px 22px;
+  color: var(--hz-mute);
+  text-align: center;
+}
+.hz-app .hz-pane-empty .hz-mv {
+  width: 96px;
+  animation: hz-bob 3.2s ease-in-out infinite;
+}
+.hz-app .hz-pane-empty p {
+  margin: 0;
+}
+.hz-app .hz-pane-empty b {
+  color: var(--hz-ink);
+}
+
+/* 증빙 관리 오른쪽 칸: 제출 조건 · 작성 칸 · 제출 기록 */
+.hz-app .hz-aside .evidence-detail.hz-pane {
+  margin: 0;
+  padding: 22px;
+  border-top: 1px solid var(--hz-bd);
+}
+.hz-app .hz-pane .evidence-submit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hz-app .hz-pane .evidence-submit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+}
+.hz-app .hz-pane .evidence-submit-form small {
+  color: var(--hz-mute);
+  font-weight: 500;
+}
+.hz-app .hz-pane .evidence-submit-form textarea {
+  min-height: 96px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 10px;
+  font-weight: 400;
+}
+.hz-app .hz-pane .evidence-submissions {
+  padding-top: 12px;
+  border-top: 1px solid var(--hz-line2);
+}
+.hz-app .hz-pane .evidence-submission-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hz-app .hz-pane .evidence-submission {
+  padding: 10px 12px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 12px;
+  background: var(--hz-head);
+}
+.hz-app .hz-pane .evidence-footer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* 검토 대기함도 같은 큰 흰 카드 */
+/* 검토 대기함은 제목 줄에 날짜 줄이 없어 카드가 104px(휴대폰 170px)에서 시작한다 */
+.hz-app .review-workspace > .review-inbox.panel {
+  min-height: calc(100dvh - var(--hz-review-top, 104px) - var(--hz-sub-gap));
+  margin: 0;
+  padding: 24px 26px 30px;
+  border: 1px solid var(--hz-bd);
+  border-radius: calc(var(--hz-r) + 8px);
+  background: #fff;
+  box-shadow: var(--hz-shd);
+}
+/* 검토 대기함(시안 1): 둥근 묶음 탭 + 목록 줄 + 오른쪽 요약 */
+.hz-app .review-inbox .report-editor-tabs {
+  display: inline-flex;
+  gap: 2px;
+  width: fit-content;
+  margin: 0 0 18px;
+  padding: 4px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 12px;
+  background: #fff;
+}
+.hz-app .review-inbox .report-editor-tabs > [role="tab"] {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--hz-mute);
+  font-size: 14px;
+  font-weight: 600;
+}
+.hz-app .review-inbox .report-editor-tabs > [role="tab"]:hover {
+  background: var(--hz-hover);
+}
+.hz-app .review-inbox .report-editor-tabs > [role="tab"][aria-selected="true"] {
+  background: var(--hz-sel);
+  color: var(--hz-ac);
+}
+.hz-app .review-inbox .report-editor-tabs > [role="tab"]:focus-visible {
+  outline: 2px solid var(--hz-ac);
+  outline-offset: 1px;
+}
+.hz-app .review-inbox .report-editor-tabs > [role="tab"] span {
+  margin-left: 4px;
+  color: var(--hz-mute2);
+  font-size: 12px;
+  font-style: normal;
+}
+.hz-app .review-inbox .hz-list.review-list {
+  overflow: hidden;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+}
+.hz-app .review-workspace .review-queue {
+  display: block;
+  gap: 0;
+}
+.hz-app .review-workspace .review-queue li.review-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px 20px;
+  border: 0;
+  border-top: 1px solid var(--hz-line2);
+}
+.hz-app .review-workspace .review-queue li.review-row:first-child {
+  border-top: 0;
+}
+.hz-app .review-workspace .review-queue .review-row a {
+  color: var(--hz-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+/* 제목 링크가 줄 전체를 덮어 어디를 눌러도 열린다 */
+.hz-app .review-workspace .review-queue .review-row a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.hz-app .review-workspace .review-queue .review-row a:focus-visible {
+  outline: none;
+}
+.hz-app .review-workspace .review-queue .review-row:has(a:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--hz-ac);
+}
+.hz-app .review-workspace .review-queue .review-row:hover {
+  background: var(--hz-hover);
+}
+.hz-app .review-workspace .review-queue .review-row small {
+  margin-top: 2px;
+  color: var(--hz-mute);
+  font-size: 13px;
+}
+.hz-app .review-row .status {
+  flex: none;
+}
+.hz-app .review-row-go {
+  flex: none;
+  color: #b3aac4;
+}
+.hz-app .review-row:hover .review-row-go {
+  color: var(--hz-ac);
+}
+.hz-app .review-list .review-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hz-app .review-list .review-empty .empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hz-app .review-list .flow-practice-review-empty {
+  margin: 0;
+  padding: 22px 20px;
+}
+/* 기밀 등급 승인 탭: 같은 목록 상자 모양 */
+.hz-app .review-inbox #review-panel-1 .grade-request {
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+}
+.hz-app .review-inbox #review-panel-1 .grade-request + .grade-request {
+  margin-top: 8px;
+}
+.hz-app .review-inbox #review-panel-1 .grade-row:hover {
+  background: var(--hz-hover);
+}
+@media (max-width: 900px) {
+  .hz-app .review-workspace .review-queue li.review-row {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+  .hz-app .review-row .hz-li-t {
+    flex-basis: calc(100% - 54px);
+  }
+  .hz-app .review-row .status {
+    margin-left: 54px;
+  }
+  .hz-app .review-row-go {
+    margin-left: auto;
+  }
+}
+
+.hz-app .mypage-workspace .settings-content .panel {
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.hz-app .mypage-workspace .settings-nav {
+  border-radius: 14px;
+  box-shadow: none;
+}
+/* 마이페이지: 오른쪽 내용만 흰 둥근 상자. 넓은 화면에서는 페이지는 멈춰 있고 상자 안만 스크롤한다. */
+.hz-app .mypage-workspace .settings-content {
+  min-width: 0;
+  padding: 24px 26px 30px;
+  border: 1px solid var(--hz-bd);
+  border-radius: calc(var(--hz-r) + 8px);
+  background: #fff;
+  box-shadow: var(--hz-shd);
+}
+@media (min-width: 901px) {
+  .hz-app:has(.mypage-workspace) .hz-main {
+    height: 100dvh;
+    overflow: hidden;
+    padding-bottom: 28px;
+  }
+  .hz-app:has(.mypage-workspace) .hz-content,
+  .hz-app .mypage-workspace {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .hz-app .mypage-workspace > * {
+    flex: none;
+  }
+  .hz-app .mypage-workspace > .settings-layout {
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+  }
+  .hz-app .mypage-workspace .settings-nav {
+    position: static;
+    align-self: start;
+  }
+  .hz-app .mypage-workspace .settings-content {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+}
+.hz-app .mypage-workspace .settings-link.selected {
+  background: var(--hz-sel);
+  color: var(--hz-ac);
+}
+
+/* 보기 단추 묶음(시안 seg) */
+.hz-app .hz-seg {
+  display: inline-flex;
+  align-self: flex-start;
+  width: fit-content;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 12px;
+  background: #fff;
+}
+.hz-app .hz-seg button {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  color: var(--hz-mute);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hz-app .hz-seg button:hover {
+  color: var(--hz-ink);
+}
+.hz-app .hz-seg button[aria-pressed="true"] {
+  background: var(--hz-sel);
+  color: var(--hz-ac);
+}
+.hz-app .hz-seg button:focus-visible {
+  outline: 2px solid var(--hz-ac);
+  outline-offset: 1px;
+}
+.hz-app .hz-seg em {
+  font-size: 12px;
+  font-style: normal;
+  opacity: 0.8;
+}
+
+/* 내 체크리스트: 목록 + 오른쪽 요약 */
+.hz-app .hz-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hz-app .hz-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  align-items: start;
+  gap: 18px;
+}
+.hz-app .hz-checklist .task-checklist.hz-list {
+  overflow: hidden;
+  padding: 0;
+}
+.hz-app .hz-gh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 20px 10px;
+  border-top: 1px solid var(--hz-line2);
+  background: var(--hz-head);
+  font-size: 15px;
+  font-weight: 800;
+}
+.hz-app .hz-list-group:first-child .hz-gh {
+  border-top: 0;
+}
+.hz-app .hz-gh span {
+  color: var(--hz-mute2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.hz-app .hz-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hz-app .hz-checklist .task-checklist .hz-li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--hz-line2);
+}
+.hz-app .hz-li:hover {
+  background: var(--hz-hover);
+}
+.hz-app .hz-li-ico {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--hz-sel);
+  color: var(--hz-ac);
+}
+.hz-app .hz-li-t {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.hz-app .hz-li-t strong {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hz-app .hz-li-t small {
+  color: var(--hz-mute);
+  font-size: 13px;
+}
+.hz-app .hz-due {
+  flex: none;
+  color: var(--hz-ac);
+  font-size: 13px;
+  font-weight: 700;
+}
+.hz-app .hz-due.is-hot {
+  color: #b4235a;
+}
+.hz-app .hz-due.is-mute {
+  color: var(--hz-mute2);
+  font-weight: 500;
+}
+.hz-app .hz-ob {
+  all: unset;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d6cfe2;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--hz-ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hz-app .hz-ob:hover {
+  border-color: var(--hz-ac);
+  color: var(--hz-ac);
+}
+.hz-app .hz-ob.is-primary {
+  border-color: var(--hz-ac);
+  background: var(--hz-ac);
+  color: #fff;
+}
+.hz-app .hz-ob:focus-visible {
+  outline: 2px solid var(--hz-ac);
+  outline-offset: 2px;
+}
+.hz-app .hz-ob:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.hz-app .hz-aside {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hz-app .hz-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+}
+.hz-app .hz-pane h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.hz-app .hz-pane-big {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--hz-mute);
+}
+.hz-app .hz-pane-big b {
+  color: var(--hz-ink);
+  font-size: 40px;
+  line-height: 1;
+}
+.hz-app .hz-kv {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.hz-app .hz-kv div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.hz-app .hz-kv dt {
+  color: var(--hz-mute);
+}
+.hz-app .hz-kv dd {
+  margin: 0;
+  font-weight: 600;
+}
+.hz-app .hz-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: linear-gradient(120deg, var(--hz-hover), var(--hz-sel));
+}
+.hz-app .hz-note .hz-mv {
+  width: 54px;
+  animation: hz-tilt 3.4s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+.hz-app .hz-note p {
+  flex: 1;
+  margin: 0;
+  color: #4a4458;
+}
+.hz-app .hz-note b {
+  color: var(--hz-ink);
+}
+@media (max-width: 1100px) {
+  .hz-app .hz-split {
+    grid-template-columns: 1fr;
+  }
+  .hz-app .hz-aside {
+    position: static;
+  }
+}
+@media (max-width: 900px) {
+  .hz-app .hz-sub {
+    padding: 16px;
+    border-radius: var(--hz-r);
+  }
+  .hz-app .hz-checklist .task-checklist .hz-li {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+  .hz-app .hz-li-t {
+    flex-basis: calc(100% - 54px);
+  }
+  .hz-app .hz-due {
+    margin-left: 54px;
+  }
+  .hz-app .hz-ob {
+    margin-left: auto;
+  }
+}
+
+/* ─── 선택 상자(select)의 펼친 목록: 시안 1 모양 ───
+   지원하는 브라우저(Chrome 135 이상)에서만 바뀌고, 나머지는 브라우저 기본 목록을 그대로 쓴다.
+   고대비 모드(forced-colors)에서는 기본 모양을 유지한다. */
+@supports (appearance: base-select) {
+  @media (forced-colors: none) {
+    select:not([multiple]):is(:not([size]), [size="1"], [size="0"]),
+    select:not([multiple])::picker(select) {
+      appearance: base-select;
+    }
+    select:not([multiple]):is(:not([size]), [size="1"], [size="0"]) {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 12px;
+      background-image: none;
+      cursor: pointer;
+    }
+    select:not([multiple]):hover {
+      border-color: #cdbfe8;
+    }
+    select:not([multiple]):open {
+      border-color: var(--hz-ac, var(--hz-ac));
+      box-shadow: 0 0 0 3px rgb(86 48 161 / 0.12);
+    }
+    select::picker-icon {
+      width: 7px;
+      height: 7px;
+      margin-left: auto;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      color: var(--hz-mute, #6e687a);
+      content: "";
+      transform: translateY(-2px) rotate(45deg);
+      transition: transform 0.15s;
+    }
+    select:open::picker-icon {
+      transform: translateY(2px) rotate(225deg);
+    }
+    select::picker(select) {
+      max-height: min(360px, 60vh);
+      margin-block: 6px;
+      padding: 6px;
+      overflow-y: auto;
+      border: 1px solid var(--hz-bd, #e4e0e9);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 14px 34px rgb(35 30 49 / 0.16);
+      color: var(--hz-ink, #231e31);
+    }
+    select option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    select option:hover {
+      background: var(--hz-sel2);
+    }
+    /* 키보드로 옮겨 다닐 때: 굵은 테두리 대신 연보라 바탕 + 얇은 안쪽 선 */
+    select:open option:focus-visible {
+      outline: none;
+      background: var(--hz-sel2);
+      box-shadow: inset 0 0 0 1px #b9a6e3;
+    }
+    select:open option:checked:focus-visible {
+      background: var(--hz-sel);
+    }
+    select option:checked {
+      background: var(--hz-sel);
+      color: var(--hz-ac, var(--hz-ac));
+      font-weight: 700;
+    }
+    select option::checkmark {
+      order: 1;
+      margin-left: auto;
+      color: var(--hz-ac, var(--hz-ac));
+      content: "✓";
+    }
+    select option:disabled {
+      color: #b5afc0;
+      cursor: not-allowed;
+    }
+    select optgroup {
+      padding-top: 4px;
+      color: var(--hz-mute, #6e687a);
+      font-size: 12px;
+      font-weight: 700;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    select::picker-icon {
+      transition: none;
+    }
+  }
+}
+
+input[type="date"],
+input[type="datetime-local"],
+input[type="month"],
+input[type="time"] {
+  accent-color: var(--hz-ac);
+  color-scheme: light;
+}
+
+/* 내 일정 달력: 배포 화면(예전 기본 테마)의 문구 손글씨 느낌을 되살림.
+   본문은 고운돋움, 제목은 주아. 글꼴은 calendar-fonts.css */
+.hz-app .calendar-studio {
+  font-family: "Gowun Dodum", var(--hz-font, sans-serif);
+  font-size: 15px;
+}
+.hz-app .calendar-studio :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+.hz-app .calendar-studio :is(.calendar-title, h2, h3) {
+  font-family: "Jua", "Gowun Dodum", sans-serif;
+}
+
+/* 캘린더: 위쪽에 다른 하위 화면과 같은 제목 줄(캘린더)을 두고,
+   넓은 화면에서는 .hz-sub와 같은 최소 높이로 늘려 업무 이력 등의 둥근 카드와 위·아래 끝선을 맞춘다.
+   늘어난 만큼 날짜 칸이 고르게 커진다. */
+@media (min-width: 901px) {
+  .hz-app .calendar-sheet {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: var(--hz-sub-min);
+  }
+  .hz-app .calendar-sheet > .desk-calendar {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+  .hz-app .calendar-sheet .desk-calendar-days {
+    flex: 1 1 auto;
+    grid-auto-rows: minmax(58px, 1fr);
+  }
+  .hz-app .calendar-sheet .desk-calendar-day {
+    min-height: 58px;
+  }
+}
+
+/* 내 일정 달력: 고른 날짜는 보라 원, 오늘은 보라 테두리 원 */
+.hz-app .desk-calendar-day.is-selected {
+  border: 2px solid var(--hz-ac);
+  background: var(--hz-sel2);
+  box-shadow: 0 3px 8px rgb(86 48 161 / 0.14);
+}
+.hz-app .desk-calendar-day.is-today .desk-calendar-day-number {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--hz-ac);
+  color: var(--hz-ac);
+}
+.hz-app .desk-calendar-day.is-selected .desk-calendar-day-number {
+  background: var(--hz-ac);
+  box-shadow: none;
+  color: #fff;
+  font-weight: 800;
+}
+
+/* 테마 페이지(/theme) */
+.hz-app .hz-theme-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hz-app .hz-theme-tip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--hz-bd);
+  border-radius: var(--hz-r);
+  background: var(--hz-wm);
+  color: var(--hz-ink);
+}
+.hz-app .hz-theme-tip-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #231e31;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.hz-app .hz-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hz-app .hz-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--hz-bd);
+  border-radius: var(--hz-r);
+  background: #fff;
+  box-shadow: var(--hz-shd);
+  color: var(--hz-ink);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.hz-app .hz-theme-card:hover {
+  transform: translateY(-2px);
+}
+.hz-app .hz-theme-card[data-selected] {
+  border-color: var(--hz-ac);
+  box-shadow: 0 0 0 2px var(--hz-ac);
+}
+.hz-app .hz-theme-card:has(input:focus-visible) {
+  outline: 3px solid var(--hz-ac);
+  outline-offset: 3px;
+}
+.hz-app .hz-theme-card input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.hz-app .hz-theme-card img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--hz-bd);
+  border-radius: 10px;
+}
+.hz-app .hz-theme-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.hz-app .hz-theme-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--hz-ac);
+  color: var(--hz-ac-tx);
+  font-size: 12px;
+  font-weight: 700;
+}
+.hz-app .hz-theme-card small {
+  color: var(--hz-mute);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hz-app .hz-live,
+  .hz-app .hz-group-toggle .hz-chip,
+  .hz-app .hz-mv {
+    animation: none !important;
+  }
+  .hz-app *,
+  .hz-dial * {
+    transition: none !important;
+  }
+}
+
+@media print {
+  .hz-app .hz-side,
+  .hz-app .hz-top,
+  .hz-dial,
+  .hz-skip {
+    display: none !important;
+  }
+  .hz-app .hz-main {
+    padding: 0;
+  }
+}
+
+/* 확인할 일: 더 보기 줄 */
+.hz-app .hz-row-more {
+  justify-content: center;
+  color: var(--hz-ac);
+  font-size: 13px;
+  font-weight: 700;
+}
+.hz-app .request-list-desk {
+  display: flex;
+  flex-direction: column;
+}
+.hz-app .hz-row-action:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}

@@ -129,15 +129,16 @@ test('진행 중인 자기 업무가 있어도 배정된 타인 보고서를 반
     const page = await context.newPage();
     await dismissReminders(page);
 
-    await test.step('통합 메인에 네 영역과 배정된 검토 대기가 함께 보인다', async () => {
+    await test.step('통합 메인에 세 영역과 배정된 검토 대기가 함께 보인다', async () => {
       await page.goto('/');
       const skip = page.getByRole('button', { name: '건너뛰기' });
       if (await skip.isVisible()) await skip.click();
-      for (const card of ['reviews', 'work', 'checklist', 'defaults'])
+      for (const card of ['work', 'reviews', 'checklist'])
         await expect(page.locator(`[data-card="${card}"]`), `${card} 영역`).toBeVisible();
-      // 검토 대기가 있으면 첫 번째 카드로 고정된다.
-      await expect(page.locator('[data-card]').first()).toHaveAttribute('data-card', 'reviews');
-      await expect(page.locator('[data-card="reviews"]')).toContainText(firstTitle);
+      // 검토 대기는 '할 일' 칸 맨 위에 '검토하기'와 함께 보인다.
+      const firstTodo = page.locator('[data-card="reviews"] .hz-row').first();
+      await expect(firstTodo).toContainText(firstTitle);
+      await expect(firstTodo.getByRole('button', { name: `${firstTitle} 검토하기` })).toBeVisible();
     });
 
     await test.step('겸임자는 배정된 보고서를 반려하고 목록에서 제외된다', async () => {

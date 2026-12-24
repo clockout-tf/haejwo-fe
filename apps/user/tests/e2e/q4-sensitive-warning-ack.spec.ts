@@ -222,6 +222,25 @@ async function installApi(page: Page, state: State) {
       return;
     }
 
+    // 사이드 메뉴의 검토 대기 숫자는 대시보드를 읽는다. 업무 상태는 바꾸지 않는 조회다.
+    if (path === '/api/v1/dashboard' && method === 'GET') {
+      const dashboard = {
+        active_run: null,
+        checklist: [],
+        review_pending: [],
+        defaults: {
+          recipients: [],
+          input_source_ids: [],
+          output_source_ids: [],
+          input_modes: ['direct'],
+        },
+        templates: [],
+      };
+      assertContract(contract.schemas.Dashboard, dashboard, 'Dashboard');
+      await route.fulfill(envelope(dashboard));
+      return;
+    }
+
     if (path === '/api/v1/settings/absences' && method === 'GET') {
       const absences = { items: [], next_cursor: null };
       assertContract(contract.schemas.AbsenceList, absences, 'AbsenceList');

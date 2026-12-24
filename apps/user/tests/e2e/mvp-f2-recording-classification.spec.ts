@@ -123,11 +123,17 @@ test('녹음은 최초 등급과 동의를 요구하고 마이크 거절 시 서
 
   await page.goto('/');
   await expect(page.getByRole('button', { name: '녹음으로 시작' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '자료로 시작' })).toBeVisible();
-  await page.getByRole('link', { name: '진행 중인 업무' }).click();
+  await expect(page.getByRole('button', { name: '자료로 시작', exact: true })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: '주 메뉴' })
+    .getByRole('link', { name: '진행 중인 업무' })
+    .click();
   await page.getByRole('button', { name: '업무 열기', exact: true }).click();
   await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: '업무 데스크' }).click();
+  await page
+    .getByRole('navigation', { name: '주 메뉴' })
+    .getByRole('link', { name: '업무 데스크' })
+    .click();
   await expect(page.getByRole('heading', { name: '새 업무' })).toBeVisible();
   await page.goto(`/?panel=run&id=${runId}&modes=direct`);
   const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });

@@ -945,7 +945,7 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
   );
   const teamAdminLink = ownerPage
     .getByRole('navigation', { name: '주 메뉴' })
-    .getByRole('link', { name: '팀 관리자', exact: true });
+    .getByRole('link', { name: /^팀 관리자/ });
   await expect(teamAdminLink).toBeVisible();
   await expect(ownerPage.getByRole('heading', { name: '단어집', exact: true })).toHaveCount(0);
   await ownerPage.getByRole('button', { name: '팀 등록', exact: true }).click();

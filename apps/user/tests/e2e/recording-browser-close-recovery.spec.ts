@@ -183,7 +183,7 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
     const restoredIdentity = await page.request.get(new URL('/api/v1/me', base).toString());
     expect(restoredIdentity.status()).toBe(200);
     expect(assertVirtualActor('author', (await restoredIdentity.json()).data)).toBe(authorId);
-    await page.getByRole('button', { name: '업무 목록 보기' }).click();
+    await page.getByRole('link', { name: '진행 중인 업무 전체 보기' }).click();
     await expect(page).toHaveURL(/view=active/);
     await page
       .getByRole('region', { name: '진행 중인 업무 목록' })

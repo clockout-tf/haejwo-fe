@@ -186,7 +186,7 @@ test('비동기 예산·정책 차단 작업은 실제 오류와 안내를 표�
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: '업무 목록 보기' }).click();
+  await page.getByRole('link', { name: '진행 중인 업무 전체 보기' }).click();
   await expect(page).toHaveURL(/view=active/);
   await page
     .getByRole('region', { name: '진행 중인 업무 목록' })

@@ -15,7 +15,10 @@ async function openMain(page: Page) {
 }
 
 async function openReceived(page: Page) {
-  await page.getByRole('link', { name: '보고서 보관함' }).click();
+  await page
+    .getByRole('navigation', { name: '주 메뉴' })
+    .getByRole('link', { name: '보고서 보관함' })
+    .click();
   const panel = page.locator('#workdesk-library');
   await expect(panel.getByRole('status')).toHaveCount(0);
   return panel;
@@ -38,7 +41,7 @@ test.describe('팀 밖 사용자', () => {
     expect(operatorApi.status()).toBe(404);
 
     await openMain(page);
-    await expect(page.getByText('배정된 검토 업무가 없습니다.')).toBeVisible();
+    await expect(page.getByRole('link', { name: '검토 요청 0건' })).toBeVisible();
     const received = await openReceived(page);
     await expect(received.getByText('받은 보고서가 없습니다.', { exact: true })).toBeVisible();
     await expect(
@@ -149,7 +152,7 @@ test.describe('수신자', () => {
 
   test('승인된 보고서를 받은 보고서 목록에서 열 수 있고 검토 배정은 없다', async ({ page }) => {
     await openMain(page);
-    await expect(page.getByText('배정된 검토 업무가 없습니다.')).toBeVisible();
+    await expect(page.getByRole('link', { name: '검토 요청 0건' })).toBeVisible();
     const received = await openReceived(page);
     const first = received
       .getByRole('list', { name: '받은 보고서 목록' })

@@ -300,13 +300,15 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     await expect(entry.locator('strong')).toHaveText(absenceLabels[correctedAbsenceType]);
 
     await author.page.reload();
-    await expect(author.page.getByText(createdStartAt, { exact: false })).toBeVisible();
+    await expect(author.page.locator(`time[datetime="${createdStartAt}"]`)).toBeVisible();
     const removal = author.page.waitForResponse(
       (response) =>
         response.url().includes(`/api/v1/settings/absences/${createdAbsenceId}`) &&
         response.request().method() === 'DELETE',
     );
-    const authorEntry = author.page.locator('.item').filter({ hasText: createdStartAt });
+    const authorEntry = author.page
+      .locator('.item')
+      .filter({ has: author.page.locator(`time[datetime="${createdStartAt}"]`) });
     author.page.once('dialog', (dialog) => dialog.accept());
     await authorEntry.getByRole('button', { name: '해제' }).click();
     const removed = await removal;
