@@ -842,14 +842,17 @@ export function ReportPanel({
       </dialog>
     </section>
   );
+  // 초안 단계는 등급 칸이 결과를 알린다. 재조회가 실패해 그 칸이 사라지면 위쪽에서 대신 알린다.
+  const showClassificationResult =
+    !deliveryStage && !preparingReview && (stage !== 'draft' || q.isError);
   return (
     <div className={`report-workspace report-workspace-${stage}`}>
-      {!deliveryStage && !preparingReview && stage !== 'draft' && classificationNotice && (
+      {showClassificationResult && classificationNotice && (
         <p className="notice" role="status">
           {classificationNotice}
         </p>
       )}
-      {!deliveryStage && !preparingReview && stage !== 'draft' && classificationRefreshError && (
+      {showClassificationResult && classificationRefreshError && (
         <p className="error" role="alert">
           {classificationRefreshError}
         </p>

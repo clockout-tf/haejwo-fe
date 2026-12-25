@@ -2,7 +2,17 @@ import { createHash } from 'node:crypto';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 
 // Only static, build-verified documents are eligible. Exclude login callbacks and API routes.
-const routes = ['/', '/admin', '/mypage', '/review', '/support', '/guide', '/privacy', '/terms'];
+const routes = [
+  '/',
+  '/admin',
+  '/mypage',
+  '/review',
+  '/support',
+  '/guide',
+  '/theme',
+  '/privacy',
+  '/terms',
+];
 const documents = {};
 for (const route of routes) {
   const bytes = await readFile(`out${route === '/' ? '' : route}/index.html`);

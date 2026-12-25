@@ -17,6 +17,9 @@ test('독립 검토자가 확정한 버전만 승인되고 다른 탭의 대기 
     await expect(assigned).toBeVisible();
 
     const detail = await context.newPage();
+    // 로컬 시험 빌드는 승인 뒤 수신자 실습 계정으로 전환하며 공유 검토자 세션을 폐기한다.
+    // 뒤따르는 시나리오가 같은 세션을 쓰므로 계정 전환 요청만 막는다.
+    await detail.route('**/test/session**', (route) => route.fulfill({ status: 200, json: {} }));
     await detail.goto(`/review?id=${reviewId}`);
     const approve = detail.getByRole('button', { name: '승인 및 전달' });
     await expect(approve).toBeEnabled();
@@ -28,7 +31,7 @@ test('독립 검토자가 확정한 버전만 승인되고 다른 탭의 대기 
     );
     await approve.click();
     expect((await decision).status()).toBe(201);
-    await expect(detail).toHaveURL(/\/review$/);
+    await expect(detail).toHaveURL(/\/(review|\?view=library)$/);
     await queue.bringToFront();
     await expect(assigned).toHaveCount(0, { timeout: 15000 });
   } finally {

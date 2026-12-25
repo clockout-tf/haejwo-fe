@@ -170,11 +170,11 @@ test('실제 화면 테마 설정은 200% 글자 크기에서도 카드가 겹�
   });
 
   await page.setViewportSize({ width: 1440, height: 1080 });
-  await page.goto('/mypage?section=appearance');
-  await expect(page.getByRole('heading', { name: '마이페이지' })).toBeVisible();
-  await page.getByRole('button', { name: '테마', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '화면 테마' });
-  await expect(dialog).toBeVisible();
+  // 테마는 테마 화면(/theme)의 카드에서 고른다.
+  await page.goto('/theme');
+  await expect(page.getByRole('heading', { name: '테마', level: 1 })).toBeVisible();
+  const dialog = page.getByRole('main');
+  await expect(page.getByRole('group', { name: '화면 테마 목록' })).toBeVisible();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
     document.body.style.fontSize = '200%';
@@ -184,8 +184,8 @@ test('실제 화면 테마 설정은 200% 글자 크기에서도 카드가 겹�
   for (const width of viewportWidths) {
     await page.setViewportSize({ width, height: 1080 });
     const layout = await dialog.evaluate((element) => {
-      const grid = element.querySelector<HTMLElement>('.theme-grid');
-      const cards = Array.from(element.querySelectorAll<HTMLElement>('.theme-choice'));
+      const grid = element.querySelector<HTMLElement>('.hz-theme-grid');
+      const cards = Array.from(element.querySelectorAll<HTMLElement>('.hz-theme-card'));
       const boxes = cards.map((card) => {
         const { x, y, right, bottom } = card.getBoundingClientRect();
         return {

@@ -37,9 +37,16 @@ type GuideProps = {
   mode?: 'overview' | 'tour';
   onClose: () => void;
   onStart?: (step: number) => void;
+  onStepChange?: (step: number) => void;
 };
 
-export function Guide({ initial = 1, mode = 'overview', onClose, onStart }: GuideProps) {
+export function Guide({
+  initial = 1,
+  mode = 'overview',
+  onClose,
+  onStart,
+  onStepChange,
+}: GuideProps) {
   const [step, setStep] = useState(Math.min(steps.length, Math.max(1, initial)));
   const action = useAction();
   const current = steps[step - 1];
@@ -73,6 +80,7 @@ export function Guide({ initial = 1, mode = 'overview', onClose, onStart }: Guid
     );
     if (!saved) return;
     setStep(next);
+    onStepChange?.(next);
     if (completed || skipped) onClose();
   }
 

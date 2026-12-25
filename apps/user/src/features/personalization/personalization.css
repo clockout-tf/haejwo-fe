@@ -777,6 +777,49 @@ body:has(#active-panel .report-workspace-draft .flow-document) .desk-effects {
   transform: none;
   cursor: pointer;
 }
+/* 한 번 눌러 멈춘 마스코트의 숨기기(X) 단추 */
+.desk-effects-close {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  min-width: 0;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #d9d2e6;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+  color: #231e31;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.desk-effects-close:hover {
+  background: #f3edff;
+  color: #5630a1;
+}
+.desk-effects-close:focus-visible {
+  outline: 2px solid #7a52f4;
+  outline-offset: 2px;
+}
+.desk-effects-close.is-still {
+  right: 6px;
+  bottom: 52px;
+}
+.desk-effects-resume.is-still {
+  right: 28px;
+}
+.desk-effects-resume svg {
+  margin-left: 1px;
+}
+/* 눈에 보이는 크기는 16px, 누르는 범위는 24px(접근성 최소 크기) */
+.desk-effects-close::before {
+  position: absolute;
+  inset: -4px;
+  content: "";
+}
 .desk-effects-flock {
   position: absolute;
   inset: 0;

@@ -292,9 +292,9 @@ export function DeskCalendar({
                 <span aria-hidden="true">‹</span>
               </button>
               <div>
-                <h1 className="calendar-title">
+                <p className="calendar-title">
                   내 일정 달력{timezone !== configuredZone && ' (UTC)'}
-                </h1>
+                </p>
                 <h2 aria-live="polite">{monthTitle}</h2>
               </div>
               <button

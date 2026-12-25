@@ -1,4 +1,4 @@
-import { presets, type ThemeName } from '@/shared/theme/ThemeProvider';
+import { defaultTheme, presets, type ThemeName } from '@/shared/theme/ThemeProvider';
 
 export const deskMascots = [
   { id: 'coffee', label: '커피', image: 'coffee.webp' },
@@ -20,27 +20,16 @@ export type PersonalizationPreferences = {
 };
 
 export const defaultPreferences: PersonalizationPreferences = {
-  theme: 'smooooth',
+  theme: defaultTheme,
   companionEnabled: true,
   companionPaused: false,
   mascot: 'coffee',
 };
 
-const themeAliases: Record<string, ThemeName> = {
-  'rofl-pixel': 'pixel',
-  'sci-fi': 'rofl-sci-fi',
-  'rofl-minimal': 'minimal',
-  'ukiyo-e': 'rofl-ukiyo-e',
-  platformer: 'rofl-platformer',
-  'rofl-terminal': 'terminal',
-  sketch: 'rofl-sketch',
-  'rofl-3d': '3d',
-};
-
 function resolveTheme(value: unknown): ThemeName {
   if (typeof value !== 'string') return defaultPreferences.theme;
-  if (Object.hasOwn(presets, value)) return value as ThemeName;
-  return themeAliases[value] || defaultPreferences.theme;
+  // 예전 테마 10종(smooooth·pixel 등)으로 저장된 값은 기본 테마로 돌린다.
+  return Object.hasOwn(presets, value) ? (value as ThemeName) : defaultPreferences.theme;
 }
 
 export function readPreferences(userId: string): PersonalizationPreferences {
@@ -66,7 +55,6 @@ export function readPreferences(userId: string): PersonalizationPreferences {
 }
 
 const preferenceSnapshots = new Map<string, PersonalizationPreferences>();
-const layoutSnapshots = new Map<string, DeskLayout>();
 
 export function getPreferenceSnapshot(userId: string) {
   if (!userId) return defaultPreferences;
@@ -216,144 +204,4 @@ export function writeCalendarDecorations(
   } catch {
     return false;
   }
-}
-
-export const deskCardIds = ['work', 'recent', 'checklist', 'reviews', 'defaults'] as const;
-export type DeskCardId = (typeof deskCardIds)[number];
-export type DeskCardSize = 'compact' | 'regular' | 'wide';
-export type DeskLayoutScope = 'desktop' | 'mobile';
-export type DeskCardDimensions = {
-  width: number | null;
-  height: number | null;
-  anchor: 'start' | 'end' | null;
-};
-export type DeskLayout = {
-  version: 3;
-  order: DeskCardId[];
-  hidden: DeskCardId[];
-  sizes: Record<DeskCardId, DeskCardSize>;
-  dimensions: Record<DeskCardId, DeskCardDimensions>;
-};
-export const defaultDeskLayout: DeskLayout = {
-  version: 3,
-  order: ['reviews', 'work', 'recent', 'checklist', 'defaults'],
-  hidden: [],
-  sizes: {
-    work: 'regular',
-    recent: 'regular',
-    checklist: 'regular',
-    reviews: 'regular',
-    defaults: 'regular',
-  },
-  dimensions: {
-    recent: { width: null, height: null, anchor: null },
-    work: { width: null, height: null, anchor: null },
-    checklist: { width: null, height: null, anchor: null },
-    reviews: { width: null, height: null, anchor: null },
-    defaults: { width: null, height: null, anchor: null },
-  },
-};
-
-export function normalizeDeskCardDimensions(
-  value: Partial<DeskCardDimensions>,
-): DeskCardDimensions {
-  const normalize = (raw: unknown, min: number, max: number) => {
-    if (raw === null || raw === undefined || raw === '') return null;
-    const number = Number(raw);
-    return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : null;
-  };
-  return {
-    width: normalize(value.width, 30, 100),
-    height: normalize(value.height, 128, 1000),
-    anchor: value.anchor === 'start' || value.anchor === 'end' ? value.anchor : null,
-  };
-}
-
-function deskLayoutKey(userId: string, scope?: DeskLayoutScope) {
-  return `haejwo.desk.layout:${userId}${scope ? `:${scope}` : ''}`;
-}
-
-export function readDeskLayout(userId: string, scope?: DeskLayoutScope): DeskLayout {
-  try {
-    const savedValue = localStorage.getItem(deskLayoutKey(userId, scope));
-    const legacyValue = scope ? localStorage.getItem(deskLayoutKey(userId)) : null;
-    const value: unknown = JSON.parse(savedValue ?? legacyValue ?? 'null');
-    if (!value || typeof value !== 'object') return defaultDeskLayout;
-    const saved = value as Partial<Omit<DeskLayout, 'version'>> & { version?: unknown };
-    if (saved.version === 2) return defaultDeskLayout;
-    if (saved.version !== undefined && saved.version !== 3) return defaultDeskLayout;
-    const order = Array.isArray(saved.order) ? saved.order.filter(isDeskCardId) : [];
-    if (!order.includes('recent') && order.includes('work')) {
-      order.splice(order.indexOf('work') + 1, 0, 'recent');
-    }
-    const uniqueOrder = [...new Set([...order, ...deskCardIds])];
-    const hiddenCards = new Set(
-      Array.isArray(saved.hidden) ? saved.hidden.filter(isDeskCardId) : [],
-    );
-    const sizes = { ...defaultDeskLayout.sizes };
-    for (const id of deskCardIds) {
-      const size = saved.sizes?.[id];
-      if (size === 'compact' || size === 'regular' || size === 'wide') sizes[id] = size;
-    }
-    const dimensions = { ...defaultDeskLayout.dimensions };
-    for (const id of deskCardIds) {
-      const savedDimensions = saved.dimensions?.[id];
-      if (savedDimensions && typeof savedDimensions === 'object') {
-        dimensions[id] = normalizeDeskCardDimensions(savedDimensions);
-      }
-    }
-    return { version: 3, order: uniqueOrder, hidden: [...hiddenCards], sizes, dimensions };
-  } catch {
-    return defaultDeskLayout;
-  }
-}
-
-export function getDeskLayoutSnapshot(userId: string, scope: DeskLayoutScope) {
-  if (!userId) return defaultDeskLayout;
-  const key = deskLayoutKey(userId, scope);
-  const current = layoutSnapshots.get(key);
-  if (current) return current;
-  const saved = readDeskLayout(userId, scope);
-  layoutSnapshots.set(key, saved);
-  return saved;
-}
-
-export function subscribeDeskLayout(userId: string, scope: DeskLayoutScope, notify: () => void) {
-  const key = deskLayoutKey(userId, scope);
-  const sync = (event: Event) => {
-    const detail = (
-      event as CustomEvent<{ userId: string; scope: DeskLayoutScope; layout: DeskLayout }>
-    ).detail;
-    if (detail?.userId !== userId || detail.scope !== scope) return;
-    layoutSnapshots.set(key, detail.layout);
-    notify();
-  };
-  const storage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== key && event.key !== deskLayoutKey(userId)) return;
-    layoutSnapshots.set(key, readDeskLayout(userId, scope));
-    notify();
-  };
-  window.addEventListener('haejwo:desk-layout', sync);
-  window.addEventListener('storage', storage);
-  return () => {
-    window.removeEventListener('haejwo:desk-layout', sync);
-    window.removeEventListener('storage', storage);
-  };
-}
-
-export function isDeskCardId(value: unknown): value is DeskCardId {
-  return typeof value === 'string' && deskCardIds.some((id) => id === value);
-}
-
-export function writeDeskLayout(userId: string, scope: DeskLayoutScope, layout: DeskLayout) {
-  const key = deskLayoutKey(userId, scope);
-  layoutSnapshots.set(key, layout);
-  try {
-    localStorage.setItem(key, JSON.stringify(layout));
-  } catch {
-    // The current tab continues to use the in-memory layout.
-  }
-  window.dispatchEvent(
-    new CustomEvent('haejwo:desk-layout', { detail: { userId, scope, layout } }),
-  );
 }

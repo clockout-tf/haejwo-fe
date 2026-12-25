@@ -10,6 +10,7 @@ import type {
   StartResult,
 } from '@/shared/api/generated/types';
 import { actor, until } from './support/actor';
+import { companyDocxTemplate } from './support/company-fixture';
 import { verifyIsolatedServer } from './support/isolation';
 
 const authorState = process.env.E2E_AUTHOR_STATE;
@@ -50,8 +51,7 @@ test('잘못된 기기와 만료된 PC 실행권은 명령 결과를 바꾸지 �
   try {
     const dashboard = await author.call<Dashboard>('GET', '/dashboard');
     expect(dashboard.active_run).toBeNull();
-    const template = dashboard.templates[0];
-    expect(template).toBeDefined();
+    const template = await companyDocxTemplate(author, dashboard);
 
     deviceId = randomUUID();
     await refreshDevice();

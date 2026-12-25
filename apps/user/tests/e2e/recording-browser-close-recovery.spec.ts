@@ -126,6 +126,7 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
     await page.goto(base.toString());
     const skipGuide = page.getByRole('button', { name: '건너뛰기' });
     if (await skipGuide.isVisible()) await skipGuide.click();
+    await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
     await page.getByRole('button', { name: '녹음으로 시작' }).click();
     const workflowStarted = page.waitForResponse(
       (response) =>
@@ -140,6 +141,10 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
 
     const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
     if (!(await recordingMode.isChecked())) await recordingMode.check();
+    await page
+      .getByRole('group', { name: '녹음 자료 기밀 등급', exact: true })
+      .getByRole('radio', { name: '일반', exact: true })
+      .check();
     await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
     const started = page.waitForResponse(
       (response) =>
@@ -183,7 +188,7 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
     const restoredIdentity = await page.request.get(new URL('/api/v1/me', base).toString());
     expect(restoredIdentity.status()).toBe(200);
     expect(assertVirtualActor('author', (await restoredIdentity.json()).data)).toBe(authorId);
-    await page.getByRole('button', { name: '업무 목록 보기' }).click();
+    await page.getByRole('link', { name: '진행 중인 업무 전체 보기' }).click();
     await expect(page).toHaveURL(/view=active/);
     await page
       .getByRole('region', { name: '진행 중인 업무 목록' })
@@ -265,11 +270,20 @@ test('브라우저를 닫았다 다시 열어도 저장된 녹음 조각을 복�
             if (!interrupted.ok()) throw new Error('테스트 녹음을 정리하지 못했습니다.');
           }
         }
-        const ended = await page.request.post(
-          new URL(`/api/v1/runs/${createdRunId}/end`, base).toString(),
-          { data: {}, headers: { ...headers, 'Idempotency-Key': randomUUID() } },
-        );
-        if (!ended.ok()) throw new Error('복구 E2E가 만든 업무를 정리하지 못했습니다.');
+        // 방금 끝난 녹음을 서버가 전사하는 동안에는 업무를 끝낼 수 없어 잠시 다시 시도한다.
+        const cleanupPage = page;
+        await expect
+          .poll(
+            async () =>
+              (
+                await cleanupPage.request.post(
+                  new URL(`/api/v1/runs/${createdRunId}/end`, base).toString(),
+                  { data: {}, headers: { ...headers, 'Idempotency-Key': randomUUID() } },
+                )
+              ).ok(),
+            { message: '복구 E2E가 만든 업무를 정리하지 못했습니다.', timeout: 30_000 },
+          )
+          .toBe(true);
       }
     }
   } catch (error) {

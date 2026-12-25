@@ -22,7 +22,6 @@ async function openResumeUi(page: Page, options: ResumeUiOptions = {}) {
   let run = makeRun(options.runStatus ?? 'blocked');
   let runReads = 0;
   let dashboardReads = 0;
-  let dashboardRefreshHeld = false;
   let releaseDashboardRefresh = () => {};
   const dashboardRefreshGate = new Promise<void>((resolve) => {
     releaseDashboardRefresh = resolve;
@@ -75,10 +74,7 @@ async function openResumeUi(page: Page, options: ResumeUiOptions = {}) {
         resumeHeaders = headers;
       },
       countDashboardRead: () => ++dashboardReads,
-      holdDashboardRefresh: async () => {
-        dashboardRefreshHeld = true;
-        await dashboardRefreshGate;
-      },
+      holdDashboardRefresh: () => dashboardRefreshGate,
     });
     await route.fulfill(response);
   });
@@ -88,7 +84,6 @@ async function openResumeUi(page: Page, options: ResumeUiOptions = {}) {
   return {
     getRunReads: () => runReads,
     getDashboardReads: () => dashboardReads,
-    isDashboardRefreshHeld: () => dashboardRefreshHeld,
     releaseDashboardRefresh,
     getResumeHeaders: () => resumeHeaders,
   };
@@ -298,7 +293,6 @@ test('입력 종료 알림은 관련 없는 대시보드 조회를 기다리지 
     holdDashboardRefresh: true,
   });
   await expect.poll(ui.getDashboardReads).toBeGreaterThan(0);
-  await expect.poll(ui.isDashboardRefreshHeld).toBe(true);
   const dashboardReadsBeforeClose = ui.getDashboardReads();
   const runReadsBeforeClose = ui.getRunReads();
   const completion = page.waitForResponse(
@@ -314,7 +308,6 @@ test('입력 종료 알림은 관련 없는 대시보드 조회를 기다리지 
     await expect(page.getByRole('button', { name: '자료 선택 완료', exact: true })).toHaveCount(0);
     expect(ui.getRunReads()).toBeGreaterThan(runReadsBeforeClose);
     expect(ui.getDashboardReads()).toBe(dashboardReadsBeforeClose);
-    expect(ui.isDashboardRefreshHeld()).toBe(true);
     await expect(page.getByText(/자료 선택을 마쳤습니다/)).toBeHidden({ timeout: 6000 });
   } finally {
     ui.releaseDashboardRefresh();

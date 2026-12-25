@@ -38,12 +38,12 @@ export function isCompanyScheduleTemplateSupported(
   template: Pick<Template, 'definition_format' | 'calculation_mode'>,
 ): boolean {
   if (context.kind !== 'company') return true;
-  if (template.definition_format === 'docx_v1') return true;
+  // 서버는 문서형 양식의 형식을 생략하며, 생략한 값의 기본은 docx_v1이다.
+  if ((template.definition_format ?? 'docx_v1') === 'docx_v1') return true;
   return (
-    template.definition_format === 'flow_v2' &&
-    (template.calculation_mode === 'none' ||
-      template.calculation_mode === 'declarative' ||
-      template.calculation_mode === 'domain')
+    template.calculation_mode === 'none' ||
+    template.calculation_mode === 'declarative' ||
+    template.calculation_mode === 'domain'
   );
 }
 
@@ -53,9 +53,6 @@ export function companyScheduleTemplateSupportMessage(
 ): string | undefined {
   if (context.kind !== 'company' || isCompanyScheduleTemplateSupported(context, template))
     return undefined;
-  if (template.definition_format !== 'flow_v2') {
-    return '서버가 양식 형식을 제공하지 않아 회사 정기 일정 등록을 차단했습니다.';
-  }
   if (template.calculation_mode) {
     return '서버가 반환한 계산 모드는 회사 정기 일정에서 지원하지 않습니다.';
   }

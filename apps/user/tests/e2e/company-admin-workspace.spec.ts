@@ -147,6 +147,23 @@ async function setup(page: Page, access: 'both' | 'none' | 'error' | 'company', 
         expires_at: '2027-01-01T00:00:00Z',
       });
     }
+    if (path === `/runs/${last}`)
+      return send({
+        id: last,
+        workflow_id: team,
+        kind: 'initial',
+        status: 'blocked',
+        blocked_stage: 'assignee_unavailable',
+        input_modes: ['direct'],
+        period_start: '2026-12-01T00:00:00Z',
+        period_end: '2026-12-08T00:00:00Z',
+        deadline_at: null,
+        slot_held: false,
+        state_version: 1,
+        input_selection_closed_at: null,
+        selection_finalized_at: null,
+        input_ready: false,
+      });
     if (path === '/schedules')
       return send({
         items: [
@@ -245,7 +262,7 @@ test('겸임 관리자는 제목 아래 링크 없이 사이드바에서 관리 
   const menu = page.getByRole('navigation', { name: '주 메뉴' });
   const headerLinks = page.locator('.admin-heading').getByRole('link');
   for (const name of ['팀 관리자', '회사 관리자']) {
-    const link = menu.getByRole('link', { name, exact: true });
+    const link = menu.getByRole('link', { name: new RegExp(`^${name}`) });
     await link.click();
     await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
     await expect(link).toHaveAttribute('aria-current', 'page');

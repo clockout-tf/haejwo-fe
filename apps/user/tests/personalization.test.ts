@@ -14,9 +14,7 @@ import { offsetOutsideBorder } from '@/features/personalization/perimeter';
 import {
   defaultPreferences,
   deskMascots,
-  normalizeDeskCardDimensions,
   readCalendarDecorations,
-  readDeskLayout,
   readPreferences,
 } from '@/features/personalization/preferences';
 import { dueWarningCount, nextActiveWarning } from '@/features/reminder/policy';
@@ -34,68 +32,32 @@ describe('개인화 화면 설정', () => {
       /body:has\(#active-panel \.report-workspace-draft \.flow-document\) \.desk-effects\s*\{[^}]*visibility:\s*hidden/s,
     );
   });
-  it('카드 크기를 범위 안으로 정규화하고 예전 프리셋 저장값을 유지한다', () => {
-    expect(normalizeDeskCardDimensions({ width: 24.4, height: 1201 })).toEqual({
-      width: 30,
-      height: 1000,
-      anchor: null,
-    });
-    expect(normalizeDeskCardDimensions({ width: 72.7, height: 260.4 })).toEqual({
-      width: 73,
-      height: 260,
-      anchor: null,
-    });
-    const values = new Map([
-      [
-        'haejwo.desk.layout:user-a',
-        JSON.stringify({
-          order: ['checklist'],
-          hidden: [],
-          sizes: { checklist: 'wide' },
-          dimensions: { checklist: { width: 72, height: 260 } },
-        }),
-      ],
-    ]);
-    vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null });
-    expect(readDeskLayout('user-a').sizes.checklist).toBe('wide');
-    expect(readDeskLayout('user-a').dimensions.checklist).toEqual({
-      width: 72,
-      height: 260,
-      anchor: null,
-    });
-    expect(readDeskLayout('user-b').dimensions.work).toEqual({
-      width: null,
-      height: null,
-      anchor: null,
-    });
-    expect(readDeskLayout('user-b').dimensions.checklist).toEqual({
-      width: null,
-      height: null,
-      anchor: null,
-    });
+  it('시안 1 바이올렛을 기본으로 하고 시안 5 하늘·주황 테마를 함께 제공한다', () => {
+    expect(Object.keys(presets)).toEqual(['violet', 'sky']);
+    expect(defaultPreferences.theme).toBe('violet');
+    expect(defaultPreferences).not.toHaveProperty('dark');
   });
 
-  it('기존 배치를 보존하면서 PC와 모바일 저장값을 별도로 읽는다', () => {
-    const values = new Map([
-      ['haejwo.desk.layout:user-a', JSON.stringify({ dimensions: { work: { width: 72 } } })],
+  it('예전 테마 10종과 지운 어두운 화면 값은 바이올렛 기본 화면으로 돌린다', () => {
+    const values = new Map<string, string>([
       [
-        'haejwo.desk.layout:user-a:desktop',
-        JSON.stringify({ dimensions: { work: { width: 55 } } }),
+        'haejwo.personalization:user-a',
+        JSON.stringify({ ...defaultPreferences, theme: 'rofl-sketch', dark: true }),
       ],
+      ['haejwo.personalization:user-b', JSON.stringify({ theme: 'pixel', dark: 'yes' })],
     ]);
     vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null });
-    expect(readDeskLayout('user-a', 'desktop').dimensions.work.width).toBe(55);
-    expect(readDeskLayout('user-a', 'mobile').dimensions.work.width).toBe(72);
-    values.set(
-      'haejwo.desk.layout:user-a:mobile',
-      JSON.stringify({ dimensions: { work: { width: 40 } } }),
-    );
-    expect(readDeskLayout('user-a', 'mobile').dimensions.work.width).toBe(40);
-    expect(readDeskLayout('user-b', 'desktop').dimensions.work.width).toBeNull();
+    expect(readPreferences('user-a')).toMatchObject({ theme: 'violet' });
+    expect(readPreferences('user-a')).not.toHaveProperty('dark');
+    expect(readPreferences('user-b')).toMatchObject({ theme: 'violet' });
   });
 
-  it('한 곳에서 10개 테마를 제공한다', () => {
-    expect(Object.keys(presets)).toHaveLength(10);
+  it('저장한 하늘·주황 테마는 다시 열어도 그대로 쓴다', () => {
+    const values = new Map<string, string>([
+      ['haejwo.personalization:user-c', JSON.stringify({ ...defaultPreferences, theme: 'sky' })],
+    ]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null });
+    expect(readPreferences('user-c')).toMatchObject({ theme: 'sky' });
   });
 
   it('날아다니는 마스코트는 전신 8종만 사용하고 다음 포즈로 바뀐다', () => {
@@ -197,7 +159,10 @@ describe('개인화 화면 설정', () => {
 
   it('테마와 달력 꾸미기를 계정별 브라우저 저장소에서 분리한다', () => {
     const values = new Map<string, string>([
-      ['haejwo.personalization:user-a', JSON.stringify({ ...defaultPreferences, theme: 'pixel' })],
+      [
+        'haejwo.personalization:user-a',
+        JSON.stringify({ ...defaultPreferences, mascot: 'overdue' }),
+      ],
       [
         'haejwo.calendar.decorations:user-a',
         JSON.stringify({
@@ -210,7 +175,7 @@ describe('개인화 화면 설정', () => {
       getItem: (key: string) => values.get(key) ?? null,
       setItem: (key: string, value: string) => values.set(key, value),
     });
-    expect(readPreferences('user-a').theme).toBe('pixel');
+    expect(readPreferences('user-a').mascot).toBe('overdue');
     expect(readPreferences('user-b')).toEqual(defaultPreferences);
     expect(readCalendarDecorations('user-a').days['2027-02-03'][0].mascot).toBe('coffee');
     expect(readCalendarDecorations('user-a').months['2027-02'][0].points).toBe('1,2 3,4');

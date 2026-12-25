@@ -15,6 +15,7 @@ import type {
   SyncState,
 } from '@/shared/api/generated/types';
 import { type Actor, actor, createPendingReview, releaseActiveRun } from './support/actor';
+import { companyDocxTemplate } from './support/company-fixture';
 
 const authorState = process.env.E2E_AUTHOR_STATE || process.env.E2E_ADMIN_STATE;
 const authorRole: 'author' | 'admin' = process.env.E2E_AUTHOR_STATE ? 'author' : 'admin';
@@ -51,6 +52,11 @@ async function suppressScheduledReminders(
   additionalReviewRequests: Request[] = [],
   beforeFirstSync?: () => Promise<void>,
 ) {
+  // 첫 방문 기능 안내는 알림 단추를 가릴 수 있고 이 시나리오와 무관하므로 뜨면 닫는다.
+  await page.addLocatorHandler(
+    page.locator('.haejwo-flow-practice-tour').getByRole('button', { name: '안내 닫기' }),
+    (close) => close.click(),
+  );
   let preparedFirstSync = false;
   await page.route('**/api/v1/sync', async (route) => {
     const response = await route.fetch();
@@ -267,7 +273,7 @@ test.describe
       await expect(reviewDialog(reviewerPage)).toHaveCount(0);
 
       await secondTab.goto('/review');
-      await expect(secondTab.getByRole('heading', { name: '검토 대기 업무' })).toBeVisible();
+      await expect(secondTab.getByRole('heading', { name: '검토 대기함', level: 1 })).toBeVisible();
       const title = `알림 검증 ${Date.now().toString(36)}`;
       reviewSyncResponse = reviewerPage.waitForResponse(
         async (response) => {
@@ -350,8 +356,7 @@ test.describe
       const reviewerDashboard = await reviewer.call<Dashboard>('GET', '/dashboard');
       if (reviewerDashboard.active_run)
         throw new Error('검토자 세션에 기존 활성 업무가 있어 격리 업무를 만들 수 없습니다.');
-      const reviewerTemplate = reviewerDashboard.templates[0];
-      if (!reviewerTemplate) throw new Error('검토자 업무를 시작할 보고서 양식이 없습니다.');
+      const reviewerTemplate = await companyDocxTemplate(reviewer, reviewerDashboard);
       const startedReviewerRun = await reviewer.call<StartResult>(
         'POST',
         '/workflows',

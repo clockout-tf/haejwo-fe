@@ -237,10 +237,11 @@ async function mockReportClassification(
   };
 }
 
+// 보고서 창에서는 등급을 고르면 영향 미리보기가 자동으로 나온다.
 async function openReportClassification(page: Page) {
   await page.goto('/?view=history');
-  await page.getByRole('button', { name: '보고서 열기' }).click();
-  await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
+  await page.getByRole('button', { name: '보고서', exact: true }).click();
+  await page.getByRole('button', { name: '기밀 등급 변경 요청', exact: true }).click();
 }
 
 async function mockClassificationDecisionPermission(page: Page, canDecide?: boolean) {
@@ -858,16 +859,15 @@ test('보고서 등급 변경 409는 미리보기를 폐기하고 최신 보고�
     return envelope({ items: [], next_cursor: null });
   });
   await page.goto('/?view=history');
-  await page.getByRole('button', { name: '보고서 열기' }).click();
-  await page.getByText('기밀 등급 변경 요청', { exact: true }).click();
+  await page.getByRole('button', { name: '보고서', exact: true }).click();
+  await page.getByRole('button', { name: '기밀 등급 변경 요청', exact: true }).click();
   await page.getByLabel('변경할 등급').selectOption('L1');
-  await page.getByRole('button', { name: '영향 미리보기' }).click();
   await expect(page.getByText('미리보기 정책 버전이 변경되었습니다.')).toBeVisible();
   expect(reportReads).toBeGreaterThanOrEqual(2);
-  await page.getByRole('button', { name: '영향 미리보기' }).click();
+  await page.getByRole('button', { name: '변경 가능 여부 다시 확인' }).click();
   await expect(page.getByText('보고서 1건에 영향을 줍니다.')).toBeVisible();
   await page.getByLabel('변경 사유').fill('정책 검토 요청');
-  await page.getByRole('button', { name: '변경 요청' }).click();
+  await page.getByRole('button', { name: '변경 요청', exact: true }).click();
   await expect(page.getByText('정책 버전이 변경되었습니다.')).toBeVisible();
   await expect(page.getByText('보고서 1건에 영향을 줍니다.')).not.toBeVisible();
   expect(previewCalls).toBe(2);
@@ -881,7 +881,6 @@ test('본인 확인 모드는 선택·사유·미리보기를 유지하고 명�
   const mock = await mockReportClassification(page, 'owner_confirmation');
   await openReportClassification(page);
   await page.getByLabel('변경할 등급').selectOption('L1');
-  await page.getByRole('button', { name: '영향 미리보기' }).click();
   await expect(page.getByText('본인 확인으로 등급 변경')).toHaveCount(0);
   await page.getByLabel('변경 사유').fill('개인 분류 조정');
   await expect(page.getByLabel(/이 자료의 기밀 등급만 변경합니다/)).toBeVisible();
@@ -889,9 +888,9 @@ test('본인 확인 모드는 선택·사유·미리보기를 유지하고 명�
   await page.getByLabel(/이 자료의 기밀 등급만 변경합니다/).check();
   await page.getByRole('button', { name: '직접 변경' }).click();
   await expect(
-    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.'),
+    page.getByText(/^(기밀 등급을 변경했습니다|변경 요청이 접수됐습니다|승인 대기 중입니다)/),
   ).toBeVisible();
-  await expect(page.getByLabel('변경 사유')).toHaveValue('');
+  await expect(page.getByRole('dialog', { name: '기밀 등급 변경 요청' })).toBeHidden();
   expect(mock.getRequestBody()).toMatchObject({
     target_classification: 'L1',
     reason: '개인 분류 조정',
@@ -905,7 +904,6 @@ test('본인 확인 API 실패는 오류로 표시하고 성공 상태로 바꾸
   const mock = await mockReportClassification(page, 'owner_confirmation', 403);
   await openReportClassification(page);
   await page.getByLabel('변경할 등급').selectOption('L1');
-  await page.getByRole('button', { name: '영향 미리보기' }).click();
   await page.getByLabel('변경 사유').fill('개인 분류 조정');
   await page.getByLabel(/이 자료의 기밀 등급만 변경합니다/).check();
   await page.getByRole('button', { name: '직접 변경' }).click();
@@ -920,7 +918,6 @@ test('불가 모드는 선택·사유·미리보기를 유지하고 변경 제�
   const mock = await mockReportClassification(page, 'unavailable');
   await openReportClassification(page);
   await page.getByLabel('변경할 등급').selectOption('L1');
-  await page.getByRole('button', { name: '영향 미리보기' }).click();
   await page.getByLabel('변경 사유').fill('정책 검토');
   await expect(page.getByText('현재 등급 변경 불가')).toBeVisible();
   await expect(page.getByRole('button', { name: '등급 변경 불가' })).toHaveCount(0);
@@ -933,11 +930,10 @@ test('독립 검토 모드는 기존 요청 동작을 사용하고 owner 확인 
   const mock = await mockReportClassification(page, 'independent_review');
   await openReportClassification(page);
   await page.getByLabel('변경할 등급').selectOption('L1');
-  await page.getByRole('button', { name: '영향 미리보기' }).click();
   await page.getByLabel('변경 사유').fill('독립 검토 요청');
-  await page.getByRole('button', { name: '변경 요청' }).click();
+  await page.getByRole('button', { name: '변경 요청', exact: true }).click();
   await expect(
-    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.'),
+    page.getByText('승인 대기 중입니다. 승인 전까지 현재 등급이 유지됩니다.'),
   ).toBeVisible();
   expect(mock.getRequestBody()).toMatchObject({
     target_classification: 'L1',
@@ -956,17 +952,16 @@ test('등급 요청 성공 안내는 무관한 조회 완료를 기다리지 않
   try {
     await openReportClassification(page);
     await page.getByLabel('변경할 등급').selectOption('L1');
-    await page.getByRole('button', { name: '영향 미리보기' }).click();
     await page.getByLabel('변경 사유').fill('독립 검토 요청');
     const requestResponse = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname.endsWith(`/reports/${reportId}/classification/requests`),
     );
-    await page.getByRole('button', { name: '변경 요청' }).click();
+    await page.getByRole('button', { name: '변경 요청', exact: true }).click();
     expect((await requestResponse).status()).toBe(201);
     await expect(
-      page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.'),
+      page.getByText('승인 대기 중입니다. 승인 전까지 현재 등급이 유지됩니다.'),
     ).toBeVisible();
     expect(await mock.waitForSettingsRefresh()).toBe(false);
     expect(mock.getRequestCalls()).toBe(1);
@@ -979,11 +974,10 @@ test('등급 요청 성공 안내는 무관한 조회 완료를 기다리지 않
   });
   await openReportClassification(page);
   await page.getByLabel('변경할 등급').selectOption('L1');
-  await page.getByRole('button', { name: '영향 미리보기' }).click();
   await page.getByLabel('변경 사유').fill('독립 검토 요청');
-  await page.getByRole('button', { name: '변경 요청' }).click();
+  await page.getByRole('button', { name: '변경 요청', exact: true }).click();
   await expect(
-    page.getByText('등급 변경 요청을 서버에 등록했습니다. 적용 상태를 확인합니다.'),
+    page.getByText('승인 대기 중입니다. 승인 전까지 현재 등급이 유지됩니다.'),
   ).toBeVisible();
   await expect(
     page.getByText(

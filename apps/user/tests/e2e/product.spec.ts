@@ -100,7 +100,7 @@ test.describe('실제 통합 환경 · 작성자', () => {
     // 중간에 실패해도 공유 작성자 슬롯을 다음 시나리오에 넘기지 않도록 만든 업무를 기록해 정리한다.
     try {
       await page.addLocatorHandler(
-        page.getByRole('dialog', { name: '작업 공간' }),
+        page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '건너뛰기' }) }),
         async (dialog) => {
           await dialog.getByRole('button', { name: '건너뛰기' }).click();
         },
@@ -152,21 +152,24 @@ test.describe('실제 통합 환경 · 작성자', () => {
       await page.getByRole('button', { name: '자료 선택 완료' }).click();
       await expect(page.getByText(/자료 선택을 마쳤습니다/)).toBeVisible();
 
-      const openReport = page.getByRole('button', { name: '보고서 열기' });
+      const openReport = page
+        .getByRole('main')
+        .getByRole('button', { name: '보고서 작성', exact: true });
       await expect(openReport).toBeVisible({ timeout: 120_000 });
       await openReport.click();
       await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
       const title = `통합 보고서 ${Date.now()}`;
       await page.getByLabel('보고서 제목', { exact: true }).fill(title);
-      await page.getByRole('tab', { name: '전달 대상', exact: true }).click();
       await page.getByRole('button', { name: '전달 대상 추가' }).click();
-      const target = page.getByRole('group', { name: '전달 대상 1' });
+      const target = page.getByRole('dialog', { name: '전달 대상 추가' });
       await target.getByLabel('이메일').fill(recipientEmail);
       await target
         .getByRole('group', { name: '공개할 보고서 항목' })
         .getByRole('checkbox')
         .first()
         .check();
+      await target.getByRole('button', { name: '추가', exact: true }).click();
+      await expect(target).toBeHidden();
       const reportId = new URL(page.url()).searchParams.get('id');
       expect(reportId).toBeTruthy();
       if (!reportId) throw new Error('보고서 편집 경로에 report ID가 없습니다.');
@@ -290,7 +293,10 @@ test.describe('실제 통합 환경 · 작성자', () => {
           response.request().method() === 'GET' &&
           new URL(response.url()).pathname === '/api/v1/received-reports',
       );
-      await recipientPage.getByRole('link', { name: '보고서 보관함' }).click();
+      await recipientPage
+        .getByRole('navigation', { name: '주 메뉴' })
+        .getByRole('link', { name: '보고서 보관함' })
+        .click();
       const receivedResponse = await receivedResponsePromise;
       expect(receivedResponse.status()).toBe(200);
       await expect
@@ -320,11 +326,10 @@ test.describe('실제 통합 환경 · 작성자', () => {
         (response) => response.request().method() === 'POST' && response.url().endsWith('/confirm'),
       );
       await recipientPage
-        .getByRole('dialog')
+        .getByRole('region', { name: title })
         .getByRole('button', { name: '수신 확인', exact: true })
         .click();
       expect((await confirmed).ok()).toBe(true);
-      await recipientPage.keyboard.press('Escape');
       await expect(received.getByText('수신 확인 완료').first()).toBeVisible();
     } finally {
       await reviewerContext.close().catch(() => undefined);
@@ -377,7 +382,9 @@ test('실제 통합 환경 · 추가 공개 양식 D01-02를 골라 업무를 �
   try {
     const page = await context.newPage();
     await page.goto('/');
-    const workspaceGuide = page.getByRole('dialog', { name: '작업 공간' });
+    const workspaceGuide = page
+      .getByRole('dialog')
+      .filter({ has: page.getByRole('button', { name: '건너뛰기' }) });
     if (await workspaceGuide.isVisible()) {
       await workspaceGuide.getByRole('button', { name: '건너뛰기' }).click();
     }

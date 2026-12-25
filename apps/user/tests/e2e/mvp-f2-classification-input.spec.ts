@@ -175,7 +175,7 @@ test('직접 업로드는 최초 등급 선택을 요구하고 선택 등급을 
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: '업무 목록 보기' }).click();
+  await page.getByRole('link', { name: '진행 중인 업무 전체 보기' }).click();
   await expect(page).toHaveURL(/view=active/);
   await page
     .getByRole('region', { name: '진행 중인 업무 목록' })

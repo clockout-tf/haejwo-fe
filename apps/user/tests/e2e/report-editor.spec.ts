@@ -134,6 +134,10 @@ test('AT-04/06/P08 사용자 생성 본문을 편집하고 실제 사실값·버
         .selectOption(inputRole);
     }
     await page.getByLabel(/직접 자료 입력/).setInputFiles(path.resolve(inputPath));
+    await page
+      .getByRole('group', { name: '자료 기밀 등급', exact: true })
+      .getByText('일반', { exact: true })
+      .click();
     await page.getByRole('checkbox', { name: /보고서 생성·검수용 파일 전송 동의/ }).check();
     const selectingInput = responseFor(
       page,
@@ -263,7 +267,8 @@ test('AT-04/06/P08 사용자 생성 본문을 편집하고 실제 사실값·버
       .selectOption('bottom');
     await applyTableEditor();
 
-    await expect(page.getByText(/임시 저장 확인/)).toBeVisible({ timeout: 12_000 });
+    await page.getByRole('button', { name: '작성 중', exact: true }).hover();
+    await expect(page.getByText(/마지막 저장/)).toBeVisible({ timeout: 12_000 });
     await page.screenshot({
       path: testInfo.outputPath('edited-layout-desktop.png'),
       fullPage: true,

@@ -4,8 +4,6 @@
 @import "../src/shared/theme/presets/default.css";
 @import "../src/shared/theme/presets/preview.css";
 @import "../src/shared/theme/presets/workdesk.css";
-@import "../src/shared/theme/presets/rofl-tokens.css";
-@import "../src/shared/theme/presets/rofl-workdesk.css";
 @theme inline {
   --color-primary: var(--primary);
   --color-canvas: var(--canvas);
