@@ -117,7 +117,11 @@ export async function createPendingReview(
     ? dashboard.templates.find((candidate) => candidate.id === requestedTemplateId)
     : preferredTemplateKey
       ? dashboard.templates.find((candidate) => candidate.template_key === preferredTemplateKey)
-      : dashboard.templates[0];
+      : (dashboard.templates.find(
+          (candidate) =>
+            candidate.template_key === 'weekly_report' &&
+            (candidate.definition_format ?? 'docx_v1') === 'docx_v1',
+        ) ?? dashboard.templates[0]);
   if (!template) {
     throw new Error(
       requestedTemplateId
@@ -342,7 +346,17 @@ async function endRunIfActive(owner: Actor, runId: string | undefined) {
   if (!runId) return;
   const { active_run: activeRun } = await owner.call<Dashboard>('GET', '/dashboard');
   if (activeRun?.id !== runId) return;
-  await owner.call('POST', `/runs/${runId}/end`, {});
+  // 녹음 전사처럼 진행 중인 작업이 있으면 서버가 종료를 409로 미루므로 잠시 다시 시도한다.
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    try {
+      await owner.call('POST', `/runs/${runId}/end`, {});
+      break;
+    } catch (error) {
+      if (!String(error).includes('409') || Date.now() > deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+    }
+  }
   const after = await owner.call<Dashboard>('GET', '/dashboard');
   if (after.active_run?.id === runId)
     throw new Error(`시나리오 업무를 정리하지 못했습니다: run ${runId}`);

@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import {
   assertExecutionRunId,
   assertVirtualActor,
@@ -49,6 +49,7 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
       await page.goto('/');
       const skipGuide = page.getByRole('button', { name: '건너뛰기' });
       if (await skipGuide.isVisible()) await skipGuide.click();
+      await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
       await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
 
       const automatic = page.getByRole('checkbox', { name: /자동 수집/ });
@@ -78,12 +79,11 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
     let beforeSchedules = (await before.json()).data;
     if (beforeSchedules.items.length === 0) {
       await page.goto('/');
-      await page.getByRole('link', { name: '정기 보고 설정' }).click();
-      await page.getByRole('button', { name: '일정 등록' }).click();
-      const scheduleForm = page.locator('form.stack').filter({
+      await page.getByRole('button', { name: '정기 보고 설정' }).click();
+      const scheduleForm = page.locator('form.schedule-form').filter({
         has: page.getByRole('button', { name: '정기 일정 저장' }),
       });
-      await scheduleForm.getByLabel('활성화').uncheck();
+      await scheduleForm.getByLabel('등록 후 일정 활성화').uncheck();
       const createdSchedule = page.waitForResponse(
         (response) =>
           response.url().endsWith('/api/v1/schedules') && response.request().method() === 'POST',
@@ -101,7 +101,7 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
     expect(beforeSchedules.items.length).toBeGreaterThan(0);
 
     await page.goto('/');
-    await page.getByRole('button', { name: '달력 열기', exact: true }).click();
+    await page.getByRole('button', { name: /^달력 열기/ }).click();
     const calendar = page.getByRole('main');
     await calendar.getByRole('button', { name: '스티커', exact: true }).click();
     await calendar.getByRole('button', { name: '커피 스티커 붙이기' }).click();
@@ -125,7 +125,7 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
     await requireIsolatedAccount(page.context(), 'author');
 
     await page.goto('/');
-    await page.getByRole('button', { name: '달력 열기', exact: true }).click();
+    await page.getByRole('button', { name: /^달력 열기/ }).click();
     await page.evaluate(() => {
       const originalSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {
@@ -144,29 +144,27 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
     test.skip(!authorState, '격리 작성자 세션 필요');
     await requireIsolatedAccount(page.context(), 'author');
 
-    await page.goto('/mypage?section=appearance');
-    await page.getByRole('button', { name: '테마', exact: true }).click();
-    const theme = page
-      .getByRole('dialog', { name: '화면 테마' })
-      .locator('input[value="rofl-pixel"]');
-    await theme.check();
-    await page.getByRole('button', { name: '화면 테마 닫기' }).click();
+    await page.goto('/theme');
+    await themeOption(page, 'sky').check({ force: true });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'sky');
     await page.reload();
-    await page.getByRole('button', { name: '테마', exact: true }).click();
-    await expect(
-      page.getByRole('dialog', { name: '화면 테마' }).locator('input[value="rofl-pixel"]'),
-    ).toBeChecked();
-    await page.getByRole('button', { name: '화면 테마 닫기' }).click();
+    await expect(themeOption(page, 'sky')).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'sky');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    const navigation = page.getByRole('navigation', { name: '업무 메뉴' });
+    const navigation = page.getByRole('navigation', { name: '주 메뉴' });
     await expect(navigation).not.toBeVisible();
-    await page.getByRole('button', { name: '메뉴', exact: true }).click();
+    await page.getByRole('button', { name: '메뉴 열기', exact: true }).click();
     await expect(navigation).toBeVisible();
     await expect(navigation.getByRole('link', { name: /내 체크리스트/ })).toBeVisible();
   });
 });
+
+// 테마 화면(/theme)의 테마 카드 선택지
+function themeOption(page: Page, id: string) {
+  return page.getByRole('group', { name: '화면 테마 목록' }).locator(`input[value="${id}"]`);
+}
 
 test('같은 브라우저에서 계정을 바꾸면 개인 테마를 공유하지 않는다', async ({ browser }) => {
   test.skip(!authorState, '격리 작성자 세션 필요');
@@ -203,19 +201,14 @@ test('같은 브라우저에서 계정을 바꾸면 개인 테마를 공유하�
   try {
     const page = await context.newPage();
     const { origin, userId: authorId } = await requireIsolatedAccount(context, 'author');
-    await page.goto('/mypage?section=appearance');
-    await page.getByRole('button', { name: '테마', exact: true }).click();
-    const authorTheme = page
-      .getByRole('dialog', { name: '화면 테마' })
-      .locator('input[value="rofl-pixel"]');
-    await authorTheme.check();
-    await page.getByRole('button', { name: '화면 테마 닫기' }).click();
+    await page.goto('/theme');
+    await themeOption(page, 'sky').check({ force: true });
     await page.reload();
     const authorPreference = await page.evaluate(
       (id) => localStorage.getItem(`haejwo.personalization:${id}`),
       authorId,
     );
-    expect(JSON.parse(authorPreference || '{}').theme).toBe('rofl-pixel');
+    expect(JSON.parse(authorPreference || '{}').theme).toBe('sky');
 
     const login = await context.request.post(
       new URL('/test/session?email=recipient%40example.test', origin).toString(),
@@ -229,16 +222,14 @@ test('같은 브라우저에서 계정을 바꾸면 개인 테마를 공유하�
     const recipientId = assertVirtualActor('recipient', (await identity.json()).data);
     expect(recipientId).not.toBe(authorId);
 
-    await page.goto('/mypage?section=appearance');
+    await page.goto('/theme');
     const recipientPreference = await page.evaluate(
       (id) => localStorage.getItem(`haejwo.personalization:${id}`),
       recipientId,
     );
     expect(recipientPreference).toBeNull();
-    await page.getByRole('button', { name: '테마', exact: true }).click();
-    await expect(
-      page.getByRole('dialog', { name: '화면 테마' }).locator('input[value="rofl-pixel"]'),
-    ).not.toBeChecked();
+    await expect(themeOption(page, 'sky')).not.toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet');
   } finally {
     await context.close();
   }

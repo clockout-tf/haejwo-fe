@@ -2173,14 +2173,6 @@ export function BoundDocumentView({
     }),
   );
   const weeklyInvestmentReview = isWeeklyInvestmentReview(document);
-  useEffect(() => {
-    if (window.document.querySelector('link[data-report-font="noto-sans-kr"]')) return;
-    const stylesheet = window.document.createElement('link');
-    stylesheet.rel = 'stylesheet';
-    stylesheet.href = '/theme-fonts/pixel.css';
-    stylesheet.dataset.reportFont = 'noto-sans-kr';
-    window.document.head.append(stylesheet);
-  }, []);
   const onToggleTableEditor = (instanceKey: string) =>
     setOpenEditorInstanceKey((current) => (current === instanceKey ? null : instanceKey));
   const closeTableEditor = () => setOpenEditorInstanceKey(null);

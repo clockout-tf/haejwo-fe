@@ -130,6 +130,7 @@ test('마이크 권한 대기 중 입력 해제와 홈으로 돌아가기는 늦
     await page.goto('/');
     const skipGuide = page.getByRole('button', { name: '건너뛰기' });
     if (await skipGuide.isVisible()) await skipGuide.click();
+    await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
     await page.getByRole('button', { name: '녹음으로 시작' }).click();
     await page
       .getByRole('dialog')
@@ -203,7 +204,7 @@ test('마이크 권한 대기 중 입력 해제와 홈으로 돌아가기는 늦
     expect(recordingRequests).toEqual([]);
     expect(await page.evaluate(() => window.microphoneProbe.recorderStarts)).toBe(0);
 
-    const reopenRun = page.getByRole('button', { name: /업무 목록 보기/ });
+    const reopenRun = page.getByRole('link', { name: '진행 중인 업무 전체 보기' });
     await expect(reopenRun).toBeVisible();
     await reopenRun.click();
     await expect(page).toHaveURL(/view=active/);

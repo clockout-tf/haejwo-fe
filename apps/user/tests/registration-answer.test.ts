@@ -4,7 +4,7 @@ import { blankWeeklyAnswer } from './e2e/support/blank-weekly-answer';
 const knownQuestion = {
   id: 'ratio_123456abcdef123456abcdef',
   field_id: 'weekly_rate',
-  prompt: '‘완료율’을 직접 작성할지 또는 분자·분모와 원자료를 지정해 계산할지 선택합니다.',
+  prompt: '‘완료율’을 직접 작성할지 또는 분자·분모와 원자료를 지정해 계산할지 선택하세요.',
   options: ['작성값으로 직접 입력', '분자·분모와 자료로 계산'],
   required: true,
 };

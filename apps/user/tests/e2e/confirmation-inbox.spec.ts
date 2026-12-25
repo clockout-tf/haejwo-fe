@@ -126,15 +126,16 @@ test('모바일에서 기록별 정정 사유를 유지하고 선택한 기록�
 });
 
 test('알림 조회 실패 후 다시 조회하면 빈 목록을 구분한다', async ({ page }) => {
-  let failed = false;
+  // 미리 불러오기가 먼저 요청할 수 있어 횟수가 아니라 사용자가 다시 조회할 때 복구한다.
+  let recovered = false;
   await page.route('**/api/v1/confirmations*', (route) => {
-    if (failed) return route.fulfill(response({ items: [], next_cursor: null }));
-    failed = true;
+    if (recovered) return route.fulfill(response({ items: [], next_cursor: null }));
     return route.fulfill({ status: 503, json: {} });
   });
   await page.goto('/?view=confirmations');
   const inbox = page.getByRole('region', { name: '내 알림' });
   await expect(inbox.getByRole('alert')).toBeVisible();
+  recovered = true;
   await inbox.getByRole('button', { name: '다시 조회' }).click();
   await expect(inbox.getByText('받은 알림이 없습니다.')).toBeVisible();
 });

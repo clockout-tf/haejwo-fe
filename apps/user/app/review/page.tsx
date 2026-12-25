@@ -9,8 +9,50 @@ import { ReviewDetail } from '@/features/review';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
 import { Empty, QueryState, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
+import { DeskMascot } from '@/shared/ui/DeskMascot';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
+import { listTitle, SubBanner } from '@/shared/ui/SubBanner';
 import { MemberSessionGate } from '../member-session-gate';
+
+function ReviewIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 14l2 2 4-4" />
+    </svg>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg
+      className="review-row-go"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+/** 대시보드는 대기 검토를 이 수까지만 준다. 이만큼 차면 뒤에 더 있을 수 있다. */
+const dashboardReviewLimit = 20;
 
 function AssignedReviews() {
   const dashboard = useApi('getDashboard');
@@ -18,7 +60,14 @@ function AssignedReviews() {
   const practice = useFlowPracticeNavigation();
   const requests = usePagedApi('listClassificationRequests', { query: { status: 'pending' } });
   const [selection, select] = useState<number | null>(null);
-  const hasReviews = (dashboard.data?.review_pending.length || 0) > 0;
+  const reviews = dashboard.data?.review_pending ?? [];
+  const oldest = reviews.reduce<string>(
+    (first, review) =>
+      !first || Date.parse(review.requested_at) < Date.parse(first) ? review.requested_at : first,
+    '',
+  );
+  const hasReviews = reviews.length > 0;
+  const truncated = reviews.length >= dashboardReviewLimit;
   const active =
     selection ??
     (practice?.role !== 'reviewer' && dashboard.data && !hasReviews && requests.data?.items.length
@@ -30,7 +79,7 @@ function AssignedReviews() {
   const tabs = [
     {
       label: '보고서 검토',
-      count: dashboard.data?.review_pending.length,
+      count: dashboard.data && `${reviews.length}${truncated ? '+' : ''}`,
       failed: dashboard.isError,
     },
     {
@@ -95,8 +144,20 @@ function AssignedReviews() {
       <div className="workspace-heading">
         <div>
           <h1>검토 대기함</h1>
+          <p className="hz-pdesc">
+            나에게 배정된 검토만 보여요. 승인하거나 반려하면 목록에서 빠져요.
+          </p>
         </div>
       </div>
+      <SubBanner
+        title={listTitle(
+          dashboard,
+          '검토 요청을',
+          hasReviews ? '검토 요청이 도착했어요' : '지금은 검토할 보고서가 없어요',
+        )}
+        text="보고서와 근거를 확인하고 승인하거나 반려해 주세요."
+        mascot="cat-review"
+      />
       <section className="panel review-inbox">
         <div className="report-editor-tabs" role="tablist" aria-label="검토 유형">
           {tabs.map(({ label, count, failed }, index) => (
@@ -135,45 +196,90 @@ function AssignedReviews() {
           hidden={active !== 0}
         >
           <QueryState query={dashboard}>
-            <ul className="review-queue" id="flow-practice-review-queue">
-              {dashboard.data?.review_pending.map((review, index) => (
-                <li key={review.id}>
-                  <div>
-                    <Link
-                      id={index === 0 ? 'flow-practice-review-open' : undefined}
-                      href={{ pathname: '/review', query: { id: review.id } }}
-                    >
-                      {review.title}
-                    </Link>
-                    <small>
-                      검토 요청 <DateTime value={review.requested_at} timezone={user?.timezone} />
-                    </small>
-                  </div>
-                  <Status value={review.editing ? 'editing' : review.status} />
-                </li>
-              ))}
-            </ul>
-            {!dashboard.data?.review_pending.length &&
-              (practice?.role === 'reviewer' ? (
-                <section className="flow-practice-review-empty" id="flow-practice-review-empty">
-                  <h3>검토 요청이 아직 없습니다</h3>
-                  <p>
-                    이 목록은 작성자가 검토자를 지정하고 PDF와 함께 요청을 보낸 뒤 채워집니다.
-                    지금은 대기 요청이 없어 작성 단계에서 실제 검토 요청을 만들어야 합니다.
+            <div className="hz-split">
+              <section className="hz-list review-list" aria-label="검토할 보고서">
+                <ul className="review-queue" id="flow-practice-review-queue">
+                  {reviews.map((review, index) => (
+                    <li key={review.id} className="hz-li review-row">
+                      <span className="hz-li-ico">
+                        <ReviewIcon />
+                      </span>
+                      <span className="hz-li-t">
+                        <Link
+                          id={index === 0 ? 'flow-practice-review-open' : undefined}
+                          href={{ pathname: '/review', query: { id: review.id } }}
+                        >
+                          {review.title}
+                        </Link>
+                        <small>
+                          검토 요청{' '}
+                          <DateTime value={review.requested_at} timezone={user?.timezone} />
+                        </small>
+                      </span>
+                      <Status value={review.editing ? 'editing' : review.status} />
+                      <ChevronIcon />
+                    </li>
+                  ))}
+                </ul>
+                {!dashboard.data?.review_pending.length &&
+                  (practice?.role === 'reviewer' ? (
+                    <section className="flow-practice-review-empty" id="flow-practice-review-empty">
+                      <h3>검토 요청이 아직 없습니다</h3>
+                      <p>
+                        이 목록은 작성자가 검토자를 지정하고 PDF와 함께 요청을 보낸 뒤 채워집니다.
+                        지금은 대기 요청이 없어 작성 단계에서 실제 검토 요청을 만들어야 합니다.
+                      </p>
+                      <button
+                        id="flow-practice-continue-author"
+                        type="button"
+                        disabled={!practice.reviewerReady}
+                        aria-busy={!practice.reviewerReady}
+                        onClick={() => void practice.switchRole('flow')}
+                      >
+                        {practice.reviewerReady ? '작성으로 돌아가기 →' : '검토 계정 준비 중…'}
+                      </button>
+                    </section>
+                  ) : (
+                    <div className="hz-pane-empty review-empty">
+                      <DeskMascot name="cat-question" width={96} height={90} />
+                      <Empty text="현재 배정된 검토가 없습니다." />
+                    </div>
+                  ))}
+              </section>
+              <aside className="hz-aside" aria-label="검토 요약">
+                <section className="hz-pane">
+                  <h2>남은 검토</h2>
+                  <p className="hz-pane-big">
+                    <b>{reviews.length}</b> 건{truncated && ' 이상'} 기다리고 있어요
                   </p>
-                  <button
-                    id="flow-practice-continue-author"
-                    type="button"
-                    disabled={!practice.reviewerReady}
-                    aria-busy={!practice.reviewerReady}
-                    onClick={() => void practice.switchRole('flow')}
-                  >
-                    {practice.reviewerReady ? '작성으로 돌아가기 →' : '검토 계정 준비 중…'}
-                  </button>
+                  {truncated && (
+                    <p className="muted">
+                      아래 요약은 현재 불러온 검토 {reviews.length}건 기준이에요.
+                    </p>
+                  )}
+                  {reviews.length > 0 && (
+                    <dl className="hz-kv">
+                      <div>
+                        <dt>작성자가 수정 중</dt>
+                        <dd>{reviews.filter((review) => review.editing).length}건</dd>
+                      </div>
+                      <div>
+                        <dt>가장 오래된 요청</dt>
+                        <dd>
+                          <DateTime value={oldest} timezone={user?.timezone} />
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
                 </section>
-              ) : (
-                <Empty text="현재 배정된 검토가 없습니다." />
-              ))}
+                <div className="hz-note">
+                  <DeskMascot name="cat-review" width={54} height={50} />
+                  <p>
+                    제목을 열면 본문과 원문 근거를 보고 <b>승인 또는 반려</b>할 수 있어요.
+                  </p>
+                </div>
+              </aside>
+            </div>
             {active === 0 && practice?.role === 'reviewer' && (
               <FlowPracticeGuide
                 enabled

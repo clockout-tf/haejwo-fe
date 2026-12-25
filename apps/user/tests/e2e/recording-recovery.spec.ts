@@ -70,7 +70,10 @@ test.use({
   },
 });
 
-test('업무 이력에서 작성 실행을 열면 데스크 편집 화면으로 전환한다', async ({ page, baseURL }) => {
+test('업무 이력에서 보고서를 열면 이력 대신 보고서 화면으로 전환한다', async ({
+  page,
+  baseURL,
+}) => {
   test.setTimeout(60_000);
   if (process.env.E2E_ALLOW_MUTATIONS !== '1' || !authorState) {
     throw new Error('격리 실행과 가상 작성자 세션이 필요합니다.');
@@ -86,28 +89,18 @@ test('업무 이력에서 작성 실행을 열면 데스크 편집 화면으로 
 
   await page.getByRole('link', { name: '업무 이력' }).click();
   await expect(page.getByRole('heading', { name: '업무 이력', exact: true })).toBeVisible();
-  // 보고서가 이미 있어도 '작성 실행'을 선택하면 해당 실행의 입력 화면을 유지한다.
-  const withReport = page
-    .locator('#workdesk-history .item')
-    .filter({ has: page.getByRole('button', { name: '보고서', exact: true }) })
-    .first();
-  await withReport.getByRole('button').first().click();
-  await page
-    .getByRole('button', { name: /작성 실행/ })
-    .first()
-    .click();
+  // 이력에서는 업무마다 최신 보고서를 연다. 작성 중인 업무는 「진행 중인 업무」에서 이어 간다.
+  const entry = page.getByRole('region', { name: '업무별 기록' }).getByRole('article').first();
+  const opened = page.waitForResponse((response) => {
+    const reportId = new URL(page.url()).searchParams.get('id');
+    return !!reportId && new URL(response.url()).pathname === `/api/v1/reports/${reportId}`;
+  });
+  await entry.getByRole('button', { name: '보고서', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '다음: 보고서 작성 →' })).toBeEnabled();
-  expect(new URL(page.url()).searchParams.get('panel')).toBe('run');
-  await expect(page.locator('.run-summary')).toBeVisible();
-  await expect(page.locator('.header-breadcrumb strong')).toHaveText('업무 데스크');
-  await expect(page.locator('.workspace-heading')).toBeAttached();
-  await expect(page.locator('.workspace-heading')).toBeHidden();
-  await expect(page.getByTestId('notification-runtime')).toBeAttached();
-  await expect(page.getByTestId('notification-runtime')).toBeHidden();
-  await expect(page.getByTestId('pc-agent-runtime')).toBeAttached();
-  await expect(page.getByTestId('pc-agent-runtime')).toBeHidden();
+  expect((await opened).status()).toBe(200);
+  expect(new URL(page.url()).searchParams.get('panel')).toBe('report');
+  await expect(page.getByRole('heading', { name: '업무 이력', level: 1 })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '업무별 기록' })).toBeHidden();
   await page.screenshot({ path: 'test-results/member/pr71-active-workflow-desktop.png' });
 });
 
@@ -135,6 +128,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     await page.goto('/');
     const skipGuide = page.getByRole('button', { name: '건너뛰기' });
     if (await skipGuide.isVisible()) await skipGuide.click();
+    await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
     await page.getByRole('button', { name: '녹음으로 시작' }).click();
     const workflowStarted = page.waitForResponse(
       (response) =>
@@ -149,14 +143,14 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '업무 데스크' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '새 업무' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: '검토 대기 업무' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: '현재 기본값' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '할 일', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: '확인할 일', exact: true })).toHaveCount(0);
     await expect(page.locator('.workspace-heading')).toBeAttached();
     await expect(page.locator('.workspace-heading')).toBeHidden();
-    await expect(page.locator('.dashboard-grid')).toHaveCount(0);
+    await expect(page.locator('.hz-desk')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '달력 열기' })).toHaveCount(0);
-    await expect(page.locator('.app-header')).toBeVisible();
-    await expect(page.locator('.app-sidebar')).toBeVisible();
+    await expect(page.locator('.hz-top')).toBeVisible();
+    await expect(page.locator('.hz-side')).toBeVisible();
     await expect(page.getByTestId('notification-runtime')).toBeAttached();
     await expect(page.getByTestId('notification-runtime')).toBeHidden();
     await expect(page.getByTestId('pc-agent-runtime')).toBeAttached();
@@ -198,28 +192,38 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
     const audioCountBeforeNavigation = (await localRecordKeys(page, userId, 'audio')).filter(
       (key) => key.startsWith(`${userId}:audio:${recordingId}:`),
     ).length;
-    await page.getByRole('link', { name: '내 체크리스트' }).click();
+    await page
+      .getByRole('navigation', { name: '주 메뉴' })
+      .getByRole('link', { name: '내 체크리스트' })
+      .click();
     await expect(page.getByRole('heading', { name: '내 체크리스트', exact: true })).toBeVisible();
     const stageNavigation = page.getByRole('navigation', { name: '업무 단계 이동' });
     await expect(stageNavigation).not.toBeVisible();
-    expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
-    await expect(page.locator('.workspace > .panel')).toBeVisible();
+    // 메뉴로 옮기면 주소에서 업무가 빠지지만, 녹음 중인 업무는 화면 뒤에서 계속 유지된다.
     await expect(page.getByRole('heading', { name: '자료 준비', exact: true })).not.toBeVisible();
     await expect(page.getByRole('button', { name: '녹음 종료' })).not.toBeVisible();
     await page.getByRole('link', { name: '업무 이력' }).click();
     await expect(page.getByRole('heading', { name: '업무 이력', exact: true })).toBeVisible();
-    expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
     await expect(page.locator('#workdesk-history')).toBeVisible();
-    await page.getByRole('link', { name: '보고서 보관함' }).click();
+    await page
+      .getByRole('navigation', { name: '주 메뉴' })
+      .getByRole('link', { name: '보고서 보관함' })
+      .click();
     await expect(page.getByRole('heading', { name: '보고서 보관함', exact: true })).toBeVisible();
-    expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
     await expect(page.locator('#workdesk-library')).toBeVisible();
     await page.getByRole('button', { name: '달력 열기' }).click();
-    await expect(page.getByRole('heading', { name: '내 일정 달력', exact: true })).toBeVisible();
-    expect(new URL(page.url()).searchParams.get('id')).toBe(activeRunId);
+    await expect(page.getByRole('heading', { name: '캘린더', exact: true })).toBeVisible();
     await expect(page.locator('.calendar-title')).toBeVisible();
-    await page.getByRole('link', { name: '내 체크리스트' }).click();
-    await page.getByRole('link', { name: '업무 데스크' }).click();
+    await page
+      .getByRole('navigation', { name: '주 메뉴' })
+      .getByRole('link', { name: '내 체크리스트' })
+      .click();
+    await page
+      .getByRole('navigation', { name: '주 메뉴' })
+      .getByRole('link', { name: '업무 데스크' })
+      .click();
+    // 데스크의 진행 중 업무에서 녹음 화면으로 돌아간다.
+    await page.locator('[data-card="reviews"] button.hz-row').first().click();
     await expect(page.getByRole('button', { name: '녹음 종료' })).toBeVisible();
     await expect(stageNavigation).toBeVisible();
     await expect(page.getByRole('heading', { name: '업무 데스크' })).toHaveCount(0);
@@ -343,6 +347,7 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/');
       await expect.poll(() => settingsHeld).toBe(true);
+      await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
       await page.getByRole('button', { name: '녹음으로 시작' }).click();
       const workflowStarted = page.waitForResponse(
         (response) =>
@@ -387,7 +392,9 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
       );
       releaseInitialSettings();
       expect((await settingsLoaded).ok()).toBe(true);
-      await expect(page.getByRole('dialog', { name: '작업 공간' })).toHaveCount(0);
+      await expect(
+        page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '건너뛰기' }) }),
+      ).toHaveCount(0);
       await expect
         .poll(
           async () =>
@@ -398,7 +405,10 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
         )
         .toBeGreaterThan(0);
 
-      await page.getByRole('link', { name: '내 체크리스트' }).click();
+      await page
+        .getByRole('navigation', { name: '주 메뉴' })
+        .getByRole('link', { name: '내 체크리스트' })
+        .click();
       const openRequest = page.locator('.task-checklist [data-request-id] > button').first();
       await expect(openRequest).toBeVisible();
       const requestDetail = page.waitForResponse(
@@ -429,8 +439,11 @@ test.describe('녹음 중 체크리스트 요청을 열어도 활성 실행을 �
         )
         .toBeGreaterThan(1);
 
-      await page.getByRole('link', { name: '업무 데스크' }).click();
-      await page.getByRole('button', { name: /초안 작성/ }).click();
+      await page
+        .getByRole('navigation', { name: '주 메뉴' })
+        .getByRole('link', { name: '업무 데스크' })
+        .click();
+      await page.locator('[data-card="reviews"] button.hz-row').first().click();
       await expect(page.getByRole('button', { name: '녹음 종료' })).toBeVisible();
       await page.getByRole('button', { name: '녹음 종료' }).click();
       await page.getByRole('button', { name: '종료하고 저장' }).click();

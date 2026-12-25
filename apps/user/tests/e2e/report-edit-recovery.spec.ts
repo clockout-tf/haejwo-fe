@@ -944,7 +944,8 @@ test.describe('복원 작성 필드 정식 저장과 재조회', () => {
           await pendingCommitStarted;
           releasePendingCommit();
         } else {
-          await expect(page.getByText(/임시 저장 확인/)).toBeVisible({ timeout: 30_000 });
+          await page.getByRole('button', { name: '작성 중', exact: true }).hover();
+          await expect(page.getByText(/마지막 저장/)).toBeVisible({ timeout: 30_000 });
           await expect.poll(draftContainsChanges, { timeout: 30_000 }).toBe(true);
         }
         expect(

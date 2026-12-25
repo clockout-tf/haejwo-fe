@@ -142,7 +142,8 @@ test.describe
       await openOwnReport(page);
       const text = await startEditing(page);
       await text.fill('첫 번째 수정 내용');
-      await expect(editor(page).getByText(/^임시 저장 확인 · /)).toBeVisible({ timeout: 15_000 });
+      await editor(page).getByRole('button', { name: '작성 중', exact: true }).hover();
+      await expect(editor(page).getByText(/마지막 저장/)).toBeVisible({ timeout: 15_000 });
       await openOwnReport(page);
       await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
       await expect(editor(page).getByRole('textbox').nth(1)).toHaveValue('첫 번째 수정 내용');
@@ -550,7 +551,11 @@ test.describe
       const latestReport = ((await reportResponse.json()) as { data?: Report }).data;
       expect(latestReport?.current_revision?.id).toBe(revisionId);
       expect(latestReport?.reviewer_assignment?.reviewer_id).toBe(reviewer.id);
-      const refreshedOutputs = ((await outputsResponse.json()) as { data?: OutputList }).data;
+      // 이동 전 화면의 응답 본문은 읽을 수 없으므로 같은 자료를 직접 다시 조회한다.
+      const latestOutputs = await page.request.get(
+        new URL(`/api/v1/report-revisions/${revisionId}/outputs`, baseUrl).toString(),
+      );
+      const refreshedOutputs = ((await latestOutputs.json()) as { data?: OutputList }).data;
       expect(refreshedOutputs?.items.length).toBeGreaterThan(0);
       expect(refreshedOutputs?.items.every((output) => output.file)).toBe(true);
       await expect(request).toBeEnabled({ timeout: 30_000 });
@@ -564,7 +569,8 @@ test.describe
       await request.click();
       const reviewRequestResponse = await reviewRequestResponsePromise;
       expect(reviewRequestResponse.status()).toBe(201);
-      await expect(page.getByText('검토 요청을 서버에 등록했습니다.')).toBeVisible();
+      // 요청이 접수되면 화면이 전달·확인 단계로 넘어간다.
+      await expect(page).toHaveURL(/[?&]stage=delivery(&|$)/);
 
       const { context, page: review } = await openReview(browser);
       try {
@@ -579,9 +585,16 @@ test.describe
     test('수정 중 검토자가 먼저 승인하면 작성자는 계속 작성 또는 중단을 고른다', async ({
       browser,
     }) => {
+      // 앞 시나리오가 전달·확인 단계에서 끝나므로 작성 단계로 다시 연다.
+      await openOwnReport(page);
       await startEditing(page);
       const { context, page: review } = await openReview(browser);
       try {
+        // 로컬 시험 빌드는 승인 뒤 수신자 실습 계정으로 전환하며 공유 검토자 세션을 폐기한다.
+        // 뒤따르는 시나리오가 같은 세션을 쓰므로 계정 전환 요청만 막는다.
+        await review.route('**/test/session**', (route) =>
+          route.fulfill({ status: 200, json: {} }),
+        );
         await review.getByRole('link', { name: title }).click();
         const approve = review.getByRole('button', { name: '승인 및 전달' });
         await expect(approve).toBeEnabled();

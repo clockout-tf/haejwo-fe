@@ -52,7 +52,8 @@ function isReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-type MascotMovement = 'auto' | 'dragging' | 'throwing' | 'attached' | 'keyboard';
+/** held: 한 번 눌러서 그 자리에 멈춘 상태(끌어서 놓거나 Enter·Home을 누르면 다시 날아간다) */
+type MascotMovement = 'auto' | 'dragging' | 'throwing' | 'attached' | 'keyboard' | 'held';
 type FlockTarget = { left: number; top: number; width: number; height: number };
 type MascotGesture = {
   movement: MascotMovement;
@@ -96,8 +97,36 @@ function initialPosition(): Point {
   );
 }
 
+const stillSize = 52;
+/** 화면 오른쪽 아래 모서리에서의 거리 */
+type StillSpot = { right: number; bottom: number };
+const defaultStillSpot: StillSpot = { right: 12, bottom: 12 };
+
+/** 움직이지 않는 마스코트가 링크·단추를 가리지 않는, 원래 자리에서 가장 가까운 빈 곳 */
+function freeStillSpot(): StillSpot | null {
+  const obstacles = interactionObstacles();
+  const spots: StillSpot[] = [];
+  for (let right = 12; right + stillSize <= innerWidth; right += 20)
+    for (let bottom = 12; bottom + stillSize <= innerHeight; bottom += 20)
+      spots.push({ right, bottom });
+  return (
+    spots
+      .sort((a, b) => a.right + a.bottom - (b.right + b.bottom))
+      .find(
+        ({ right, bottom }) =>
+          !mascotOverlapsInteractiveArea(
+            { x: innerWidth - right - stillSize / 2, y: innerHeight - bottom - stillSize / 2 },
+            stillSize,
+            obstacles,
+          ),
+      ) ?? null
+  );
+}
+
 export function DeskEffects({ userId }: { userId: string }) {
-  const { preferences } = usePersonalizationPreferences(userId);
+  const { preferences, update } = usePersonalizationPreferences(userId);
+  const [stillTapped, setStillTapped] = useState(false);
+  const [stillSpot, setStillSpot] = useState(defaultStillSpot);
   const { setTheme } = useTheme();
   useEffect(() => setTheme(preferences.theme), [preferences.theme, setTheme]);
   const walkerRef = useRef<HTMLImageElement>(null);
@@ -113,6 +142,8 @@ export function DeskEffects({ userId }: { userId: string }) {
     attachedAt: 0,
   });
   const [movement, setMovement] = useState<MascotMovement>('auto');
+  /** 멈춘(held) 상태에서 끌기 시작했는지: 그렇다면 놓은 자리에 계속 서 있는다. */
+  const draggedFromHold = useRef(false);
   const [expression, setExpression] = useState<MascotId | null>(null);
   const expressionIndex = useRef(0);
   const [reduced, setReduced] = useState(false);
@@ -232,6 +263,7 @@ export function DeskEffects({ userId }: { userId: string }) {
       walker.setPointerCapture(event.pointerId);
       const point = { x: event.clientX, y: event.clientY };
       const state = gesture.current;
+      draggedFromHold.current = state.movement === 'held';
       changeMovement('dragging');
       state.pointerId = event.pointerId;
       state.position = point;
@@ -263,6 +295,11 @@ export function DeskEffects({ userId }: { userId: string }) {
   const onPointerUp = useCallback(
     (event: ReactPointerEvent<HTMLImageElement>) => {
       const state = gesture.current;
+      // 움직이지 않는 설정(동작 줄이기·일시 정지)에서도 누르면 숨기기 단추를 보여 준다.
+      if (!motionAllowed) {
+        if (sequence.current.count > 0) setStillTapped(true);
+        return;
+      }
       if (state.movement !== 'dragging' || state.pointerId !== event.pointerId) return;
       const point = clampMascotPosition(
         { x: event.clientX, y: event.clientY },
@@ -273,8 +310,16 @@ export function DeskEffects({ userId }: { userId: string }) {
       state.position = point;
       state.pointerId = null;
       state.sample = null;
-      if (sequence.current.count > 0) {
-        returnToFlight();
+      // 한 번 누르기(끌지 않음): 그 자리에 멈추고 숨기기(X) 단추를 보여 준다.
+      // 멈춘 고양이를 끌어다 놓으면 날아가지 않고 놓은 자리에 서 있는다.
+      const wasHeld = draggedFromHold.current;
+      draggedFromHold.current = false;
+      if (wasHeld || sequence.current.count > 0) {
+        if (state.pointerId !== null && event.currentTarget.hasPointerCapture(event.pointerId))
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        state.velocity = { x: 0, y: 0 };
+        state.attachedRoute = null;
+        changeMovement('held');
         paint(event.currentTarget, point);
         return;
       }
@@ -285,7 +330,7 @@ export function DeskEffects({ userId }: { userId: string }) {
       }
       attachOrResume(point, performance.now());
     },
-    [attachOrResume, changeMovement, sequence, returnToFlight],
+    [attachOrResume, changeMovement, motionAllowed, sequence],
   );
 
   const onPointerCancel = useCallback(
@@ -353,6 +398,9 @@ export function DeskEffects({ userId }: { userId: string }) {
     const walker =
       portalTarget?.querySelector<HTMLImageElement>('.desk-effects-walker') ?? walkerRef.current;
     if (!walker) return;
+    const still = reduced || preferences.companionPaused;
+    // 스크롤하는 동안에는 자리를 옮기지 않고, 멈춘 뒤에도 링크·단추와 겹쳐 있으면 옮긴다.
+    let scrolling = false;
     const syncPointerAccess = () => {
       if (gesture.current.movement === 'dragging') return;
       const rect = walker.getBoundingClientRect();
@@ -367,25 +415,45 @@ export function DeskEffects({ userId }: { userId: string }) {
         rect.top < settings.bottom &&
         rect.bottom > settings.top;
       walker.style.opacity = overlapsSettings && !walker.matches(':focus-visible') ? '0' : '';
-      walker.style.pointerEvents = mascotOverlapsInteractiveArea(
-        center,
-        Math.max(rect.width, rect.height),
-        interactionObstacles(),
-      )
-        ? 'none'
-        : '';
+      // 멈춘(held) 고양이는 단추 위에 있어도 다시 잡아 옮길 수 있어야 한다.
+      const blocking =
+        gesture.current.movement !== 'held' &&
+        mascotOverlapsInteractiveArea(
+          center,
+          Math.max(rect.width, rect.height),
+          interactionObstacles(),
+        );
+      walker.style.pointerEvents = blocking ? 'none' : '';
+      if (!still || !blocking || scrolling) return;
+      const spot = freeStillSpot();
+      if (spot) setStillSpot(spot);
     };
-    const interval = window.setInterval(syncPointerAccess, 250);
-    document.addEventListener('scroll', syncPointerAccess, { capture: true, passive: true });
-    window.addEventListener('resize', syncPointerAccess);
+    const onScroll = () => {
+      scrolling = true;
+      syncPointerAccess();
+    };
+    const onTick = () => {
+      if (scrolling) {
+        scrolling = false;
+        return;
+      }
+      syncPointerAccess();
+    };
+    const onResize = () => {
+      setStillSpot(defaultStillSpot);
+      syncPointerAccess();
+    };
+    const interval = window.setInterval(onTick, 250);
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    window.addEventListener('resize', onResize);
     syncPointerAccess();
     return () => {
       window.clearInterval(interval);
-      document.removeEventListener('scroll', syncPointerAccess, true);
-      window.removeEventListener('resize', syncPointerAccess);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
       walker.style.removeProperty('pointer-events');
     };
-  }, [portalTarget, preferences.companionEnabled]);
+  }, [portalTarget, preferences.companionEnabled, preferences.companionPaused, reduced]);
 
   useEffect(() => {
     const preview = (event: Event) => {
@@ -539,6 +607,11 @@ export function DeskEffects({ userId }: { userId: string }) {
         frame = requestAnimationFrame(tick);
         return;
       }
+      if (state.movement === 'held') {
+        draw(state.position);
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       if (state.movement === 'keyboard') {
         draw(state.position);
         frame = requestAnimationFrame(tick);
@@ -623,14 +696,14 @@ export function DeskEffects({ userId }: { userId: string }) {
       cancelAnimationFrame(frame);
       if (document.hidden) {
         startAt = 0;
-        returnToFlight();
+        if (gesture.current.movement !== 'held') returnToFlight();
         return;
       }
       frame = requestAnimationFrame(tick);
     }
     const replan = () => {
       startAt = 0;
-      returnToFlight();
+      if (gesture.current.movement !== 'held') returnToFlight();
       draw(clampMascotPosition(gesture.current.position, mascotSize, innerWidth, innerHeight));
     };
     document.addEventListener('visibilitychange', sync);
@@ -656,6 +729,27 @@ export function DeskEffects({ userId }: { userId: string }) {
   ]);
 
   if (!preferences.companionEnabled) return null;
+  const still = reduced || preferences.companionPaused;
+  const showClose = still ? stillTapped : movement === 'held';
+  const held = gesture.current.position;
+  const closeStyle: CSSProperties | undefined = !showClose
+    ? undefined
+    : still
+      ? { right: `${stillSpot.right - 6}px`, bottom: `${stillSpot.bottom + 40}px` }
+      : {
+          left: `${Math.min(innerWidth - 20, held.x + mascotSize / 2 - 12)}px`,
+          top: `${Math.max(2, held.y - mascotSize / 2 - 4)}px`,
+        };
+  // 멈춘 고양이(눌러서 멈춤 · 화면 설정의 멈춤)를 다시 돌아다니게 하는 단추. 동작 줄이기 설정이면 없다.
+  const showResume = showClose && !reduced;
+  const resumeStyle: CSSProperties | undefined =
+    closeStyle &&
+    (still
+      ? { right: `${stillSpot.right + 16}px`, bottom: closeStyle.bottom }
+      : {
+          left: `${Math.max(2, Math.min(innerWidth - 20, held.x + mascotSize / 2 - 12) - 22)}px`,
+          top: closeStyle.top,
+        });
   const effects = (
     <div className="desk-effects">
       <Image
@@ -680,8 +774,61 @@ export function DeskEffects({ userId }: { userId: string }) {
         onPointerCancel={onPointerCancel}
         onLostPointerCapture={onPointerCancel}
         onKeyDown={onKeyDown}
-        style={reduced || preferences.companionPaused ? { transform: 'none' } : undefined}
+        style={
+          still
+            ? {
+                transform: 'none',
+                right: `${stillSpot.right}px`,
+                bottom: `${stillSpot.bottom}px`,
+              }
+            : undefined
+        }
       />
+      {showResume && (
+        <button
+          type="button"
+          className={`desk-effects-close desk-effects-resume${still ? ' is-still' : ''}`}
+          style={resumeStyle}
+          aria-label="날아다니는 마스코트 다시 움직이기"
+          title="다시 움직이기"
+          onClick={() => {
+            setStillTapped(false);
+            returnToFlight();
+            if (preferences.companionPaused) update({ companionPaused: false });
+          }}
+        >
+          <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7 4.5v15l13-7.5z" />
+          </svg>
+        </button>
+      )}
+      {showClose && (
+        <button
+          type="button"
+          className={`desk-effects-close${still ? ' is-still' : ''}`}
+          style={closeStyle}
+          aria-label="날아다니는 마스코트 숨기기"
+          title="숨기기(화면 설정에서 다시 켤 수 있어요)"
+          onClick={() => {
+            setStillTapped(false);
+            returnToFlight();
+            update({ companionEnabled: false });
+          }}
+        >
+          <svg
+            width="8"
+            height="8"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="4"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      )}
       {!reduced &&
         !preferences.companionPaused &&
         flocks.map((flock) => (

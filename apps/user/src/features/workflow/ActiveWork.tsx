@@ -214,7 +214,7 @@ function ActiveRun({
   );
 }
 
-function useActiveRuns() {
+export function useActiveRuns() {
   const user = useSession();
   const dashboard = useApi('getDashboard');
   const list = usePagedApi('listWorkflows', { query: { limit: 100 } });
@@ -233,7 +233,12 @@ function useActiveRuns() {
 
 type OpenRun = { onOpen: (id: string) => void };
 
-function RecentRow({ id, workflow, onOpen }: OpenRun & { id: string; workflow?: Workflow }) {
+function RecentRow({
+  id,
+  workflow,
+  onOpen,
+  desk = false,
+}: OpenRun & { id: string; workflow?: Workflow; desk?: boolean }) {
   const run = useApi('getRun', { path: { run_id: id } });
   const reportId = workflow?.latest_report_id;
   const report = useApi(
@@ -252,6 +257,36 @@ function RecentRow({ id, workflow, onOpen }: OpenRun & { id: string; workflow?: 
     revision.report_id === reportId
       ? revision.title?.trim()
       : undefined;
+  if (desk)
+    return (
+      <QueryState query={run}>
+        {run.data && (
+          <button type="button" className="hz-row" onClick={() => onOpen(id)}>
+            <Status value={run.data.status} />
+            <span className="hz-row-text">
+              <b>{title || (report.isFetching ? '제목 확인 중…' : '제목이 없습니다')}</b>
+              <small>
+                보고 시작일 · <DateTime value={run.data.period_start} />
+              </small>
+            </span>
+            <svg
+              className="hz-row-arrow"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        )}
+      </QueryState>
+    );
   return (
     <QueryState query={run}>
       {run.data && (
@@ -286,6 +321,12 @@ export function RecentEntries({ onOpen }: OpenRun) {
       {list.data && !recent.length && <p>진행 중인 업무가 없습니다.</p>}
     </>
   );
+}
+
+/** 업무 데스크 '할 일' 칸: 대시보드가 알려 준 진행 중 업무 1건. 전체 목록은 진행 중 화면에서만 부른다. */
+export function DeskRun({ run, onOpen }: OpenRun & { run: Run }) {
+  const workflow = useApi('getWorkflow', { path: { workflow_id: run.workflow_id } });
+  return <RecentRow id={run.id} workflow={workflow.data} onOpen={onOpen} desk />;
 }
 
 export function ActiveWork({ onOpen }: OpenRun) {

@@ -6,17 +6,19 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
   type MouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useContext,
   useEffect,
   useRef,
   useState,
 } from 'react';
-import { preload } from 'react-dom';
+import { flushSync, preload } from 'react-dom';
 import { workspaceView } from '@/features/auth/workspace-navigation';
 import { adminScope } from '@/features/company-admin/admin-scope';
 import { companyMemberOptions } from '@/features/company-admin/companyMemberOptions';
-import { DeskEffects } from '@/features/personalization';
+import { clearEvidenceDrafts } from '@/features/evidence/drafts';
+import { DeskEffects, Preferences, ThemeDial, ThemePageLink } from '@/features/personalization';
 import { dictionaryOptions } from '@/features/team-admin/dictionaryOptions';
 import { ApiError, call, onSessionExpired, prepareFirstPage, resetApi } from '@/shared/api/client';
 import type { LoginStart, User } from '@/shared/api/generated/types';
@@ -25,6 +27,7 @@ import { rememberScopes } from '@/shared/api/navigation-reads';
 import { deviceId } from '@/shared/browser/storage';
 import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
+import { DeskMascot } from '@/shared/ui/DeskMascot';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { GoogleOAuthCancellationNotice } from './GoogleOAuthCancellationNotice';
 import { requestGoogleLogin } from './google-login';
@@ -158,15 +161,47 @@ export function SessionGate({
   const [scopes, setScopes] = useState<LoginStart['requested_scopes']>(['identity']);
   const [testRole, setTestRole] = useState<LocalTestRole>('flow');
   const prev = useRef<string | undefined>(undefined);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  useEffect(() => {
-    try {
-      setSidebarOpen(sessionStorage.getItem('desk-sidebar') !== 'compact');
-    } catch {
-      setSidebarOpen(true);
-    }
-  }, []);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const navigationPanel = useRef<HTMLElement>(null);
+  const navigationToggle = useRef<HTMLButtonElement>(null);
+  const returnToToggle = useRef(false);
+  useEffect(() => {
+    if (!mobileNavigationOpen) return;
+    returnToToggle.current = false;
+    const links = navigationPanel.current?.querySelectorAll<HTMLElement>('.hz-nav a[href]') ?? [];
+    // 묶음을 접어 둔 메뉴는 보이지 않으므로 건너뛴다.
+    [...links].find((link) => link.getClientRects().length > 0)?.focus();
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      returnToToggle.current = true;
+      setMobileNavigationOpen(false);
+    };
+    // 넓은 화면에서는 메뉴가 늘 보이므로, 창을 넓히면 열림 상태를 푼다.
+    const wide = window.matchMedia('(min-width: 901px)');
+    const widen = () => wide.matches && setMobileNavigationOpen(false);
+    document.addEventListener('keydown', close);
+    wide.addEventListener('change', widen);
+    return () => {
+      document.removeEventListener('keydown', close);
+      wide.removeEventListener('change', widen);
+      if (returnToToggle.current) navigationToggle.current?.focus();
+    };
+  }, [mobileNavigationOpen]);
+  function closeNavigation() {
+    returnToToggle.current = true;
+    setMobileNavigationOpen(false);
+  }
+  /** 열린 모바일 메뉴 안에서만 Tab이 돌게 한다. */
+  function keepFocusInNavigation(event: ReactKeyboardEvent<HTMLElement>) {
+    if (!mobileNavigationOpen || event.key !== 'Tab') return;
+    const items = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)'),
+    ].filter((item) => item.getClientRects().length > 0);
+    const edge = event.shiftKey ? items[0] : items.at(-1);
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? items.at(-1) : items[0])?.focus();
+  }
   const [activeView, setActiveView] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
@@ -285,6 +320,7 @@ export function SessionGate({
         return;
       }
     }
+    clearEvidenceDrafts();
     resetApi();
     await qc.cancelQueries();
     qc.clear();
@@ -693,9 +729,15 @@ export function SessionGate({
       void qc.prefetchInfiniteQuery(companyMemberOptions(companies[0].company.id));
     prefetchWorkspace(qc, id);
   }
+  const pendingReviews = dashboard.data?.review_pending.length ?? 0;
+  const workRunning = !!dashboard.data?.active_run;
+  function navigationBadge(id: WorkspaceDestination) {
+    return id === 'review' ? pendingReviews : 0;
+  }
   function renderNavigationLink(
     item: { id: WorkspaceDestination; label: string; icon: string; href: string },
     groupTitle?: string,
+    admin = false,
   ) {
     const label = item.label;
     const view =
@@ -709,19 +751,19 @@ export function SessionGate({
         : item.id === 'desk'
           ? ''
           : null;
+    const badge = navigationBadge(item.id);
 
     return (
       <a
         key={item.id}
         href={item.href}
+        className={admin ? 'hz-link hz-link-admin' : 'hz-link'}
         onMouseEnter={() => {
           if (pathname !== new URL(item.href, window.location.href).pathname)
             router.prefetch(item.href);
           preloadWorkspace(item.id);
         }}
         onFocus={() => preloadWorkspace(item.id)}
-        title={sidebarOpen ? undefined : label}
-        aria-label={label}
         aria-current={destinationIsCurrent(item.id) ? 'page' : undefined}
         onClick={(event) => {
           if (groupTitle) {
@@ -731,10 +773,43 @@ export function SessionGate({
         }}
       >
         <NavigationIcon name={item.icon} />
-        <span>{label}</span>
+        <span className="hz-link-label">{label}</span>
+        {admin && <span className="hz-permission">권한</span>}
+        {item.id === 'active' && workRunning && (
+          <span className="hz-live">
+            <span className="visually-hidden">진행 중</span>
+          </span>
+        )}
+        {badge > 0 && (
+          <span className="hz-count">
+            {badge}
+            <span className="visually-hidden">건</span>
+          </span>
+        )}
       </a>
     );
   }
+  /** 새 업무: 업무 데스크의 '새 업무' 칸으로 가서 그 칸에 초점을 둔다 */
+  function startNewWork() {
+    // 메뉴가 열린 동안 본문은 비활성이라, 먼저 닫힌 상태를 반영해야 초점을 옮길 수 있다.
+    flushSync(() => setMobileNavigationOpen(false));
+    const target = document.getElementById('new-work');
+    if (pathname === '/' && !activeView && target) {
+      target.scrollIntoView({ block: 'start' });
+      target.focus({ preventScroll: true });
+      return;
+    }
+    if (pathname === '/') {
+      // 같은 화면(/) 안의 이동은 popstate로만 보기가 바뀐다. 초점은 새 업무 칸이 그려질 때 옮긴다.
+      setActiveView('');
+      window.history.pushState({}, '', '/#new-work');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      return;
+    }
+    router.push('/#new-work');
+  }
+  const groupEntries = navigationEntries.filter((entry) => entry.kind === 'group');
+  const adminEntries = navigationEntries.filter((entry) => entry.kind === 'link');
   return (
     <Session.Provider value={user}>
       <FlowPracticeContext.Provider
@@ -751,99 +826,9 @@ export function SessionGate({
         }
       >
         <DeskEffects userId={user.id} />
-        <header className="app-header">
-          <div className="header-inner">
-            <a className="brand" href="/" onClick={(event) => selectView('', event)}>
-              <ThemeLogo />
-              해줘
-            </a>
-            <button
-              type="button"
-              className="secondary sidebar-toggle"
-              aria-expanded={sidebarOpen}
-              aria-controls="app-navigation"
-              aria-label={sidebarOpen ? '사이드바 닫기' : '사이드바 열기'}
-              title={sidebarOpen ? '사이드바 닫기' : '사이드바 열기'}
-              onClick={() => {
-                setSidebarOpen(!sidebarOpen);
-                try {
-                  sessionStorage.setItem('desk-sidebar', sidebarOpen ? 'compact' : 'expanded');
-                } catch {
-                  /* Keep the in-memory sidebar state. */
-                }
-              }}
-            >
-              <svg
-                width="19"
-                height="19"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <path d="M9 4v16" />
-                <path d={sidebarOpen ? 'm16 9-3 3 3 3' : 'm14 9 3 3-3 3'} />
-              </svg>
-            </button>
-            <p className="header-breadcrumb">
-              <span>워크스페이스</span>
-              <span aria-hidden="true">›</span>
-              <strong>
-                {pathname.startsWith('/support')
-                  ? '고객 문의'
-                  : pathname.startsWith('/admin')
-                    ? companyMode
-                      ? '회사 관리자'
-                      : '팀 관리자'
-                    : pathname.startsWith('/mypage')
-                      ? '마이페이지'
-                      : pathname.startsWith('/review')
-                        ? '검토 대기함'
-                        : activeView === 'active'
-                          ? '진행 중인 업무'
-                          : activeView === 'confirmations'
-                            ? '알림함'
-                            : activeView === 'absences'
-                              ? '휴가 관리'
-                              : activeView === 'calendar'
-                                ? '내 일정 달력'
-                                : activeView === 'checklist'
-                                  ? '내 체크리스트'
-                                  : activeView === 'history'
-                                    ? '업무 이력'
-                                    : activeView === 'evidence'
-                                      ? '증빙 관리'
-                                      : activeView === 'library'
-                                        ? '보고서 보관함'
-                                        : '업무 데스크'}
-              </strong>
-            </p>
-            <div className="header-actions">
-              <a
-                className="header-guide-link"
-                href="/?view=confirmations"
-                aria-label="알림함"
-                title="알림함"
-                onClick={(event) => selectView('confirmations', event)}
-              >
-                <NavigationIcon name="Bell" />
-              </a>
-            </div>
-            <div className="account-menu">
-              <button
-                type="button"
-                className="mobile-navigation-toggle"
-                aria-expanded={mobileNavigationOpen}
-                aria-controls="app-navigation"
-                onClick={() => setMobileNavigationOpen((open) => !open)}
-              >
-                {mobileNavigationOpen ? '메뉴 닫기' : '메뉴'}
-              </button>
-            </div>
-          </div>
-        </header>
+        <a className="hz-skip" href="#main-content">
+          본문으로 건너뛰기
+        </a>
         {activePracticeRole && (
           <nav className="flow-practice-launcher" aria-label="Flow 실습 역할">
             <fieldset className="flow-practice-roles" id="flow-practice-roles">
@@ -899,70 +884,235 @@ export function SessionGate({
             </div>
           </nav>
         )}
-        <div className="authenticated-layout" data-sidebar-open={sidebarOpen}>
+        <div className="hz-app" data-nav-open={mobileNavigationOpen || undefined}>
           <aside
             id="app-navigation"
-            className={`app-sidebar${mobileNavigationOpen ? ' is-open' : ''}`}
+            className="hz-side"
+            aria-label="사이드 메뉴"
+            ref={navigationPanel}
+            onKeyDown={keepFocusInNavigation}
           >
-            <nav className="workspace-navigation" aria-label="주 메뉴">
-              {navigationEntries.map((entry) => {
-                if (entry.kind === 'link') return renderNavigationLink(entry.link);
-                const links = entry.links.map((item) => renderNavigationLink(item, entry.title));
-                return (
-                  <details
-                    className="app-nav-group app-nav-disclosure"
-                    key={entry.title}
-                    open={!sidebarOpen || (expandedNavigationGroups[entry.title] ?? true)}
-                    onToggle={(event) => {
-                      if (!sidebarOpen) return;
-                      const isOpen = event.currentTarget.open;
-                      setExpandedNavigationGroups((current) => ({
-                        ...current,
-                        [entry.title]: isOpen,
-                      }));
-                    }}
-                  >
-                    <summary>{entry.title}</summary>
-                    <div className="app-nav-submenu">{links}</div>
-                  </details>
-                );
-              })}
-            </nav>
-            <div className="sidebar-account">
+            {mobileNavigationOpen && (
               <button
                 type="button"
-                className="quiet"
-                aria-label={loggingOut ? '로그아웃 중…' : '로그아웃'}
-                title="로그아웃"
+                className="hz-icon hz-menu-close"
+                aria-label="메뉴 닫기"
+                onClick={closeNavigation}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            )}
+            <a className="hz-logo" href="/" onClick={(event) => selectView('', event)}>
+              <ThemeLogo />
+              해줘
+            </a>
+            <nav className="hz-nav" aria-label="주 메뉴">
+              {groupEntries.map((entry, index) => {
+                if (entry.kind !== 'group') return null;
+                const expanded = expandedNavigationGroups[entry.title] ?? true;
+                const listId = `hz-nav-group-${index + 1}`;
+                const hidden = entry.links.reduce((sum, item) => sum + navigationBadge(item.id), 0);
+                return (
+                  <div className={`hz-group hz-group-${index + 1}`} key={entry.title}>
+                    <button
+                      type="button"
+                      className="hz-group-toggle"
+                      aria-expanded={expanded}
+                      aria-controls={listId}
+                      onClick={() =>
+                        setExpandedNavigationGroups((current) => ({
+                          ...current,
+                          [entry.title]: !expanded,
+                        }))
+                      }
+                    >
+                      <span className="hz-chip">{entry.title}</span>
+                      {!expanded && hidden > 0 && (
+                        <span className="hz-count">
+                          {hidden}
+                          <span className="visually-hidden">건</span>
+                        </span>
+                      )}
+                      <i aria-hidden="true" />
+                      <svg
+                        className="hz-chevron"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </button>
+                    <div className="hz-group-list" id={listId} hidden={!expanded}>
+                      {entry.links.map((item) => renderNavigationLink(item, entry.title))}
+                    </div>
+                  </div>
+                );
+              })}
+              {adminEntries.length > 0 && (
+                <div className="hz-admin">
+                  {adminEntries.map(
+                    (entry) =>
+                      entry.kind === 'link' && renderNavigationLink(entry.link, undefined, true),
+                  )}
+                </div>
+              )}
+            </nav>
+            <a className="hz-buddy" href="/guide">
+              <DeskMascot name="cat-hello" width={110} height={104} />
+              <strong>처음이라면 가이드부터!</strong>
+              <small>업무 데스크를 차례로 둘러봐요</small>
+            </a>
+            <button type="button" className="hz-new-work" onClick={startNewWork}>
+              <span className="hz-new-work-star" aria-hidden="true">
+                <svg
+                  width="26"
+                  height="26"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M12 2.5l2.4 6.1 6.1 2.4-6.1 2.4-2.4 6.1-2.4-6.1L3.5 11l6.1-2.4z" />
+                </svg>
+              </span>
+              <span className="hz-new-work-plus" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.8"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
+              <span className="hz-new-work-text">
+                <b>새 업무</b>
+                <small>녹음·자료로 시작</small>
+              </span>
+            </button>
+            <div className="hz-me">
+              <b>{user.display_name}</b>
+              <Preferences userId={user.id} />
+              <button
+                type="button"
+                className="hz-round hz-logout"
                 disabled={loggingOut}
                 aria-busy={loggingOut}
                 onClick={() => void handleLogout()}
               >
                 <svg
-                  className="logout-icon"
-                  aria-hidden="true"
-                  width="18"
-                  height="18"
+                  width="14"
+                  height="14"
                   viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
                   fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  aria-hidden="true"
                 >
-                  <path d="M10 4H4v16h6M10 12h11m-4-4 4 4-4 4" />
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
                 </svg>
                 <span>{loggingOut ? '로그아웃 중…' : '로그아웃'}</span>
               </button>
-              {logoutError && (
-                <p className="sidebar-logout-error" role="alert">
-                  {logoutError}
-                </p>
-              )}
             </div>
+            {logoutError && (
+              <p className="hz-logout-error" role="alert">
+                {logoutError}
+              </p>
+            )}
           </aside>
-          <div className="authenticated-content">{children}</div>
+          <button
+            type="button"
+            className="hz-scrim"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={closeNavigation}
+          />
+          <div className="hz-main" inert={mobileNavigationOpen}>
+            <header className="hz-top">
+              <button
+                type="button"
+                className="hz-icon hz-menu-toggle"
+                ref={navigationToggle}
+                aria-expanded={mobileNavigationOpen}
+                aria-controls="app-navigation"
+                aria-label="메뉴 열기"
+                onClick={() => setMobileNavigationOpen(true)}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              </button>
+              <div className="hz-tools">
+                <a className="hz-icon" href="/guide" title="가이드">
+                  <span className="visually-hidden">가이드</span>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7" />
+                    <path d="M12 17h.01" />
+                  </svg>
+                </a>
+                <a
+                  className="hz-icon"
+                  href="/?view=confirmations"
+                  aria-label="알림함"
+                  title="알림함"
+                  aria-current={
+                    pathname === '/' && activeView === 'confirmations' ? 'page' : undefined
+                  }
+                  onClick={(event) => selectView('confirmations', event)}
+                >
+                  <NavigationIcon name="Bell" />
+                </a>
+                <ThemePageLink current={pathname === '/theme'} />
+              </div>
+            </header>
+            <div className="hz-content" id="main-content" tabIndex={-1}>
+              {children}
+            </div>
+          </div>
         </div>
+        {!mobileNavigationOpen && <ThemeDial userId={user.id} />}
         <Result error={action.error} notice="" />
       </FlowPracticeContext.Provider>
     </Session.Provider>

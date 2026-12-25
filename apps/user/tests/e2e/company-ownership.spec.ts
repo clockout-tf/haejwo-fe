@@ -22,6 +22,7 @@ import type {
   InputItem,
   InputList,
   Job,
+  JobList,
   JobRef,
   OutputList,
   OwnerBackupResult,
@@ -37,6 +38,7 @@ import type {
   Workflow,
 } from '@/shared/api/generated/types';
 import { type Actor, isolatedActor, until } from './support/actor';
+import { approvedFileBytes } from './support/approved-file';
 import { companyDocxTemplate, createCompany } from './support/company-fixture';
 import {
   comparePcOutputs,
@@ -502,6 +504,10 @@ async function produceReport(
   await page
     .getByLabel(/직접 자료 입력/)
     .setInputFiles({ name: filename, mimeType: 'text/plain', buffer: bytes });
+  await page
+    .getByRole('group', { name: '자료 기밀 등급', exact: true })
+    .getByText('일반', { exact: true })
+    .click();
   await page.getByRole('checkbox', { name: /보고서 생성·검수용 파일 전송 동의/ }).check();
   if (companyId)
     await expect(
@@ -542,8 +548,9 @@ async function produceReport(
     status: 'valid',
     upload_id: upload.id,
   });
-  const inputRow = page.locator('.item').filter({ has: page.getByText(filename, { exact: true }) });
-  await expect(inputRow.locator('[data-state="valid"]')).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: `${filename} 보고서에 포함`, exact: true }),
+  ).toBeChecked();
   await page.getByRole('button', { name: '자료 선택 완료', exact: true }).click();
   const reportId = await until(
     async () => {
@@ -605,16 +612,20 @@ async function restoreForm(
   if (!ready.json_file || !ready.manifest || (company && !ready.pdf))
     throw new Error('백업 구성 파일이 없습니다.');
   if (!company) expect(ready.pdf).toBeNull();
+  // 이름표 안에 '파일 선택' 글자도 있어 전체 일치로 찾지 않는다.
   await form
-    .getByLabel(company ? '구조화 JSON (필수)' : '보고서 내용 (JSON) (필수)', { exact: true })
+    .getByLabel(company ? '구조화 JSON (필수)' : '보고서 내용 (JSON) (필수)')
     .setInputFiles(await downloadedFile(actor, ready.json_file));
   await form
-    .getByLabel(company ? '서명 목록 (필수)' : '서명 파일 (Manifest) (필수)', { exact: true })
+    .getByLabel(company ? '서명 목록 (필수)' : '서명 파일 (Manifest) (필수)')
     .setInputFiles(await downloadedFile(actor, ready.manifest));
   if (ready.pdf)
-    await form
-      .getByLabel('PDF (필수)', { exact: true })
-      .setInputFiles(await downloadedFile(actor, ready.pdf));
+    await form.getByLabel('PDF (필수)').setInputFiles({
+      name: ready.pdf.filename,
+      mimeType: ready.pdf.media_type,
+      // 회원 내려받기 PDF에는 워터마크가 들어가 서명과 맞지 않으므로 저장된 원본을 쓴다.
+      buffer: approvedFileBytes(ready.pdf.id),
+    });
   await form.getByLabel('복원 동작').selectOption(mode);
   const restoring = observe(page, 'POST', '/backups/import-v2');
   await form
@@ -745,6 +756,10 @@ async function finalizePersonalBackupReport(
     .getByRole('combobox', { name: '계산 자료 역할', exact: true })
     .selectOption(fixture.role);
   await page.getByLabel(/직접 자료 입력/).setInputFiles(fixture.input);
+  await page
+    .getByRole('group', { name: '자료 기밀 등급', exact: true })
+    .getByText('일반', { exact: true })
+    .click();
   await page.getByRole('checkbox', { name: /보고서 생성·검수용 파일 전송 동의/ }).check();
   await page.getByRole('button', { name: '선택 파일 전송 (1)', exact: true }).click();
   await expect(
@@ -754,8 +769,15 @@ async function finalizePersonalBackupReport(
   const reportId = await until(
     async () => {
       const status = await actor.call<Run>('GET', `/runs/${run.id}`);
-      if (status.status === 'blocked')
-        throw new Error(`개인 완료용 문서 생성이 중단됐습니다: ${status.error_code}`);
+      if (status.status === 'blocked') {
+        // 본문 추출을 기다리는 동안에도 잠시 blocked이므로 실제로 실패한 작업이 있을 때만 멈춘다.
+        const { items } = await actor.call<JobList>('GET', `/runs/${run.id}/jobs`);
+        const failed = items.find((job) => job.status === 'failed' || job.status === 'blocked');
+        if (failed)
+          throw new Error(
+            `개인 완료용 문서 생성이 중단됐습니다: ${failed.kind} ${failed.error_code}`,
+          );
+      }
       if (status.status !== 'editing') return;
       return (
         (await actor.call<Workflow>('GET', `/workflows/${workflow.id}`)).latest_report_id ??
@@ -945,7 +967,7 @@ test('AT-C17 회사 관리자 화면에서 팀을 등록하고 편입·권한 �
   );
   const teamAdminLink = ownerPage
     .getByRole('navigation', { name: '주 메뉴' })
-    .getByRole('link', { name: '팀 관리자', exact: true });
+    .getByRole('link', { name: /^팀 관리자/ });
   await expect(teamAdminLink).toBeVisible();
   await expect(ownerPage.getByRole('heading', { name: '단어집', exact: true })).toHaveCount(0);
   await ownerPage.getByRole('button', { name: '팀 등록', exact: true }).click();

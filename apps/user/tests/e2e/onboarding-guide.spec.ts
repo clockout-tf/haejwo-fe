@@ -10,6 +10,13 @@ const runId = process.env.HAEJWO_E2E_RUN_ID;
 
 test.use({ storageState: authorState || { cookies: [], origins: [] } });
 
+// 상단 가이드는 안내 페이지를 열고, 그 페이지에서 저장된 단계부터 메인 화면 안내를 다시 시작한다.
+async function openGuideFromHeader(page: Page) {
+  await page.getByRole('banner').getByRole('link', { name: '가이드', exact: true }).click();
+  await expect(page).toHaveURL(/\/guide$/);
+  await page.getByRole('button', { name: '메인 화면에서 안내 시작', exact: true }).click();
+}
+
 async function withFreshGuideProgress(owner: Actor, run: () => Promise<void>) {
   let previousProgress: GuideProgress | undefined;
   const errors: unknown[] = [];
@@ -161,7 +168,7 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
     await page.goto(`${base}/`);
     await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
     await expect(guide).toHaveCount(0);
-    await page.getByRole('link', { name: '가이드', exact: true }).click();
+    await openGuideFromHeader(page);
     await expect(guide.getByRole('heading', { name: stepTitles[initialStep - 1] })).toBeVisible();
     for (let step = initialStep; step > 1; step -= 1) {
       await guide.getByRole('button', { name: '이전' }).click();
@@ -181,7 +188,7 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
       skipped: true,
     });
     await reloadWithoutAutomaticGuide(page);
-    await page.getByRole('link', { name: '가이드', exact: true }).click();
+    await openGuideFromHeader(page);
     await expect(guide.getByRole('heading', { name: stepTitles[1] })).toBeVisible();
 
     await owner.call('PUT', '/settings/guide-progress', {
@@ -212,7 +219,7 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
       skipped: true,
     });
     await reloadWithoutAutomaticGuide(page);
-    await page.getByRole('link', { name: '가이드', exact: true }).click();
+    await openGuideFromHeader(page);
     await expect(guide.getByRole('heading', { name: stepTitles[2] })).toBeVisible();
 
     for (let step = 3; step > 1; step -= 1) {

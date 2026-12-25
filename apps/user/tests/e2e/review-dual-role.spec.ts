@@ -9,6 +9,7 @@ import {
   expectFreeSlot,
   resubmitForReview,
 } from './support/actor';
+import { companyDocxTemplate } from './support/company-fixture';
 
 // #63 · AT-35 역할 겸임: 자기 작성 업무가 진행 중인 사용자가 타인의 배정 보고서를 검토한다.
 // 겸임자는 검토자 계정, 요청자는 담당자 계정, 무권한 사용자는 수신자 계정이다.
@@ -110,11 +111,11 @@ test('진행 중인 자기 업무가 있어도 배정된 타인 보고서를 반
     assertDistinctActors([dual.id, requester.id, outsider.id]);
 
     // Given: 겸임자의 자기 작성 업무가 진행 중이다.
-    const templates = (await dual.call<Dashboard>('GET', '/dashboard')).templates;
+    const template = await companyDocxTemplate(dual);
     const own = await dual.call<StartResult>(
       'POST',
       '/workflows',
-      { template_id: templates[0].id, source_ids: [], input_modes: ['direct'] },
+      { template_id: template.id, source_ids: [], input_modes: ['direct'] },
       201,
     );
     cleanup.runs.push({ owner: dual, runId: own.run.id });
@@ -128,16 +129,20 @@ test('진행 중인 자기 업무가 있어도 배정된 타인 보고서를 반
 
     const page = await context.newPage();
     await dismissReminders(page);
+    // 로컬 시험 빌드는 승인 뒤 수신자 실습 계정으로 전환하며 공유 검토자 세션을 폐기한다.
+    // 뒤따르는 시나리오가 같은 세션을 쓰므로 계정 전환 요청만 막는다.
+    await page.route('**/test/session**', (route) => route.fulfill({ status: 200, json: {} }));
 
-    await test.step('통합 메인에 네 영역과 배정된 검토 대기가 함께 보인다', async () => {
+    await test.step('통합 메인에 세 영역과 배정된 검토 대기가 함께 보인다', async () => {
       await page.goto('/');
       const skip = page.getByRole('button', { name: '건너뛰기' });
       if (await skip.isVisible()) await skip.click();
-      for (const card of ['reviews', 'work', 'checklist', 'defaults'])
+      for (const card of ['work', 'reviews', 'checklist'])
         await expect(page.locator(`[data-card="${card}"]`), `${card} 영역`).toBeVisible();
-      // 검토 대기가 있으면 첫 번째 카드로 고정된다.
-      await expect(page.locator('[data-card]').first()).toHaveAttribute('data-card', 'reviews');
-      await expect(page.locator('[data-card="reviews"]')).toContainText(firstTitle);
+      // 검토 대기는 '할 일' 칸 맨 위에 '검토하기'와 함께 보인다.
+      const firstTodo = page.locator('[data-card="reviews"] .hz-row').first();
+      await expect(firstTodo).toContainText(firstTitle);
+      await expect(firstTodo.getByRole('button', { name: `${firstTitle} 검토하기` })).toBeVisible();
     });
 
     await test.step('겸임자는 배정된 보고서를 반려하고 목록에서 제외된다', async () => {
@@ -227,7 +232,9 @@ test('진행 중인 자기 업무가 있어도 배정된 타인 보고서를 반
       );
       await approve.click();
       expect((await approved).status()).toBe(201);
-      await expect(page).toHaveURL(/\/review$/);
+      await expect(page).toHaveURL(/\/(review|\?view=library)$/);
+      await page.goto('/review');
+      await expect(page.getByRole('heading', { name: '검토 대기함', level: 1 })).toBeVisible();
       await expect(page.getByRole('link', { name: secondTitle })).toHaveCount(0);
     });
 

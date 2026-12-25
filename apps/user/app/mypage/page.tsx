@@ -5,7 +5,6 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { GoogleOAuthCancellationNotice, useSession } from '@/features/auth';
 import { Documents, PcAgent } from '@/features/document';
 import { Lifecycle, PersonalBackup } from '@/features/lifecycle';
-import { ThemePicker } from '@/features/personalization';
 
 import {
   AccountSettings,
@@ -19,6 +18,7 @@ import { PersonalTemplates } from '@/features/settings/PersonalTemplates';
 import { Schedules } from '@/features/workflow';
 import { pageOptions, useApi } from '@/shared/api/hooks';
 import { Panel, QueryState } from '@/shared/ui';
+import { SubBanner } from '@/shared/ui/SubBanner';
 import './connections.css';
 import { MemberSessionGate } from '../member-session-gate';
 
@@ -101,11 +101,18 @@ function MyPage() {
         <div>
           <p className="eyebrow">내 공간</p>
           <h1>마이페이지</h1>
-          <p className="muted">내 프로필과 다음 업무에 적용할 설정을 관리합니다.</p>
+          <p className="hz-pdesc">내 정보와 다음 업무에 적용할 기본 설정을 관리해요.</p>
         </div>
       </div>
       <GoogleOAuthCancellationNotice screen="mypage" />
       <PcAgent />
+      <SubBanner
+        tone="sky"
+        lead={user?.display_name.slice(0, 1) || '해'}
+        title={user?.display_name || '내 정보'}
+        text={`${user?.timezone || 'Asia/Seoul'} 시간대 · ${user?.email ?? ''}`}
+        mascot="cat-hello"
+      />
       <div className="settings-layout">
         <aside className="settings-nav" aria-label="마이페이지 메뉴">
           <div className="settings-profile">
@@ -141,7 +148,6 @@ function MyPage() {
               <AccountSettings section="notifications" />
               <div className="row profile-theme-actions">
                 <a href="/?guide=1">업무 가이드 다시 보기</a>
-                {user && <ThemePicker userId={user.id} />}
               </div>
               <Panel title="정책 및 문의">
                 <nav aria-label="정책 및 문의">

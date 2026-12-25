@@ -4,7 +4,10 @@ import type { ReactNode } from 'react';
 import Providers from './providers';
 import './globals.css';
 import './workdesk.css';
-import './workdesk-themes.css';
+import './noto-sans-kr.css';
+import './calendar-fonts.css';
+import './member-shell.css';
+import './theme-sky.css';
 
 export const metadata: Metadata = {
   title: '해줘 | 업무 보고 자동화',

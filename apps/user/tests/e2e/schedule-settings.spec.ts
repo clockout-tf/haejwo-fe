@@ -33,12 +33,14 @@ test('작성자는 정기 보고 일정을 등록·변경·비활성화하고 �
     .locator('..');
   await schedulePanel.getByRole('button', { name: '일정 등록' }).click();
 
-  const createForm = page.getByRole('button', { name: '정기 일정 저장' }).locator('xpath=..');
-  await createForm.getByLabel('주기').selectOption('daily');
-  await createForm.getByRole('textbox', { name: '시간대 *', exact: true }).fill('UTC');
-  await createForm.getByLabel('사용자 시간대의 예정 실행 시각').fill(scheduledTime);
-  await createForm.getByLabel('보고 기간 산정 규칙 (JSON)').fill('{}');
-  await createForm.getByLabel('활성화').check();
+  const createForm = page.getByRole('dialog').filter({
+    has: page.getByRole('button', { name: '정기 일정 저장' }),
+  });
+  await createForm.getByLabel('반복 주기').selectOption('daily');
+  await createForm.getByLabel('실행 시각', { exact: true }).fill(scheduledTime);
+  await createForm.getByText('시간대와 보고 기간').click();
+  await createForm.getByLabel('시간대', { exact: true }).fill('UTC');
+  await createForm.getByLabel('등록 후 일정 활성화').check();
 
   const createResponse = page.waitForResponse(
     (response) =>
@@ -49,7 +51,7 @@ test('작성자는 정기 보고 일정을 등록·변경·비활성화하고 �
 
   let scheduleEntry = schedulePanel
     .locator('.item')
-    .filter({ hasText: `daily · ${scheduledTime} · UTC · 활성` });
+    .filter({ hasText: `매일 · ${scheduledTime} · UTC · 활성` });
   await expect(scheduleEntry).toHaveCount(1);
   await scheduleEntry.getByRole('button', { name: '일정 설정 / 회차' }).click();
 
@@ -67,7 +69,7 @@ test('작성자는 정기 보고 일정을 등록·변경·비활성화하고 �
 
   scheduleEntry = schedulePanel
     .locator('.item')
-    .filter({ hasText: `daily · ${updatedTime} · UTC · 비활성` });
+    .filter({ hasText: `매일 · ${updatedTime} · UTC · 비활성` });
   await expect(scheduleEntry).toHaveCount(1);
   await page.reload();
 
@@ -76,6 +78,6 @@ test('작성자는 정기 보고 일정을 등록·변경·비활성화하고 �
     .locator('..')
     .locator('..')
     .locator('.item')
-    .filter({ hasText: `daily · ${updatedTime} · UTC · 비활성` });
+    .filter({ hasText: `매일 · ${updatedTime} · UTC · 비활성` });
   await expect(scheduleEntry).toHaveCount(1);
 });

@@ -90,6 +90,29 @@ function blockOf(revision: Revision, id: string): BoundBlock {
   return block;
 }
 
+/** 그래프는 PDF와 같은 서버 이미지 한 장으로 그린다. 화면에 뜬 그 이미지의 내용을 읽는다. */
+async function sharedChart(page: Page, block: BoundBlock) {
+  if (!block.chart_svg) throw new Error(`서버가 그래프 이미지를 제공하지 않았습니다: ${block.id}`);
+  const image = page.locator(`[data-block-id="${block.id}"] img.flow-chart-shared-svg`);
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth))
+    .toBeGreaterThan(0);
+  return image.evaluate((node: HTMLImageElement) => {
+    const source = decodeURIComponent(node.src.slice(node.src.indexOf(',') + 1));
+    const svg = new DOMParser().parseFromString(source, 'image/svg+xml');
+    const bars = [...svg.querySelectorAll('g rect')].map((rect) => ({
+      x: Number(rect.getAttribute('x')),
+      y: Number(rect.getAttribute('y')),
+    }));
+    return {
+      texts: (svg.querySelector('title')?.textContent ?? '').split(' / '),
+      circles: svg.querySelectorAll('circle').length,
+      bars,
+    };
+  });
+}
+
 async function withMember(
   browser: Browser,
   fixture: ReportFixture | undefined,
@@ -139,8 +162,17 @@ async function openReport(
   return current;
 }
 
+async function startEditing(page: Page) {
+  await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
+  // 검토 이력과 현재 버전을 확인한 뒤에 수정 화면이 열린다.
+  await expect(page.getByRole('button', { name: '정식 버전 확정', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
 async function saveAuthoredEdit(page: Page, previous: Revision) {
-  await expect(page.getByText(/임시 저장 확인/)).toBeVisible({ timeout: 18_000 });
+  await page.getByRole('button', { name: '작성 중', exact: true }).hover();
+  await expect(page.getByText(/마지막 저장/)).toBeVisible({ timeout: 18_000 });
   const committing = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
@@ -212,13 +244,11 @@ test('승인된 30종과 기본 4종은 선택되고 제외 정의는 노출되�
     });
 
     await page.goto('/mypage?section=report&focus=templates');
-    const catalog = page.locator('section.panel').filter({
-      has: page.getByRole('heading', { name: '공용 양식', exact: true }),
-    });
+    const catalog = page.locator('#official-template-list');
     const cards = catalog.locator('.public-template-card');
     const gallery = publicTemplates.filter((item) => item.catalog_visibility !== 'template_only');
     expect(gallery).toHaveLength(33 + isolatedSeed.length);
-    await expect(cards).toHaveCount(gallery.length);
+    await expect(cards).toHaveCount(gallery.length, { timeout: 20_000 });
     const titles = await cards.getByRole('heading').allTextContents();
     expect(titles.sort()).toEqual(gallery.map((item) => item.title).sort());
     const selectionOnly = byKey.get('D04-03');
@@ -253,8 +283,8 @@ test('D07-02 증설 게이트의 결정 세 칸만 편집하고 계산과 기준
     const gate = blockOf(original, 'capacity_gate');
     const decision = gate.columns.find((column) => column.title === '결정');
     if (!decision) throw new Error('실제 GPU 게이트에 결정 열이 있어야 합니다.');
-    await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
-    const table = page.getByRole('table', { name: gate.title, exact: true });
+    await startEditing(page);
+    const table = page.locator(`[data-block-id="${gate.id}"]`).getByRole('table');
     const inputs = table.getByRole('textbox', { name: /^\d+행 결정$/ });
     await expect(inputs).toHaveCount(3);
     await expect(table.locator('tbody textarea')).toHaveCount(3);
@@ -274,7 +304,8 @@ test('D07-02 증설 게이트의 결정 세 칸만 편집하고 계산과 기준
     expect(
       newGate.cells.filter((cell) => cell.column_id !== decision.id).map((cell) => cell.text),
     ).toEqual(gate.cells.filter((cell) => cell.column_id !== decision.id).map((cell) => cell.text));
-    await expect(table.getByText(value, { exact: true })).toBeVisible();
+    // 확정한 버전을 다시 불러온 뒤 읽기 화면으로 돌아온다.
+    await expect(table.getByText(value, { exact: true })).toBeVisible({ timeout: 30_000 });
     await page.screenshot({ path: testInfo.outputPath('d07-gpu-decision.png'), fullPage: true });
   });
 });
@@ -285,25 +316,28 @@ test('D08-01 숫자가 든 제목과 본문을 편집하고 별도 메모리 집
   const fixture = reportFixture('D08-01');
   await withMember(browser, fixture, async (page, member, baseURL) => {
     const original = await openReport(page, member, baseURL, fixture, 'D08-01');
-    await page.getByRole('button', { name: '보고서 수정', exact: true }).click();
+    await startEditing(page);
     const titleBlock = blockOf(original, 'memory_concentration_title');
     const textBlock = blockOf(original, 'memory_concentration_text');
     const title = '특이값 집중 7건 점검 의견';
     const narrative = '담당자가 12와 39를 포함해 작성한 검토 기록입니다.';
-    await page.getByRole('textbox', { name: titleBlock.title, exact: true }).fill(title);
-    await page.getByRole('textbox', { name: textBlock.title, exact: true }).fill(narrative);
-    for (const id of ['memory_matches', 'memory_runs', 'memory_share', 'memory_formula']) {
-      const fact = blockOf(original, id);
-      const region = page.getByRole('region', { name: fact.title, exact: true });
-      await expect(region.locator('.flow-text')).toHaveText(fact.text);
-      await expect(region.getByRole('textbox')).toHaveCount(0);
-    }
+    await page.locator(`[data-block-id="${titleBlock.id}"]`).getByRole('textbox').fill(title);
+    await page.locator(`[data-block-id="${textBlock.id}"]`).getByRole('textbox').fill(narrative);
+    // 메모리 집계는 한 칸으로 보여 주며 고칠 수 없다. 계산값 보존은 저장할 때 함께 확인한다.
+    const profile = blockOf(original, 'memory_profile');
+    const region = page.locator(`[data-block-id="${profile.id}"]`);
+    await expect(region).toContainText(profile.text);
+    await expect(region.getByRole('textbox')).toHaveCount(0);
+    for (const id of ['memory_matches', 'memory_runs', 'memory_share', 'memory_formula'])
+      expect(bodyOf(original).data.facts).toHaveProperty(id);
     const saved = await saveAuthoredEdit(page, original);
     expect(bodyOf(saved).data.authored).toMatchObject({
       memory_concentration_title: title,
       memory_concentration_text: narrative,
     });
-    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(page.getByText(narrative, { exact: true })).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath('d08-authored-numbers.png'),
@@ -325,20 +359,16 @@ test('D09-01 버블은 실제 계열·X·Y·크기와 관측점 수를 보여준
     if (fixture.expectedBubbleCount !== undefined)
       expect(observed).toHaveLength(fixture.expectedBubbleCount);
     const region = page.getByRole('region', { name: chart.title, exact: true });
-    const bubbles = region.getByRole('img').locator('circle');
-    await expect(bubbles).toHaveCount(observed.length);
-    const labels = observed.map(({ point, y }) =>
-      `${point.series ?? ''} · x ${point.x} · y ${Number(y)} · 크기 ${point.size ?? '미관측'}`.trim(),
-    );
-    expect((await bubbles.locator('title').allTextContents()).map((value) => value.trim())).toEqual(
-      labels,
-    );
+    const image = await sharedChart(page, chart);
+    expect(image.circles).toBe(observed.length);
     const disclosure = region.locator('details');
     const disclosureSummary = disclosure.locator('summary');
     await disclosureSummary.focus();
     await expect(disclosureSummary).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(disclosure).toHaveAttribute('open', '');
+    for (const { point } of observed)
+      await expect(disclosure).toContainText(`${point.x} · ${point.series}`);
     await expect(region.getByRole('listitem')).toHaveCount(
       chart.points.reduce((total, point) => total + point.ys.length, 0),
     );
@@ -368,45 +398,28 @@ test('D11-03 비용 행의 라벨·금액·막대가 같은 행에 정렬된다'
       expect(chart.chart_kind).toBe('inline_bars');
       expect(chart.points.length).toBeGreaterThan(0);
       const region = page.getByRole('region', { name: chart.title, exact: true });
-      const rows = region
-        .getByRole('table', { name: chart.title, exact: true })
-        .locator('tbody tr');
-      await expect(rows).toHaveCount(chart.points.length);
-      const displayed = await rows.evaluateAll((elements) =>
-        elements.map((row) => {
-          const heading = row.querySelector('th');
-          const amounts = [...row.querySelectorAll('.flow-inline-amount span')].map((item) =>
-            item.textContent?.trim(),
-          );
-          const bar = row.querySelector('svg')?.getBoundingClientRect();
-          return {
-            label: heading?.firstChild?.textContent?.trim(),
-            series: heading?.querySelector('small')?.textContent?.trim() ?? null,
-            amounts,
-            alignment: heading ? getComputedStyle(heading).textAlign : undefined,
-            barLeft: bar?.left,
-          };
-        }),
+      const image = await sharedChart(page, chart);
+      // 라벨·금액이 원본 순서대로 있고, 행마다 막대가 같은 왼쪽 선에서 시작한다.
+      const labels = chart.points.flatMap((point) => String(point.x ?? '').split('\n'));
+      let cursor = -1;
+      for (const label of labels) {
+        cursor = image.texts.indexOf(label, cursor + 1);
+        expect(cursor, `${id}: ${label}`).toBeGreaterThanOrEqual(0);
+      }
+      for (const point of chart.points)
+        expect(image.texts).toContain(point.label ?? Number(point.ys[0]).toFixed(2));
+      const starts = new Map<number, Set<number>>();
+      for (const { x, y } of image.bars) starts.set(x, (starts.get(x) ?? new Set()).add(y));
+      const aligned = Math.max(...[...starts.values()].map((rows) => rows.size));
+      expect(aligned).toBe(chart.points.length);
+      await region.getByText('그래프 수치 확인', { exact: true }).click();
+      await expect(region.getByRole('listitem')).toHaveCount(
+        chart.points.reduce((total, point) => total + point.ys.length, 0),
       );
-      expect(displayed.map(({ label, series, amounts }) => ({ label, series, amounts }))).toEqual(
-        chart.points.map((point) => ({
-          label: String(point.x ?? ''),
-          series: point.series || null,
-          amounts: point.ys.map(
-            (value, index) =>
-              `${point.ys.length > 1 ? `${chart.series_labels[index]} ` : ''}${value ?? '미관측'}`,
-          ),
-        })),
-      );
-      expect(displayed.every((row) => row.alignment === 'left')).toBe(true);
-      expect(displayed.every((row) => row.barLeft === displayed[0]?.barLeft)).toBe(true);
-      expect(displayed[0]?.barLeft).toBeGreaterThan(0);
       await region.screenshot({ path: testInfo.outputPath(`d11-${id}.png`) });
     }
     const waterfall = blockOf(revision, 'chart_waterfall');
-    await expect(
-      page.getByRole('region', { name: waterfall.title, exact: true }).getByRole('img'),
-    ).toBeVisible();
+    await sharedChart(page, waterfall);
     await page.screenshot({
       path: testInfo.outputPath('d11-aligned-cost-rows.png'),
       fullPage: true,

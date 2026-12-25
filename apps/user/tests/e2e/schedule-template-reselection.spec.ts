@@ -162,7 +162,9 @@ test('실제 백엔드의 대기 회차에 선택한 양식을 적용한다', as
       const schedule = (await createdSchedule.json()).data;
       const dashboard = (await (await fetch('/api/v1/dashboard')).json()).data;
       const replacement = dashboard.templates.find(
-        (item: { id: string }) => item.id !== template.id,
+        // 문서형 일정의 대기 회차에는 같은 문서형 양식만 바로 적용된다.
+        (item: { id: string; definition_format?: string }) =>
+          item.id !== template.id && (item.definition_format ?? 'docx_v1') === 'docx_v1',
       );
       if (!replacement) throw Error('대체 양식이 없습니다');
       const disabled = await fetch(`/api/v1/templates/mine/${template.id}`, {
@@ -181,7 +183,7 @@ test('실제 백엔드의 대기 회차에 선택한 양식을 적용한다', as
     const seed = `import secrets, sys\nfrom datetime import timedelta\nfrom app.core.config import Config\nfrom app.platform.database.store import UnitOfWork,create_engine\ne=create_engine(Config(_env_file=None).database_url)\nwith e.begin() as c:\n u=UnitOfWork(c); u.add('schedule_occurrences',schedule_id=sys.argv[1],scheduled_at=u.timestamp-timedelta(minutes=1),timezone='UTC',period_start=u.timestamp-timedelta(days=1),period_end=u.timestamp-timedelta(minutes=1),registration_order=secrets.randbits(48),status='queued',schedule_version=1)\ne.dispose()`;
     execFileSync('docker', ['exec', '-i', apiContainer, 'python', '-c', seed, setup.scheduleId]);
     await page.goto('/mypage?section=report');
-    const schedule = page.locator('.item').filter({ hasText: 'daily · 09:00 · UTC' }).last();
+    const schedule = page.locator('.item').filter({ hasText: '매일 · 09:00 · UTC' }).last();
     await schedule.getByRole('button', { name: '일정 설정 / 회차' }).click();
     await schedule.getByRole('button', { name: '양식 다시 선택' }).click();
     const selection = schedule.getByRole('region', { name: '예약 양식 다시 선택' });

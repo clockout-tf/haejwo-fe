@@ -1,7 +1,8 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import {
-  type CSSProperties,
+  type MouseEvent,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -9,35 +10,35 @@ import {
   useRef,
   useState,
 } from 'react';
-import { SessionGate, useSession } from '@/features/auth';
-import { workspaceView } from '@/features/auth/workspace-navigation';
-import { prefetchWorkspace } from '@/features/auth/workspace-prefetch';
+import { prefetchWorkspace, SessionGate, useSession, workspaceView } from '@/features/auth';
 import { DeliveryOverview, ReceivedReports } from '@/features/delivery';
 import { PcAgent } from '@/features/document';
 import { EvidenceTasks } from '@/features/evidence';
 import { Backups } from '@/features/lifecycle';
-import {
-  DeskCalendar,
-  type DeskCardId,
-  DeskCardMoveHandle,
-  DeskCardResizeHandle,
-  Preferences,
-  useDeskLayout,
-} from '@/features/personalization';
-import { NotificationCard, RequestList } from '@/features/reminder';
-import { Checklist } from '@/features/reminder/Checklist';
+import { DeskCalendar } from '@/features/personalization';
+import { Checklist, NotificationCard, RequestList } from '@/features/reminder';
 import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
 import { Absences, Confirmations, Guide } from '@/features/settings';
-import { History, NewWorkflow, RecentWork, RunPanel, ScheduleDialog } from '@/features/workflow';
-import { ActiveWork } from '@/features/workflow/ActiveWork';
+import {
+  ActiveWork,
+  DeskPracticeGuide,
+  DeskRun,
+  History,
+  NewWorkflow,
+  RunPanel,
+  ScheduleDialog,
+} from '@/features/workflow';
 import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
-import { useAction, useApi, useCompleteList } from '@/shared/api/hooks';
-import { Empty, Panel, QueryState, Result, Status } from '@/shared/ui';
+import { useAction, useApi } from '@/shared/api/hooks';
+import { Panel, QueryState, Result } from '@/shared/ui';
+import { DateTime } from '@/shared/ui/DateTime';
+import { DeskMascot, type DeskMascotName } from '@/shared/ui/DeskMascot';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
 import { EvidenceManagement, ReportInbox } from './ReportInbox';
+import { ViewBanner } from './view-banner';
 
 type Selection =
   | {
@@ -126,13 +127,50 @@ function parseInputModes(value: string | null): StartInput['input_modes'] {
     );
 }
 
-const cardNames = {
-  work: '새 업무',
-  recent: '최근 업무',
-  checklist: '내 체크리스트',
-  reviews: '검토 대기 업무',
-  defaults: '현재 기본값',
-} as const;
+/** 같은 화면(/) 안의 보기 전환: 새로 불러오지 않고 주소만 바꾼다 */
+function openView(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+    return;
+  event.preventDefault();
+  window.history.pushState({}, '', event.currentTarget.href);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+/** 오늘(사용자 시간대) 마감인 확인할 일 수 */
+function dueToday(items: Request[], timeZone: string) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone });
+  const today = day.format(new Date());
+  return items.filter(
+    (item) => item.deadline_at && day.format(new Date(item.deadline_at)) === today,
+  ).length;
+}
+
+function DeskStat({
+  href,
+  label,
+  count,
+  image,
+  tone,
+  onClick,
+}: {
+  href: string;
+  label: string;
+  count: number;
+  image: DeskMascotName;
+  tone?: 'accent' | 'soft';
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  return (
+    <a className={`hz-stat${tone ? ` is-${tone}` : ''}`} href={href} onClick={onClick}>
+      <span>{label}</span>
+      <b>
+        {count}
+        <small>건</small>
+      </b>
+      <DeskMascot name={image} width={96} height={90} />
+    </a>
+  );
+}
 function Main() {
   const user = useSession();
   const dashboard = useApi('getDashboard');
@@ -169,11 +207,8 @@ function Main() {
   const [openingRequestId, setOpeningRequestId] = useState<string | null>(null);
   const [guideActive, setGuideActive] = useState(false);
   const [guideStep, setGuideStep] = useState(1);
-  const [editingLayout, setEditingLayout] = useState(false);
-  const [cardDropTarget, setCardDropTarget] = useState<DeskCardId | null>(null);
   const openingRequestIdRef = useRef<string | null>(null);
   const userId = user?.id || '';
-  const deskLayout = useDeskLayout(userId);
   const selectedRunId = selection.kind === 'run' ? selection.id : '';
   const selectedRun = useApi('getRun', { path: { run_id: selectedRunId } }, !!selectedRunId);
   const selectedRunWorkflow = useApi(
@@ -605,19 +640,6 @@ function Main() {
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
   const d = dashboard.data;
-  const sources = useCompleteList('listSources', { query: { limit: 100 } }, view === 'desk');
-  const inputNames =
-    sources.data?.items
-      .filter(
-        (source) => d?.defaults.input_source_ids.includes(source.id) && source.status === 'active',
-      )
-      .map((source) => (source.kind === 'drive' ? 'Google Drive' : 'PC 폴더')) || [];
-  const modesLabel = d?.defaults.input_modes
-    .map((mode) => ({ recording: '녹음', automatic: '자동 수집', direct: '직접 입력' })[mode])
-    .join(' · ');
-  const cardOrder = d?.review_pending.length
-    ? (['reviews', ...deskLayout.order.filter((id) => id !== 'reviews')] as typeof deskLayout.order)
-    : deskLayout.order;
   const activeStageLocation =
     selection.kind === 'none' || !workflowStage
       ? null
@@ -654,9 +676,20 @@ function Main() {
     history: '업무 이력',
     library: '보고서 보관함',
     evidence: '증빙 관리',
-    calendar: '내 일정 달력',
+    calendar: '캘린더',
   }[view];
-  const calendarWorkspace = view === 'calendar';
+  /** 하위 화면 제목 아래 한 줄 설명(시안 1). 서버 기능과 다른 약속은 적지 않는다. */
+  const viewDescription: string | undefined = {
+    desk: undefined,
+    active: '멈춘 단계부터 이어서 할 수 있어요.',
+    absences: '휴가·연차 기간을 등록하고 관리해요.',
+    confirmations: '내게 온 알림과 확인 기록을 모아 봐요.',
+    checklist: '나에게 온 확인 요청을 기한 순서로 모았어요.',
+    history: '끝난 업무와 승인·반려 기록을 다시 볼 수 있어요.',
+    library: '받은 보고서를 열어 보고 수신 확인을 남겨요.',
+    evidence: '승인된 보고서의 후속 업무 증빙을 제출해요.',
+    calendar: '일정을 확인하고 스티커와 펜으로 꾸며요.',
+  }[view];
   const privateReport =
     selectedReport.data?.current_revision?.completion_policy === 'private_finalize';
   const reportScope =
@@ -716,6 +749,8 @@ function Main() {
   const runSelectionIsRetained = selection.kind === 'run' && retainedRun?.id === selection.id;
   const activeRunVisible = runSelectionIsRetained && view === 'desk';
   const showDesk = view === 'desk' && selection.kind === 'none';
+  /** 하위 화면은 시안 1처럼 큰 흰 카드 한 장 안에 그린다(업무 데스크·달력·작성 화면 제외). */
+  const subBoard = selection.kind === 'none' && view !== 'desk' && view !== 'calendar';
   const showActivePanel =
     selection.kind !== 'none' && selection.kind !== 'run' && selection.kind !== 'report';
   return (
@@ -742,49 +777,43 @@ function Main() {
         </div>
       )}
       <NotificationCard onOpen={openRequest} showControls={false} showReviewNotices />
-      <div
-        className={calendarWorkspace ? 'calendar-status' : 'workspace-heading'}
-        hidden={activeRunVisible}
-      >
-        {!calendarWorkspace && (
-          <div>
-            <h1>{pageTitle}</h1>
-            {showWorkflowDescription && workflowStage && (
-              <p className="workflow-stage-description">
-                {privateReport && workflowStage !== 'draft' && workflowStage !== 'inputs'
-                  ? '정식 버전을 확인하고 개인 보고서를 완료합니다. PDF는 필요할 때 만들 수 있습니다.'
-                  : workflowStageDescriptions[workflowStage]}
-              </p>
-            )}
-          </div>
-        )}
-        <div
-          className={calendarWorkspace ? 'calendar-status' : 'workspace-heading-right'}
-          data-testid="notification-runtime"
-        >
-          {!calendarWorkspace && (
-            <button type="button" className="today" onClick={openCalendar} aria-label="달력 열기">
-              {new Intl.DateTimeFormat('ko-KR', {
-                month: 'long',
-                day: 'numeric',
-                weekday: 'long',
-                year: 'numeric',
-                timeZone: settings.data?.timezone || user?.timezone || 'Asia/Seoul',
-              }).format(new Date())}
-            </button>
+      <div className="workspace-heading" hidden={activeRunVisible}>
+        <div>
+          <h1>{pageTitle}</h1>
+          {showWorkflowDescription && workflowStage && (
+            <p className="workflow-stage-description">
+              {privateReport && workflowStage !== 'draft' && workflowStage !== 'inputs'
+                ? '정식 버전을 확인하고 개인 보고서를 완료합니다. PDF는 필요할 때 만들 수 있습니다.'
+                : workflowStageDescriptions[workflowStage]}
+            </p>
           )}
-          {view === 'desk' && (
-            <Preferences
-              userId={userId}
-              layout={deskLayout}
-              editing={editingLayout}
-              pendingReviews={d?.review_pending.length ?? 0}
-              onEdit={(editing) => {
-                setEditingLayout(editing);
-                setCardDropTarget(null);
-              }}
-            />
-          )}
+          {showBackgroundView && viewDescription && <p className="hz-pdesc">{viewDescription}</p>}
+        </div>
+        <div className="workspace-heading-right" data-testid="notification-runtime">
+          <button type="button" className="today hz-today" onClick={openCalendar} title="달력 열기">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 10h18" />
+            </svg>
+            <span className="visually-hidden">달력 열기, </span>
+            {new Intl.DateTimeFormat('ko-KR', {
+              month: 'long',
+              day: 'numeric',
+              weekday: 'long',
+              year: 'numeric',
+              timeZone: settings.data?.timezone || user?.timezone || 'Asia/Seoul',
+            }).format(new Date())}
+          </button>
         </div>
       </div>
       <div data-testid="pc-agent-runtime" hidden={activeRunVisible || view === 'confirmations'}>
@@ -792,7 +821,14 @@ function Main() {
       </div>
       <QueryState query={dashboard}>
         {d && (
-          <>
+          <div className={subBoard ? 'hz-sub' : 'hz-pass'} data-view={subBoard ? view : undefined}>
+            {subBoard && (
+              <ViewBanner
+                view={view}
+                checklist={d.checklist}
+                timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
+              />
+            )}
             {view === 'checklist' && showBackgroundView && (
               <Checklist
                 items={d.checklist}
@@ -816,150 +852,134 @@ function Main() {
             )}
             {showDesk && (
               <>
-                <div className={`dashboard-grid${editingLayout ? ' is-layout-editing' : ''}`}>
-                  {cardOrder
-                    .filter(
-                      (id) =>
-                        !deskLayout.hidden.includes(id) ||
-                        id === 'work' ||
-                        (id === 'reviews' && d.review_pending.length > 0) ||
-                        guideActive,
-                    )
-                    .map((id, index) => (
-                      <section
-                        className={`desk-card desk-card-${deskLayout.sizes[id]}${editingLayout ? ' is-editing' : ''}${cardDropTarget === id ? ' is-drop-target' : ''}${deskLayout.dimensions[id].width !== null ? ' desk-card-custom-width' : ''}${deskLayout.dimensions[id].width !== null && deskLayout.dimensions[id].width < 50 ? ' desk-card-custom-width-narrow' : ''}${deskLayout.dimensions[id].width !== null && deskLayout.dimensions[id].width > 50 ? ' desk-card-custom-width-wide' : ''}${deskLayout.dimensions[id].height !== null ? ' desk-card-custom-height' : ''}${deskLayout.dimensions[id].anchor ? ` desk-card-custom-width-${deskLayout.dimensions[id].anchor}` : ''}`}
-                        data-card={id}
-                        aria-label={cardNames[id]}
-                        key={id}
-                        style={
-                          {
-                            '--desk-card-width': deskLayout.dimensions[id].width
-                              ? `${deskLayout.dimensions[id].width}%`
-                              : undefined,
-                            '--desk-card-height': deskLayout.dimensions[id].height
-                              ? `${deskLayout.dimensions[id].height}px`
-                              : undefined,
-                          } as CSSProperties
-                        }
-                      >
-                        {id === 'work' && (
-                          <NewWorkflow
-                            dashboard={d}
-                            onSchedule={(id) => setSchedule(id ?? '')}
-                            onStart={(id, modes) => choose({ kind: 'run', id, modes })}
-                          />
-                        )}
-                        {id === 'recent' && (
-                          <RecentWork
-                            onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
-                          />
-                        )}
-                        {id === 'checklist' && (
-                          <RequestList
-                            items={d.checklist}
-                            onOpen={openRequest}
-                            openingRequestId={openingRequestId}
-                          />
-                        )}
-                        {id === 'reviews' && (
-                          <section className="panel">
-                            <div className="panel-head">
-                              <h2>
-                                검토 대기 업무 <small>{d.review_pending.length}건</small>
-                              </h2>
-                              <a className="text-button" href="/review">
-                                검토함
-                              </a>
-                            </div>
-                            {d.review_pending.map((r) => (
-                              <div key={r.id} className="review-summary item">
-                                <div>
-                                  <strong>{r.title}</strong>
-                                  <p className="muted">
-                                    <Status value={r.editing ? 'editing' : r.status} />
-                                  </p>
-                                </div>
-                                <button
-                                  type="submit"
-                                  className="outline-accent"
-                                  onClick={() => choose({ kind: 'review', id: r.id })}
-                                >
-                                  검토하기 →
-                                </button>
-                              </div>
-                            ))}
-                            {!d.review_pending.length && (
-                              <Empty text="배정된 검토 업무가 없습니다." />
-                            )}
-                          </section>
-                        )}
-                        {id === 'defaults' && (
-                          <Panel
-                            title="현재 기본값"
-                            action={
-                              <a className="text-button" href="/mypage">
-                                설정 변경
-                              </a>
-                            }
+                <div className="hz-desk">
+                  <NewWorkflow
+                    dashboard={d}
+                    onSchedule={(id) => setSchedule(id ?? '')}
+                    onStart={(id, modes) => choose({ kind: 'run', id, modes })}
+                    stats={
+                      <div className="hz-stats">
+                        <DeskStat
+                          href="/review"
+                          label="검토 요청"
+                          count={d.review_pending.length}
+                          image="cat-review"
+                          tone="accent"
+                        />
+                        <DeskStat
+                          href="/?view=active"
+                          label="진행 중"
+                          count={d.active_run ? 1 : 0}
+                          image="cat-typing"
+                          tone="soft"
+                          onClick={openView}
+                        />
+                        <DeskStat
+                          href="/?view=checklist"
+                          label="확인할 일"
+                          count={d.checklist.length}
+                          image="cat-clock"
+                          onClick={openView}
+                        />
+                      </div>
+                    }
+                  />
+                  <div className="hz-pair">
+                    <section
+                      className="hz-panel"
+                      id="flow-practice-active-work"
+                      data-card="reviews"
+                      aria-labelledby="desk-todo-title"
+                    >
+                      <DeskPracticeGuide />
+                      <div className="hz-panel-head is-accent">
+                        <h2 id="desk-todo-title">할 일</h2>
+                        <a
+                          id="flow-practice-open-active-work"
+                          href="/?view=active"
+                          aria-label="진행 중인 업무 전체 보기"
+                          onClick={openView}
+                        >
+                          전체 보기
+                        </a>
+                      </div>
+                      {d.review_pending.map((r) => (
+                        <div key={r.id} className="hz-row review-summary">
+                          <span className="hz-tag is-accent">검토</span>
+                          <span className="hz-row-text">
+                            <b>{r.title}</b>
+                            <small>
+                              <DateTime value={r.requested_at} /> 요청
+                              {r.editing && <em className="hz-editing"> · 작성자 수정 중</em>}
+                            </small>
+                          </span>
+                          <button
+                            type="button"
+                            className="hz-row-action"
+                            aria-label={`${r.title} 검토하기`}
+                            onClick={() => choose({ kind: 'review', id: r.id })}
                           >
-                            <dl className="defaults-list">
-                              <div>
-                                <dt>기본 양식</dt>
-                                <dd>
-                                  {d.templates.find((t) => t.id === d.defaults.template_id)
-                                    ?.title || '미지정'}
-                                </dd>
-                              </div>
-                              <div>
-                                <dt>자료 수집</dt>
-                                <dd>{modesLabel || '미지정'}</dd>
-                              </div>
-                              <div>
-                                <dt>자료 출처</dt>
-                                <dd>
-                                  {[...new Set(inputNames)].join(' · ') ||
-                                    (d.defaults.input_source_ids.length
-                                      ? `등록 위치 ${d.defaults.input_source_ids.length}개`
-                                      : '미등록')}
-                                </dd>
-                              </div>
-                              <div>
-                                <dt>검토자</dt>
-                                <dd>{d.defaults.reviewer_id ? '지정됨' : '미지정'}</dd>
-                              </div>
-                              <div>
-                                <dt>수신자</dt>
-                                <dd>{d.defaults.recipients.length}명</dd>
-                              </div>
-                              <div>
-                                <dt>시간대</dt>
-                                <dd>{settings.data?.timezone || user?.timezone || '미지정'}</dd>
-                              </div>
-                            </dl>
-                          </Panel>
-                        )}
-                        {editingLayout && (
-                          <>
-                            <DeskCardMoveHandle
-                              id={id}
-                              label={cardNames[id]}
-                              lockedCard={d.review_pending.length ? 'reviews' : null}
-                              onTargetChange={setCardDropTarget}
-                              onMove={deskLayout.moveCardTo}
-                              onMoveByStep={deskLayout.moveCard}
-                            />
-                            <DeskCardResizeHandle
-                              id={id}
-                              label={cardNames[id]}
-                              orderIndex={index}
-                              dimensions={deskLayout.dimensions[id]}
-                              onResize={deskLayout.setDimensions}
-                              onReset={deskLayout.resetCardSize}
-                            />
-                          </>
-                        )}
-                      </section>
-                    ))}
+                            검토하기
+                          </button>
+                        </div>
+                      ))}
+                      {d.active_run && (
+                        <DeskRun
+                          run={d.active_run}
+                          onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
+                        />
+                      )}
+                      {!d.review_pending.length && !d.active_run && (
+                        <p className="hz-empty">지금 할 일이 없어요. 새 업무를 시작해 보세요.</p>
+                      )}
+                    </section>
+                    <section
+                      className="hz-panel"
+                      data-card="checklist"
+                      aria-labelledby="desk-check-title"
+                    >
+                      <div className="hz-panel-head is-soft">
+                        <h2 id="desk-check-title">확인할 일</h2>
+                        <a href="/?view=checklist" onClick={openView}>
+                          내 체크리스트
+                        </a>
+                      </div>
+                      <div className="hz-check-head">
+                        <DeskMascot name="cat-alarm" width={64} height={50} />
+                        <p>
+                          {d.checklist.length
+                            ? `오늘 마감이 ${dueToday(d.checklist, settings.data?.timezone || user?.timezone || 'Asia/Seoul')}건 있어요`
+                            : '확인할 일이 없어요'}
+                          <small>먼저 끝내면 검토가 빨라져요</small>
+                        </p>
+                      </div>
+                      <RequestList
+                        items={d.checklist}
+                        onOpen={openRequest}
+                        openingRequestId={openingRequestId}
+                        presentation="desk"
+                        timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
+                      />
+                    </section>
+                  </div>
+                  <nav className="hz-quick" aria-label="바로 가기">
+                    <Link className="hz-quick-link" href="/review">
+                      검토 대기함
+                      <DeskMascot name="cat-ceo" width={52} height={55} />
+                    </Link>
+                    <a className="hz-quick-link" href="/?view=library" onClick={openView}>
+                      보고서 보관함
+                      <DeskMascot name="cat-upload" width={52} height={48} />
+                    </a>
+                    <a className="hz-quick-link" href="/?view=evidence" onClick={openView}>
+                      증빙 관리
+                      <DeskMascot name="cat-question" width={52} height={48} />
+                    </a>
+                    <Link className="hz-quick-link" href="/guide">
+                      가이드 보기
+                      <DeskMascot name="cat-fighting" width={52} height={47} />
+                    </Link>
+                  </nav>
                 </div>
                 {scheduleSaved && (
                   <div className="toast selection-toast" role="status">
@@ -1146,11 +1166,17 @@ function Main() {
             )}
             {selection.kind !== 'review' && view === 'library' && <ReportInbox />}
             {selection.kind !== 'review' && view === 'evidence' && <EvidenceManagement />}
-          </>
+          </div>
         )}
       </QueryState>
-      {guideActive && (
-        <Guide mode="tour" initial={guideStep} onClose={() => setGuideActive(false)} />
+      {/* 안내는 데스크를 가리키므로, 업무를 열어 데스크가 사라지면 함께 숨긴다. */}
+      {guideActive && showDesk && (
+        <Guide
+          mode="tour"
+          initial={guideStep}
+          onStepChange={setGuideStep}
+          onClose={() => setGuideActive(false)}
+        />
       )}
       <Result error={action.error || selectedReportRun.error} notice={action.notice} />
     </main>
