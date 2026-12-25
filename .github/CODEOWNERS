@@ -4,3 +4,4 @@
 /.github/workflows/                 @jisukim587
 /.github/CODEOWNERS                 @jisukim587
 /scripts/frontend-csp-manifest.py   @jisukim587
+/scripts/member-prod-*              @jisukim587
