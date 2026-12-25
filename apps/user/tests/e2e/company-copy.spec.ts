@@ -53,7 +53,12 @@ async function createPersonalDocument(owner: Actor, filename: string) {
       201,
     );
     await owner.call('PUT', `/uploads/${upload.id}/content`, bytes);
-    await owner.call('POST', `/inputs/${input.id}/upload`, { upload_id: upload.id }, 202);
+    await owner.call(
+      'POST',
+      `/inputs/${input.id}/upload`,
+      { upload_id: upload.id, initial_classification: 'L1' },
+      202,
+    );
     const version = await until(
       async () => {
         const result = await owner.call<InputList>('GET', `/runs/${run.id}/inputs`);

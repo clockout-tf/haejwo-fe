@@ -1,4 +1,4 @@
-import { expect, type Route, test } from '@playwright/test';
+import { expect, type Page, type Route, test } from '@playwright/test';
 import type {
   Dashboard,
   EditDraft,
@@ -641,6 +641,21 @@ class ReviewFlowApi {
   }
 }
 
+async function completeFollowup(page: Page) {
+  await page
+    .getByRole('region', { name: '초안 후속 업무' })
+    .getByRole('button', { name: /수정$/ })
+    .click();
+  const dialog = page.getByRole('dialog', { name: '후속 업무 수정' });
+  const assignee = dialog.getByLabel('담당자 가입 ID', { exact: true });
+  if (!(await assignee.isVisible())) await dialog.getByText('업무 식별 설정').click();
+  await assignee.fill(assignedUserId);
+  await dialog.getByRole('button', { name: '증빙 조건 추가', exact: true }).click();
+  await dialog.getByLabel('증빙 조건 설명', { exact: true }).fill('사용 안내 문서를 제출합니다.');
+  await dialog.getByRole('button', { name: '수정 완료', exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 test.describe('후속 업무 확정 화면 흐름', () => {
   test('승인과 반려 버튼은 서버 권한을 서로 독립적으로 따른다', async ({ page }) => {
     const api = new ReviewFlowApi(personas[0]);
@@ -733,7 +748,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
     await approve.click();
 
     await expect(page.locator('.review-detail > [role="status"]')).toContainText(
-      '검토 상태가 변경되었습니다. 최신 검토 상세를 확인한 뒤 다시 판단합니다.',
+      '검토 결과 또는 상태를 확인해야 합니다. 최신 검토 상세를 조회한 뒤 다시 판단합니다.',
     );
     await expect(approve).toBeDisabled();
     await expect(page.getByRole('button', { name: '반려', exact: true })).toBeDisabled();
@@ -953,10 +968,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
 
       const reportReadsBeforeEdit = api.reportReads;
       await page.getByRole('button', { name: '후속 업무 수정하기', exact: true }).click();
-      await expect(page.getByRole('tab', { name: '후속 업무', exact: true })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
+      await expect(page.getByRole('region', { name: '초안 후속 업무' })).toBeVisible();
       // 편집 시작 응답의 세션으로 편집기를 열고, 보고서 조회 캐시는 다시 요청하지 않습니다.
       expect(api.reportReads).toBe(reportReadsBeforeEdit);
       await page.getByRole('button', { name: '정식 버전 확정', exact: true }).click();
@@ -970,10 +982,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
       ).toHaveCount(0);
       expect(api.commitAttempts).toBe(0);
       await page.getByLabel('보고서 제목', { exact: true }).fill('후속 업무 확정 보고서');
-      await page.getByLabel('담당자 가입 ID', { exact: true }).fill(assignedUserId);
-      await page.getByRole('button', { name: '증빙 조건 추가', exact: true }).click();
-      await page.getByText('증빙 조건 · 조건 설명 추가', { exact: true }).click();
-      await page.getByLabel('증빙 조건 설명', { exact: true }).fill('사용 안내 문서를 제출합니다.');
+      await completeFollowup(page);
       await page.getByRole('button', { name: '정식 버전 확정', exact: true }).click();
 
       await expect(page.getByRole('heading', { name: '후속 업무 확정 보고서' })).toBeVisible();
@@ -1199,10 +1208,7 @@ test.describe('후속 업무 확정 화면 흐름', () => {
 
     await page.getByRole('button', { name: '후속 업무 수정하기', exact: true }).click();
     await page.getByLabel('보고서 제목', { exact: true }).fill('재조회 실패 보고서');
-    await page.getByLabel('담당자 가입 ID', { exact: true }).fill(assignedUserId);
-    await page.getByRole('button', { name: '증빙 조건 추가', exact: true }).click();
-    await page.getByText('증빙 조건 · 조건 설명 추가', { exact: true }).click();
-    await page.getByLabel('증빙 조건 설명', { exact: true }).fill('사용 안내 문서를 제출합니다.');
+    await completeFollowup(page);
     await page.getByRole('button', { name: '정식 버전 확정', exact: true }).click();
 
     await expect(page.getByRole('button', { name: '다시 조회', exact: true })).toBeVisible();

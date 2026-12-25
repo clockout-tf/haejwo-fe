@@ -51,6 +51,7 @@ test('저장 공간이 부족하면 청크를 전송하지 않고 녹음을 중�
     await page.goto('/');
     const skipGuide = page.getByRole('button', { name: '건너뛰기' });
     if (await skipGuide.isVisible()) await skipGuide.click();
+    await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
     await page.getByRole('button', { name: '녹음으로 시작' }).click();
     const workflowStarted = page.waitForResponse(
       (response) =>
@@ -65,6 +66,10 @@ test('저장 공간이 부족하면 청크를 전송하지 않고 녹음을 중�
 
     const recordingMode = page.getByRole('checkbox', { name: '녹음', exact: true });
     if (!(await recordingMode.isChecked())) await recordingMode.check();
+    await page
+      .getByRole('group', { name: '녹음 자료 기밀 등급', exact: true })
+      .getByRole('radio', { name: '일반', exact: true })
+      .check();
     await page.getByRole('checkbox', { name: '녹음·서버 전송 및 음성 처리에 동의' }).check();
     const recordingRequests: string[] = [];
     page.on('request', (request) => {

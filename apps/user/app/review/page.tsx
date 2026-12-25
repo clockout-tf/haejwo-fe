@@ -11,7 +11,7 @@ import { Empty, QueryState, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { DeskMascot } from '@/shared/ui/DeskMascot';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
-import { SubBanner } from '@/shared/ui/SubBanner';
+import { listTitle, SubBanner } from '@/shared/ui/SubBanner';
 import { MemberSessionGate } from '../member-session-gate';
 
 function ReviewIcon() {
@@ -51,6 +51,9 @@ function ChevronIcon() {
   );
 }
 
+/** 대시보드는 대기 검토를 이 수까지만 준다. 이만큼 차면 뒤에 더 있을 수 있다. */
+const dashboardReviewLimit = 20;
+
 function AssignedReviews() {
   const dashboard = useApi('getDashboard');
   const user = useSession();
@@ -64,6 +67,7 @@ function AssignedReviews() {
     '',
   );
   const hasReviews = reviews.length > 0;
+  const truncated = reviews.length >= dashboardReviewLimit;
   const active =
     selection ??
     (practice?.role !== 'reviewer' && dashboard.data && !hasReviews && requests.data?.items.length
@@ -75,7 +79,7 @@ function AssignedReviews() {
   const tabs = [
     {
       label: '보고서 검토',
-      count: dashboard.data?.review_pending.length,
+      count: dashboard.data && `${reviews.length}${truncated ? '+' : ''}`,
       failed: dashboard.isError,
     },
     {
@@ -146,7 +150,11 @@ function AssignedReviews() {
         </div>
       </div>
       <SubBanner
-        title={hasReviews ? '검토 요청이 도착했어요' : '지금은 검토할 보고서가 없어요'}
+        title={listTitle(
+          dashboard,
+          '검토 요청을',
+          hasReviews ? '검토 요청이 도착했어요' : '지금은 검토할 보고서가 없어요',
+        )}
         text="보고서와 근거를 확인하고 승인하거나 반려해 주세요."
         mascot="cat-review"
       />
@@ -242,8 +250,13 @@ function AssignedReviews() {
                 <section className="hz-pane">
                   <h2>남은 검토</h2>
                   <p className="hz-pane-big">
-                    <b>{reviews.length}</b> 건 기다리고 있어요
+                    <b>{reviews.length}</b> 건{truncated && ' 이상'} 기다리고 있어요
                   </p>
+                  {truncated && (
+                    <p className="muted">
+                      아래 요약은 현재 불러온 검토 {reviews.length}건 기준이에요.
+                    </p>
+                  )}
                   {reviews.length > 0 && (
                     <dl className="hz-kv">
                       <div>

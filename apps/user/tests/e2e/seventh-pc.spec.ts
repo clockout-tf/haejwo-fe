@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type {
   DeliverySummary,
   PcCommand,
@@ -11,6 +12,7 @@ import type {
 } from '@/shared/api/generated/types';
 import { assertVirtualActor } from './report-isolation';
 import { type Actor, actor } from './support/actor';
+import { approvedFileBytes } from './support/approved-file';
 import { verifyIsolatedServer } from './support/isolation';
 
 const authorState = process.env.E2E_AUTHOR_STATE;
@@ -139,22 +141,12 @@ async function removePcFolder(page: Page, directoryName: string) {
 }
 
 async function openDeliveryHistory(page: Page, workflowId: string) {
-  await page.goto('/');
+  const workflow = await page.request.get(`/api/v1/workflows/${workflowId}`);
+  expect(workflow.status(), '승인 업무 조회').toBe(200);
+  const reportId = (await workflow.json()).data.latest_report_id as string;
   const skip = page.getByRole('button', { name: '건너뛰기' });
   await page.addLocatorHandler(skip, () => skip.click());
-  await page
-    .getByRole('navigation', { name: '업무 메뉴' })
-    .getByRole('link', { name: '업무 이력' })
-    .click();
-  await page
-    .locator('.item')
-    .filter({ hasText: workflowId.slice(0, 8) })
-    .getByRole('button', { name: '보고서', exact: true })
-    .click();
-  const stages = page.getByRole('navigation', { name: '업무 단계 이동' });
-  for (const stage of ['검토자 지정', '전달·확인']) {
-    await stages.getByRole('button', { name: `다음: ${stage} →`, exact: true }).click();
-  }
+  await page.goto(`/?panel=report&id=${reportId}&stage=delivery`);
   await expect(page.getByRole('heading', { name: '전달 결과', exact: true })).toBeVisible();
 }
 
@@ -224,7 +216,7 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
 
   const fileResponse = await page.request.get(`${base}/api/v1/files/${fileRefId}`);
   expect(fileResponse.status()).toBe(200);
-  const approvedBytes = await fileResponse.body();
+  const approvedBytes = approvedFileBytes(fileRefId);
   const approvedSha256 = createHash('sha256').update(approvedBytes).digest('hex');
   expect(approvedSha256).toBe(expectedSha256);
   expect(approvedBytes.byteLength).toBe(expectedSize);
@@ -325,14 +317,42 @@ test('불명확 PC 저장을 실제 파일로 대조하고 서버 저장 결과�
       baseURL,
     });
     stalePage = await staleContext.newPage();
+    // 대조 명령이 생기기 전에 연 탭처럼, 대기 명령이 없는 첫 동기화 응답에 머물게 한다.
+    await stalePage.route('**/api/v1/sync', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({
+        response,
+        json: { ...body, data: { ...body.data, pending_pc_commands: [] } },
+      });
+    });
     for (const blocked of [
-      '**/api/v1/sync',
       '**/api/v1/events',
       '**/api/v1/devices/**',
       '**/api/v1/pc-commands/**',
     ]) {
       await stalePage.route(blocked, (route) => route.abort());
     }
+    // 이 탭은 대조가 끝난 사실을 요청이 409로 거절될 때까지 모른다.
+    let stale = true;
+    for (const path of [
+      `**/api/v1/approvals/${expectedApprovalId}/delivery`,
+      `**/api/v1/jobs/${storageTask.job_id}`,
+    ]) {
+      let first: unknown;
+      await stalePage.route(path, async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        if (stale) first ??= body.data;
+        // 버전이 낮은 응답은 앱이 버리므로 봉투는 최신으로 두고 내용만 처음 상태로 유지한다.
+        await route.fulfill({ response, json: stale ? { ...body, data: first } : body });
+      });
+    }
+    await stalePage.route(`**/api/v1/jobs/${storageTask.job_id}/reconcile`, async (route) => {
+      const response = await route.fetch();
+      stale = false;
+      await route.fulfill({ response });
+    });
     await openDeliveryHistory(stalePage, expectedWorkflowId);
     const staleStorage = stalePage.getByTestId('storage-task').filter({
       has: stalePage.getByRole('button', { name: '읽기 대조 요청' }),
@@ -493,7 +513,7 @@ test('자동 대조가 먼저 완료된 뒤 보류한 브라우저 요청은 실
 
   const fileResponse = await page.request.get(`${base}/api/v1/files/${fileRefId}`);
   expect(fileResponse.status()).toBe(200);
-  const approvedBytes = await fileResponse.body();
+  const approvedBytes = approvedFileBytes(fileRefId);
   expect(createHash('sha256').update(approvedBytes).digest('hex')).toBe(expectedSha256);
   expect(approvedBytes.byteLength).toBe(expectedSize);
 
@@ -730,7 +750,7 @@ test('실제 PC 파일 해시 불일치 대조는 unknown을 유지하고 복구
   }
   const approvedFileResponse = await page.request.get(`${base}/api/v1/files/${fileRefId}`);
   expect(approvedFileResponse.status()).toBe(200);
-  const mismatchedBytes = Buffer.from(await approvedFileResponse.body());
+  const mismatchedBytes = approvedFileBytes(fileRefId);
   expect(mismatchedBytes.byteLength).toBe(expectedSize);
   mismatchedBytes[0] = (mismatchedBytes[0] ?? 0) ^ 1;
   const observedSha256 = createHash('sha256').update(mismatchedBytes).digest('hex');
@@ -890,7 +910,7 @@ test('실제 PC 파일 해시 불일치 대조는 unknown을 유지하고 복구
     await expect(latestStorage.locator('[data-reconciliation="unknown"]')).toBeVisible();
     await expect(
       latestStorage.getByText(
-        `서버 오류 (${initialJob.error?.code}): ${initialJob.error?.message}`,
+        `서버 오류 (${initialJob.error?.code}): ${getSafeErrorMessage(initialJob.error?.code ?? '', initialJob.error?.message ?? '')}`,
       ),
     ).toBeVisible();
     await expect(

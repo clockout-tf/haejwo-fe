@@ -101,7 +101,7 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     await expect(author.page.getByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
     expect(unauthorizedCalls).toEqual([]);
 
-    await author.page.goto('/mypage?section=retention');
+    await author.page.goto('/?view=absences');
 
     const now = new Date();
     now.setDate(now.getDate() + 7);
@@ -149,6 +149,8 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     );
     expect(memberIds).toContain(authorUserId);
 
+    // 확인 기록은 해당 탭을 처음 열 때 조회한다.
+    await admin.page.getByRole('button', { name: '업무 확인 현황' }).click();
     const confirmations = await (await confirmationsResponse).json();
     const confirmationItems = confirmations.data.items as Array<{
       id: string;
@@ -174,7 +176,6 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
         confirmation.user_id,
       );
     }
-    await admin.page.getByRole('button', { name: '업무 확인 현황' }).click();
     await expect(
       admin.page.getByRole('heading', { name: '구성원별 업무 확인 기록' }),
     ).toBeVisible();
@@ -286,7 +287,7 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
       ).absence_type || 'unspecified';
     const correctedAbsenceType =
       originalAbsenceType === 'annual_leave' ? 'half_day' : 'annual_leave';
-    await entry.getByText('부재 기간 정정', { exact: true }).click();
+    await entry.getByRole('button', { name: '부재 기간 정정', exact: true }).click();
     const correctionDialog = admin.page.getByRole('dialog', { name: '부재 기간 정정' });
     await correctionDialog.getByLabel('부재 유형').selectOption(correctedAbsenceType);
     const correction = admin.page.waitForResponse(

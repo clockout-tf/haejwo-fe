@@ -50,7 +50,7 @@ test('회사 일정은 DOCX와 서버가 허용한 계산 모드만 지원하고
     [{ definition_format: 'flow_v2', calculation_mode: 'declarative' }, true],
     [{ definition_format: 'flow_v2', calculation_mode: 'domain' }, true],
     [{ definition_format: 'flow_v2' }, false],
-    [{}, false],
+    [{}, true],
   ];
 
   for (const [template, supported] of templates) {

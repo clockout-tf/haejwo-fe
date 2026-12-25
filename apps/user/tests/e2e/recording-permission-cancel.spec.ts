@@ -130,6 +130,7 @@ test('마이크 권한 대기 중 입력 해제와 홈으로 돌아가기는 늦
     await page.goto('/');
     const skipGuide = page.getByRole('button', { name: '건너뛰기' });
     if (await skipGuide.isVisible()) await skipGuide.click();
+    await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
     await page.getByRole('button', { name: '녹음으로 시작' }).click();
     await page
       .getByRole('dialog')

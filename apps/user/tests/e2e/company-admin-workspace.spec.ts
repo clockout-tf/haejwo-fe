@@ -147,6 +147,23 @@ async function setup(page: Page, access: 'both' | 'none' | 'error' | 'company', 
         expires_at: '2027-01-01T00:00:00Z',
       });
     }
+    if (path === `/runs/${last}`)
+      return send({
+        id: last,
+        workflow_id: team,
+        kind: 'initial',
+        status: 'blocked',
+        blocked_stage: 'assignee_unavailable',
+        input_modes: ['direct'],
+        period_start: '2026-12-01T00:00:00Z',
+        period_end: '2026-12-08T00:00:00Z',
+        deadline_at: null,
+        slot_held: false,
+        state_version: 1,
+        input_selection_closed_at: null,
+        selection_finalized_at: null,
+        input_ready: false,
+      });
     if (path === '/schedules')
       return send({
         items: [

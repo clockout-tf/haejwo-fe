@@ -1,6 +1,6 @@
 'use client';
 import type { DriveStep } from 'driver.js';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlowPracticeGuide, useFlowPracticeNavigation, useSession } from '@/features/auth';
 import { Modal } from '@/features/personalization';
 import { call } from '@/shared/api/client';
@@ -12,6 +12,13 @@ import { DeskMascot } from '@/shared/ui/DeskMascot';
 import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 import { SchemaForm } from '@/shared/ui/SchemaForm';
+import { useRevealDetail } from '@/shared/ui/useRevealDetail';
+import {
+  discardEvidenceDraft,
+  lastEvidenceDraftTask,
+  readEvidenceDraft,
+  writeEvidenceDraft,
+} from './drafts';
 
 const ruleNames: Record<EvidenceCondition['rule_key'], string> = {
   manual: '독립 검토자 판정',
@@ -73,10 +80,12 @@ export function EvidenceTasks({
   inbox?: boolean;
 }) {
   const q = usePagedApi('listEvidence');
-  const [id, setId] = useState(initialId || '');
+  const user = useSession();
+  const userId = user?.id ?? '';
+  const [id, setId] = useState(() => initialId || (inbox && lastEvidenceDraftTask(userId)) || '');
+  const detail = useRevealDetail(id);
   const practice = useFlowPracticeNavigation();
   const receivedReports = usePagedApi('listReceivedReports', {}, practice?.role === 'recipient');
-  const user = useSession();
   const timezone = user?.timezone;
   const range = useHistoryRange(timezone);
   const searching = useHistoryPages(inbox && range.active, q);
@@ -90,14 +99,12 @@ export function EvidenceTasks({
   const isPracticeAssignee = practiceTask?.assignee_id === user?.id;
   const selected = q.data?.items.find((task) => task.id === id);
   // 오른쪽 칸에서 증빙을 쓰는 중에 다른 업무를 열면, 입력이 사라지기 전에 한 번 묻는다.
-  const hasDraft = useRef(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   function choose(next: string) {
-    if (inbox && hasDraft.current && next !== id) {
+    if (inbox && next !== id && readEvidenceDraft(userId, id)) {
       setPendingId(next);
       return;
     }
-    hasDraft.current = false;
     setId(next);
   }
   const evidencePracticeSteps: DriveStep[] = hasTasks
@@ -281,16 +288,9 @@ export function EvidenceTasks({
         <HistoryRange label="제출 마감" active={range.active} onApply={range.setRange} />
         <div className="hz-split">
           <div className="hz-list hz-library-list">{content}</div>
-          <aside className="hz-aside" aria-label="선택한 증빙">
+          <aside className="hz-aside" aria-label="선택한 증빙" ref={detail} tabIndex={-1}>
             {id ? (
-              <EvidenceDetail
-                key={id}
-                id={id}
-                inbox
-                onDraftChange={(dirty) => {
-                  hasDraft.current = dirty;
-                }}
-              />
+              <EvidenceDetail key={id} id={id} inbox keepDraft />
             ) : (
               <section className="hz-pane hz-pane-empty">
                 <DeskMascot name="cat-question" width={96} height={89} />
@@ -321,7 +321,7 @@ export function EvidenceTasks({
               type="button"
               className="secondary"
               onClick={() => {
-                hasDraft.current = false;
+                discardEvidenceDraft(userId, id);
                 setId(pendingId ?? '');
                 setPendingId(null);
               }}
@@ -398,10 +398,13 @@ export function EvidenceDialog({
 function EvidenceDetail({
   id,
   inbox,
+  keepDraft = false,
   onDraftChange,
 }: {
   id: string;
   inbox: boolean;
+  /** 화면을 떠나도 입력을 메모리에 남긴다(증빙 관리 화면) */
+  keepDraft?: boolean;
   onDraftChange?: (dirty: boolean) => void;
 }) {
   const q = useApi('getEvidence', { path: { task_id: id } });
@@ -409,10 +412,15 @@ function EvidenceDetail({
   const practice = useFlowPracticeNavigation();
   const user = useSession();
   const action = useAction();
-  const [links, setLinks] = useState('');
-  const [description, setDescription] = useState('');
+  const userId = user?.id ?? '';
+  const [saved] = useState(() => (keepDraft ? readEvidenceDraft(userId, id) : undefined));
+  const [links, setLinks] = useState(saved?.links ?? '');
+  const [description, setDescription] = useState(saved?.description ?? '');
   const pendingSubmission = useRef<{ payload: string; key: string } | null>(null);
-  const [values, setValues] = useState<EvidenceSubmit['values']>({});
+  const [values, setValues] = useState<EvidenceSubmit['values']>(saved?.values ?? {});
+  useEffect(() => {
+    if (keepDraft) writeEvidenceDraft(userId, id, { links, description, values });
+  }, [keepDraft, userId, id, links, description, values]);
   const timezone = user?.timezone;
   const t = q.data;
   const params = t?.conditions.rule_parameters;
@@ -563,6 +571,7 @@ function EvidenceDetail({
                   .then((result) => {
                     if (result) {
                       pendingSubmission.current = null;
+                      if (keepDraft) discardEvidenceDraft(userId, id);
                       onDraftChange?.(false);
                     }
                   });

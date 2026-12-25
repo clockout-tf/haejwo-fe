@@ -215,7 +215,9 @@ test.describe('승인한 업무의 전달과 증빙', () => {
       if (!revision?.body || !('sections' in revision.body)) {
         throw new Error('기존 승인 파일 검증에는 레거시 보고서 본문이 필요합니다.');
       }
-      const summaryText = revision.body.sections.find((section) => section.id === 'summary')?.text;
+      const summaryText = revision.body.sections.find(
+        (section) => section.id === 'previous_period',
+      )?.text;
       const privateText = revision.body.sections.find(
         (section) => section.id === 'private-details',
       )?.text;
@@ -276,9 +278,11 @@ test.describe('승인한 업무의 전달과 증빙', () => {
         .filter({ hasText: '결과 설명으로 증빙' })
         .first();
       await expect(satisfiedTaskRow.getByText('완료', { exact: true })).toBeVisible();
-      // 입력란(textarea)에 남은 같은 문구와 구분해 제출 결과 문단만 확인한다.
+      // 입력란(textarea)에 남은 같은 문구와 구분해 제출 기록만 확인한다.
       await expect(
-        panel.locator('p').filter({ hasText: '승인된 업무의 결과를 전달했습니다.' }),
+        panel
+          .getByRole('region', { name: '제출 기록' })
+          .getByText('승인된 업무의 결과를 전달했습니다.', { exact: true }),
       ).toBeVisible();
     } finally {
       await context.close();

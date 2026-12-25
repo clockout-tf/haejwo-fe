@@ -563,6 +563,7 @@ body:has(.hz-app) {
   color: var(--hz-lt);
 }
 .hz-app .hz-menu-toggle,
+.hz-app .hz-menu-close,
 .hz-app .hz-scrim {
   display: none;
 }
@@ -1278,8 +1279,18 @@ body:has(.hz-app) {
     justify-content: space-between;
     margin-bottom: 14px;
   }
-  .hz-app .hz-menu-toggle {
+  /* 메뉴가 열린 동안에는 시작 안내가 메뉴를 가리지 않게 잠시 숨긴다 */
+  .hz-app[data-nav-open] :is(.guide-tour, .guide-tour-shade) {
+    display: none;
+  }
+  .hz-app .hz-menu-toggle,
+  .hz-app .hz-menu-close {
     display: inline-flex;
+  }
+  .hz-app .hz-menu-close {
+    position: absolute;
+    top: 22px;
+    right: 14px;
   }
   .hz-app .hz-content .workspace-heading {
     padding-right: 0;

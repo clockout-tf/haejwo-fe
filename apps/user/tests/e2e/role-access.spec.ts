@@ -153,8 +153,9 @@ test.describe('수신자', () => {
   test('승인된 보고서를 받은 보고서 목록에서 열 수 있고 검토 배정은 없다', async ({ page }) => {
     await openMain(page);
     await expect(page.getByRole('link', { name: '검토 요청 0건' })).toBeVisible();
-    const received = await openReceived(page);
-    const first = received
+    await openReceived(page);
+    const first = page
+      .getByRole('main')
       .getByRole('list', { name: '받은 보고서 목록' })
       .getByRole('listitem')
       .first();

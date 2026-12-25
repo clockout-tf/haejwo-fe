@@ -50,7 +50,11 @@ test('알림 간격은 사용자별로 저장되고 새로고침 후에도 유�
       (response) =>
         response.url().endsWith('/api/v1/settings') && response.request().method() === 'PATCH',
     );
-    await page.getByRole('button', { name: '설정 저장' }).click();
+    await page
+      .locator('form')
+      .filter({ has: page.getByLabel(/반복 알림 간격/) })
+      .getByRole('button', { name: '설정 저장' })
+      .click();
     const updated = await updateResponse;
     expect(updated.status()).toBe(200);
     expect(((await updated.json()) as { data: Settings }).data.alarm_interval_min).toBe(

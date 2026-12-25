@@ -24,6 +24,7 @@ import { DateTime } from '@/shared/ui/DateTime';
 import { DeskMascot } from '@/shared/ui/DeskMascot';
 import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
+import { useRevealDetail } from '@/shared/ui/useRevealDetail';
 import { reconciliationState } from './reconciliation';
 
 function deliveryReadError(error: unknown): unknown {
@@ -487,6 +488,7 @@ export function ReceivedReports({
 }) {
   const query = usePagedApi('listReceivedReports');
   const [id, setId] = useState(initialId || '');
+  const detail = useRevealDetail(id);
   const practice = useFlowPracticeNavigation();
   const timezone = useSession()?.timezone;
   const range = useHistoryRange(timezone);
@@ -500,6 +502,16 @@ export function ReceivedReports({
   const practiceReport =
     query.data?.items.find((report) => report.recipient_id === id) || query.data?.items[0];
   const selected = query.data?.items.find((report) => report.recipient_id === id);
+  // 보기·기간을 바꿔 목록에서 빠진 보고서는 상세도 닫는다. 목록을 다 찾기 전에는 외부 링크로 연 선택을 둔다.
+  const viewKey = `${filter}|${range.key}`;
+  const checkedView = useRef(viewKey);
+  const listed = visibleItems.some((report) => report.recipient_id === id);
+  const located = Boolean(selected) || (Boolean(query.data) && !searching);
+  useEffect(() => {
+    if (checkedView.current === viewKey || !located) return;
+    checkedView.current = viewKey;
+    if (inbox && !listed) setId('');
+  }, [viewKey, located, inbox, listed]);
   const receivedPracticeSteps: DriveStep[] = hasReports
     ? [
         {
@@ -683,7 +695,7 @@ export function ReceivedReports({
         </fieldset>
         <div className="hz-split">
           <div className="hz-list hz-library-list">{content}</div>
-          <aside className="hz-aside" aria-label="선택한 보고서">
+          <aside className="hz-aside" aria-label="선택한 보고서" ref={detail} tabIndex={-1}>
             {id ? (
               <ReceivedDetail key={id} id={id} inbox />
             ) : (

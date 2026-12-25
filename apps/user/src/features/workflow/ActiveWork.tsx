@@ -323,23 +323,10 @@ export function RecentEntries({ onOpen }: OpenRun) {
   );
 }
 
-/** 업무 데스크 '할 일' 칸: 진행 중인 업무 최근 3건(최근 업무와 같은 데이터) */
-export function DeskRuns({ onOpen }: OpenRun) {
-  const { runs, list } = useActiveRuns();
-  const recent = Array.from(runs)
-    .sort(
-      ([, a], [, b]) =>
-        (b ? Date.parse(b.created_at) : Infinity) - (a ? Date.parse(a.created_at) : Infinity),
-    )
-    .slice(0, 3);
-  return (
-    <>
-      <QueryState query={list}>{null}</QueryState>
-      {recent.map(([id, workflow]) => (
-        <RecentRow key={id} id={id} workflow={workflow} onOpen={onOpen} desk />
-      ))}
-    </>
-  );
+/** 업무 데스크 '할 일' 칸: 대시보드가 알려 준 진행 중 업무 1건. 전체 목록은 진행 중 화면에서만 부른다. */
+export function DeskRun({ run, onOpen }: OpenRun & { run: Run }) {
+  const workflow = useApi('getWorkflow', { path: { workflow_id: run.workflow_id } });
+  return <RecentRow id={run.id} workflow={workflow.data} onOpen={onOpen} desk />;
 }
 
 export function ActiveWork({ onOpen }: OpenRun) {

@@ -103,6 +103,17 @@ function walker(page: Page) {
   return page.getByRole('button', { name: /^날아다니는 마스코트\./ });
 }
 
+// 다른 단추 위에 있는 동안은 클릭을 통과시키므로, 누를 수 있을 때 눌러 그 자리에 멈춘다.
+async function holdMascot(mascot: ReturnType<typeof walker>) {
+  await expect(async () => {
+    expect(await mascot.evaluate((element) => getComputedStyle(element).pointerEvents)).not.toBe(
+      'none',
+    );
+    await mascot.click({ force: true });
+    await expect(mascot).toHaveAttribute('data-movement', 'held', { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 function mascotSource(id: string) {
   const mascot = deskMascots.find((item) => item.id === id);
   if (!mascot) throw new Error(`알 수 없는 마스코트: ${id}`);
@@ -176,10 +187,17 @@ test('테마 버튼은 테마 페이지를 열고 고른 테마를 사용 중으
     const list = page.getByRole('group', { name: '화면 테마 목록' });
     const violet = list.getByRole('radio', { name: '바이올렛' });
     await expect(violet).toBeChecked();
-    await expect(list.getByText('사용 중')).toBeVisible();
-    await violet.focus();
-    await page.keyboard.press('Space');
-    await expectTheme(page, 'violet');
+    // 이미 고른 테마를 다시 누르면 아무 일이 없어도 통과하므로, 다른 테마로 바꿨다가 돌아온다.
+    for (const [id, radio] of [
+      ['sky', list.getByRole('radio', { name: '하늘·주황' })],
+      ['violet', violet],
+    ] as const) {
+      await radio.focus();
+      await page.keyboard.press('Space');
+      await expect(radio).toBeChecked();
+      await expect(list.getByText('사용 중')).toHaveCount(1);
+      await expectTheme(page, id);
+    }
   } finally {
     await context.close();
   }
@@ -259,15 +277,8 @@ test('돌아다니는 마스코트를 한 번 누르면 그 자리에 멈추고 
     await page.goto('/');
     const mascot = walker(page);
     await expect(mascot).toBeVisible();
-    // When: 한 번 누른다(다른 단추 위를 지나는 동안은 누를 수 없게 비켜 주므로, 누를 수 있을 때 누른다)
-    await expect(async () => {
-      expect(await mascot.evaluate((element) => getComputedStyle(element).pointerEvents)).not.toBe(
-        'none',
-      );
-      await mascot.click({ force: true });
-      // Then: 그 자리에 멈추고 숨기기 단추가 보인다
-      await expect(mascot).toHaveAttribute('data-movement', 'held', { timeout: 1000 });
-    }).toPass({ timeout: 15_000 });
+    // When: 한 번 누른다 → Then: 그 자리에 멈추고 숨기기 단추가 보인다
+    await holdMascot(mascot);
     const before = await mascot.evaluate((element) => element.style.transform);
     await page.waitForTimeout(1500);
     expect(await mascot.evaluate((element) => element.style.transform)).toBe(before);
@@ -291,13 +302,18 @@ test('돌아다니는 마스코트를 한 번 누르면 그 자리에 멈추고 
 
 test('비고 소개는 마스코트를 연속 10번 눌렀을 때 열린다', async ({ browser }) => {
   const base = await verifyIsolatedServer(baseURL || '', runId);
-  const context = await openContext(browser, base, authorState || '', { reducedMotion: 'reduce' });
+  const context = await openContext(browser, base, authorState || '', {
+    reducedMotion: 'no-preference',
+  });
   try {
     const page = await context.newPage();
     await dismissReminders(page);
     await page.goto('/');
     const mascot = walker(page);
     const profile = page.getByRole('dialog', { name: '마스코트 소개' });
+    await holdMascot(mascot);
+    // 멈추려고 누른 횟수가 이어지지 않게 연속 누르기 간격(1초)을 넘긴다.
+    await page.waitForTimeout(1_200);
     await mascot.click({ clickCount: 9 });
     await expect(profile).toHaveCount(0);
     await mascot.click();
@@ -409,6 +425,11 @@ test('모바일 화면에서 메뉴·화면 설정·T 다이얼이 화면 안에
   try {
     const page = await context.newPage();
     await dismissReminders(page);
+    // 첫 방문 안내는 화면이 뜬 뒤 늦게 열려 메뉴와 설정을 가리므로 열리면 닫는다.
+    await page.addLocatorHandler(
+      page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '건너뛰기' }) }),
+      (guide) => guide.getByRole('button', { name: '건너뛰기' }).click(),
+    );
     await currentActorId(page, 'author');
     await openAppearance(page);
 
@@ -426,6 +447,9 @@ test('모바일 화면에서 메뉴·화면 설정·T 다이얼이 화면 안에
     const settings = await openScreenSettings(page);
     inside(await settings.boundingBox(), '화면 설정 창 위치');
     await settings.getByRole('button', { name: /닫기/ }).click();
+    // T 다이얼은 메뉴가 닫혀 있을 때만 보인다.
+    await page.getByRole('button', { name: '메뉴 닫기' }).click();
+    await expect(menu).toBeHidden();
 
     inside(await themeDial(page).boundingBox(), 'T 다이얼 위치');
     await setViewportAndExpectMenu(page);

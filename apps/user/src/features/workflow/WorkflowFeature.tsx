@@ -141,6 +141,13 @@ export function NewWorkflow({
   const [selecting, setSelecting] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const launchButton = useRef<HTMLButtonElement>(null);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // 다른 화면에서 '새 업무' 단추로 들어온 경우 이 칸에서 시작한다.
+    if (window.location.hash !== '#new-work') return;
+    section.current?.scrollIntoView({ block: 'start' });
+    section.current?.focus({ preventScroll: true });
+  }, []);
   const supportsCompanyContext = dashboard.company_contexts !== undefined;
   const companies =
     dashboard.company_contexts?.filter(
@@ -253,6 +260,7 @@ export function NewWorkflow({
   return (
     <section
       className="hz-hero"
+      ref={section}
       id="new-work"
       tabIndex={-1}
       data-card="work"

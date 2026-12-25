@@ -43,6 +43,9 @@ export function ThemeDial({ userId }: { userId: string }) {
       data-open={open || undefined}
       onKeyDown={onKeyDown}
       onMouseLeave={() => setOpen(false)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
     >
       <legend className="visually-hidden">화면 테마</legend>
       <span className="hz-dial-knob" aria-hidden="true">

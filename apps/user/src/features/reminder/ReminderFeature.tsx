@@ -35,6 +35,7 @@ export function RequestList({
   showAll = false,
   title,
   presentation = 'default',
+  timezone,
 }: {
   items: Request[];
   onOpen: (r: Request) => void;
@@ -43,6 +44,8 @@ export function RequestList({
   title?: string;
   /** desk: 업무 데스크 '확인할 일' 칸 안에 줄만 그린다(칸 제목은 데스크가 그린다) */
   presentation?: 'default' | 'inbox' | 'desk';
+  /** 마감일을 보여 줄 사용자 시간대. 없으면 기기 시간대를 쓴다. */
+  timezone?: string;
 }) {
   const openCount = items.filter((r) => r.status === 'open').length;
   const [expanded, setExpanded] = useState(false);
@@ -120,7 +123,7 @@ export function RequestList({
               <small>
                 {request.status === 'open'
                   ? request.deadline_at
-                    ? `${new Date(request.deadline_at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}까지`
+                    ? `${new Date(request.deadline_at).toLocaleDateString('ko-KR', { timeZone: timezone, month: 'long', day: 'numeric' })}까지`
                     : '확인 대기'
                   : '처리 종료'}
               </small>

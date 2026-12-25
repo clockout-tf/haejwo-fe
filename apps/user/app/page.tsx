@@ -10,27 +10,25 @@ import {
   useRef,
   useState,
 } from 'react';
-import { SessionGate, useSession } from '@/features/auth';
-import { workspaceView } from '@/features/auth/workspace-navigation';
-import { prefetchWorkspace } from '@/features/auth/workspace-prefetch';
+import { prefetchWorkspace, SessionGate, useSession, workspaceView } from '@/features/auth';
 import { DeliveryOverview, ReceivedReports } from '@/features/delivery';
 import { PcAgent } from '@/features/document';
 import { EvidenceTasks } from '@/features/evidence';
 import { Backups } from '@/features/lifecycle';
 import { DeskCalendar } from '@/features/personalization';
-import { NotificationCard, RequestList } from '@/features/reminder';
-import { Checklist } from '@/features/reminder/Checklist';
+import { Checklist, NotificationCard, RequestList } from '@/features/reminder';
 import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
 import { Absences, Confirmations, Guide } from '@/features/settings';
 import {
+  ActiveWork,
   DeskPracticeGuide,
+  DeskRun,
   History,
   NewWorkflow,
   RunPanel,
   ScheduleDialog,
 } from '@/features/workflow';
-import { ActiveWork, DeskRuns, useActiveRuns } from '@/features/workflow/ActiveWork';
 import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
@@ -211,7 +209,6 @@ function Main() {
   const [guideStep, setGuideStep] = useState(1);
   const openingRequestIdRef = useRef<string | null>(null);
   const userId = user?.id || '';
-  const activeRuns = useActiveRuns();
   const selectedRunId = selection.kind === 'run' ? selection.id : '';
   const selectedRun = useApi('getRun', { path: { run_id: selectedRunId } }, !!selectedRunId);
   const selectedRunWorkflow = useApi(
@@ -872,7 +869,7 @@ function Main() {
                         <DeskStat
                           href="/?view=active"
                           label="진행 중"
-                          count={activeRuns.runs.size}
+                          count={d.active_run ? 1 : 0}
                           image="cat-typing"
                           tone="soft"
                           onClick={openView}
@@ -926,12 +923,15 @@ function Main() {
                           </button>
                         </div>
                       ))}
-                      <DeskRuns onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')} />
-                      {!d.review_pending.length &&
-                        activeRuns.list.data &&
-                        !activeRuns.runs.size && (
-                          <p className="hz-empty">지금 할 일이 없어요. 새 업무를 시작해 보세요.</p>
-                        )}
+                      {d.active_run && (
+                        <DeskRun
+                          run={d.active_run}
+                          onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
+                        />
+                      )}
+                      {!d.review_pending.length && !d.active_run && (
+                        <p className="hz-empty">지금 할 일이 없어요. 새 업무를 시작해 보세요.</p>
+                      )}
                     </section>
                     <section
                       className="hz-panel"
@@ -958,6 +958,7 @@ function Main() {
                         onOpen={openRequest}
                         openingRequestId={openingRequestId}
                         presentation="desk"
+                        timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
                       />
                     </section>
                   </div>
@@ -1168,8 +1169,14 @@ function Main() {
           </div>
         )}
       </QueryState>
-      {guideActive && (
-        <Guide mode="tour" initial={guideStep} onClose={() => setGuideActive(false)} />
+      {/* 안내는 데스크를 가리키므로, 업무를 열어 데스크가 사라지면 함께 숨긴다. */}
+      {guideActive && showDesk && (
+        <Guide
+          mode="tour"
+          initial={guideStep}
+          onStepChange={setGuideStep}
+          onClose={() => setGuideActive(false)}
+        />
       )}
       <Result error={action.error || selectedReportRun.error} notice={action.notice} />
     </main>

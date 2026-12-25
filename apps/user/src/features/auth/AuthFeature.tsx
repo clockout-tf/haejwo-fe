@@ -6,16 +6,18 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
   type MouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useContext,
   useEffect,
   useRef,
   useState,
 } from 'react';
-import { preload } from 'react-dom';
+import { flushSync, preload } from 'react-dom';
 import { workspaceView } from '@/features/auth/workspace-navigation';
 import { adminScope } from '@/features/company-admin/admin-scope';
 import { companyMemberOptions } from '@/features/company-admin/companyMemberOptions';
+import { clearEvidenceDrafts } from '@/features/evidence/drafts';
 import { DeskEffects, Preferences, ThemeDial, ThemePageLink } from '@/features/personalization';
 import { dictionaryOptions } from '@/features/team-admin/dictionaryOptions';
 import { ApiError, call, onSessionExpired, prepareFirstPage, resetApi } from '@/shared/api/client';
@@ -160,6 +162,46 @@ export function SessionGate({
   const [testRole, setTestRole] = useState<LocalTestRole>('flow');
   const prev = useRef<string | undefined>(undefined);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const navigationPanel = useRef<HTMLElement>(null);
+  const navigationToggle = useRef<HTMLButtonElement>(null);
+  const returnToToggle = useRef(false);
+  useEffect(() => {
+    if (!mobileNavigationOpen) return;
+    returnToToggle.current = false;
+    const links = navigationPanel.current?.querySelectorAll<HTMLElement>('.hz-nav a[href]') ?? [];
+    // 묶음을 접어 둔 메뉴는 보이지 않으므로 건너뛴다.
+    [...links].find((link) => link.getClientRects().length > 0)?.focus();
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      returnToToggle.current = true;
+      setMobileNavigationOpen(false);
+    };
+    // 넓은 화면에서는 메뉴가 늘 보이므로, 창을 넓히면 열림 상태를 푼다.
+    const wide = window.matchMedia('(min-width: 901px)');
+    const widen = () => wide.matches && setMobileNavigationOpen(false);
+    document.addEventListener('keydown', close);
+    wide.addEventListener('change', widen);
+    return () => {
+      document.removeEventListener('keydown', close);
+      wide.removeEventListener('change', widen);
+      if (returnToToggle.current) navigationToggle.current?.focus();
+    };
+  }, [mobileNavigationOpen]);
+  function closeNavigation() {
+    returnToToggle.current = true;
+    setMobileNavigationOpen(false);
+  }
+  /** 열린 모바일 메뉴 안에서만 Tab이 돌게 한다. */
+  function keepFocusInNavigation(event: ReactKeyboardEvent<HTMLElement>) {
+    if (!mobileNavigationOpen || event.key !== 'Tab') return;
+    const items = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)'),
+    ].filter((item) => item.getClientRects().length > 0);
+    const edge = event.shiftKey ? items[0] : items.at(-1);
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? items.at(-1) : items[0])?.focus();
+  }
   const [activeView, setActiveView] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
@@ -278,6 +320,7 @@ export function SessionGate({
         return;
       }
     }
+    clearEvidenceDrafts();
     resetApi();
     await qc.cancelQueries();
     qc.clear();
@@ -748,11 +791,19 @@ export function SessionGate({
   }
   /** 새 업무: 업무 데스크의 '새 업무' 칸으로 가서 그 칸에 초점을 둔다 */
   function startNewWork() {
-    setMobileNavigationOpen(false);
+    // 메뉴가 열린 동안 본문은 비활성이라, 먼저 닫힌 상태를 반영해야 초점을 옮길 수 있다.
+    flushSync(() => setMobileNavigationOpen(false));
     const target = document.getElementById('new-work');
     if (pathname === '/' && !activeView && target) {
       target.scrollIntoView({ block: 'start' });
       target.focus({ preventScroll: true });
+      return;
+    }
+    if (pathname === '/') {
+      // 같은 화면(/) 안의 이동은 popstate로만 보기가 바뀐다. 초점은 새 업무 칸이 그려질 때 옮긴다.
+      setActiveView('');
+      window.history.pushState({}, '', '/#new-work');
+      window.dispatchEvent(new PopStateEvent('popstate'));
       return;
     }
     router.push('/#new-work');
@@ -834,7 +885,34 @@ export function SessionGate({
           </nav>
         )}
         <div className="hz-app" data-nav-open={mobileNavigationOpen || undefined}>
-          <aside id="app-navigation" className="hz-side" aria-label="사이드 메뉴">
+          <aside
+            id="app-navigation"
+            className="hz-side"
+            aria-label="사이드 메뉴"
+            ref={navigationPanel}
+            onKeyDown={keepFocusInNavigation}
+          >
+            {mobileNavigationOpen && (
+              <button
+                type="button"
+                className="hz-icon hz-menu-close"
+                aria-label="메뉴 닫기"
+                onClick={closeNavigation}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            )}
             <a className="hz-logo" href="/" onClick={(event) => selectView('', event)}>
               <ThemeLogo />
               해줘
@@ -969,17 +1047,18 @@ export function SessionGate({
             className="hz-scrim"
             tabIndex={-1}
             aria-hidden="true"
-            onClick={() => setMobileNavigationOpen(false)}
+            onClick={closeNavigation}
           />
-          <div className="hz-main">
+          <div className="hz-main" inert={mobileNavigationOpen}>
             <header className="hz-top">
               <button
                 type="button"
                 className="hz-icon hz-menu-toggle"
+                ref={navigationToggle}
                 aria-expanded={mobileNavigationOpen}
                 aria-controls="app-navigation"
-                aria-label={mobileNavigationOpen ? '메뉴 닫기' : '메뉴 열기'}
-                onClick={() => setMobileNavigationOpen((open) => !open)}
+                aria-label="메뉴 열기"
+                onClick={() => setMobileNavigationOpen(true)}
               >
                 <svg
                   width="18"
@@ -991,9 +1070,7 @@ export function SessionGate({
                   strokeLinecap="round"
                   aria-hidden="true"
                 >
-                  <path
-                    d={mobileNavigationOpen ? 'M6 6l12 12M18 6 6 18' : 'M4 7h16M4 12h16M4 17h16'}
-                  />
+                  <path d="M4 7h16M4 12h16M4 17h16" />
                 </svg>
               </button>
               <div className="hz-tools">
@@ -1035,7 +1112,7 @@ export function SessionGate({
             </div>
           </div>
         </div>
-        <ThemeDial userId={user.id} />
+        {!mobileNavigationOpen && <ThemeDial userId={user.id} />}
         <Result error={action.error} notice="" />
       </FlowPracticeContext.Provider>
     </Session.Provider>

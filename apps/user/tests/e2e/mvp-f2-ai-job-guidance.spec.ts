@@ -192,7 +192,9 @@ test('비동기 예산·정책 차단 작업은 실제 오류와 안내를 표�
     .getByRole('region', { name: '진행 중인 업무 목록' })
     .getByRole('button', { name: '업무 열기', exact: true })
     .click();
-  const runPanel = page.getByRole('heading', { name: '처리 현황' }).locator('..');
+  const runPanel = page
+    .getByRole('group')
+    .filter({ has: page.getByRole('heading', { name: '처리 현황' }) });
 
   for (const job of blockedJobs.slice(0, 3)) {
     await expect(runPanel.getByText(job.message)).toBeVisible();
@@ -513,7 +515,8 @@ for (const holdCode of ['SENSITIVE_DATA_BLOCKED', 'SENSITIVE_CHECK_UNAVAILABLE']
     expect(saveStatuses).toEqual(
       holdCode === 'SENSITIVE_DATA_BLOCKED' ? [422, 422, 200] : [503, 200],
     );
-    await expect(page.getByText(/임시 저장 확인/)).toBeVisible();
+    await page.getByRole('button', { name: '작성 중', exact: true }).hover();
+    await expect(page.getByText(/마지막 저장/)).toBeVisible();
     await expect(title).toHaveValue(
       holdCode === 'SENSITIVE_DATA_BLOCKED'
         ? '두 번째 수정한 안전한 입력'

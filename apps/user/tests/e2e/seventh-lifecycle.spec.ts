@@ -53,9 +53,9 @@ test('이전 탭은 계정 교체 후 새 계정으로 자동 전환되지 않�
   });
   expect(login.ok()).toBeTruthy();
   await other.goto('/');
-  await expect(other.getByText('검토자 님', { exact: true })).toBeVisible();
+  await expect(other.locator('.hz-me').getByText('검토자', { exact: true })).toBeVisible();
   await page.bringToFront();
   await expiredSession;
   await expect(page.getByRole('button', { name: 'Google 로그인' })).toBeVisible();
-  await expect(page.getByText('검토자 님', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.hz-me').getByText('검토자', { exact: true })).toHaveCount(0);
 });

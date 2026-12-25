@@ -90,6 +90,7 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
 
     const skipGuide = page.getByRole('button', { name: '건너뛰기' });
     if (await skipGuide.isVisible()) await skipGuide.click();
+    await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
     await page.getByRole('button', { name: '녹음으로 시작' }).click();
     const workflowStarted = page.waitForResponse(
       (response) =>
@@ -241,16 +242,24 @@ test('마이크 권한 거부 시 녹음을 만들지 않고 다시 시도할 �
       const csrfResponse = await page.request.get(`${base}/api/v1/me`);
       const csrf = csrfResponse.headers()['x-csrf-token'];
       if (!csrfResponse.ok() || !csrf) throw new Error('테스트 실행을 정리할 세션이 없습니다.');
-      const ended = await page.request.post(`${base}/api/v1/runs/${createdRunId}/end`, {
-        data: {},
-        headers: {
-          Origin: new URL(base).origin,
-          'X-CSRF-Token': csrf,
-          'X-Haejwo-User': user.id,
-          'Idempotency-Key': randomUUID(),
-        },
-      });
-      if (!ended.ok()) throw new Error('마이크 권한 E2E가 만든 미승인 업무를 정리하지 못했습니다.');
+      // 저장한 녹음의 전사가 끝나기 전에는 종료가 잠시 거절될 수 있다.
+      await expect
+        .poll(
+          async () => {
+            const ended = await page.request.post(`${base}/api/v1/runs/${createdRunId}/end`, {
+              data: {},
+              headers: {
+                Origin: new URL(base).origin,
+                'X-CSRF-Token': csrf,
+                'X-Haejwo-User': user.id,
+                'Idempotency-Key': randomUUID(),
+              },
+            });
+            return ended.ok() || (await ended.json()).error?.code;
+          },
+          { message: '마이크 권한 E2E가 만든 미승인 업무를 정리합니다.', timeout: 30_000 },
+        )
+        .toBe(true);
     }
   } catch (error) {
     cleanupError = error;

@@ -1,11 +1,11 @@
 'use client';
 
 import { useSession } from '@/features/auth';
-import { deadlineBucket } from '@/features/reminder/Checklist';
-import { useActiveRuns } from '@/features/workflow/ActiveWork';
+import { deadlineBucket } from '@/features/reminder';
+import { useActiveRuns } from '@/features/workflow';
 import type { Request } from '@/shared/api/generated/types';
 import { usePagedApi } from '@/shared/api/hooks';
-import { SubBanner } from '@/shared/ui/SubBanner';
+import { listTitle, SubBanner } from '@/shared/ui/SubBanner';
 
 /**
  * 업무 데스크 하위 화면의 시안 5 배너(하늘·주황 테마에서만 보임).
@@ -73,11 +73,15 @@ function ChecklistBanner({ items, timezone }: { items: Request[]; timezone: stri
 }
 
 function ActiveBanner() {
-  const { runs } = useActiveRuns();
+  const { runs, list } = useActiveRuns();
   return (
     <SubBanner
       tone="sky"
-      title={runs.size ? `진행 중인 업무 ${runs.size}건` : '진행 중인 업무가 없어요'}
+      title={
+        runs.size
+          ? `진행 중인 업무 ${runs.size}건`
+          : listTitle(list, '진행 중인 업무를', '진행 중인 업무가 없어요')
+      }
       text="멈춘 곳에서 바로 이어서 할 수 있어요."
       mascot="working"
     />
@@ -93,7 +97,11 @@ function EvidenceBanner() {
     ).length ?? 0;
   return (
     <SubBanner
-      title={open ? `제출할 증빙이 ${open}건 있어요` : '지금은 제출할 증빙이 없어요'}
+      title={listTitle(
+        list,
+        '증빙을',
+        open ? `제출할 증빙이 ${open}건 있어요` : '지금은 제출할 증빙이 없어요',
+      )}
       text="조건을 확인하고 완료 내용과 파일을 올려 주세요."
       mascot="cat-question"
     />

@@ -4,6 +4,16 @@ import type { ReactNode } from 'react';
 import { useTheme } from '@/shared/theme/ThemeProvider';
 import { DeskMascot, type DeskMascotName } from './DeskMascot';
 
+/** 목록을 아직 모르면(불러오는 중·오류) '없어요' 대신 그 상태를 알린다. */
+export function listTitle(
+  query: { data?: unknown; isError: boolean },
+  subject: string,
+  title: string,
+) {
+  if (query.data) return title;
+  return query.isError ? `${subject} 불러오지 못했어요` : `${subject} 불러오고 있어요`;
+}
+
 /**
  * 하위 화면 맨 위 색 배너(회원 메인 시안 5 · 하늘·주황 테마 전용).
  * 시안 1(바이올렛)에는 배너가 없어 다른 테마에서는 아무것도 그리지 않는다.

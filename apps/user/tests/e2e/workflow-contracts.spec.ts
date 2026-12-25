@@ -49,6 +49,7 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
       await page.goto('/');
       const skipGuide = page.getByRole('button', { name: '건너뛰기' });
       if (await skipGuide.isVisible()) await skipGuide.click();
+      await page.getByLabel('보고 양식').selectOption({ label: '주간 업무 보고서 · v1' });
       await page.getByRole('button', { name: '자료로 시작', exact: true }).click();
 
       const automatic = page.getByRole('checkbox', { name: /자동 수집/ });
@@ -78,12 +79,11 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
     let beforeSchedules = (await before.json()).data;
     if (beforeSchedules.items.length === 0) {
       await page.goto('/');
-      await page.getByRole('link', { name: '정기 보고 설정' }).click();
-      await page.getByRole('button', { name: '일정 등록' }).click();
-      const scheduleForm = page.locator('form.stack').filter({
+      await page.getByRole('button', { name: '정기 보고 설정' }).click();
+      const scheduleForm = page.locator('form.schedule-form').filter({
         has: page.getByRole('button', { name: '정기 일정 저장' }),
       });
-      await scheduleForm.getByLabel('활성화').uncheck();
+      await scheduleForm.getByLabel('등록 후 일정 활성화').uncheck();
       const createdSchedule = page.waitForResponse(
         (response) =>
           response.url().endsWith('/api/v1/schedules') && response.request().method() === 'POST',
