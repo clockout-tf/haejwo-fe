@@ -762,6 +762,11 @@ body:has(#active-panel .report-workspace-draft .flow-document) .desk-effects {
 .desk-effects-walker:active {
   cursor: grabbing;
 }
+/* 스스로 날아가다 단추·링크 위를 지나는 순간: 비쳐 보이고, 누르면 아래 단추가 눌린다. */
+.desk-effects-walker.is-passing {
+  opacity: 0.35;
+  pointer-events: none;
+}
 .desk-effects-walker:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
