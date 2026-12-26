@@ -4,6 +4,8 @@ import type { Driver, DriveStep } from 'driver.js';
 import { useEffect, useRef, useState } from 'react';
 
 const AUTO_GUIDE_RELEASE_EVENT = 'haejwo-flow-practice-guide-release';
+/** 업무 리마인드(검토 요청 알림 등)처럼 화면을 덮는 알림 창. 떠 있는 동안 자동 안내는 양보한다 */
+const BLOCKING_DIALOG = '[role="alertdialog"]';
 let activeAutoGuide: string | null = null;
 
 export function FlowPracticeGuide({
@@ -37,6 +39,27 @@ export function FlowPracticeGuide({
     let instance: Driver | null = null;
     let ownsAutoGuide = false;
     let waitingForAutoGuide = false;
+    /** 알림 창이 닫히면 보여 줄 안내 단계(없으면 null) */
+    let pendingStep: number | null = null;
+    let blockWatch: MutationObserver | null = null;
+    // 알림 창이 떠 있으면 안내를 시작하지 않고, 안내 중에 알림 창이 뜨면 잠시 접었다가(api 종료라 '봤음'으로 저장하지 않음)
+    // 알림 창이 닫히면 보던 단계부터 다시 보여 준다.
+    const syncWithDialogs = () => {
+      if (disposed || !instance) return;
+      const blocked = document.querySelector(BLOCKING_DIALOG) !== null;
+      if (blocked && instance.isActive()) {
+        pendingStep = instance.getActiveIndex() ?? 0;
+        instance.destroy();
+      } else if (!blocked && pendingStep !== null && !instance.isActive()) {
+        const step = pendingStep;
+        pendingStep = null;
+        frame = window.requestAnimationFrame(() => instance?.drive(step));
+      }
+    };
+    const startAutoGuide = () => {
+      pendingStep = 0;
+      syncWithDialogs();
+    };
     const storageKey = `haejwo.flow-practice-tour:${tourId}`;
     let autoStart = true;
     try {
@@ -61,7 +84,7 @@ export function FlowPracticeGuide({
       if (disposed || !waitingForAutoGuide || activeAutoGuide) return;
       window.removeEventListener(AUTO_GUIDE_RELEASE_EVENT, waitForAutoGuide);
       waitingForAutoGuide = false;
-      if (claimAutoGuide()) frame = window.requestAnimationFrame(() => instance?.drive());
+      if (claimAutoGuide()) startAutoGuide();
     };
 
     if (autoStart) claimAutoGuide();
@@ -98,7 +121,9 @@ export function FlowPracticeGuide({
         });
         guide.current = instance;
         setReady(true);
-        if (ownsAutoGuide) frame = window.requestAnimationFrame(() => instance?.drive());
+        blockWatch = new MutationObserver(syncWithDialogs);
+        blockWatch.observe(document.body, { childList: true, subtree: true });
+        if (ownsAutoGuide) startAutoGuide();
         else if (autoStart) {
           waitingForAutoGuide = true;
           window.addEventListener(AUTO_GUIDE_RELEASE_EVENT, waitForAutoGuide);
@@ -112,6 +137,7 @@ export function FlowPracticeGuide({
 
     return () => {
       disposed = true;
+      blockWatch?.disconnect();
       window.cancelAnimationFrame(frame);
       window.removeEventListener(AUTO_GUIDE_RELEASE_EVENT, waitForAutoGuide);
       waitingForAutoGuide = false;
