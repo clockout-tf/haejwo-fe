@@ -274,7 +274,8 @@ test('움직임을 줄인 마스코트는 링크를 가리지 않는 곳에 선�
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
-  const link = page.getByRole('link', { name: /가이드 보기/ });
+  // 업무 데스크 바로 가기의 '가이드 보기'(왼쪽 가이드 칸 단추와 이름이 겹치지 않게 정확히 고른다)
+  const link = page.getByRole('link', { name: '가이드 보기', exact: true });
   const walker = page.locator('.desk-effects-walker');
   const bothClickable = async () => {
     await walker.click({ trial: true, timeout: 5_000 });
