@@ -253,11 +253,14 @@ export function Empty({ text = '항목이 없습니다.' }: { text?: string }) {
 export function QueryState({
   query,
   children,
+  skeleton = 'section',
 }: {
   query: { isPending: boolean; error: unknown; data?: unknown; refetch: () => unknown };
   children: ReactNode;
+  /** 불러오는 동안 보여 줄 뼈대 모양(기본: 목록 3줄, desk: 업무 데스크 모양) */
+  skeleton?: 'section' | 'desk' | 'line';
 }) {
-  if (query.isPending) return <LoadingSkeleton />;
+  if (query.isPending) return <LoadingSkeleton variant={skeleton} />;
   const preserveCachedView = query.error instanceof StaleResponseError && query.data !== undefined;
   if (query.error && !preserveCachedView)
     return (

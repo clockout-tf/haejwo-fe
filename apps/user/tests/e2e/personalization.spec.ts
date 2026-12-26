@@ -19,7 +19,7 @@ const runId = process.env.HAEJWO_E2E_RUN_ID;
 const baseURL = process.env.E2E_BASE_URL;
 
 // 회원 메인 시안 테마 목록(#271: 시안 1 바이올렛, 시안 5 하늘·주황). 제품 코드와 따로 적어 두어 목록이 바뀌면 실패한다.
-const themeIds = ['violet', 'sky'];
+const themeIds = ['violet', 'sky', 'win98', 'win98v'];
 const deskMascots = [
   { id: 'coffee', image: 'coffee.webp' },
   { id: 'rest', image: 'rest.webp' },
@@ -185,7 +185,7 @@ test('테마 버튼은 테마 페이지를 열고 고른 테마를 사용 중으
     await expect(page.getByRole('heading', { level: 1, name: '테마' })).toBeVisible();
     await expect(themeLink(page)).toHaveAttribute('aria-current', 'page');
     const list = page.getByRole('group', { name: '화면 테마 목록' });
-    const violet = list.getByRole('radio', { name: '바이올렛' });
+    const violet = list.getByRole('radio', { name: '바이올렛', exact: true });
     await expect(violet).toBeChecked();
     // 이미 고른 테마를 다시 누르면 아무 일이 없어도 통과하므로, 다른 테마로 바꿨다가 돌아온다.
     for (const [id, radio] of [

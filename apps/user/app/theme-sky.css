@@ -93,8 +93,22 @@
 :root[data-theme="sky"] .hz-app .hz-link {
   border-width: 2px;
 }
-:root[data-theme="sky"] .hz-app .hz-link:hover {
-  background: var(--hz-lt);
+/* 마우스를 올리면 바탕은 그대로 두고 글씨 색만 진한 주황으로 바꾸고, 이름 옆에 작은 동그라미를 띄운다
+   (하늘색 바탕이 이웃 메뉴·단추를 덮어 보이던 문제) */
+:root[data-theme="sky"] .hz-app .hz-link:not([aria-current="page"]):hover {
+  background: transparent;
+  color: var(--hz-dk);
+}
+:root[data-theme="sky"] .hz-app .hz-link:not([aria-current="page"]):hover .hz-link-label::after {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 7px;
+  border: 1.5px solid #141414;
+  border-radius: 50%;
+  background: var(--hz-ac);
+  content: "";
+  vertical-align: 2px;
 }
 :root[data-theme="sky"] .hz-app .hz-link[aria-current="page"] {
   border-color: #141414;
@@ -118,6 +132,15 @@
 :root[data-theme="sky"] .hz-app .hz-buddy {
   border: var(--sk-line);
   box-shadow: none;
+}
+:root[data-theme="sky"] .hz-app .hz-buddy .hz-guide-go {
+  border: var(--sk-line);
+  background: var(--hz-dk);
+  box-shadow: 2px 2px 0 #141414;
+}
+:root[data-theme="sky"] .hz-app .hz-guide-bubble {
+  border: var(--sk-line);
+  box-shadow: 2px 2px 0 #141414;
 }
 :root[data-theme="sky"] .hz-app .hz-new-work {
   border: var(--sk-line);
@@ -605,7 +628,9 @@
     min-height: calc(100dvh - 24px);
     padding: 16px;
   }
+  /* 위의 넓은 화면용 z-index: 2가 휴대폰 서랍 메뉴(60)를 덮어써서 어두운 막(55) 아래에 깔려 눌리지 않던 문제 */
   :root[data-theme="sky"] .hz-app .hz-side {
+    z-index: 60;
     box-shadow: none;
   }
 }
@@ -616,5 +641,34 @@
   :root[data-theme="sky"] .hz-app .hz-theme-card {
     transition: none;
     transform: none;
+  }
+}
+
+/* 날짜 범위(시작일 – 종료일): 상자 2개에 각각 굵은 선을 두르고, 안쪽 입력칸은 선 없이 둔다.
+   (위의 '하위 화면 입력칸 굵은 선' 규칙이 안쪽 칸에도 걸려 선이 반쪽만 보이던 문제) */
+:root[data-theme="sky"] .hz-app .history-date-field {
+  border: var(--sk-line);
+}
+:root[data-theme="sky"] .hz-app .history-dates .history-date-field input {
+  border: 0;
+}
+:root[data-theme="sky"] .hz-app .history-dates .history-date-field input:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 선택 상자를 펼쳤을 때: 바이올렛의 연보라 빛 대신 굵은 선 + 딱딱한 그림자 */
+@supports (appearance: base-select) {
+  @media (forced-colors: none) {
+    :root[data-theme="sky"] select:not([multiple]):hover,
+    :root[data-theme="sky"] select:not([multiple]):open {
+      border-color: #141414;
+    }
+    :root[data-theme="sky"] select:not([multiple]):open {
+      box-shadow: var(--sk-hard-sm);
+    }
+    :root[data-theme="sky"] select::picker(select) {
+      border: var(--sk-line);
+      box-shadow: var(--sk-hard);
+    }
   }
 }

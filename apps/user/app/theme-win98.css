@@ -1,0 +1,985 @@
+/*
+ * 회원 화면 테마: 시안 10 · Win98 바탕화면 아이콘 · 마스코트 (업무 데스크 1280)
+ * - html[data-desk="win98"]: win98(청록)과 win98v(플래티넘 바이올렛, app/theme-win98v.css) 두 테마가 함께 쓰는 틀.
+ *   색은 맨 위 변수로만 정하고, win98v는 그 변수와 왼쪽 트리 창 메뉴만 바꾼다.
+ * - 메뉴는 '왼쪽 메뉴 시안 비교'의 B 탐색기 목록형(아이콘 왼쪽 · 이름 오른쪽 · 점선 가지).
+ * - 넓은 화면(1100px 이상)에서는 바탕화면처럼: 위 메뉴줄 · 왼쪽 아이콘 · 본문 창 · 도움말 창 · 아래 작업표시줄.
+ *   창 크기는 화면이 넓어져도 1280 시안과 같게 두고(최대 1122px), 남는 곳은 청록 바탕으로 둔다.
+ *   아이콘·창 옮기기/지우기/크기 조절은 src/features/auth/DesktopShell.tsx.
+ * - 좁은 화면은 보통 메뉴 배치에 색과 각진 테두리만 Win98로 바꾼다.
+ * - 시안의 IBM Plex Mono는 파일이 없어 숫자에만 고정폭 글꼴(시스템)을 쓴다.
+ */
+:root[data-desk="win98"] {
+  --hz-bg: #008080;
+  --hz-lt: #d4d0c8;
+  --hz-ac: #000080;
+  --hz-ac-tx: #fff;
+  accent-color: #000080;
+  --hz-hero: #fff;
+  --hz-hero-tx: #000;
+  --hz-sk: #ece9e2;
+  --hz-wm: #ffffe1;
+  --hz-ac2: #ffffe1;
+  --hz-ln: #ece9e2;
+  --hz-y: #ffff00;
+  --hz-dk: #c00000;
+  --hz-ink: #000;
+  --hz-mute: #404040;
+  --hz-mute2: #505050;
+  --hz-side: #c0c0c0;
+  --hz-side-tx: #000;
+  --hz-side-on: #000080;
+  --hz-side-on-tx: #fff;
+  --hz-c1: #000080;
+  --hz-c1-tx: #fff;
+  --hz-c2: #1084d0;
+  --hz-c2-tx: #fff;
+  --hz-c3: #ffff00;
+  --hz-c3-tx: #000;
+  --hz-bd: #808080;
+  --hz-r: 0;
+  --hz-shd: none;
+  --hz-card: #fff;
+  --hz-focus: #000;
+  /* 고른 칸의 옅은 바탕(글씨는 검정). 진한 남색 선택은 아래 규칙에서 따로 준다 */
+  --hz-sel: #dfe6ff;
+  --hz-sel2: #ece9e2;
+  --hz-line2: #ece9e2;
+  --hz-hover: #ffffe1;
+  --hz-head: #ece9e2;
+  --brand: #000080;
+  --brandDark: #000060;
+  --button-text: #fff;
+  --selection-bg: #ffffe1;
+  --overlay-bg: #00000066;
+  /* Win98 튀어나온 테두리 · 들어간 테두리 */
+  --w98-up: #fff #404040 #404040 #fff;
+  --w98-down: #808080 #fff #fff #808080;
+  --w98-title: linear-gradient(90deg, #000080, #1084d0);
+  /* 색 묶음: win98v(플래티넘 바이올렛)가 이 값들만 바꿔 같은 틀을 쓴다 */
+  --w98-face: #c0c0c0;
+  /* 왼쪽 메뉴 폭(win98v에서 메뉴를 접으면 줄어든다). 본문 창은 이 폭을 뺀 곳의 가운데에 선다 */
+  --w98-side-w: 214px;
+  --w98-hi: #ffff80;
+  --w98-shadow-tx: #004040;
+  --w98-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --hz-sub-gap: 16px;
+}
+
+/* ───────── 모든 너비 공통: 각진 모서리 · 튀어나온 단추 · 들어간 입력칸 ───────── */
+:root[data-desk="win98"] .hz-app,
+:root[data-desk="win98"] .hz-app * {
+  border-radius: 0 !important;
+}
+:root[data-desk="win98"] .hz-app :focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: 2px;
+}
+:root[data-desk="win98"] .hz-app :is(.hz-primary, .hz-secondary, .hz-schedule, .hz-icon, .hz-round),
+:root[data-desk="win98"] .hz-app .hz-content :is(button, .button):not(.hz-today):not([role="tab"]),
+:root[data-desk="win98"] .hz-w98-button {
+  border: 2px solid;
+  border-color: var(--w98-up);
+  box-shadow: 1px 1px 0 #000;
+  background: var(--w98-face);
+  color: #000;
+}
+:root[data-desk="win98"]
+  .hz-app
+  :is(.hz-primary, .hz-secondary, .hz-schedule, .hz-icon, .hz-round):active,
+:root[data-desk="win98"]
+  .hz-app
+  .hz-content
+  :is(button, .button):not(.hz-today):not(:disabled):active {
+  border-color: #404040 #fff #fff #404040;
+  box-shadow: none;
+  transform: translate(1px, 1px);
+}
+:root[data-desk="win98"] .hz-app .hz-primary,
+:root[data-desk="win98"]
+  .hz-app
+  .hz-content
+  button:not(.secondary, .quiet, .hz-secondary, .hz-today, [role="tab"]):is(
+    [type="submit"],
+    .primary
+  ) {
+  background: var(--hz-ac);
+  color: #fff;
+}
+:root[data-desk="win98"] .hz-app .hz-primary:hover {
+  background: var(--hz-c2);
+}
+:root[data-desk="win98"] .hz-app .hz-secondary:hover,
+:root[data-desk="win98"] .hz-app .hz-schedule:hover,
+:root[data-desk="win98"] .hz-app .hz-icon:hover {
+  background: #d4d0c8;
+}
+:root[data-desk="win98"]
+  .hz-app
+  .hz-content
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]),
+    select,
+    textarea
+  ) {
+  border: 2px solid;
+  border-color: var(--w98-down);
+  box-shadow: inset 1px 1px 0 #404040;
+  background: #fff;
+  color: #000;
+}
+
+/* ───────── 업무 데스크(창 안쪽) ───────── */
+:root[data-desk="win98"] .hz-app .hz-desk {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+:root[data-desk="win98"] .hz-app .hz-hero {
+  border: 2px solid;
+  border-color: var(--w98-up);
+  box-shadow: 1px 1px 0 #000;
+  background: #fff;
+}
+:root[data-desk="win98"] .hz-app .hz-hero-disc {
+  border-radius: 0 !important;
+  background: var(--hz-sk);
+  opacity: 1;
+}
+:root[data-desk="win98"] .hz-app .hz-bubble {
+  border: 2px solid #000;
+  transform: rotate(-2deg);
+}
+:root[data-desk="win98"] .hz-app .hz-bubble::after {
+  bottom: -9px;
+  border-right: 2px solid #000;
+  border-bottom: 2px solid #000;
+}
+:root[data-desk="win98"] .hz-app .hz-stat,
+:root[data-desk="win98"] .hz-app .hz-stat:is(.is-accent, .is-soft) {
+  border: 2px solid;
+  border-color: var(--w98-up);
+  box-shadow: 1px 1px 0 #000;
+  background: #000;
+  color: #00c000;
+}
+:root[data-desk="win98"] .hz-app .hz-stat :is(span, b, small) {
+  color: #00c000;
+}
+:root[data-desk="win98"] .hz-app .hz-stat b {
+  font-family: var(--w98-mono);
+}
+:root[data-desk="win98"] .hz-app .hz-stat:hover {
+  transform: none;
+  box-shadow: 1px 1px 0 #000;
+}
+:root[data-desk="win98"] .hz-app .hz-panel {
+  border: 2px solid;
+  border-color: var(--w98-down);
+  box-shadow: inset 1px 1px 0 #404040;
+  background: #fff;
+}
+:root[data-desk="win98"] .hz-app .hz-panel-head,
+:root[data-desk="win98"] .hz-app .hz-panel-head:is(.is-accent, .is-soft) {
+  border-bottom: 0;
+  background: var(--w98-title);
+  color: #fff;
+}
+:root[data-desk="win98"] .hz-app .hz-panel-head :is(h2, a) {
+  color: #fff;
+}
+:root[data-desk="win98"] .hz-app .hz-check-head {
+  border-bottom: 1px solid #808080;
+  background: #ffffe1;
+}
+:root[data-desk="win98"] .hz-app .hz-quick-link {
+  border: 2px solid;
+  border-color: var(--w98-up);
+  box-shadow: 1px 1px 0 #000;
+  background: #d4d0c8;
+  color: #000;
+}
+:root[data-desk="win98"] .hz-app .hz-quick-link:hover {
+  background: #ece9e2;
+}
+:root[data-desk="win98"] .hz-app .hz-tag {
+  border: 1px solid #000;
+}
+
+/* ───────── 하위 화면 큰 카드 ───────── */
+:root[data-desk="win98"]
+  .hz-app
+  :is(
+    .hz-sub,
+    .review-inbox,
+    .mypage-workspace .settings-content,
+    .mypage-workspace .settings-nav
+  ) {
+  border: 2px solid;
+  border-color: var(--w98-up);
+  box-shadow: 1px 1px 0 #000;
+  background: #fff;
+}
+:root[data-desk="win98"] .hz-app .hz-content .mypage-workspace .settings-link.selected {
+  background: var(--hz-ac);
+  color: #fff;
+}
+
+/* 화면 제목: 좁은 화면은 청록 바탕 위, 넓은 화면은 파란 제목 띠 위라 모두 흰 글씨 */
+:root[data-desk="win98"] .hz-app .hz-content .workspace-heading :is(h1, p, .eyebrow, .hz-pdesc),
+:root[data-desk="win98"] .hz-app .hz-today {
+  color: #fff;
+}
+/* 날짜(달력 열기) 단추: 마우스를 올려도 흰 칸이 되지 않고, 글씨는 흰색 그대로 + 점선 테두리 */
+:root[data-desk="win98"] .hz-app .hz-today:is(:hover, :focus-visible) {
+  border-radius: 0;
+  background: rgb(255 255 255 / 16%);
+  outline: 1px dotted var(--w98-hi);
+  outline-offset: 0;
+  color: #fff;
+}
+
+/* ───────── 좁은 화면(보통 메뉴 배치): 메뉴 판을 회색 창처럼 ───────── */
+:root[data-desk="win98"] .hz-app .hz-side {
+  border-right: 2px solid #404040;
+}
+:root[data-desk="win98"] .hz-app .hz-link[aria-current="page"] {
+  border-color: transparent;
+  background: var(--hz-ac);
+  color: #fff;
+}
+:root[data-desk="win98"] .hz-app .hz-chip {
+  border: 1px solid #000;
+  background: #ffffe1;
+  color: #000;
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35);
+  transform: none;
+}
+:root[data-desk="win98"] .hz-app .hz-count {
+  border: 1px solid #fff;
+  border-radius: 9px !important;
+  background: #c00000;
+  color: #fff;
+}
+:root[data-desk="win98"] .hz-app .hz-buddy,
+:root[data-desk="win98"] .hz-app .hz-new-work,
+:root[data-desk="win98"] .hz-app .hz-me {
+  border: 2px solid;
+  border-color: var(--w98-up);
+  box-shadow: 1px 1px 0 #000;
+  background: var(--w98-face);
+  color: #000;
+}
+
+/* ═════════════ 넓은 화면: 바탕화면 ═════════════ */
+@media (min-width: 1100px) {
+  :root[data-desk="win98"] body:has(.hz-app) {
+    overflow: hidden;
+  }
+  :root[data-desk="win98"] .hz-app {
+    position: relative;
+    display: block;
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--hz-bg);
+  }
+  /* 위 메뉴줄과 아래 작업표시줄의 회색 바탕 */
+  :root[data-desk="win98"] .hz-app::before {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    height: 32px;
+    border-bottom: 2px solid #808080;
+    background: var(--w98-face);
+    box-shadow:
+      inset 0 -1px #000,
+      inset 0 1px #fff;
+    content: "";
+  }
+
+  /* ── 왼쪽: B 탐색기 목록형 아이콘 ── */
+  :root[data-desk="win98"] .hz-app .hz-side {
+    position: absolute;
+    top: 40px;
+    bottom: 48px;
+    left: 0;
+    width: var(--w98-side-w);
+    height: auto;
+    overflow: visible;
+    gap: 0;
+    padding: 4px 8px;
+    border: 0;
+    background: transparent;
+    color: #fff;
+  }
+  :root[data-desk="win98"] .hz-app .hz-logo {
+    position: fixed;
+    top: 0;
+    left: 8px;
+    z-index: 41;
+    height: 32px;
+    gap: 6px;
+    color: #000;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  :root[data-desk="win98"] .hz-app .hz-logo img {
+    width: 22px;
+    height: 22px;
+  }
+  :root[data-desk="win98"] .hz-app .hz-nav {
+    gap: 0;
+    margin: 0;
+  }
+  :root[data-desk="win98"] .hz-app .hz-group {
+    margin: 0 0 12px;
+  }
+  :root[data-desk="win98"] .hz-app .hz-group-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    margin-bottom: 4px;
+    padding: 0 0 0 6px;
+  }
+  :root[data-desk="win98"] .hz-app .hz-group-toggle > i {
+    flex: 1;
+    height: 0;
+    border-top: 1px dotted rgb(255 255 255 / 0.6);
+    background: none;
+    opacity: 1;
+  }
+  :root[data-desk="win98"] .hz-app .hz-chevron {
+    flex: none;
+    box-sizing: content-box;
+    width: 12px;
+    height: 12px;
+    padding: 1px 2px;
+    border: 1px solid;
+    border-color: #fff #000 #000 #fff;
+    background: var(--w98-face);
+    color: #000;
+    box-shadow: inset -1px -1px #808080;
+  }
+  :root[data-desk="win98"] .hz-app .hz-group-list,
+  :root[data-desk="win98"] .hz-app .hz-admin {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 28px;
+  }
+  :root[data-desk="win98"] .hz-app .hz-group-list[hidden] {
+    display: none;
+  }
+  :root[data-desk="win98"] .hz-app .hz-admin {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px dotted rgb(255 255 255 / 0.6);
+  }
+  /* 나무 줄기: 묶음 이름표 → 다음 묶음 이름표까지 한 줄로 늘 이어진다(접어도 끊기지 않음) */
+  :root[data-desk="win98"] .hz-app .hz-group {
+    position: relative;
+  }
+  :root[data-desk="win98"] .hz-app .hz-group::before {
+    position: absolute;
+    top: 10px;
+    bottom: -22px;
+    left: 12px;
+    border-left: 1px dotted rgb(255 255 255 / 0.85);
+    content: "";
+  }
+  /* 마지막 묶음은 마지막 메뉴의 가지에서 멈춘다 */
+  :root[data-desk="win98"] .hz-app .hz-group:last-child::before {
+    bottom: 20px;
+  }
+  :root[data-desk="win98"] .hz-app .hz-group:last-child:has(.hz-group-list[hidden])::before {
+    display: none;
+  }
+  :root[data-desk="win98"] .hz-app .hz-group-toggle {
+    position: relative;
+    z-index: 1;
+  }
+  /* 가지: 줄기에서 아이콘까지 */
+  :root[data-desk="win98"] .hz-app .hz-group-list > .hz-link::before {
+    position: absolute;
+    top: 20px;
+    left: -16px;
+    width: 18px;
+    border-top: 1px dotted rgb(255 255 255 / 0.85);
+    content: "";
+  }
+  /* 지금 보는 메뉴의 가지: 노란 개미 행렬(점선이 줄기 쪽에서 아이콘 쪽으로 흐른다) */
+  :root[data-desk="win98"] .hz-app .hz-group-list > .hz-link[aria-current="page"]::before {
+    height: 2px;
+    margin-top: -1px;
+    border: 0;
+    background: repeating-linear-gradient(90deg, var(--w98-hi) 0 3px, transparent 3px 6px);
+    background-size: 6px 2px;
+    animation: w98-ants 0.6s linear infinite;
+  }
+  /* 지금 보는 메뉴 옆에 따라다니는 작은 고양이 */
+  :root[data-desk="win98"] .hz-app .hz-link[aria-current="page"]::after {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 26px;
+    height: 26px;
+    margin-top: -15px;
+    background: url("/desk-assets/mascots/cat-typing.webp") center / contain no-repeat;
+    content: "";
+    animation: w98-peek 2.4s steps(2, jump-none) infinite;
+    pointer-events: none;
+  }
+  :root[data-desk="win98"] .hz-app .hz-link[aria-current="page"]:has(.hz-count, .hz-live)::after {
+    display: none;
+  }
+  /* 마우스를 올리면 픽셀 아이콘이 콩콩 뛴다 */
+  :root[data-desk="win98"] .hz-app .hz-link:hover .hz-pixel-icon,
+  :root[data-desk="win98"] .hz-app .hz-link:focus-visible .hz-pixel-icon {
+    animation: w98-hop 0.5s steps(3, jump-none) 2;
+  }
+  /* 묶음 이름표에 마우스를 올리면 살짝 흔들린다 */
+  :root[data-desk="win98"] .hz-app .hz-group-toggle:hover .hz-chip {
+    animation: w98-wiggle 0.36s steps(2, jump-none) 2;
+  }
+  @keyframes w98-ants {
+    to {
+      background-position: 6px 0;
+    }
+  }
+  @keyframes w98-hop {
+    50% {
+      transform: translateY(-5px);
+    }
+  }
+  @keyframes w98-wiggle {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: rotate(-4deg);
+    }
+  }
+  :root[data-desk="win98"] .hz-app .hz-link,
+  :root[data-desk="win98"] .hz-app .hz-link:hover,
+  :root[data-desk="win98"] .hz-app .hz-link[aria-current="page"] {
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 26px 4px 6px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 400;
+    position: relative;
+    cursor: pointer;
+  }
+  :root[data-desk="win98"] .hz-app .hz-link .hz-link-label {
+    padding: 1px 4px;
+    text-shadow: 1px 1px 0 var(--w98-shadow-tx);
+  }
+  :root[data-desk="win98"] .hz-app .hz-link:hover .hz-link-label {
+    text-decoration: underline;
+  }
+  :root[data-desk="win98"] .hz-app .hz-link[aria-current="page"] .hz-link-label {
+    background: var(--hz-ac);
+    outline: 1px dotted var(--w98-hi);
+    outline-offset: -1px;
+    text-shadow: none;
+  }
+  :root[data-desk="win98"] .hz-app .hz-link:focus-visible {
+    outline: none;
+  }
+  :root[data-desk="win98"] .hz-app .hz-link:focus-visible .hz-link-label {
+    outline: 1px dotted #fff;
+  }
+  :root[data-desk="win98"] .hz-app .hz-link .hz-count {
+    margin-left: auto;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+  :root[data-desk="win98"] .hz-app .hz-link .hz-live {
+    margin-left: auto;
+    border: 1px solid #000;
+    background: #ffff00;
+  }
+  :root[data-desk="win98"] .hz-app .hz-permission {
+    border: 1px solid #000;
+    background: #ffffe1;
+    color: #000;
+    font-size: 11px;
+  }
+  /* ── 위 메뉴줄 오른쪽: 이름 · 개인 설정 · 로그아웃 ── */
+  :root[data-desk="win98"] .hz-app .hz-me {
+    position: fixed;
+    top: 0;
+    right: 8px;
+    z-index: 41;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 0 0 10px;
+    border: 0;
+    border-left: 2px groove #fff;
+    background: none;
+    box-shadow: none;
+    white-space: nowrap;
+  }
+  :root[data-desk="win98"] .hz-app .hz-me :is(button, .hz-round) {
+    min-height: 0;
+    height: 24px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  :root[data-desk="win98"] .hz-app .hz-logout-error {
+    position: fixed;
+    top: 36px;
+    right: 8px;
+    z-index: 41;
+    padding: 4px 8px;
+    border: 1px solid #000;
+    background: #ffffe1;
+  }
+
+  /* ── 아래 작업표시줄: 새 업무(시작 단추) · 창 단추 · 원래대로 · 시계 ── */
+  :root[data-desk="win98"] .hz-app .hz-new-work {
+    position: fixed;
+    bottom: 5px;
+    left: 4px;
+    z-index: 51;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    min-height: 0;
+    height: 30px;
+    margin: 0;
+    padding: 0 10px 0 6px;
+    border: 1px solid;
+    border-color: #fff #000 #000 #fff;
+    background: var(--w98-face);
+    box-shadow:
+      inset -1px -1px #808080,
+      inset 1px 1px #dfdfdf;
+    color: #000;
+  }
+  :root[data-desk="win98"] .hz-app .hz-new-work:hover {
+    transform: none;
+    background: #d4d0c8;
+  }
+  :root[data-desk="win98"] .hz-app .hz-new-work-star,
+  :root[data-desk="win98"] .hz-app .hz-new-work-text small {
+    display: none;
+  }
+  :root[data-desk="win98"] .hz-app .hz-new-work-plus {
+    width: 20px;
+    height: 20px;
+    border: 1px solid #000;
+    background: #fff;
+  }
+  :root[data-desk="win98"] .hz-app .hz-new-work-text b {
+    font-size: 15px;
+    font-weight: 800;
+  }
+  :root[data-desk="win98"] .hz-taskbar {
+    position: fixed;
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    inset: auto 0 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    padding: 0 4px 0 112px;
+    border-top: 1px solid #dfdfdf;
+    background: var(--w98-face);
+    box-shadow: inset 0 1px #fff;
+    color: #000;
+    font-size: 14px;
+  }
+  :root[data-desk="win98"] .hz-task-sep {
+    width: 2px;
+    height: 28px;
+    margin: 0 2px;
+    border-right: 1px solid #fff;
+    border-left: 1px solid #808080;
+  }
+  :root[data-desk="win98"] .hz-task {
+    all: unset;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    width: 170px;
+    height: 30px;
+    padding: 0 8px;
+    overflow: hidden;
+    border: 1px solid;
+    border-color: #fff #000 #000 #fff;
+    box-shadow: inset -1px -1px #808080;
+    color: #000;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  :root[data-desk="win98"] .hz-task[aria-pressed="true"] {
+    border-color: #000 #fff #fff #000;
+    box-shadow: inset 1px 1px #808080;
+    background: repeating-conic-gradient(var(--w98-face) 0 25%, #fff 0 50%) 0 0 / 2px 2px;
+    font-weight: 700;
+  }
+  :root[data-desk="win98"] .hz-task-reset {
+    width: auto;
+  }
+  :root[data-desk="win98"] .hz-task:disabled {
+    color: #808080;
+    text-shadow: 1px 1px #fff;
+    cursor: default;
+  }
+  :root[data-desk="win98"] .hz-task:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+  :root[data-desk="win98"] .hz-tray {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    margin-left: auto;
+    padding: 0 12px;
+    border: 1px solid;
+    border-color: #808080 #fff #fff #808080;
+  }
+  /* T 다이얼은 작업표시줄 위로 */
+  :root[data-desk="win98"] .hz-dial {
+    z-index: 55;
+  }
+
+  /* ── 본문 창 ── */
+  /* 처음 자리: 왼쪽 메뉴(214px)를 뺀 바탕화면의 가운데 */
+  :root[data-desk="win98"] .hz-app .hz-main {
+    --w98-main-w: min(1122px, calc(100vw - var(--w98-side-w) - 16px));
+    position: absolute;
+    top: 42px;
+    left: calc(var(--w98-side-w) + max(8px, (100vw - var(--w98-side-w) - var(--w98-main-w)) / 2));
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    width: var(--w98-main-w);
+    height: calc(100vh - 90px);
+    min-width: 0;
+    padding: 2px;
+    border: 2px solid;
+    border-color: #dfdfdf #000 #000 #dfdfdf;
+    background: var(--w98-face);
+    box-shadow:
+      inset 1px 1px #fff,
+      inset -1px -1px #808080;
+  }
+  /* 메뉴를 누를 때마다 창이 새로 뜨는 것처럼 한 번 튀어나온다 */
+  :root[data-desk="win98"] .hz-app .hz-main[data-win-pop] {
+    animation: w98-pop 0.2s steps(3, jump-none);
+  }
+  @keyframes w98-pop {
+    from {
+      opacity: 0.4;
+      transform: scale(0.94);
+    }
+  }
+  :root[data-desk="win98"] .hz-app .hz-main[data-win-mode="max"] {
+    top: 32px;
+    left: 0;
+    width: 100%;
+    height: calc(100vh - 72px);
+  }
+  :root[data-desk="win98"] .hz-app .hz-main:is([data-win-mode="min"], [data-win-mode="closed"]) {
+    display: none;
+  }
+  :root[data-desk="win98"] .hz-app .hz-content {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0 18px 24px;
+    overflow: auto;
+    /* 창 안 내용(마스코트·카드 등 z-index가 있는 것)이 위로 올라와도 제목 띠를 가리지 않게 따로 층을 만든다 */
+    isolation: isolate;
+    background: #d4d0c8;
+    scrollbar-color: var(--w98-face) #e0e0e0;
+  }
+  /* 화면 제목 줄 = 창 제목 줄(파란 띠). 여기를 끌어 창을 옮기고, 두 번 누르면 크게/원래 크기 */
+  :root[data-desk="win98"] .hz-app .hz-content .workspace-heading {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    min-height: 54px;
+    margin: 0 -18px 16px;
+    padding: 6px 220px 6px 12px;
+    background: var(--w98-title);
+    color: #fff;
+    cursor: default;
+    user-select: none;
+  }
+  :root[data-desk="win98"] .hz-app .hz-content .workspace-heading :is(h1, p, .eyebrow, .hz-pdesc) {
+    color: #fff;
+  }
+  :root[data-desk="win98"] .hz-app .hz-content .workspace-heading h1 {
+    font-size: 17px;
+  }
+  :root[data-desk="win98"] .hz-app .hz-content .workspace-heading :is(.hz-pdesc, .eyebrow) {
+    opacity: 0.9;
+  }
+  :root[data-desk="win98"] .hz-app .hz-today {
+    color: #fff;
+  }
+  :root[data-desk="win98"] .hz-app .hz-top {
+    top: 14px;
+    right: 82px;
+    z-index: 6;
+  }
+  :root[data-desk="win98"] .hz-app .hz-top .hz-icon {
+    width: 30px;
+    height: 28px;
+  }
+  :root[data-desk="win98"] .hz-win-btns {
+    position: absolute;
+    top: 16px;
+    right: 10px;
+    z-index: 6;
+    display: inline-flex;
+    gap: 2px;
+  }
+  :root[data-desk="win98"] .hz-win-btns button {
+    all: unset;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 18px;
+    border: 1px solid;
+    border-color: #fff #000 #000 #fff;
+    background: var(--w98-face);
+    color: #000;
+    font: 700 12px / 1 var(--w98-mono);
+    box-shadow: inset -1px -1px #808080;
+    cursor: pointer;
+  }
+  :root[data-desk="win98"] .hz-win-btns button:active {
+    border-color: #000 #fff #fff #000;
+    box-shadow: inset 1px 1px #808080;
+  }
+  :root[data-desk="win98"] .hz-win-btns button:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: -4px;
+  }
+  /* 크기 조절 손잡이: 왼쪽 아래 · 오른쪽 아래 */
+  :root[data-desk="win98"] .hz-win-grip {
+    position: absolute;
+    bottom: 0;
+    z-index: 7;
+    width: 16px;
+    height: 16px;
+    touch-action: none;
+  }
+  :root[data-desk="win98"] .hz-win-grip.is-se {
+    right: 0;
+    background: linear-gradient(
+      135deg,
+      transparent 45%,
+      #808080 45% 52%,
+      transparent 52% 64%,
+      #808080 64% 71%,
+      transparent 71% 83%,
+      #808080 83% 90%,
+      transparent 90%
+    );
+    cursor: nwse-resize;
+  }
+  :root[data-desk="win98"] .hz-win-grip.is-sw {
+    left: 0;
+    background: linear-gradient(
+      225deg,
+      transparent 45%,
+      #808080 45% 52%,
+      transparent 52% 64%,
+      #808080 64% 71%,
+      transparent 71% 83%,
+      #808080 83% 90%,
+      transparent 90%
+    );
+    cursor: nesw-resize;
+  }
+
+  /* ── 도움말 창 ── */
+  :root[data-desk="win98"] .hz-help-win {
+    position: fixed;
+    bottom: 52px;
+    left: 8px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    width: 170px;
+    padding: 2px;
+    border: 2px solid;
+    border-color: #dfdfdf #000 #000 #dfdfdf;
+    background: var(--w98-face);
+    box-shadow:
+      inset 1px 1px #fff,
+      inset -1px -1px #808080;
+    color: #000;
+  }
+  :root[data-desk="win98"] .hz-win-title {
+    padding: 2px 30px 2px 6px;
+    background: var(--w98-title);
+    color: #fff;
+    cursor: default;
+    user-select: none;
+  }
+  :root[data-desk="win98"] .hz-win-title h2 {
+    margin: 0;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  :root[data-desk="win98"] .hz-help-win .hz-win-btns {
+    top: 5px;
+    right: 5px;
+  }
+  :root[data-desk="win98"] .hz-help-win .hz-win-btns button {
+    width: 16px;
+    height: 14px;
+    font-size: 11px;
+  }
+  :root[data-desk="win98"] .hz-help-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    min-height: 0;
+    padding: 4px 6px 10px;
+    overflow: auto;
+    text-align: center;
+  }
+  :root[data-desk="win98"] .hz-help-body img {
+    width: 92px;
+    height: auto;
+  }
+  /* 도움말 창 안의 말풍선: 창 밖으로 넘치지 않게 고양이 위 오른쪽에, 노란 풍선 도움말 모양 */
+  :root[data-desk="win98"] .hz-help-body .hz-guide-art {
+    padding-top: 22px;
+  }
+  :root[data-desk="win98"] .hz-help-body .hz-guide-bubble {
+    top: 0;
+    right: 0;
+    border: 1px solid #000;
+    border-radius: 0;
+    background: #ffffe1;
+    color: #000;
+    font-size: 11px;
+  }
+  :root[data-desk="win98"] .hz-help-body .hz-guide-bubble::after {
+    border-width: 0 1px 1px 0;
+    border-color: #000;
+  }
+  :root[data-desk="win98"] .hz-help-body strong {
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  :root[data-desk="win98"] .hz-help-body small {
+    margin: 2px 0 6px;
+    color: #333;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  :root[data-desk="win98"] .hz-w98-button {
+    padding: 3px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  /* 끄는 동안 글자가 선택되지 않게 */
+  :root[data-desk="win98"][data-desktop-dragging],
+  :root[data-desk="win98"][data-desktop-dragging] * {
+    cursor: grabbing !important;
+    user-select: none !important;
+  }
+}
+
+/* 하위 화면 캐릭터 도움말: 노란 풍선 한 줄(높이 60px 안쪽). 캐릭터가 위로 살짝 걸터앉는다 */
+:root[data-desk="win98"] .hz-app .hz-tip98 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin: 16px 0 12px;
+  padding: 6px 14px 6px 86px;
+  border: 1px solid #000;
+  background: #ffffe1;
+  color: #000;
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35);
+}
+:root[data-desk="win98"] .hz-app .hz-tip98-art {
+  position: absolute;
+  bottom: 0;
+  left: 12px;
+  width: 64px;
+  height: 60px;
+  animation: w98-peek 2.4s steps(2, jump-none) infinite;
+}
+:root[data-desk="win98"] .hz-app .hz-tip98-art .hz-mv {
+  width: 64px;
+  height: 60px;
+}
+:root[data-desk="win98"] .hz-app .hz-tip98-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+:root[data-desk="win98"] .hz-app .hz-tip98 :is(.hz-tip98-title, .hz-tip98-sub) {
+  margin: 0;
+  color: #000;
+}
+:root[data-desk="win98"] .hz-app .hz-tip98-title {
+  font-size: 14px;
+  font-weight: 800;
+}
+:root[data-desk="win98"] .hz-app .hz-tip98-sub {
+  font-size: 13px;
+}
+@keyframes w98-peek {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-desk="win98"] .hz-app .hz-content :is(button, .button):active {
+    transform: none;
+  }
+  :root[data-desk="win98"]
+    .hz-app
+    :is(
+      .hz-main,
+      .hz-link,
+      .hz-link::before,
+      .hz-link::after,
+      .hz-pixel-icon,
+      .hz-chip,
+      .hz-tip98-art
+    ) {
+    animation: none !important;
+  }
+}

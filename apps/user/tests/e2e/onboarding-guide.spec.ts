@@ -78,7 +78,7 @@ async function reloadWithoutAutomaticGuide(page: Page) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건너뛴 뒤 상단 가이드로 다시 열 수 있다', async ({
+test('신규 사용자도 첫 접속에서 가이드가 저절로 열리지 않고, 상단 가이드로 열어 건너뛰거나 이어 볼 수 있다', async ({
   page,
   baseURL,
 }) => {
@@ -147,9 +147,12 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
       await expect(guide).toHaveCount(0);
     }
 
-    // AT-21: 완료·건너뛰기 기록이 없는 신규 사용자는 첫 접속에서 가이드가 자동으로 열린다.
+    // 12/25 결정(기획 AT-21과 다름): 완료·건너뛰기 기록이 없어도 첫 접속에서 가이드를 저절로 열지 않는다.
+    await reloadWithoutAutomaticGuide(page);
     await page.goto(`${base}/`);
     await expect(page.getByRole('heading', { name: '새 업무', exact: true })).toBeVisible();
+    await expect(guide).toHaveCount(0);
+    await openGuideFromHeader(page);
     await expect(guide.getByRole('heading', { name: stepTitles[initialStep - 1] })).toBeVisible();
     await expect(page.locator('.guide-tour-target')).toHaveCount(1);
     if (process.env.E2E_SCREENSHOT_PATH) {
@@ -196,7 +199,8 @@ test('신규 사용자는 첫 접속에서 가이드를 자동으로 보고, 건
       completed: false,
       skipped: false,
     });
-    await page.reload();
+    await reloadWithoutAutomaticGuide(page);
+    await openGuideFromHeader(page);
     await expect(guide.getByRole('heading', { name: stepTitles[2] })).toBeVisible();
     const resumeSkipResponse = page.waitForResponse((response) => {
       if (new URL(response.url()).pathname !== '/api/v1/settings/guide-progress') return false;

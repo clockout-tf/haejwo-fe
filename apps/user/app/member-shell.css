@@ -372,11 +372,127 @@ body:has(.hz-app) {
   text-align: center;
   text-decoration: none;
 }
+.hz-app .hz-buddy .hz-guide-art {
+  margin-top: -46px;
+}
 .hz-app .hz-buddy .hz-mv {
   width: 110px;
-  margin-top: -46px;
-  animation: hz-bob 3.2s ease-in-out infinite;
   pointer-events: none;
+}
+
+/* 가이드 보기 고양이(모든 테마 공통): 손 흔들기 · 말풍선 · 스티커 그림자 · 마우스 올리면 톡 */
+.hz-app .hz-guide-art {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-self: stretch;
+}
+.hz-app .hz-guide-cat {
+  display: block;
+  transform-origin: 50% 90%;
+  /* 3D 그림 대신: 하얀 스티커 테두리 + 아래 그림자로 살짝 떠 있는 느낌 */
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff)
+    drop-shadow(0 -2px 0 #fff) drop-shadow(0 6px 5px rgb(35 30 49 / 0.22));
+  animation: hz-wave 2.6s ease-in-out infinite;
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease;
+}
+.hz-app .hz-guide-cat .hz-mv,
+.hz-app .hz-guide-cat img {
+  display: block;
+  height: auto;
+}
+:is(.hz-buddy, .hz-help-win):is(:hover, :focus-within) .hz-guide-cat {
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff)
+    drop-shadow(0 -2px 0 #fff) drop-shadow(0 12px 8px rgb(35 30 49 / 0.26));
+  animation: hz-hop 0.5s ease-out;
+  transform: translateY(-6px) scale(1.05);
+}
+.hz-app .hz-guide-bubble {
+  position: absolute;
+  top: 2px;
+  right: -2px;
+  z-index: 1;
+  padding: 3px 8px;
+  border: 1.5px solid var(--hz-ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--hz-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: hz-bubble 3.2s ease-in-out infinite;
+}
+.hz-app .hz-guide-bubble::after {
+  position: absolute;
+  bottom: -5px;
+  left: 12px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--hz-ink);
+  border-width: 0 1.5px 1.5px 0;
+  background: inherit;
+  transform: rotate(45deg);
+  content: "";
+}
+.hz-app .hz-guide-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.hz-app .hz-buddy .hz-guide-go {
+  margin-top: 2px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--hz-ac);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.hz-app .hz-paw {
+  flex: none;
+  transform: rotate(-12deg);
+}
+:is(.hz-buddy, .hz-guide-go):is(:hover, :focus-visible) .hz-paw {
+  animation: hz-paw 0.45s ease-in-out 2;
+}
+@keyframes hz-wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70%,
+  90% {
+    transform: rotate(-5deg);
+  }
+  80% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes hz-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.07);
+  }
+}
+@keyframes hz-bubble {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes hz-paw {
+  50% {
+    transform: rotate(12deg) scale(1.15);
+  }
 }
 .hz-app .hz-buddy strong {
   font-weight: 600;
@@ -790,10 +906,13 @@ body:has(.hz-app) {
   height: auto;
   margin-bottom: -26px;
 }
+/* 말풍선: 캐릭터 머리 왼쪽 위, 꼬리가 머리를 가리키게(캐릭터는 칸 아래에 붙어 있다) */
 .hz-app .hz-bubble {
   position: absolute;
-  top: 0;
-  left: 0;
+  z-index: 1;
+  right: calc(50% + 6px);
+  bottom: 168px;
+  white-space: nowrap;
   padding: 6px 12px;
   border: 1px solid var(--hz-bd);
   border-radius: 14px;
@@ -1088,10 +1207,10 @@ body:has(.hz-app) {
 }
 .hz-dial::before {
   position: absolute;
-  top: -40px;
-  left: -44px;
-  width: 112px;
-  height: 108px;
+  top: -50px;
+  left: -60px;
+  width: 128px;
+  height: 128px;
   border-radius: 50%;
   content: "";
   pointer-events: none;
@@ -1131,11 +1250,11 @@ body:has(.hz-app) {
 .hz-dial-orb {
   all: unset;
   position: absolute;
-  top: 11px;
-  left: 11px;
+  top: 10px;
+  left: 10px;
   z-index: 3;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   cursor: pointer;
   transform: scale(0.3);
@@ -1181,7 +1300,7 @@ body:has(.hz-app) {
 .hz-dial-card {
   position: absolute;
   top: calc(3px - var(--y));
-  right: calc(51px + var(--x));
+  right: calc(60px + var(--x));
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1197,12 +1316,28 @@ body:has(.hz-app) {
   transform: translateY(-50%);
 }
 .hz-dial-orb:hover .hz-dial-card,
+.hz-dial-orb[data-preview] .hz-dial-card,
 .hz-dial-orb:has(input:focus-visible) .hz-dial-card,
 .hz-dial:hover .hz-dial-orb:has(input:checked) .hz-dial-card {
   opacity: 1;
 }
-.hz-dial:has(.hz-dial-orb:hover) .hz-dial-orb:has(input:checked):not(:hover) .hz-dial-card {
+.hz-dial:has(.hz-dial-orb:is(:hover, [data-preview]))
+  .hz-dial-orb:has(input:checked):not(:hover, [data-preview])
+  .hz-dial-card {
   opacity: 0;
+}
+/* 띄워 둔 미리보기 카드는 누를 수 있다(카드도 같은 선택 단추의 이름표라 누르면 그 테마로 바뀐다).
+   구슬과 카드 사이는 다이얼의 투명한 마우스 영역(::before) 안이라 옮겨 가는 동안 닫히지 않는다 */
+.hz-dial[data-open] .hz-dial-orb[data-preview] .hz-dial-card,
+.hz-dial:hover .hz-dial-orb[data-preview] .hz-dial-card {
+  z-index: 2;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.hz-dial-orb[data-preview] .hz-dial-card:hover {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3px #141414;
 }
 .hz-dial-card img {
   display: block;
@@ -2359,7 +2494,8 @@ input[type="time"] {
 @media (prefers-reduced-motion: reduce) {
   .hz-app .hz-live,
   .hz-app .hz-group-toggle .hz-chip,
-  .hz-app .hz-mv {
+  .hz-app .hz-mv,
+  .hz-app :is(.hz-guide-cat, .hz-guide-bubble, .hz-paw) {
     animation: none !important;
   }
   .hz-app *,

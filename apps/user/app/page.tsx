@@ -416,17 +416,6 @@ function Main() {
         });
       });
   });
-  // AT-21: remember how this page was entered before any effect rewrites the URL below.
-  const initialGuideIntent = useRef<boolean | undefined>(undefined);
-  useEffect(() => {
-    if (initialGuideIntent.current !== undefined) return;
-    const params = new URLSearchParams(window.location.search);
-    initialGuideIntent.current =
-      params.get('guide') !== '1' &&
-      !params.has('panel') &&
-      !params.has('request_id') &&
-      !params.has('view');
-  }, []);
   // A notification link resolves only after SessionGate has authenticated this account.
   useEffect(() => {
     if (!user?.id) return;
@@ -435,35 +424,12 @@ function Main() {
     window.history.replaceState(null, '', window.location.pathname);
     openNotification(requestId);
   }, [user?.id]);
-  // AT-21: a first visit with no saved completed/skipped progress opens the tour once per load.
-  const guideAutoOpened = useRef(false);
-  useEffect(() => {
-    if (
-      initialGuideIntent.current !== true ||
-      !user?.id ||
-      !settings.data ||
-      !dashboard.data ||
-      view !== 'desk' ||
-      guideAutoOpened.current
-    )
-      return;
-    const progress = settings.data.guide_progress;
-    guideAutoOpened.current = true;
-    if (
-      progress.completed ||
-      progress.skipped ||
-      dashboard.data.active_run ||
-      selection.kind !== 'none'
-    )
-      return;
-    setGuideStep(progress.step);
-    setGuideActive(true);
-  }, [user?.id, settings.data, dashboard.data, view, selection.kind]);
+  // 가이드는 저절로 열지 않는다(12/25 결정: 모든 테마의 업무 데스크를 바로 보여 준다).
+  // 상단 '가이드' → '메인 화면에서 안내 시작', 마이페이지 '업무 가이드 다시 보기'로만 연다. 기획 AT-21과 다름(확인 필요).
   useEffect(() => {
     if (!user?.id) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get('guide') !== '1' || !settings.data) return;
-    guideAutoOpened.current = true;
     const requestedStep = Number(url.searchParams.get('step'));
     setGuideStep(
       Number.isInteger(requestedStep) && requestedStep > 0 && requestedStep <= 5
@@ -819,7 +785,7 @@ function Main() {
       <div data-testid="pc-agent-runtime" hidden={activeRunVisible || view === 'confirmations'}>
         <PcAgent />
       </div>
-      <QueryState query={dashboard}>
+      <QueryState query={dashboard} skeleton={(view || 'desk') === 'desk' ? 'desk' : 'section'}>
         {d && (
           <div className={subBoard ? 'hz-sub' : 'hz-pass'} data-view={subBoard ? view : undefined}>
             {subBoard && (
@@ -1155,7 +1121,33 @@ function Main() {
                 openingRequestId={openingRequestId}
               />
             )}
-            {view === 'absences' && <Absences />}
+            {view === 'absences' && (
+              <Absences
+                calendarLink={
+                  <a
+                    className="button secondary absence-calendar-link"
+                    href="/?view=calendar"
+                    onClick={openView}
+                  >
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="5" width="18" height="16" rx="2" />
+                      <path d="M16 3v4M8 3v4M3 10h18" />
+                    </svg>
+                    캘린더 보기
+                  </a>
+                }
+              />
+            )}
             {view === 'active' && (
               <ActiveWork onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')} />
             )}

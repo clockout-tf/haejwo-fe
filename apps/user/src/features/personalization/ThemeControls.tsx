@@ -1,16 +1,24 @@
 'use client';
 import Image from 'next/image';
-import { type CSSProperties, type KeyboardEvent, useId, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { presets, type ThemeName, useTheme } from '@/shared/theme/ThemeProvider';
 import { usePersonalizationPreferences } from './Personalization';
 
 /** T 다이얼 구슬이 손잡이 가운데에서 떨어진 거리(px)와, 반원 한 칸의 각도(13칸 = 180도) */
-const RING = 36;
-const SLOT = 180 / 12;
+const RING = 42;
+const SLOT = 19;
 
-/** 구슬 위치: 13칸 반원(맨 위 → 왼쪽 → 맨 아래)의 가운데부터 채운다 */
+/** 구슬 위치: 반원(맨 위 → 왼쪽 → 맨 아래)의 가운데(왼쪽)부터 한 칸(SLOT도)씩 벌려 채운다 */
 function orbPosition(index: number, count: number) {
-  const slot = 6 - (count - 1) / 2 + index;
+  const slot = 90 / SLOT - (count - 1) / 2 + index;
   const angle = (slot * SLOT * Math.PI) / 180;
   return { x: -Math.sin(angle) * RING, y: -Math.cos(angle) * RING };
 }
@@ -25,6 +33,8 @@ export function ThemeDial({ userId }: { userId: string }) {
   const { update } = usePersonalizationPreferences(userId);
   const [open, setOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  /** 마지막으로 마우스를 올린 구슬: 그 미리보기 카드를 띄워 두어, 카드로 옮겨 가 눌러도 고를 수 있게 한다 */
+  const [preview, setPreview] = useState<ThemeName | null>(null);
   const name = useId();
   const items = Object.entries(presets) as [ThemeName, (typeof presets)[ThemeName]][];
   function choose(id: ThemeName) {
@@ -42,7 +52,10 @@ export function ThemeDial({ userId }: { userId: string }) {
       className="hz-dial"
       data-open={open || undefined}
       onKeyDown={onKeyDown}
-      onMouseLeave={() => setOpen(false)}
+      onMouseLeave={() => {
+        setOpen(false);
+        setPreview(null);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -57,6 +70,8 @@ export function ThemeDial({ userId }: { userId: string }) {
           <label
             key={id}
             className="hz-dial-orb"
+            data-preview={preview === id || undefined}
+            onMouseEnter={() => setPreview(id)}
             style={
               {
                 '--x': `${x.toFixed(1)}px`,
@@ -186,5 +201,191 @@ export function ThemePage({ userId }: { userId: string }) {
         {announcement}
       </span>
     </main>
+  );
+}
+
+/** '화면 테마' 바탕화면 아이콘 그림(팔레트 + 붓). 서비스 관리자 Win98 운영 콘솔과 같은 그림 */
+function PaletteIcon({ size = 32 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <path
+        d="M15 4.5c7 0 13 4.6 13 10.3 0 3.6-2.7 5.4-5.4 5.4h-2.4c-1.7 0-2.6 1.3-2 2.8.7 1.8-.4 3.5-3.2 3.5C8.3 26.5 3.5 21.5 3.5 15.3 3.5 9.3 8.6 4.5 15 4.5z"
+        fill="#e2c27a"
+        stroke="#000"
+        strokeWidth="1"
+      />
+      <circle cx="9.5" cy="12" r="2" fill="#d8322c" stroke="#000" strokeWidth=".8" />
+      <circle cx="14.5" cy="8.8" r="2" fill="#ffd400" stroke="#000" strokeWidth=".8" />
+      <circle cx="20.5" cy="10" r="2" fill="#1e5bd8" stroke="#000" strokeWidth=".8" />
+      <circle cx="9" cy="18.5" r="2" fill="#2e8b57" stroke="#000" strokeWidth=".8" />
+      <circle cx="14" cy="21.5" r="1.8" fill="#008080" stroke="#000" strokeWidth=".8" />
+      <path d="M30 3.5l-9.5 12.5" stroke="#000" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M30 3.5l-9.5 12.5" stroke="#a0522d" strokeWidth="1.6" strokeLinecap="round" />
+      <path
+        d="M21.6 14.2l-2.8 3.6c-.8 1-1.6 1.2-2.4 2.4 1.6.1 3-.4 4-1.6l2.4-3.1z"
+        fill="#000080"
+        stroke="#000"
+        strokeWidth=".8"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Win98 바탕화면의 '화면 테마' 단추와 '화면 테마 등록 정보' 창(서비스 관리자 Win98 운영 콘솔과 같은 모양).
+ * - variant 'icon': 바탕화면 아이콘(남보라). iconRef·iconStyle로 끌어 옮길 수 있다(옮긴 자리는 AuthFeature가 저장).
+ * - variant 'menu': 왼쪽 트리 메뉴 맨 아래 항목(청록).
+ * 목록에서 고르면 모니터 안 캡처 화면만 바뀌고, [확인]·[적용(A)]을 눌러야 실제로 바뀐다. [취소]·×·Esc는 그냥 닫는다.
+ * 고른 테마는 T 다이얼·테마 페이지와 같이 이 기기에만 저장된다.
+ */
+export function DesktopThemeIcon({
+  userId,
+  variant = 'icon',
+  iconRef,
+  iconStyle,
+  compact = false,
+}: {
+  userId: string;
+  variant?: 'icon' | 'menu';
+  iconRef?: RefObject<HTMLButtonElement | null>;
+  iconStyle?: CSSProperties;
+  /** 접은 트리 메뉴: 글자는 숨기고 그림만 */
+  compact?: boolean;
+}) {
+  const { theme, setTheme } = useTheme();
+  const { update } = usePersonalizationPreferences(userId);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<ThemeName>(theme);
+  const name = useId();
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+  const items = Object.entries(presets) as [ThemeName, (typeof presets)[ThemeName]][];
+  function apply(next: ThemeName) {
+    setTheme(next);
+    update({ theme: next });
+  }
+  function close() {
+    setOpen(false);
+    document.getElementById(`${name}-icon`)?.focus();
+  }
+  const dialog = (
+    <div
+      className="hz-w98-theme-dialog"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={`${name}-title`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') close();
+      }}
+    >
+      <div className="hz-w98-theme-title">
+        <PaletteIcon size={16} />
+        <span id={`${name}-title`}>화면 테마 등록 정보</span>
+        <button type="button" aria-label="화면 테마 창 닫기" onClick={close}>
+          ×
+        </button>
+      </div>
+      <div className="hz-w98-theme-body">
+        <div className="hz-w98-theme-monitor">
+          <div style={{ background: presets[draft].dot }}>
+            <Image
+              key={draft}
+              src={presets[draft].shot}
+              alt={`${presets[draft].label} 테마 미리보기 화면`}
+              width={164}
+              height={94}
+            />
+          </div>
+          <i aria-hidden="true" />
+          <b aria-hidden="true" />
+        </div>
+        <fieldset className="hz-w98-theme-list">
+          <legend>테마(T):</legend>
+          <div>
+            {items.map(([id, preset]) => (
+              <label key={id} data-checked={draft === id || undefined}>
+                <input
+                  type="radio"
+                  name={`${name}-theme`}
+                  value={id}
+                  checked={draft === id}
+                  // biome-ignore lint/a11y/noAutofocus: 창이 열리면 지금 고른 테마 줄에 초점을 둔다
+                  autoFocus={draft === id}
+                  onChange={() => setDraft(id)}
+                />
+                <span className="hz-w98-theme-swatch" style={{ background: preset.dot }} />
+                {preset.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <p className="hz-w98-theme-hint">
+          고른 테마는 <b>이 기기에만</b> 저장돼요. 다른 기기나 다른 사람 화면에는 바뀌지 않아요.
+        </p>
+      </div>
+      <div className="hz-w98-theme-buttons">
+        <button
+          type="button"
+          onClick={() => {
+            if (draft !== theme) apply(draft);
+            close();
+          }}
+        >
+          확인
+        </button>
+        <button type="button" onClick={close}>
+          취소
+        </button>
+        <button type="button" disabled={draft === theme} onClick={() => apply(draft)}>
+          적용(A)
+        </button>
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <button
+        id={`${name}-icon`}
+        ref={iconRef}
+        type="button"
+        className={
+          variant === 'menu' ? 'hz-link hz-w98-theme-link' : 'hz-w98-theme-icon hz-win-drag'
+        }
+        style={variant === 'icon' ? iconStyle : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-on={open || undefined}
+        title={
+          variant === 'menu'
+            ? compact
+              ? '화면 테마'
+              : '누르면 테마 고르기 창이 열려요'
+            : '누르면 테마 고르기 창이 열려요. 끌어서 옮길 수 있어요'
+        }
+        onPointerDown={(event) => {
+          pressed.current = { x: event.clientX, y: event.clientY };
+        }}
+        onClick={(event) => {
+          // 끌어서 옮긴 뒤 손을 뗀 것은 누른 것으로 보지 않는다
+          const start = pressed.current;
+          pressed.current = null;
+          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
+          setDraft(theme);
+          setOpen((current) => !current);
+        }}
+      >
+        {variant === 'menu' ? (
+          <>
+            <PaletteIcon size={16} />
+            <span className="hz-link-label">화면 테마</span>
+          </>
+        ) : (
+          <span className="hz-wander">
+            <PaletteIcon />
+            <span className="hz-w98-theme-label">화면 테마</span>
+          </span>
+        )}
+      </button>
+      {open && (typeof document === 'undefined' ? dialog : createPortal(dialog, document.body))}
+    </>
   );
 }
