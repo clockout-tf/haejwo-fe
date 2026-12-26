@@ -9,6 +9,8 @@ import './calendar-fonts.css';
 import './member-shell.css';
 import './theme-sky.css';
 import './theme-win98.css';
+import './theme-win98v.css';
+import './desk-tree-menu.css';
 
 export const metadata: Metadata = {
   title: '해줘 | 업무 보고 자동화',

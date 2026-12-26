@@ -1207,10 +1207,10 @@ body:has(.hz-app) {
 }
 .hz-dial::before {
   position: absolute;
-  top: -40px;
-  left: -44px;
-  width: 112px;
-  height: 108px;
+  top: -50px;
+  left: -60px;
+  width: 128px;
+  height: 128px;
   border-radius: 50%;
   content: "";
   pointer-events: none;
@@ -1250,11 +1250,11 @@ body:has(.hz-app) {
 .hz-dial-orb {
   all: unset;
   position: absolute;
-  top: 11px;
-  left: 11px;
+  top: 10px;
+  left: 10px;
   z-index: 3;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   cursor: pointer;
   transform: scale(0.3);
@@ -1300,7 +1300,7 @@ body:has(.hz-app) {
 .hz-dial-card {
   position: absolute;
   top: calc(3px - var(--y));
-  right: calc(51px + var(--x));
+  right: calc(60px + var(--x));
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1316,12 +1316,28 @@ body:has(.hz-app) {
   transform: translateY(-50%);
 }
 .hz-dial-orb:hover .hz-dial-card,
+.hz-dial-orb[data-preview] .hz-dial-card,
 .hz-dial-orb:has(input:focus-visible) .hz-dial-card,
 .hz-dial:hover .hz-dial-orb:has(input:checked) .hz-dial-card {
   opacity: 1;
 }
-.hz-dial:has(.hz-dial-orb:hover) .hz-dial-orb:has(input:checked):not(:hover) .hz-dial-card {
+.hz-dial:has(.hz-dial-orb:is(:hover, [data-preview]))
+  .hz-dial-orb:has(input:checked):not(:hover, [data-preview])
+  .hz-dial-card {
   opacity: 0;
+}
+/* 띄워 둔 미리보기 카드는 누를 수 있다(카드도 같은 선택 단추의 이름표라 누르면 그 테마로 바뀐다).
+   구슬과 카드 사이는 다이얼의 투명한 마우스 영역(::before) 안이라 옮겨 가는 동안 닫히지 않는다 */
+.hz-dial[data-open] .hz-dial-orb[data-preview] .hz-dial-card,
+.hz-dial:hover .hz-dial-orb[data-preview] .hz-dial-card {
+  z-index: 2;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.hz-dial-orb[data-preview] .hz-dial-card:hover {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3px #141414;
 }
 .hz-dial-card img {
   display: block;

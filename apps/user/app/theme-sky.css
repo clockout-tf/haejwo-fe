@@ -628,7 +628,9 @@
     min-height: calc(100dvh - 24px);
     padding: 16px;
   }
+  /* 위의 넓은 화면용 z-index: 2가 휴대폰 서랍 메뉴(60)를 덮어써서 어두운 막(55) 아래에 깔려 눌리지 않던 문제 */
   :root[data-theme="sky"] .hz-app .hz-side {
+    z-index: 60;
     box-shadow: none;
   }
 }

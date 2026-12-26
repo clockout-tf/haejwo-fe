@@ -20,14 +20,30 @@ export const presets = {
     dot: '#ff8946',
     shot: '/desk-assets/themeshots/sky.webp',
   },
-  /** 회원 메인 시안 10 · Win98 바탕화면(꾸밈은 app/theme-win98.css). 메뉴 아이콘과 창을 옮기고 지울 수 있다 */
+  /**
+   * 회원 메인 시안 10 · Win98 바탕화면(꾸밈은 app/theme-win98.css). 창을 옮기고 크기를 바꿀 수 있다.
+   * 왼쪽 메뉴는 C안 트리 창(app/desk-tree-menu.css): 접으면 아이콘만 남고, 제목줄을 끌어 옮긴다.
+   */
   win98: {
     label: 'Win98 바탕화면',
-    description: '청록 바탕화면 · 회색 창 · 픽셀 아이콘. 창을 옮기고 크기를 바꿀 수 있어요',
+    description: '청록 바탕화면 · 회색 창 · 트리 메뉴. 메뉴를 접으면 아이콘만 남아요',
     dot: '#008080',
     shot: '/desk-assets/themeshots/win98.webp',
   },
+  /**
+   * Win98 바탕화면 + 회원 메인 시안 7-2(레트로 플래티넘 바이올렛) 색.
+   * 틀과 왼쪽 목록형 메뉴(시안 10 B안)는 app/theme-win98.css, 색과 '가이드 보기' 아이콘은 app/theme-win98v.css.
+   */
+  win98v: {
+    label: 'Win98 플래티넘 바이올렛',
+    description: '남보라 바탕화면 · 플래티넘 창 · 픽셀 아이콘 메뉴 · 가이드 아이콘',
+    dot: '#221f5e',
+    shot: '/desk-assets/themeshots/win98v.webp',
+  },
 } as const;
+/** 바탕화면 틀(창·작업표시줄)을 쓰는 테마 */
+export const desktopThemes: readonly ThemeName[] = ['win98', 'win98v'];
+export const isDesktopTheme = (theme: ThemeName) => desktopThemes.includes(theme);
 export type ThemeName = keyof typeof presets;
 export const defaultTheme: ThemeName = 'violet';
 type ThemeState = {
@@ -43,6 +59,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeName>(defaultTheme);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // 바탕화면 틀 CSS(app/theme-win98.css)는 data-desk로 두 테마에 함께 적용된다
+    if (isDesktopTheme(theme)) document.documentElement.dataset.desk = 'win98';
+    else delete document.documentElement.dataset.desk;
   }, [theme]);
   return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
 }

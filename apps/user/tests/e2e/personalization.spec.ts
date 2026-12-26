@@ -19,7 +19,7 @@ const runId = process.env.HAEJWO_E2E_RUN_ID;
 const baseURL = process.env.E2E_BASE_URL;
 
 // 회원 메인 시안 테마 목록(#271: 시안 1 바이올렛, 시안 5 하늘·주황). 제품 코드와 따로 적어 두어 목록이 바뀌면 실패한다.
-const themeIds = ['violet', 'sky', 'win98'];
+const themeIds = ['violet', 'sky', 'win98', 'win98v'];
 const deskMascots = [
   { id: 'coffee', image: 'coffee.webp' },
   { id: 'rest', image: 'rest.webp' },

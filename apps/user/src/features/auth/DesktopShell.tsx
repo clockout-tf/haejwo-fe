@@ -9,9 +9,12 @@
  */
 import {
   type CSSProperties,
+  type Dispatch,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
+  type SetStateAction,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -33,6 +36,8 @@ export function useDesktopWindow(
   id: DesktopWindowId,
   ref: RefObject<HTMLElement | null>,
   handle: string,
+  /** false면 제목줄을 두 번 눌러도 크게 하지 않는다(트리 메뉴 창) */
+  canMax = true,
 ) {
   const { rect, mode } = desktop.layout.windows[id];
   const style: CSSProperties | undefined =
@@ -104,7 +109,8 @@ export function useDesktopWindow(
     const down = (event: PointerEvent) => latest.current.startMove(event);
     const double = (event: MouseEvent) => {
       const target = event.target as Element;
-      if (target.closest(handle) && !target.closest(INTERACTIVE)) latest.current.toggleMax();
+      if (canMax && target.closest(handle) && !target.closest(INTERACTIVE))
+        latest.current.toggleMax();
     };
     element.addEventListener('pointerdown', down);
     element.addEventListener('dblclick', double);
@@ -112,7 +118,7 @@ export function useDesktopWindow(
       element.removeEventListener('pointerdown', down);
       element.removeEventListener('dblclick', double);
     };
-  }, [desktop.enabled, mode, ref, handle]);
+  }, [desktop.enabled, mode, ref, handle, canMax]);
   return {
     mode,
     style,
@@ -234,10 +240,18 @@ export function DesktopTaskbar({
   desktop,
   mainTitle,
   main,
+  showHelp = true,
+  stacked = [],
+  onOpenStacked,
 }: {
   desktop: Desktop;
   mainTitle: string;
   main: WindowHandles;
+  /** Win98 청록: 뒤에 쌓인 창들(작업표시줄 단추로도 다시 연다) */
+  stacked?: StackedWindow[];
+  onOpenStacked?: (item: StackedWindow) => void;
+  /** win98v는 도움말 창 대신 바탕화면의 '가이드 보기' 아이콘을 쓰므로 작업표시줄에 도움말 단추가 없다 */
+  showHelp?: boolean;
 }) {
   const now = useClock();
   const help = desktop.layout.windows.help.mode;
@@ -255,11 +269,22 @@ export function DesktopTaskbar({
       toggle: () =>
         desktop.setWindow('help', { mode: help === 'normal' || help === 'max' ? 'min' : 'normal' }),
     },
-  ];
+  ].filter((item) => showHelp || item.id !== 'help');
   return (
     <fieldset className="hz-taskbar">
       <legend className="visually-hidden">작업 표시줄</legend>
       <span className="hz-task-sep" aria-hidden="true" />
+      {stacked.map((item) => (
+        <button
+          key={item.href}
+          type="button"
+          className="hz-task"
+          aria-pressed={false}
+          onClick={() => onOpenStacked?.(item)}
+        >
+          {item.title}
+        </button>
+      ))}
       {items.map((item) => (
         <button
           key={item.id}
@@ -276,7 +301,7 @@ export function DesktopTaskbar({
         className="hz-task hz-task-reset"
         disabled={!desktop.changed}
         onClick={desktop.reset}
-        title="옮기거나 지운 아이콘과 창을 처음 자리로 되돌려요"
+        title="옮기거나 크기를 바꾼 창과 접은 메뉴를 처음대로 되돌려요"
       >
         원래대로
       </button>
@@ -288,5 +313,120 @@ export function DesktopTaskbar({
         )}
       </span>
     </fieldset>
+  );
+}
+
+/** 쌓인 창 하나: 메뉴로 열었던 화면(제목·주소) */
+export type StackedWindow = { title: string; href: string };
+/** 쌓인 창끼리 비켜 놓는 거리(Win98 '계단식 배열'처럼 왼쪽 위 → 오른쪽 아래) */
+export const STACK_STEP = 24;
+
+/**
+ * Win98 청록: 메뉴를 누를 때마다 화면이 쌓인다.
+ * 앞의 본문 창(진짜 내용) 뒤에, 전에 열었던 화면들을 제목 줄이 보이는 빈 창으로 계단처럼 쌓아 둔다.
+ * 뒤 창을 누르면 그 화면으로 돌아가 맨 앞에 오고, ×로 닫는다. 내용은 맨 앞 창 하나만 보여 준다
+ * (회원 화면은 주소마다 한 화면이라 여러 화면을 동시에 띄울 수 없다).
+ */
+export function DesktopStack({
+  current,
+  setStack,
+  windows,
+  mainRef,
+  main,
+  onOpen,
+  onClose,
+}: {
+  /** 지금 앞 창에 보이는 화면. 바뀔 때마다 쌓는 목록 맨 끝으로 옮긴다 */
+  current: StackedWindow | null;
+  setStack: Dispatch<SetStateAction<StackedWindow[]>>;
+  /** 오래된 것부터. 맨 앞 본문 창은 넣지 않는다 */
+  windows: StackedWindow[];
+  mainRef: RefObject<HTMLElement | null>;
+  main: WindowHandles;
+  onOpen: (item: StackedWindow) => void;
+  onClose: (item: StackedWindow) => void;
+}) {
+  const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const shown = main.mode === 'normal';
+  const currentTitle = current?.title;
+  const currentHref = current?.href;
+  useEffect(() => {
+    if (!currentTitle || !currentHref) return;
+    setStack((list) => {
+      if (list.at(-1)?.title === currentTitle) return list;
+      return [
+        ...list.filter((item) => item.title !== currentTitle),
+        { title: currentTitle, href: currentHref },
+      ].slice(-5);
+    });
+  }, [currentTitle, currentHref, setStack]);
+  useLayoutEffect(() => {
+    const element = mainRef.current;
+    if (!element || !shown || windows.length === 0) return;
+    const update = () => {
+      const r = element.getBoundingClientRect();
+      setRect((previous) =>
+        previous &&
+        previous.x === r.left &&
+        previous.y === r.top &&
+        previous.w === r.width &&
+        previous.h === r.height
+          ? previous
+          : { x: r.left, y: r.top, w: r.width, h: r.height },
+      );
+    };
+    update();
+    // 창을 끌어 옮기거나(style) 크기가 바뀌면(크기 관찰) 뒤 창도 따라간다
+    const resize = new ResizeObserver(update);
+    resize.observe(element);
+    const moved = new MutationObserver(update);
+    moved.observe(element, { attributes: true, attributeFilter: ['style', 'data-win-mode'] });
+    window.addEventListener('resize', update);
+    // 계단 자리로 옮겨 가는 애니메이션이 끝난 뒤 한 번 더 잰다
+    const late = window.setTimeout(update, 260);
+    return () => {
+      resize.disconnect();
+      moved.disconnect();
+      window.removeEventListener('resize', update);
+      window.clearTimeout(late);
+    };
+  }, [mainRef, shown, windows.length]);
+  if (!shown || !rect || windows.length === 0) return null;
+  return (
+    <>
+      {windows.map((item, index) => {
+        const offset = (windows.length - index) * STACK_STEP;
+        return (
+          <section
+            key={item.href}
+            className="hz-win hz-stack-win"
+            aria-label={`뒤에 쌓인 창: ${item.title}`}
+            style={{
+              left: Math.max(0, rect.x - offset),
+              top: Math.max(32, rect.y - offset),
+              width: rect.w,
+              height: rect.h,
+            }}
+          >
+            <button
+              type="button"
+              className="hz-stack-title"
+              onClick={() => onOpen(item)}
+              title="누르면 이 화면으로 돌아가요"
+            >
+              {item.title}
+            </button>
+            <button
+              type="button"
+              className="hz-stack-close"
+              aria-label={`${item.title} 창 닫기`}
+              onClick={() => onClose(item)}
+            >
+              ×
+            </button>
+          </section>
+        );
+      })}
+    </>
   );
 }

@@ -33,7 +33,7 @@ describe('개인화 화면 설정', () => {
     );
   });
   it('시안 1 바이올렛을 기본으로 하고 시안 5 하늘·주황, 시안 10 Win98 바탕화면 테마를 함께 제공한다', () => {
-    expect(Object.keys(presets)).toEqual(['violet', 'sky', 'win98']);
+    expect(Object.keys(presets)).toEqual(['violet', 'sky', 'win98', 'win98v']);
     expect(defaultPreferences.theme).toBe('violet');
     expect(defaultPreferences).not.toHaveProperty('dark');
   });

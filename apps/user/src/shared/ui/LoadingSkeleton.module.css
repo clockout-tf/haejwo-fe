@@ -7,73 +7,153 @@
   white-space: nowrap;
 }
 
-.page,
-.section,
-.line {
+/* 뼈대 색: 테마의 선 색(없으면 회색)에 반짝이는 빛이 왼쪽에서 오른쪽으로 지나간다 */
+.skeleton {
+  --sk-bone: var(--hz-ln, #e8e6ee);
+  --sk-shine: color-mix(in srgb, var(--hz-card, #fff) 75%, transparent);
+  --sk-box: var(--hz-card, #fff);
+  --sk-edge: var(--hz-bd, #e4e0e9);
   display: block;
   width: 100%;
-  color: var(--secondary-text, currentColor);
 }
-
 .page {
   max-width: 1080px;
   margin-inline: auto;
   padding: clamp(20px, 5vw, 56px);
 }
-
 .section {
-  padding-block: 18px;
+  padding-block: 12px;
 }
 .line {
   max-width: 18rem;
   padding-block: 5px;
 }
-
-.bars {
+.shape {
   display: grid;
   gap: 14px;
-  animation: breathe 1.6s ease-in-out infinite alternate;
 }
 
-.bars > span {
-  height: 0.9rem;
-  background: currentColor;
+.bone,
+.title,
+.icon,
+.button,
+.card {
+  display: block;
   border-radius: 6px;
+  background:
+    linear-gradient(90deg, transparent 0 30%, var(--sk-shine) 50%, transparent 70%) 0 0 / 300% 100%
+    no-repeat,
+    var(--sk-bone);
+  animation: shine 1.4s linear infinite;
+}
+.bone {
+  height: 0.85rem;
+}
+.title {
+  width: 42%;
+  height: 1.8rem;
+}
+.shape > .bone {
+  width: 64%;
 }
 
-.bars > span:first-child:where(:not(:only-child)) {
-  width: 38%;
+.rows {
+  display: grid;
 }
-.bars > span:nth-child(3) {
-  width: 72%;
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--sk-edge);
 }
-.page .bars {
-  gap: 24px;
+.row:last-child {
+  border-bottom: 0;
 }
-.page .bars > span:first-child {
-  height: 2rem;
+.icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
 }
-.page .bars > span:nth-child(2) {
-  height: 3rem;
+.text {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
 }
-.page .bars > span:nth-child(3) {
-  width: 100%;
-  height: 168px;
-  background: repeating-linear-gradient(to bottom, currentColor 0 16px, transparent 16px 48px);
+.text > .bone:first-child {
+  width: 56%;
+}
+.text > .bone:last-child {
+  width: 34%;
+  height: 0.7rem;
+}
+.button {
+  flex: none;
+  width: 84px;
+  height: 32px;
+  border-radius: 8px;
 }
 
-@keyframes breathe {
+.hero,
+.panel {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+  border: 1px solid var(--sk-edge);
+  border-radius: var(--hz-r, 14px);
+  background: var(--sk-box);
+}
+.panel {
+  align-content: start;
+  padding: 8px 18px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 6px;
+}
+.card {
+  height: 92px;
+  border-radius: 12px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .stats,
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .button {
+    display: none;
+  }
+}
+
+@keyframes shine {
   from {
-    opacity: 0.1;
+    background-position:
+      100% 0,
+      0 0;
   }
   to {
-    opacity: 0.2;
+    background-position:
+      -50% 0,
+      0 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bars {
+  .bone,
+  .title,
+  .icon,
+  .button,
+  .card {
     animation: none;
-    opacity: 0.15;
   }
 }

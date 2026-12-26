@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useTheme } from '@/shared/theme/ThemeProvider';
+import { isDesktopTheme, useTheme } from '@/shared/theme/ThemeProvider';
 import { DeskMascot, type DeskMascotName } from './DeskMascot';
 
 /** 목록을 아직 모르면(불러오는 중·오류) '없어요' 대신 그 상태를 알린다. */
@@ -35,7 +35,7 @@ export function SubBanner({
   lead?: string;
 }) {
   const { theme } = useTheme();
-  if (theme === 'win98')
+  if (isDesktopTheme(theme))
     return (
       <div className="hz-tip98" data-testid="sub-banner">
         <span className="hz-tip98-art" aria-hidden="true">

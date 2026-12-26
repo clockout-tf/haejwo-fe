@@ -785,7 +785,7 @@ function Main() {
       <div data-testid="pc-agent-runtime" hidden={activeRunVisible || view === 'confirmations'}>
         <PcAgent />
       </div>
-      <QueryState query={dashboard}>
+      <QueryState query={dashboard} skeleton={(view || 'desk') === 'desk' ? 'desk' : 'section'}>
         {d && (
           <div className={subBoard ? 'hz-sub' : 'hz-pass'} data-view={subBoard ? view : undefined}>
             {subBoard && (
