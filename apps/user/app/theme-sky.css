@@ -672,3 +672,63 @@
     }
   }
 }
+/* 시안 5: 진행 중인 업무(cat-busy)·업무 이력(cat-hooray) 움직이는 그림은 원 오른쪽 아래에 160px로 */
+:root[data-theme="sky"]
+  .hz-app
+  .hz-ban
+  .hz-mv:is([data-mascot="cat-busy"], [data-mascot="cat-hooray"]) {
+  top: auto;
+  right: 6px;
+  bottom: -14px;
+  left: auto;
+  width: 160px;
+  transform: none;
+}
+:root[data-theme="sky"]
+  .hz-app
+  .hz-ban
+  .hz-mv:is([data-mascot="cat-busy"], [data-mascot="cat-hooray"])
+  img {
+  width: 100%;
+  height: auto;
+}
+/* 시안 5: 진행 중인 업무 띠는 하늘색 바탕에 흰 원 */
+:root[data-theme="sky"] .hz-app .hz-sub[data-view="active"] .hz-ban .hz-ban-disc {
+  background: #fff;
+}
+/* 업무 이력 고양이는 원 높이 가운데에 */
+:root[data-theme="sky"] .hz-app .hz-ban .hz-mv[data-mascot="cat-hooray"] {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+/* 정기 보고 설정: 마우스를 올리면 점선 없이 연한 주황 바탕 */
+:root[data-theme="sky"] .hz-app .hz-schedule:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hz-ac) 22%, #fff);
+}
+
+/* 캘린더 '‹ 2026.12. ›': 모든 테마 공통 모양(member-shell.css)에서 하늘·주황만 ‹ ›를 흰 동그라미 안에 두고,
+   마우스를 올리면 동그라미를 주황으로 채운다 */
+:root[data-theme="sky"][data-theme]
+  .hz-app
+  .calendar-studio
+  .calendar-month-step.calendar-month-step {
+  border: var(--sk-line);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--sk-hard-sm);
+  color: var(--hz-ac-tx);
+}
+:root[data-theme="sky"][data-theme]
+  .hz-app
+  .calendar-studio
+  .calendar-month-step.calendar-month-step:hover:not(:disabled) {
+  border: var(--sk-line);
+  background: var(--hz-ac);
+  color: var(--hz-ac-tx);
+}
+:root[data-theme="sky"][data-theme] .hz-app .calendar-studio .calendar-month-step span {
+  margin-top: -3px;
+  font-size: 24px;
+}

@@ -751,6 +751,9 @@ export function SessionGate({
         window.dispatchEvent(new PopStateEvent('popstate'));
         return;
       }
+      // 다른 주소(/review, /mypage)에서 업무 화면으로 돌아올 때, 주소가 바뀌는 그 순간에도
+      // '업무 데스크'로 잘못 보이지 않도록 고른 화면을 먼저 정해 둔다(Win98에 엉뚱한 창이 쌓이지 않게)
+      if (targetUrl.pathname === '/') setActiveView(view);
       router.push(targetUrl.pathname + targetUrl.search + targetUrl.hash);
       return;
     }
@@ -874,25 +877,39 @@ export function SessionGate({
   }
   const groupEntries = navigationEntries.filter((entry) => entry.kind === 'group');
   /** 바탕화면 테마의 본문 창 이름(작업표시줄·창 단추 이름): 지금 열린 메뉴 이름 */
-  const currentTitle =
-    navigationEntries
-      .flatMap((entry) => (entry.kind === 'group' ? entry.links : [entry.link]))
-      .find((item) => destinationIsCurrent(item.id))?.label ?? '해줘';
-  const currentHref = navigationEntries
+  const currentLink = navigationEntries
     .flatMap((entry) => (entry.kind === 'group' ? entry.links : [entry.link]))
-    .find((item) => destinationIsCurrent(item.id))?.href;
-  /** 뒤에 쌓인 창(지금 화면 빼고 최근 4개) */
-  const stackedWindows = treeMenu
+    .find((item) => destinationIsCurrent(item.id));
+  /** 위쪽 달력 단추로 연 화면은 메뉴에 없으므로 창 제목·작업표시줄 이름을 '캘린더'로 따로 정한다 */
+  const calendarOpen = pathname === '/' && activeView === 'calendar';
+  const currentTitle = currentLink?.label ?? (calendarOpen ? '캘린더' : '해줘');
+  const currentHref = currentLink?.href ?? (calendarOpen ? '/?view=calendar' : undefined);
+  /** 뒤에 쌓인 창(지금 화면 빼고 최근 4개): 청록·남보라 두 바탕화면 테마 모두 메뉴를 누를 때마다 쌓인다 */
+  const stackedWindows = desktop.enabled
     ? windowStack.filter((item) => item.title !== currentTitle).slice(-4)
     : [];
   /** 쌓인 창을 누르면 왼쪽 메뉴의 같은 항목을 누른 것과 똑같이 그 화면을 연다 */
   const openStacked = (item: StackedWindow) => {
-    const link = Array.from(document.querySelectorAll<HTMLAnchorElement>('.hz-nav a.hz-link')).find(
-      (element) => element.getAttribute('href') === item.href,
-    );
+    // 메뉴에 없는 캘린더는 위쪽 달력 단추를 누른 것과 똑같이 연다
+    const link = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>('.hz-nav a.hz-link, .hz-tools a.hz-cal-icon'),
+    ).find((element) => element.getAttribute('href') === item.href);
     if (link) link.click();
     else router.push(item.href);
   };
+  /** 맨 앞 창의 ×: 그 창만 닫고 바로 뒤에 쌓인 창을 앞으로 가져온다(뒤 창이 없으면 창을 닫는다) */
+  const closeCurrentWindow = () => {
+    const previous = stackedWindows.at(-1);
+    // 닫은 창은 목록에서 빼서, 다른 메뉴를 열어도 뒤 창으로 되살아나지 않게 한다
+    setWindowStack((list) => list.filter((entry) => entry.title !== currentTitle));
+    if (!previous) {
+      mainWindow.close();
+      return;
+    }
+    openStacked(previous);
+  };
+  const closeStackedWindow = (item: StackedWindow) =>
+    setWindowStack((list) => list.filter((entry) => entry.title !== item.title));
   const adminEntries = navigationEntries.filter((entry) => entry.kind === 'link');
   return (
     <Session.Provider value={user}>
@@ -1176,6 +1193,7 @@ export function SessionGate({
               <button
                 type="button"
                 className="hz-round hz-logout"
+                data-tip="로그아웃"
                 disabled={loggingOut}
                 aria-busy={loggingOut}
                 onClick={() => void handleLogout()}
@@ -1221,7 +1239,12 @@ export function SessionGate({
                 : undefined)
             }
           >
-            {desktop.enabled && <DesktopWindowControls title={currentTitle} handles={mainWindow} />}
+            {desktop.enabled && (
+              <DesktopWindowControls
+                title={currentTitle}
+                handles={{ ...mainWindow, close: closeCurrentWindow }}
+              />
+            )}
             <header className="hz-top">
               <button
                 type="button"
@@ -1246,7 +1269,29 @@ export function SessionGate({
                 </svg>
               </button>
               <div className="hz-tools">
-                <a className="hz-icon" href="/guide" title="가이드">
+                <a
+                  className="hz-icon hz-cal-icon"
+                  href="/?view=calendar"
+                  data-tip="달력"
+                  onClick={(event) => selectView('calendar', event)}
+                >
+                  <span className="visually-hidden">달력 열기</span>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                    <path d="M16 3v4M8 3v4M3 10h18" />
+                  </svg>
+                </a>
+                <a className="hz-icon" href="/guide" data-tip="가이드">
                   <span className="visually-hidden">가이드</span>
                   <svg
                     width="18"
@@ -1268,7 +1313,7 @@ export function SessionGate({
                   className="hz-icon"
                   href="/?view=confirmations"
                   aria-label="알림함"
-                  title="알림함"
+                  data-tip="알림함"
                   aria-current={
                     pathname === '/' && activeView === 'confirmations' ? 'page' : undefined
                   }
@@ -1284,7 +1329,7 @@ export function SessionGate({
             </div>
           </div>
         </div>
-        {treeMenu && (
+        {desktop.enabled && (
           <DesktopStack
             current={currentHref ? { title: currentTitle, href: currentHref } : null}
             setStack={setWindowStack}
@@ -1292,9 +1337,7 @@ export function SessionGate({
             mainRef={mainWindowRef}
             main={mainWindow}
             onOpen={openStacked}
-            onClose={(item) =>
-              setWindowStack((list) => list.filter((entry) => entry.title !== item.title))
-            }
+            onClose={closeStackedWindow}
           />
         )}
         {desktop.enabled && (
@@ -1305,6 +1348,8 @@ export function SessionGate({
             showHelp={!guideIcon}
             stacked={stackedWindows}
             onOpenStacked={openStacked}
+            onCloseStacked={closeStackedWindow}
+            onCloseMain={closeCurrentWindow}
           />
         )}
         {guideIcon && (

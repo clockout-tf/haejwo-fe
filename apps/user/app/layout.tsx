@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
+import { MemberShellGate } from './member-session-gate';
 import Providers from './providers';
 import './globals.css';
 import './workdesk.css';
@@ -8,6 +9,11 @@ import './noto-sans-kr.css';
 import './calendar-fonts.css';
 import './member-shell.css';
 import './theme-sky.css';
+import './theme-pulse.css';
+import './theme-midnight.css';
+import './theme-cream.css';
+import './theme-soft.css';
+import './theme-violet.css';
 import './theme-win98.css';
 import './theme-win98v.css';
 import './desk-tree-menu.css';
@@ -25,7 +31,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="ko">
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          <MemberShellGate>{children}</MemberShellGate>
+        </Providers>
       </body>
     </html>
   );

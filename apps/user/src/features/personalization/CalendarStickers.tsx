@@ -144,7 +144,8 @@ export function CalendarStickers({
             >
               <Image
                 src={`/desk-assets/mascots/${mascot.image}`}
-                alt=""
+                alt={`${mascot.label} 스티커`}
+                title={`${mascot.label} 스티커`}
                 width={100}
                 height={100}
                 unoptimized

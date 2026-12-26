@@ -1,6 +1,9 @@
 import { PolicyDocument } from '@/features/policy/PolicyDocument';
 
-export const metadata = { title: '개인정보처리방침 | 해줘' };
+export const metadata = {
+  title: '개인정보처리방침 | 해줘',
+  description: '해줘가 처리하는 개인정보의 항목, 목적, 보관 기간과 이용자의 권리를 안내합니다.',
+};
 
 export default function Privacy() {
   return (

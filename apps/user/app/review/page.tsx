@@ -11,8 +11,7 @@ import { Empty, QueryState, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { DeskMascot } from '@/shared/ui/DeskMascot';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
-import { listTitle, SubBanner } from '@/shared/ui/SubBanner';
-import { MemberSessionGate } from '../member-session-gate';
+import { SubBanner } from '@/shared/ui/SubBanner';
 
 function ReviewIcon() {
   return (
@@ -150,12 +149,8 @@ function AssignedReviews() {
         </div>
       </div>
       <SubBanner
-        title={listTitle(
-          dashboard,
-          '검토 요청을',
-          hasReviews ? '검토 요청이 도착했어요' : '지금은 검토할 보고서가 없어요',
-        )}
-        text="보고서와 근거를 확인하고 승인하거나 반려해 주세요."
+        title="검토 대기함"
+        text="나에게 배정된 검토만 보여요. 승인하거나 반려하면 목록에서 빠져요."
         mascot="cat-review"
       />
       <section className="panel review-inbox">
@@ -325,7 +320,7 @@ function Reviews() {
 
 export default function Page() {
   return (
-    <MemberSessionGate>
+    <>
       <Suspense
         fallback={
           <main>
@@ -335,6 +330,6 @@ export default function Page() {
       >
         <Reviews />
       </Suspense>
-    </MemberSessionGate>
+    </>
   );
 }

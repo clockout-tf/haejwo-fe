@@ -93,7 +93,14 @@ export function ThemeDial({ userId }: { userId: string }) {
             />
             <span className="visually-hidden">{preset.label} 테마</span>
             <span className="hz-dial-card" aria-hidden="true">
-              <Image src={preset.shot} alt="" width={110} height={68} unoptimized />
+              <Image
+                src={preset.shot}
+                alt={`${preset.label} 테마 미리보기`}
+                title={`${preset.label} 테마 미리보기`}
+                width={110}
+                height={68}
+                unoptimized
+              />
               <b>{preset.label}</b>
               <small id={`${name}-${id}`}>{preset.description}</small>
             </span>
@@ -110,7 +117,12 @@ export function ThemeDial({ userId }: { userId: string }) {
 /** 위쪽 도구 줄의 테마 단추: 테마 페이지(/theme)로 간다. */
 export function ThemePageLink({ current }: { current: boolean }) {
   return (
-    <a className="hz-icon" href="/theme" title="테마" aria-current={current ? 'page' : undefined}>
+    <a
+      className="hz-icon"
+      href="/theme"
+      data-tip="테마"
+      aria-current={current ? 'page' : undefined}
+    >
       <span className="visually-hidden">테마</span>
       <svg
         width="18"
@@ -182,7 +194,8 @@ export function ThemePage({ userId }: { userId: string }) {
               />
               <Image
                 src={preset.shot}
-                alt=""
+                alt={`${preset.label} 테마 미리보기`}
+                title={`${preset.label} 테마 미리보기`}
                 width={320}
                 height={198}
                 loading="eager"

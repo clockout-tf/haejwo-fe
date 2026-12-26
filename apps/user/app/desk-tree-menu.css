@@ -597,20 +597,20 @@
 }
 
 /*
- * 청록: 메뉴를 누를 때마다 화면이 쌓인다(DesktopStack).
+ * 청록·남보라: 메뉴를 누를 때마다 화면이 쌓인다(DesktopStack).
  * 앞 창은 쌓인 수만큼 오른쪽 아래로 비켜 서고(--w98-stack), 뒤 창들은 왼쪽 위로 계단처럼 보인다.
  * 뒤 창 제목 줄은 Win98의 '비활성 창'처럼 회색, 마우스를 올리면 파랗게 된다.
  */
 @media (min-width: 1100px) {
-  :root[data-theme="win98"] .hz-app .hz-main {
+  :root[data-desk="win98"] .hz-app .hz-main {
     margin: var(--w98-stack, 0px) 0 0 var(--w98-stack, 0px);
     width: calc(var(--w98-main-w) - var(--w98-stack, 0px));
     height: calc(100vh - 90px - var(--w98-stack, 0px));
   }
-  :root[data-theme="win98"] .hz-app .hz-main:is([data-win-mode="max"], [style*="left"]) {
+  :root[data-desk="win98"] .hz-app .hz-main:is([data-win-mode="max"], [style*="left"]) {
     margin: 0;
   }
-  :root[data-theme="win98"] .hz-stack-win {
+  :root[data-desk="win98"] .hz-stack-win {
     position: fixed;
     z-index: 2;
     display: flex;
@@ -622,10 +622,9 @@
     box-shadow:
       inset 1px 1px #fff,
       inset -1px -1px #808080;
-    animation: w98-pop 0.2s steps(3, jump-none);
   }
   /* 빈 본문: 오목한 회색 칸 */
-  :root[data-theme="win98"] .hz-stack-win::after {
+  :root[data-desk="win98"] .hz-stack-win::after {
     content: "";
     flex: 1;
     margin: 4px;
@@ -633,7 +632,7 @@
     border-color: #808080 #fff #fff #808080;
     background: #d4d0c8;
   }
-  :root[data-theme="win98"] .hz-stack-title {
+  :root[data-desk="win98"] .hz-stack-title {
     all: unset;
     box-sizing: border-box;
     display: block;
@@ -648,15 +647,15 @@
     text-overflow: ellipsis;
     cursor: pointer;
   }
-  :root[data-theme="win98"] .hz-stack-title:is(:hover, :focus-visible) {
+  :root[data-desk="win98"] .hz-stack-title:is(:hover, :focus-visible) {
     background: var(--w98-title);
     color: #fff;
   }
-  :root[data-theme="win98"] .hz-stack-title:focus-visible {
+  :root[data-desk="win98"] .hz-stack-title:focus-visible {
     outline: 1px dotted var(--w98-hi);
     outline-offset: -2px;
   }
-  :root[data-theme="win98"] .hz-stack-close {
+  :root[data-desk="win98"] .hz-stack-close {
     all: unset;
     position: absolute;
     top: 6px;
@@ -675,15 +674,15 @@
     line-height: 1;
     cursor: pointer;
   }
-  :root[data-theme="win98"] .hz-stack-close:active {
+  :root[data-desk="win98"] .hz-stack-close:active {
     border-color: #000 #fff #fff #000;
   }
-  :root[data-theme="win98"] .hz-stack-close:focus-visible {
+  :root[data-desk="win98"] .hz-stack-close:focus-visible {
     outline: 1px dotted #000;
   }
 }
 @media (max-width: 1099px) {
-  :root[data-theme="win98"] .hz-stack-win {
+  :root[data-desk="win98"] .hz-stack-win {
     display: none;
   }
 }

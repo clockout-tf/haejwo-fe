@@ -40,6 +40,66 @@ export const presets = {
     dot: '#221f5e',
     shot: '/desk-assets/themeshots/win98v.webp',
   },
+  /**
+   * 회원 메인 시안 12 · Pulse 라이트 · 기능 중심(실제 API 기준).
+   * 업무 데스크 배치는 app/pulse-desk.tsx, 색·유리 카드·하위 화면 꾸밈은 app/theme-pulse.css.
+   */
+  pulse: {
+    label: 'Pulse 라이트',
+    description: '연회색 바탕 · 반투명 유리 카드 · 남보라·분홍 빛 그라데이션',
+    dot: '#5b5fe0',
+    shot: '/desk-assets/themeshots/pulse.webp',
+  },
+  /**
+   * 회원 메인 시안 13 · 블랙 · 기능 중심(실제 API 기준). Pulse 라이트와 같은 배치(app/pulse-desk.tsx)에
+   * 남색 검정 바탕·어두운 유리 카드·보라 네온 빛(app/theme-midnight.css)을 입힌다.
+   */
+  midnight: {
+    label: '블랙',
+    description: '남색 검정 바탕 · 어두운 유리 카드 · 보라 네온 빛',
+    dot: '#26105a',
+    shot: '/desk-assets/themeshots/midnight.webp',
+  },
+  /**
+   * 회원 메인 · Editorial Cream 가운데 정렬 / 업무 데스크 / 1920.
+   * 크림 바탕·검은 1px 선·각진 칸·고정폭 이름표(app/theme-cream.css)를 입힌다.
+   */
+  cream: {
+    label: 'Editorial Cream',
+    description: '크림 바탕 · 검은 선 · 각진 칸 · 신문 같은 가운데 정렬',
+    dot: '#191919',
+    shot: '/desk-assets/themeshots/cream.webp',
+  },
+  /**
+   * 회원 메인 · 시안 3 · 웜 대시보드(가져온 판) / 업무 데스크 / 와이드 1920.
+   * 바이올렛과 같은 배치에 어두운 웜브라운 메뉴·코랄·오렌지·그린 숫자 칸(app/theme-soft.css)을 입힌다.
+   */
+  warm: {
+    label: '웜 대시보드',
+    description: '웜브라운 메뉴 · 흰 본문 카드 · 코랄·오렌지·그린 숫자 칸',
+    dot: '#e0633f',
+    shot: '/desk-assets/themeshots/warm.webp',
+  },
+  /**
+   * 회원 메인 · 시안 4 · 소프트 그레이(가져온 판) / 업무 데스크 / 와이드 1920.
+   * 연회색 바탕·둥근 흰 카드·보라→하늘 그라데이션 시작 칸(app/theme-soft.css).
+   */
+  softgray: {
+    label: '소프트 그레이',
+    description: '연회색 바탕 · 둥근 흰 카드 · 보라→하늘 그라데이션',
+    dot: '#b8a6f5',
+    shot: '/desk-assets/themeshots/softgray.webp',
+  },
+  /**
+   * 회원 메인 · 시안 2-D · 모노 오른쪽 패널(서비스 관리자 레이아웃 D) / 업무 데스크 / 와이드 1920.
+   * 흰 메뉴·검정 고른 칸·보라→분홍 무지개 테두리(app/theme-soft.css).
+   */
+  mono: {
+    label: '모노',
+    description: '흰 바탕 · 검정 포인트 · 보라→분홍 무지개 테두리',
+    dot: '#6a4cf5',
+    shot: '/desk-assets/themeshots/mono.webp',
+  },
 } as const;
 /** 바탕화면 틀(창·작업표시줄)을 쓰는 테마 */
 export const desktopThemes: readonly ThemeName[] = ['win98', 'win98v'];
@@ -76,7 +136,7 @@ const mascot =
     : logo;
 
 export function ThemeLogo() {
-  return <Image src={logo} alt="" width={40} height={40} />;
+  return <Image src={logo} alt="해줘 로고" title="해줘" width={40} height={40} />;
 }
 
 export function ThemeMascot() {
@@ -87,7 +147,8 @@ export function ThemeMascot() {
     <Image
       className="theme-mascot"
       src={source}
-      alt=""
+      alt="해줘 고양이"
+      title="해줘 고양이"
       width={160}
       height={120}
       unoptimized

@@ -127,15 +127,8 @@ export function useDesktopWindow(
     minimize: () => desktop.setWindow(id, { mode: 'min' }),
     close: () => desktop.setWindow(id, { mode: 'closed' }),
     open: () => desktop.setWindow(id, { mode: mode === 'max' ? 'max' : 'normal' }),
-    /** 메뉴를 누를 때: 접혔거나 닫힌 창도 다시 띄우고, 새 창이 뜨는 것처럼 한 번 튀어나온다 */
-    show: () => {
-      desktop.setWindow(id, { mode: mode === 'max' ? 'max' : 'normal' });
-      const element = ref.current;
-      if (!element) return;
-      element.removeAttribute('data-win-pop');
-      void element.offsetWidth;
-      element.setAttribute('data-win-pop', '');
-    },
+    /** 메뉴를 누를 때: 접혔거나 닫힌 창도 다시 띄운다(작아졌다 커지는 움직임 없이 그대로) */
+    show: () => desktop.setWindow(id, { mode: mode === 'max' ? 'max' : 'normal' }),
   };
 }
 
@@ -243,6 +236,8 @@ export function DesktopTaskbar({
   showHelp = true,
   stacked = [],
   onOpenStacked,
+  onCloseStacked,
+  onCloseMain,
 }: {
   desktop: Desktop;
   mainTitle: string;
@@ -250,6 +245,9 @@ export function DesktopTaskbar({
   /** Win98 청록: 뒤에 쌓인 창들(작업표시줄 단추로도 다시 연다) */
   stacked?: StackedWindow[];
   onOpenStacked?: (item: StackedWindow) => void;
+  /** 작업표시줄 단추의 ×: 그 창만 닫는다 */
+  onCloseStacked?: (item: StackedWindow) => void;
+  onCloseMain?: () => void;
   /** win98v는 도움말 창 대신 바탕화면의 '가이드 보기' 아이콘을 쓰므로 작업표시줄에 도움말 단추가 없다 */
   showHelp?: boolean;
 }) {
@@ -261,6 +259,7 @@ export function DesktopTaskbar({
       title: mainTitle,
       shown: main.mode === 'normal' || main.mode === 'max',
       toggle: () => (main.mode === 'normal' || main.mode === 'max' ? main.minimize() : main.open()),
+      close: onCloseMain ?? main.close,
     },
     {
       id: 'help' as const,
@@ -268,33 +267,54 @@ export function DesktopTaskbar({
       shown: help === 'normal' || help === 'max',
       toggle: () =>
         desktop.setWindow('help', { mode: help === 'normal' || help === 'max' ? 'min' : 'normal' }),
+      close: () => desktop.setWindow('help', { mode: 'closed' }),
     },
-  ].filter((item) => showHelp || item.id !== 'help');
+  ]
+    .filter((item) => showHelp || item.id !== 'help')
+    // ×로 닫은 본문 창은 작업표시줄에서도 뺀다(메뉴를 누르면 다시 열리며 돌아온다)
+    .filter((item) => item.id !== 'main' || main.mode !== 'closed');
   return (
     <fieldset className="hz-taskbar">
       <legend className="visually-hidden">작업 표시줄</legend>
       <span className="hz-task-sep" aria-hidden="true" />
       {stacked.map((item) => (
-        <button
-          key={item.href}
-          type="button"
-          className="hz-task"
-          aria-pressed={false}
-          onClick={() => onOpenStacked?.(item)}
-        >
-          {item.title}
-        </button>
+        <span key={item.href} className="hz-task-item">
+          <button
+            type="button"
+            className="hz-task"
+            aria-pressed={false}
+            onClick={() => onOpenStacked?.(item)}
+          >
+            {item.title}
+          </button>
+          {onCloseStacked && (
+            <button
+              type="button"
+              className="hz-task-x"
+              aria-label={`${item.title} 창 닫기`}
+              title="이 창만 닫기"
+              onClick={() => onCloseStacked(item)}
+            >
+              ×
+            </button>
+          )}
+        </span>
       ))}
       {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className="hz-task"
-          aria-pressed={item.shown}
-          onClick={item.toggle}
-        >
-          {item.title}
-        </button>
+        <span key={item.id} className="hz-task-item">
+          <button type="button" className="hz-task" aria-pressed={item.shown} onClick={item.toggle}>
+            {item.title}
+          </button>
+          <button
+            type="button"
+            className="hz-task-x"
+            aria-label={`${item.title} 창 닫기`}
+            title="이 창만 닫기"
+            onClick={item.close}
+          >
+            ×
+          </button>
+        </span>
       ))}
       <button
         type="button"

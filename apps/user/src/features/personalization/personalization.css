@@ -701,7 +701,7 @@
   padding-top: 10px;
   border-top: 1px solid var(--calendar-soft-line);
 }
-.calendar-agenda h4 {
+.calendar-agenda h3 {
   margin: 0;
   font-size: 14px;
 }

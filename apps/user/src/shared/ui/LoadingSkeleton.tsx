@@ -5,6 +5,7 @@ import styles from './LoadingSkeleton.module.css';
  * - line: 한 줄 · section: 목록 3줄(아이콘 + 두 줄 글 + 단추) · desk: 업무 데스크(큰 칸 + 숫자 카드 3개 + 목록 두 칸)
  * - page: 화면 전체(제목 + 목록)
  * 화면 읽기 프로그램에는 label만 읽히고, 뼈대 그림은 읽히지 않는다.
+ * 0.3초가 지나야 보인다(빠르게 불러오면 깜박이지 않게). Win98 청록·남보라는 뼈대 없이 label 글자만 보인다(theme-win98.css).
  */
 type Props = { label?: string; variant?: 'page' | 'section' | 'line' | 'desk' };
 

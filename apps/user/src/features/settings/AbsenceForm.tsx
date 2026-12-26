@@ -23,6 +23,7 @@ export function AbsenceForm({
   timezone,
   absence,
   onDone,
+  layout = 'stack',
 }: {
   submitLabel: string;
   onSave: (body: AbsenceInput, key: string) => Promise<Absence>;
@@ -30,7 +31,10 @@ export function AbsenceForm({
   timezone: string;
   absence?: Absence;
   onDone?: () => void;
+  /** row: 시안 1 휴가 관리처럼 종류·시작·끝·단추를 한 줄에 둔다 */
+  layout?: 'stack' | 'row';
 }) {
+  const row = layout === 'row';
   const action = useAction();
   const request = useRef<MutationIdentity | null>(null);
   const zone = supportedTimezone(absence?.timezone || timezone);
@@ -85,9 +89,9 @@ export function AbsenceForm({
   }
 
   return (
-    <form className="stack" onSubmit={(event) => void submit(event)}>
-      <label>
-        부재 유형
+    <form className={row ? 'hz-abs-form' : 'stack'} onSubmit={(event) => void submit(event)}>
+      <label className={row ? 'hz-abs-fld' : undefined}>
+        {row ? '종류' : '부재 유형'}
         <select
           value={absenceType}
           onChange={(event) => {
@@ -108,8 +112,8 @@ export function AbsenceForm({
         </select>
       </label>
       {zone !== timezone && <p className="muted">입력 시간대: {zone}</p>}
-      <label>
-        시작 시각
+      <label className={row ? 'hz-abs-fld' : undefined}>
+        {row ? '시작' : '시작 시각'}
         <input
           type="datetime-local"
           value={start}
@@ -124,8 +128,8 @@ export function AbsenceForm({
             : '시간대가 중복되는 시각입니다. 다른 시작 시각을 선택합니다.'}
         </p>
       )}
-      <label>
-        종료 시각
+      <label className={row ? 'hz-abs-fld' : undefined}>
+        {row ? '끝' : '종료 시각'}
         <input
           type="datetime-local"
           value={end}
@@ -145,10 +149,29 @@ export function AbsenceForm({
           종료 시각은 시작 시각보다 뒤여야 합니다.
         </p>
       )}
-      <Result error={action.error} notice={action.notice} />
-      <button type="submit" disabled={action.busy || !instantRangeValid}>
+      {!row && <Result error={action.error} notice={action.notice} />}
+      <button
+        type="submit"
+        className={row ? 'hz-abs-submit' : undefined}
+        disabled={action.busy || !instantRangeValid}
+      >
+        {row && !absence && (
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        )}
         {submitLabel}
       </button>
+      {row && <Result error={action.error} notice={action.notice} />}
     </form>
   );
 }

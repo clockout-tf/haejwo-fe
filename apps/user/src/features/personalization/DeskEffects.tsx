@@ -757,7 +757,8 @@ export function DeskEffects({ userId }: { userId: string }) {
         ref={walkerRef}
         className={`desk-effects-walker${reduced || preferences.companionPaused ? ' is-still' : ''}`}
         src={mascotSrc(pose)}
-        alt=""
+        alt="화면을 날아다니는 고양이"
+        title="화면을 날아다니는 고양이. 끌어서 옮길 수 있어요."
         width={58}
         height={58}
         unoptimized
@@ -857,7 +858,8 @@ export function DeskEffects({ userId }: { userId: string }) {
                     '--flock-delay': `${index * 100}ms`,
                   } as CSSProperties
                 }
-                alt=""
+                alt="함께 날아다니는 고양이"
+                title="함께 날아다니는 고양이"
                 width={size}
                 height={size}
                 unoptimized
