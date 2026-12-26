@@ -20,6 +20,13 @@ export const presets = {
     dot: '#ff8946',
     shot: '/desk-assets/themeshots/sky.webp',
   },
+  /** 회원 메인 시안 10 · Win98 바탕화면(꾸밈은 app/theme-win98.css). 메뉴 아이콘과 창을 옮기고 지울 수 있다 */
+  win98: {
+    label: 'Win98 바탕화면',
+    description: '청록 바탕화면 · 회색 창 · 픽셀 아이콘. 창을 옮기고 크기를 바꿀 수 있어요',
+    dot: '#008080',
+    shot: '/desk-assets/themeshots/win98.webp',
+  },
 } as const;
 export type ThemeName = keyof typeof presets;
 export const defaultTheme: ThemeName = 'violet';

@@ -8,6 +8,7 @@ import './noto-sans-kr.css';
 import './calendar-fonts.css';
 import './member-shell.css';
 import './theme-sky.css';
+import './theme-win98.css';
 
 export const metadata: Metadata = {
   title: '해줘 | 업무 보고 자동화',

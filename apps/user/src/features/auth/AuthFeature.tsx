@@ -25,10 +25,18 @@ import type { LoginStart, User } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
 import { rememberScopes } from '@/shared/api/navigation-reads';
 import { deviceId } from '@/shared/browser/storage';
-import { ThemeLogo, ThemeMascot } from '@/shared/theme/ThemeProvider';
+import { useDesktop } from '@/shared/desktop/useDesktop';
+import { ThemeLogo, ThemeMascot, useTheme } from '@/shared/theme/ThemeProvider';
 import { ErrorState, Result } from '@/shared/ui';
-import { DeskMascot } from '@/shared/ui/DeskMascot';
+import { GuideBuddyArt, PawIcon } from '@/shared/ui/GuideBuddy';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
+import { PixelIcon } from '@/shared/ui/PixelIcon';
+import {
+  DesktopHelpWindow,
+  DesktopTaskbar,
+  DesktopWindowControls,
+  useDesktopWindow,
+} from './DesktopShell';
 import { GoogleOAuthCancellationNotice } from './GoogleOAuthCancellationNotice';
 import { requestGoogleLogin } from './google-login';
 
@@ -213,6 +221,16 @@ export function SessionGate({
     {},
   );
   const user = !expired && query.data?.status === 'active' ? query.data : null;
+  const { theme } = useTheme();
+  /** 시안 10(Win98 바탕화면): 메뉴 아이콘과 창을 옮기고 지우고 크기를 바꾼다(넓은 화면에서만) */
+  const desktop = useDesktop(user?.id ?? '', theme === 'win98');
+  const mainWindowRef = useRef<HTMLDivElement>(null);
+  const mainWindow = useDesktopWindow(
+    desktop,
+    'main',
+    mainWindowRef,
+    '.hz-top, .workspace-heading',
+  );
   const dashboard = useApi('getDashboard', {}, Boolean(user));
   useEffect(() => {
     if (!user || !dashboard.data) return;
@@ -753,7 +771,7 @@ export function SessionGate({
           : null;
     const badge = navigationBadge(item.id);
 
-    return (
+    const link = (
       <a
         key={item.id}
         href={item.href}
@@ -766,13 +784,15 @@ export function SessionGate({
         onFocus={() => preloadWorkspace(item.id)}
         aria-current={destinationIsCurrent(item.id) ? 'page' : undefined}
         onClick={(event) => {
+          // 바탕화면 테마: 메뉴를 누를 때마다 본문 창을 (다시) 띄운다
+          if (desktop.enabled) mainWindow.show();
           if (groupTitle) {
             setExpandedNavigationGroups((current) => ({ ...current, [groupTitle]: true }));
           }
           selectView(view ?? '', event);
         }}
       >
-        <NavigationIcon name={item.icon} />
+        {theme === 'win98' ? <PixelIcon name={item.id} /> : <NavigationIcon name={item.icon} />}
         <span className="hz-link-label">{label}</span>
         {admin && <span className="hz-permission">권한</span>}
         {item.id === 'active' && workRunning && (
@@ -788,6 +808,7 @@ export function SessionGate({
         )}
       </a>
     );
+    return link;
   }
   /** 새 업무: 업무 데스크의 '새 업무' 칸으로 가서 그 칸에 초점을 둔다 */
   function startNewWork() {
@@ -809,6 +830,11 @@ export function SessionGate({
     router.push('/#new-work');
   }
   const groupEntries = navigationEntries.filter((entry) => entry.kind === 'group');
+  /** 바탕화면 테마의 본문 창 이름(작업표시줄·창 단추 이름): 지금 열린 메뉴 이름 */
+  const currentTitle =
+    navigationEntries
+      .flatMap((entry) => (entry.kind === 'group' ? entry.links : [entry.link]))
+      .find((item) => destinationIsCurrent(item.id))?.label ?? '해줘';
   const adminEntries = navigationEntries.filter((entry) => entry.kind === 'link');
   return (
     <Session.Provider value={user}>
@@ -975,11 +1001,19 @@ export function SessionGate({
                 </div>
               )}
             </nav>
-            <a className="hz-buddy" href="/guide">
-              <DeskMascot name="cat-hello" width={110} height={104} />
-              <strong>처음이라면 가이드부터!</strong>
-              <small>업무 데스크를 차례로 둘러봐요</small>
-            </a>
+            {desktop.enabled ? (
+              <DesktopHelpWindow desktop={desktop} />
+            ) : (
+              <a className="hz-buddy" href="/guide">
+                <GuideBuddyArt />
+                <strong>처음이라면 가이드부터!</strong>
+                <small>업무 데스크를 차례로 둘러봐요</small>
+                <span className="hz-guide-go">
+                  <PawIcon />
+                  가이드 보기
+                </span>
+              </a>
+            )}
             <button type="button" className="hz-new-work" onClick={startNewWork}>
               <span className="hz-new-work-star" aria-hidden="true">
                 <svg
@@ -1049,7 +1083,14 @@ export function SessionGate({
             aria-hidden="true"
             onClick={closeNavigation}
           />
-          <div className="hz-main" inert={mobileNavigationOpen}>
+          <div
+            className="hz-main"
+            inert={mobileNavigationOpen}
+            ref={mainWindowRef}
+            data-win-mode={desktop.enabled ? mainWindow.mode : undefined}
+            style={mainWindow.style}
+          >
+            {desktop.enabled && <DesktopWindowControls title={currentTitle} handles={mainWindow} />}
             <header className="hz-top">
               <button
                 type="button"
@@ -1112,6 +1153,9 @@ export function SessionGate({
             </div>
           </div>
         </div>
+        {desktop.enabled && (
+          <DesktopTaskbar desktop={desktop} mainTitle={currentTitle} main={mainWindow} />
+        )}
         {!mobileNavigationOpen && <ThemeDial userId={user.id} />}
         <Result error={action.error} notice="" />
       </FlowPracticeContext.Provider>
