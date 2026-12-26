@@ -185,7 +185,7 @@ test('테마 버튼은 테마 페이지를 열고 고른 테마를 사용 중으
     await expect(page.getByRole('heading', { level: 1, name: '테마' })).toBeVisible();
     await expect(themeLink(page)).toHaveAttribute('aria-current', 'page');
     const list = page.getByRole('group', { name: '화면 테마 목록' });
-    const violet = list.getByRole('radio', { name: '바이올렛' });
+    const violet = list.getByRole('radio', { name: '바이올렛', exact: true });
     await expect(violet).toBeChecked();
     // 이미 고른 테마를 다시 누르면 아무 일이 없어도 통과하므로, 다른 테마로 바꿨다가 돌아온다.
     for (const [id, radio] of [
