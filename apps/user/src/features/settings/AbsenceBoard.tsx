@@ -162,7 +162,10 @@ export function AbsenceBoard() {
                       <CalendarIcon />
                     </span>
                     <span className="hz-abs-t">
-                      <b>{title}</b>
+                      <b>
+                        {/* 시작 시각을 기계가 읽을 수 있게 남긴다(화면 읽기·시험이 같은 휴가를 찾는 기준) */}
+                        <time dateTime={a.start_at}>{title}</time>
+                      </b>
                       <small>{sub}</small>
                     </span>
                     <span className="hz-abs-r">
