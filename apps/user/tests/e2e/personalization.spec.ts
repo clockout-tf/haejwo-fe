@@ -203,6 +203,43 @@ test('테마 버튼은 테마 페이지를 열고 고른 테마를 사용 중으
   }
 });
 
+test('Win98에서 본문 창을 닫거나 접은 뒤 새 업무를 누르면 창이 다시 열리고 새 업무 칸이 보인다', async ({
+  browser,
+}) => {
+  const base = await verifyIsolatedServer(baseURL || '', runId);
+  const context = await openContext(browser, base, authorState || '', {
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const page = await context.newPage();
+    await dismissReminders(page);
+    const authorId = await currentActorId(page, 'author');
+    // Given: Win98 바탕화면 테마를 쓰는 계정
+    await page.goto('/');
+    await page.evaluate(
+      ([key]) => localStorage.setItem(key, JSON.stringify({ theme: 'win98' })),
+      [`haejwo.personalization:${authorId}`],
+    );
+    await page.goto('/');
+    await expectTheme(page, 'win98');
+    const mainWindow = page.locator('.hz-main');
+    const newWork = page.getByRole('button', { name: /^새 업무/ });
+    for (const hide of ['닫기', '접기'] as const) {
+      // When: 업무 데스크 창을 닫거나(×) 접은(_) 뒤 왼쪽 '새 업무'를 누르면
+      // (작업표시줄에도 같은 이름의 닫기 단추가 있어 창 제목 막대 쪽만 고른다)
+      await mainWindow.getByRole('button', { name: `업무 데스크 창 ${hide}`, exact: true }).click();
+      await expect(mainWindow).toBeHidden();
+      await newWork.click();
+      // Then: 본문 창이 다시 열리고 새 업무 칸이 보이며 초점을 받는다
+      await expect(mainWindow).toBeVisible();
+      await expect(page.locator('#new-work')).toBeVisible();
+      await expect(page.locator('#new-work')).toBeFocused();
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test('마스코트 8종은 선택·새로고침 복원·끄기가 유지된다', async ({ browser }) => {
   test.setTimeout(120_000);
   const base = await verifyIsolatedServer(baseURL || '', runId);
