@@ -15,6 +15,17 @@
   --sk-edge: var(--hz-bd, #e4e0e9);
   display: block;
   width: 100%;
+  /* 0.3초 안에 다 불러오면 뼈대가 아예 보이지 않는다(빠른 화면에서 회색 칸이 번쩍이지 않게).
+     그보다 오래 걸릴 때만 한 번에 나타난다. 자리는 그대로 차지해 아래 내용이 밀리지 않는다 */
+  animation: sk-delay 0.3s steps(1, end) both;
+}
+@keyframes sk-delay {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
 }
 .page {
   max-width: 1080px;

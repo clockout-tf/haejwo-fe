@@ -37,9 +37,14 @@ test('달력 날짜와 월 이동 버튼이 잘리지 않고 체크리스트와 
   await expect(stickers).toHaveText(Array(8).fill(''));
   await expect(stickers.locator('img')).toHaveCount(8);
   const hoverColor = 'rgb(242, 237, 252)';
+  // 월 이동 단추(‹ ›)는 동그라미 바탕 없이 화살표 색만 바뀐다(#271 캘린더 머리 줄 통일)
+  const nextMonth = page.getByRole('button', { name: '다음 달', exact: true });
+  const restingColor = await nextMonth.evaluate((element) => getComputedStyle(element).color);
+  await nextMonth.hover();
+  await expect(nextMonth).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(nextMonth).not.toHaveCSS('color', restingColor);
   for (const control of [
     stickers.first(),
-    page.getByRole('button', { name: '다음 달', exact: true }),
     page.locator('.desk-calendar-day.is-selected'),
     sidebar.getByRole('link', { name: '전체 보기' }),
     sidebar.getByRole('button', { name: '그리기' }),

@@ -1,9 +1,11 @@
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from '@/features/auth';
+import { getSafeErrorMessage } from '@/shared/api/error-message';
 import type { Run, Workflow } from '@/shared/api/generated/types';
 import { useApi, usePagedApi } from '@/shared/api/hooks';
 import { QueryState, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
+import { DeskMascot } from '@/shared/ui/DeskMascot';
 
 function RecipientRows({
   label,
@@ -233,12 +235,8 @@ export function useActiveRuns() {
 
 type OpenRun = { onOpen: (id: string) => void };
 
-function RecentRow({
-  id,
-  workflow,
-  onOpen,
-  desk = false,
-}: OpenRun & { id: string; workflow?: Workflow; desk?: boolean }) {
+/** 업무 제목: 최신 보고서 판의 제목(작성 중·검토 대기일 때만 불러온다) */
+function useRunTitle(id: string, workflow?: Workflow) {
   const run = useApi('getRun', { path: { run_id: id } });
   const reportId = workflow?.latest_report_id;
   const report = useApi(
@@ -257,6 +255,16 @@ function RecentRow({
     revision.report_id === reportId
       ? revision.title?.trim()
       : undefined;
+  return { run, report, title };
+}
+
+function RecentRow({
+  id,
+  workflow,
+  onOpen,
+  desk = false,
+}: OpenRun & { id: string; workflow?: Workflow; desk?: boolean }) {
+  const { run, report, title } = useRunTitle(id, workflow);
   if (desk)
     return (
       <QueryState query={run}>
@@ -353,6 +361,228 @@ export function ActiveWork({ onOpen }: OpenRun) {
           {list.isFetchingNextPage ? '불러오는 중…' : '이전 업무 더 확인하기'}
         </button>
       )}
+    </section>
+  );
+}
+
+/* ───────── 시안 3 웜 대시보드 · 진행 중인 업무: 위쪽 띠(건수·거르기·고양이) + 묶음 목록 + 단계 표시 + 안내 ───────── */
+type BoardFilter = 'all' | 'editing' | 'ai' | 'blocked';
+type RunStatus = Run['status'];
+const boardFilters: { id: BoardFilter; label: string }[] = [
+  { id: 'all', label: '전체' },
+  { id: 'editing', label: '작성 중' },
+  { id: 'ai', label: 'AI 작업' },
+  { id: 'blocked', label: '해결 필요' },
+];
+const aiStatuses: readonly RunStatus[] = ['waiting_slot', 'collecting', 'generating', 'checking'];
+const matchesFilter = (filter: BoardFilter, status: RunStatus) =>
+  filter === 'all' ||
+  (filter === 'editing' && status === 'editing') ||
+  (filter === 'ai' && aiStatuses.includes(status)) ||
+  (filter === 'blocked' && status === 'blocked');
+/** 확인이 필요해요 묶음: 해결 필요 상태 */
+const needsCheck = (status: RunStatus) => status === 'blocked';
+const boardSteps = ['자료', '초안', '검수', '검토'] as const;
+const modeNames: Record<Run['input_modes'][number], string> = {
+  recording: '녹음',
+  automatic: '자동',
+  direct: '직접',
+};
+/** 지금 단계(0~3). 해결 필요는 막힌 곳(error.stage)으로 정하고, 모르면 -1(표시 없음) */
+function boardStep(run: Run): number {
+  if (run.status === 'blocked') {
+    const stage = run.error?.stage;
+    if (
+      stage &&
+      ['input_collection', 'upload', 'extraction', 'recording', 'transcription'].includes(stage)
+    )
+      return 0;
+    if (stage === 'generation' || stage === 'editing') return 1;
+    if (stage === 'check') return 2;
+    if (stage === 'review' || stage === 'delivery') return 3;
+    return -1;
+  }
+  if (run.status === 'waiting_slot' || run.status === 'collecting') return 0;
+  if (run.status === 'generating' || run.status === 'editing') return 1;
+  if (run.status === 'checking') return 2;
+  if (run.status === 'review_pending') return 3;
+  return 4;
+}
+
+function BoardRow({
+  id,
+  workflow,
+  group,
+  filter,
+  onStatus,
+  onOpen,
+}: OpenRun & {
+  id: string;
+  workflow?: Workflow;
+  group: 'now' | 'check';
+  filter: BoardFilter;
+  onStatus: (id: string, status: RunStatus) => void;
+}) {
+  const { run, report, title } = useRunTitle(id, workflow);
+  // 보드 줄의 시작일·마감일은 사용자 시간대로 보여 준다.
+  const timezone = useSession()?.timezone || 'Asia/Seoul';
+  const status = run.data?.status;
+  useEffect(() => {
+    if (status) onStatus(id, status);
+  }, [id, status, onStatus]);
+  if (!run.data) return group === 'now' ? <QueryState query={run}>{null}</QueryState> : null;
+  if ((needsCheck(run.data.status) ? 'check' : 'now') !== group) return null;
+  if (!matchesFilter(filter, run.data.status)) return null;
+  const step = boardStep(run.data);
+  const blockedMessage =
+    run.data.status === 'blocked' && run.data.error
+      ? getSafeErrorMessage(run.data.error.code, run.data.error.message)
+      : '';
+  const scope = run.data.actor_scope?.owner.kind === 'company' ? '회사' : '개인';
+  return (
+    <div className="hz-act-row">
+      <Status value={run.data.status} />
+      <div className="hz-act-t">
+        <b>{title || (report.isFetching ? '제목 확인 중…' : '제목이 없습니다')}</b>
+        <small>{[scope, ...run.data.input_modes.map((mode) => modeNames[mode])].join(' · ')}</small>
+        <ol className="hz-act-steps" aria-label="진행 단계">
+          {boardSteps.map((name, index) => (
+            <li
+              key={name}
+              data-state={index < step ? 'done' : index === step ? 'now' : undefined}
+              aria-current={index === step ? 'step' : undefined}
+            >
+              <i aria-hidden="true" />
+              {name}
+            </li>
+          ))}
+        </ol>
+        <span className="hz-act-meta">
+          {blockedMessage || (
+            <>
+              보고 시작일 <DateTime value={run.data.period_start} timezone={timezone} /> · 마감일{' '}
+              {run.data.deadline_at ? (
+                <DateTime value={run.data.deadline_at} timezone={timezone} />
+              ) : (
+                '미설정'
+              )}
+            </>
+          )}
+        </span>
+        <DeliveryAudience run={run.data} workflow={workflow} />
+      </div>
+      <button
+        type="button"
+        className={`hz-act-open${step === 1 || needsCheck(run.data.status) ? ' is-primary' : ''}`}
+        onClick={() => onOpen(id)}
+      >
+        업무 열기
+      </button>
+    </div>
+  );
+}
+
+export function ActiveBoard({ onOpen }: OpenRun) {
+  const { runs, list } = useActiveRuns();
+  const [filter, setFilter] = useState<BoardFilter>('all');
+  const [states, setStates] = useState<Record<string, RunStatus>>({});
+  const onStatus = useCallback(
+    (id: string, status: RunStatus) =>
+      setStates((current) => (current[id] === status ? current : { ...current, [id]: status })),
+    [],
+  );
+  const entries = Array.from(runs);
+  const known = entries.map(([id]) => states[id]).filter((status): status is RunStatus => !!status);
+  const count = (id: BoardFilter) =>
+    id === 'all' ? entries.length : known.filter((status) => matchesFilter(id, status)).length;
+  const shown = known.filter((status) => matchesFilter(filter, status));
+  const nowCount = shown.filter((status) => !needsCheck(status)).length;
+  const checkCount = shown.filter(needsCheck).length;
+  const rows = (group: 'now' | 'check') =>
+    entries.map(([id, workflow]) => (
+      <BoardRow
+        key={id}
+        id={id}
+        workflow={workflow}
+        group={group}
+        filter={filter}
+        onStatus={onStatus}
+        onOpen={onOpen}
+      />
+    ));
+  return (
+    <section className="hz-act" aria-label="진행 중인 업무 목록">
+      <div className="hz-act-ban">
+        <div className="hz-act-tx">
+          <h2>진행 중인 업무</h2>
+          <p>멈춘 단계부터 이어서 할 수 있어요.</p>
+          <fieldset className="hz-act-chips" aria-label="상태로 거르기">
+            {boardFilters.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter === id}
+                onClick={() => setFilter(id)}
+              >
+                {label} <em>{count(id)}</em>
+              </button>
+            ))}
+          </fieldset>
+        </div>
+        <div className="hz-act-art" aria-hidden="true">
+          <span className="hz-act-disc" />
+          <DeskMascot name="cat-busy" width={190} height={190} />
+        </div>
+      </div>
+      {entries.length > 0 && (
+        <div className="hz-act-list">
+          {(nowCount > 0 || known.length < entries.length) && (
+            <h3 className="hz-act-grp">
+              지금 할 수 있어요 <span>{nowCount}</span>
+            </h3>
+          )}
+          {rows('now')}
+          {checkCount > 0 && (
+            <h3 className="hz-act-grp">
+              확인이 필요해요 <span>{checkCount}</span>
+            </h3>
+          )}
+          {rows('check')}
+          {known.length === entries.length && !shown.length && (
+            <p className="hz-act-empty" role="status">
+              이 상태의 업무가 없어요.
+            </p>
+          )}
+        </div>
+      )}
+      <QueryState query={list}>
+        {!runs.size && list.data && !list.hasNextPage && (
+          <p className="hz-act-empty" role="status">
+            진행 중인 업무가 없습니다.
+          </p>
+        )}
+      </QueryState>
+      {list.hasNextPage && (
+        <button
+          type="button"
+          className="hz-act-more"
+          disabled={list.isFetching}
+          aria-busy={list.isFetchingNextPage}
+          onClick={() => void list.fetchNextPage()}
+        >
+          {list.isFetchingNextPage ? '불러오는 중…' : '이전 업무 더 확인하기'}
+        </button>
+      )}
+      <div className="hz-act-note">
+        <DeskMascot name="cat-relax" width={72} height={64} />
+        <p>
+          <b>AI 작업은 한 사람당 하나씩</b>
+          <small>
+            새 업무를 시작하면 앞 작업이 끝난 뒤 차례대로 돌아가요. 기다리는 동안은 &quot;슬롯
+            대기&quot;로 보여요.
+          </small>
+        </p>
+      </div>
     </section>
   );
 }

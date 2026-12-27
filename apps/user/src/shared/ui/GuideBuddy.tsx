@@ -1,15 +1,22 @@
+import { useTheme } from '@/shared/theme/ThemeProvider';
 import { DeskMascot } from './DeskMascot';
 
 /**
- * '가이드 보기' 칸의 꾸밈(모든 테마 공통): 손 흔드는 고양이 + 말풍선 + 스티커 그림자.
+ * '가이드 보기' 칸의 꾸밈(모든 테마 공통): 손 흔드는 고양이 + 스티커 그림자(말풍선은 쓰지 않는다).
  * 새 그림 없이 기존 cat-hello 그림과 CSS 움직임만 쓴다. 화면 읽기 프로그램에는 읽히지 않는다.
  */
+
 export function GuideBuddyArt({ size = 110 }: { size?: number }) {
+  // 시안 3 웜 대시보드는 머리띠 고양이
+  const { theme } = useTheme();
   return (
     <span className="hz-guide-art" aria-hidden="true">
-      <span className="hz-guide-bubble">같이 둘러볼까요?</span>
       <span className="hz-guide-cat">
-        <DeskMascot name="cat-hello" width={size} height={Math.round(size * 0.945)} />
+        {theme === 'warm' ? (
+          <DeskMascot name="cat-fighting" width={size} height={Math.round(size * 0.9)} />
+        ) : (
+          <DeskMascot name="cat-hello" width={size} height={Math.round(size * 0.945)} />
+        )}
       </span>
     </span>
   );

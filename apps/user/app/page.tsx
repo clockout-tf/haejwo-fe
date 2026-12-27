@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { prefetchWorkspace, SessionGate, useSession, workspaceView } from '@/features/auth';
+import { prefetchWorkspace, useSession, workspaceView } from '@/features/auth';
 import { DeliveryOverview, ReceivedReports } from '@/features/delivery';
 import { PcAgent } from '@/features/document';
 import { EvidenceTasks } from '@/features/evidence';
@@ -19,8 +19,9 @@ import { DeskCalendar } from '@/features/personalization';
 import { Checklist, NotificationCard, RequestList } from '@/features/reminder';
 import { ReportPanel, type ReportPanelStage } from '@/features/report';
 import { ReviewDetail } from '@/features/review';
-import { Absences, Confirmations, Guide } from '@/features/settings';
+import { AbsenceBoard, Confirmations, Guide } from '@/features/settings';
 import {
+  ActiveBoard,
   ActiveWork,
   DeskPracticeGuide,
   DeskRun,
@@ -32,11 +33,14 @@ import {
 import { call } from '@/shared/api/client';
 import type { Request, StartInput } from '@/shared/api/generated/types';
 import { useAction, useApi } from '@/shared/api/hooks';
+import { useTheme } from '@/shared/theme/ThemeProvider';
 import { Panel, QueryState, Result } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { DeskMascot, type DeskMascotName } from '@/shared/ui/DeskMascot';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
 
+import { CreamDesk } from './cream-desk';
+import { PulseDesk } from './pulse-desk';
 import { EvidenceManagement, ReportInbox } from './ReportInbox';
 import { ViewBanner } from './view-banner';
 
@@ -175,6 +179,13 @@ function Main() {
   const user = useSession();
   const dashboard = useApi('getDashboard');
   const settings = useApi('getSettings');
+  const { theme } = useTheme();
+  /** 시안 3 웜 대시보드: 같은 배치에 고양이만 시안 3 것으로 바꾼다 */
+  const warm = theme === 'warm';
+  /** 시안 1 바이올렛 서브: 진행 중·휴가·마이페이지를 시안 배치로 그린다 */
+  const violet = theme === 'violet';
+  /** 진행 중인 업무를 판(띠+묶음 목록)으로 보여 주는 테마 */
+  const activeBoard = warm || violet;
   const action = useAction();
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
   const [workflowStage, setWorkflowStage] = useState<WorkflowStage | null>(null);
@@ -745,6 +756,7 @@ function Main() {
       <NotificationCard onOpen={openRequest} showControls={false} showReviewNotices />
       <div className="workspace-heading" hidden={activeRunVisible}>
         <div>
+          <title>{`${pageTitle} | 해줘`}</title>
           <h1>{pageTitle}</h1>
           {showWorkflowDescription && workflowStage && (
             <p className="workflow-stage-description">
@@ -789,11 +801,7 @@ function Main() {
         {d && (
           <div className={subBoard ? 'hz-sub' : 'hz-pass'} data-view={subBoard ? view : undefined}>
             {subBoard && (
-              <ViewBanner
-                view={view}
-                checklist={d.checklist}
-                timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
-              />
+              <ViewBanner key={view} view={view} title={viewTitle} text={viewDescription} />
             )}
             {view === 'checklist' && showBackgroundView && (
               <Checklist
@@ -818,135 +826,172 @@ function Main() {
             )}
             {showDesk && (
               <>
-                <div className="hz-desk">
-                  <NewWorkflow
+                {theme === 'pulse' || theme === 'midnight' ? (
+                  <PulseDesk
                     dashboard={d}
+                    timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
+                    name={user?.display_name}
+                    openView={openView}
+                    onCalendar={openCalendar}
+                    onReview={(id) => choose({ kind: 'review', id })}
+                    onRun={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
+                    onRequest={openRequest}
+                    openingRequestId={openingRequestId}
                     onSchedule={(id) => setSchedule(id ?? '')}
                     onStart={(id, modes) => choose({ kind: 'run', id, modes })}
-                    stats={
-                      <div className="hz-stats">
-                        <DeskStat
-                          href="/review"
-                          label="검토 요청"
-                          count={d.review_pending.length}
-                          image="cat-review"
-                          tone="accent"
-                        />
-                        <DeskStat
-                          href="/?view=active"
-                          label="진행 중"
-                          count={d.active_run ? 1 : 0}
-                          image="cat-typing"
-                          tone="soft"
-                          onClick={openView}
-                        />
-                        <DeskStat
-                          href="/?view=checklist"
-                          label="확인할 일"
-                          count={d.checklist.length}
-                          image="cat-clock"
-                          onClick={openView}
-                        />
-                      </div>
-                    }
                   />
-                  <div className="hz-pair">
-                    <section
-                      className="hz-panel"
-                      id="flow-practice-active-work"
-                      data-card="reviews"
-                      aria-labelledby="desk-todo-title"
-                    >
-                      <DeskPracticeGuide />
-                      <div className="hz-panel-head is-accent">
-                        <h2 id="desk-todo-title">할 일</h2>
-                        <a
-                          id="flow-practice-open-active-work"
-                          href="/?view=active"
-                          aria-label="진행 중인 업무 전체 보기"
-                          onClick={openView}
-                        >
-                          전체 보기
-                        </a>
-                      </div>
-                      {d.review_pending.map((r) => (
-                        <div key={r.id} className="hz-row review-summary">
-                          <span className="hz-tag is-accent">검토</span>
-                          <span className="hz-row-text">
-                            <b>{r.title}</b>
-                            <small>
-                              <DateTime value={r.requested_at} /> 요청
-                              {r.editing && <em className="hz-editing"> · 작성자 수정 중</em>}
-                            </small>
-                          </span>
-                          <button
-                            type="button"
-                            className="hz-row-action"
-                            aria-label={`${r.title} 검토하기`}
-                            onClick={() => choose({ kind: 'review', id: r.id })}
-                          >
-                            검토하기
-                          </button>
+                ) : theme === 'cream' ? (
+                  <CreamDesk
+                    dashboard={d}
+                    timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
+                    name={user?.display_name}
+                    openView={openView}
+                    onReview={(id) => choose({ kind: 'review', id })}
+                    onRun={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
+                    onRequest={openRequest}
+                    openingRequestId={openingRequestId}
+                    onSchedule={(id) => setSchedule(id ?? '')}
+                    onStart={(id, modes) => choose({ kind: 'run', id, modes })}
+                  />
+                ) : (
+                  <div className="hz-desk">
+                    <NewWorkflow
+                      dashboard={d}
+                      onSchedule={(id) => setSchedule(id ?? '')}
+                      onStart={(id, modes) => choose({ kind: 'run', id, modes })}
+                      stats={
+                        <div className="hz-stats">
+                          <DeskStat
+                            href="/review"
+                            label="검토 요청"
+                            count={d.review_pending.length}
+                            image="cat-review"
+                            tone="accent"
+                          />
+                          <DeskStat
+                            href="/?view=active"
+                            label="진행 중"
+                            count={d.active_run ? 1 : 0}
+                            image={warm ? 'cat-busy' : 'cat-typing'}
+                            tone="soft"
+                            onClick={openView}
+                          />
+                          <DeskStat
+                            href="/?view=checklist"
+                            label="확인할 일"
+                            count={d.checklist.length}
+                            image={warm ? 'cat-alarm' : 'cat-clock'}
+                            onClick={openView}
+                          />
                         </div>
-                      ))}
-                      {d.active_run && (
-                        <DeskRun
-                          run={d.active_run}
-                          onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
+                      }
+                    />
+                    <div className="hz-pair">
+                      <section
+                        className="hz-panel"
+                        id="flow-practice-active-work"
+                        data-card="reviews"
+                        aria-labelledby="desk-todo-title"
+                      >
+                        <DeskPracticeGuide />
+                        <div className="hz-panel-head is-accent">
+                          <h2 id="desk-todo-title">할 일</h2>
+                          <a
+                            id="flow-practice-open-active-work"
+                            href="/?view=active"
+                            aria-label="진행 중인 업무 전체 보기"
+                            onClick={openView}
+                          >
+                            전체 보기
+                          </a>
+                        </div>
+                        {d.review_pending.map((r) => (
+                          <div key={r.id} className="hz-row review-summary">
+                            <span className="hz-tag is-accent">검토</span>
+                            <span className="hz-row-text">
+                              <b>{r.title}</b>
+                              <small>
+                                <DateTime value={r.requested_at} /> 요청
+                                {r.editing && <em className="hz-editing"> · 작성자 수정 중</em>}
+                              </small>
+                            </span>
+                            <button
+                              type="button"
+                              className="hz-row-action"
+                              aria-label={`${r.title} 검토하기`}
+                              onClick={() => choose({ kind: 'review', id: r.id })}
+                            >
+                              검토하기
+                            </button>
+                          </div>
+                        ))}
+                        {d.active_run && (
+                          <DeskRun
+                            run={d.active_run}
+                            onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')}
+                          />
+                        )}
+                        {!d.review_pending.length && !d.active_run && (
+                          <p className="hz-empty">지금 할 일이 없어요. 새 업무를 시작해 보세요.</p>
+                        )}
+                      </section>
+                      <section
+                        className="hz-panel"
+                        data-card="checklist"
+                        aria-labelledby="desk-check-title"
+                      >
+                        <div className="hz-panel-head is-soft">
+                          <h2 id="desk-check-title">확인할 일</h2>
+                          <a href="/?view=checklist" onClick={openView}>
+                            내 체크리스트
+                          </a>
+                        </div>
+                        <div className="hz-check-head">
+                          {warm ? (
+                            <DeskMascot name="cat-wait" width={64} height={67} />
+                          ) : (
+                            <DeskMascot name="cat-alarm" width={64} height={50} />
+                          )}
+                          <p>
+                            {d.checklist.length
+                              ? `오늘 마감이 ${dueToday(d.checklist, settings.data?.timezone || user?.timezone || 'Asia/Seoul')}건 있어요`
+                              : '확인할 일이 없어요'}
+                            <small>먼저 끝내면 검토가 빨라져요</small>
+                          </p>
+                        </div>
+                        <RequestList
+                          items={d.checklist}
+                          onOpen={openRequest}
+                          openingRequestId={openingRequestId}
+                          presentation="desk"
+                          timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
                         />
-                      )}
-                      {!d.review_pending.length && !d.active_run && (
-                        <p className="hz-empty">지금 할 일이 없어요. 새 업무를 시작해 보세요.</p>
-                      )}
-                    </section>
-                    <section
-                      className="hz-panel"
-                      data-card="checklist"
-                      aria-labelledby="desk-check-title"
-                    >
-                      <div className="hz-panel-head is-soft">
-                        <h2 id="desk-check-title">확인할 일</h2>
-                        <a href="/?view=checklist" onClick={openView}>
-                          내 체크리스트
-                        </a>
-                      </div>
-                      <div className="hz-check-head">
-                        <DeskMascot name="cat-alarm" width={64} height={50} />
-                        <p>
-                          {d.checklist.length
-                            ? `오늘 마감이 ${dueToday(d.checklist, settings.data?.timezone || user?.timezone || 'Asia/Seoul')}건 있어요`
-                            : '확인할 일이 없어요'}
-                          <small>먼저 끝내면 검토가 빨라져요</small>
-                        </p>
-                      </div>
-                      <RequestList
-                        items={d.checklist}
-                        onOpen={openRequest}
-                        openingRequestId={openingRequestId}
-                        presentation="desk"
-                        timezone={settings.data?.timezone || user?.timezone || 'Asia/Seoul'}
-                      />
-                    </section>
+                      </section>
+                    </div>
+                    <nav className="hz-quick" aria-label="바로 가기">
+                      <Link className="hz-quick-link" href="/review">
+                        검토 대기함
+                        <DeskMascot name="cat-ceo" width={52} height={55} />
+                      </Link>
+                      <a className="hz-quick-link" href="/?view=library" onClick={openView}>
+                        보고서 보관함
+                        <DeskMascot name="cat-upload" width={52} height={48} />
+                      </a>
+                      <a className="hz-quick-link" href="/?view=evidence" onClick={openView}>
+                        증빙 관리
+                        <DeskMascot name="cat-question" width={52} height={48} />
+                      </a>
+                      <Link className="hz-quick-link" href="/guide">
+                        가이드 보기
+                        {warm ? (
+                          <DeskMascot name="cat-hello" width={52} height={49} />
+                        ) : (
+                          <DeskMascot name="cat-fighting" width={52} height={47} />
+                        )}
+                      </Link>
+                    </nav>
                   </div>
-                  <nav className="hz-quick" aria-label="바로 가기">
-                    <Link className="hz-quick-link" href="/review">
-                      검토 대기함
-                      <DeskMascot name="cat-ceo" width={52} height={55} />
-                    </Link>
-                    <a className="hz-quick-link" href="/?view=library" onClick={openView}>
-                      보고서 보관함
-                      <DeskMascot name="cat-upload" width={52} height={48} />
-                    </a>
-                    <a className="hz-quick-link" href="/?view=evidence" onClick={openView}>
-                      증빙 관리
-                      <DeskMascot name="cat-question" width={52} height={48} />
-                    </a>
-                    <Link className="hz-quick-link" href="/guide">
-                      가이드 보기
-                      <DeskMascot name="cat-fighting" width={52} height={47} />
-                    </Link>
-                  </nav>
-                </div>
+                )}
                 {scheduleSaved && (
                   <div className="toast selection-toast" role="status">
                     정기 보고 일정을 등록했습니다.
@@ -1121,36 +1166,13 @@ function Main() {
                 openingRequestId={openingRequestId}
               />
             )}
-            {view === 'absences' && (
-              <Absences
-                calendarLink={
-                  <a
-                    className="button secondary absence-calendar-link"
-                    href="/?view=calendar"
-                    onClick={openView}
-                  >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <rect x="3" y="5" width="18" height="16" rx="2" />
-                      <path d="M16 3v4M8 3v4M3 10h18" />
-                    </svg>
-                    캘린더 보기
-                  </a>
-                }
-              />
-            )}
-            {view === 'active' && (
-              <ActiveWork onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')} />
-            )}
+            {view === 'absences' && <AbsenceBoard />}
+            {view === 'active' &&
+              (activeBoard ? (
+                <ActiveBoard onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')} />
+              ) : (
+                <ActiveWork onOpen={(id) => choose({ kind: 'run', id, modes: [] }, 'inputs')} />
+              ))}
             {view === 'history' && showBackgroundView && (
               <div id="workdesk-history">
                 <History onReport={(id) => choose({ kind: 'report', id })} />
@@ -1174,10 +1196,7 @@ function Main() {
     </main>
   );
 }
+/** 화면 틀(SessionGate)은 app/member-session-gate.tsx의 MemberShellGate가 회원 화면들에 한 번만 두른다 */
 export default function Page() {
-  return (
-    <SessionGate>
-      <Main />
-    </SessionGate>
-  );
+  return <Main />;
 }

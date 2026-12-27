@@ -686,16 +686,7 @@
       inset 1px 1px #fff,
       inset -1px -1px #808080;
   }
-  /* 메뉴를 누를 때마다 창이 새로 뜨는 것처럼 한 번 튀어나온다 */
-  :root[data-desk="win98"] .hz-app .hz-main[data-win-pop] {
-    animation: w98-pop 0.2s steps(3, jump-none);
-  }
-  @keyframes w98-pop {
-    from {
-      opacity: 0.4;
-      transform: scale(0.94);
-    }
-  }
+  /* 본문 창은 메뉴를 누르거나 ×로 닫아도 작아졌다 커지지 않는다(깜박임 없이 그대로 열림) */
   :root[data-desk="win98"] .hz-app .hz-main[data-win-mode="max"] {
     top: 32px;
     left: 0;
@@ -982,4 +973,217 @@
     ) {
     animation: none !important;
   }
+}
+
+/* 업무 데스크 정기 보고 설정(Win98 바탕화면·플래티넘): 바탕은 밝은 회색, 마우스를 올리면 한 단계 진하게 */
+/* 청록 바탕화면(win98)은 조금 밝게, 남보라 플래티넘(win98v)은 조금 어둡게 */
+:root[data-desk="win98"] .hz-app .hz-schedule {
+  background: #ececec;
+}
+:root[data-desk="win98"][data-theme="win98v"] .hz-app .hz-schedule {
+  background: #d6d6d6;
+}
+:root[data-desk="win98"] .hz-app .hz-schedule:hover {
+  background: #d4d0c8;
+  color: #000;
+}
+:root[data-desk="win98"][data-theme="win98v"] .hz-app .hz-schedule:hover {
+  background: #c8c4bc;
+}
+
+/* 작업표시줄 단추마다 작은 × (그 창만 닫는다) */
+@media (min-width: 1100px) {
+  :root[data-desk="win98"] .hz-task-item {
+    position: relative;
+    display: inline-flex;
+  }
+  :root[data-desk="win98"] .hz-task-item > .hz-task {
+    padding-right: 28px;
+  }
+  :root[data-desk="win98"] .hz-task-x {
+    all: unset;
+    box-sizing: border-box;
+    position: absolute;
+    top: 7px;
+    right: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid;
+    border-color: #fff #000 #000 #fff;
+    box-shadow: inset -1px -1px #808080;
+    background: var(--w98-face);
+    color: #000;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+  }
+  :root[data-desk="win98"] .hz-task-x:active {
+    border-color: #000 #fff #fff #000;
+    box-shadow: inset 1px 1px #808080;
+  }
+  :root[data-desk="win98"] .hz-task-x:focus-visible {
+    outline: 1px dotted #000;
+    outline-offset: 1px;
+  }
+}
+
+/* 화면 설정 등 개인 설정 창(personalization-dialog): Win98 대화 상자처럼
+   파란 제목 줄 + 회색 몸통 + 입체 테두리 + 오목한 입력 칸. 크기가 변하는 움직임은 넣지 않는다 */
+:root[data-desk="win98"] .personalization-dialog {
+  padding: 2px 2px 10px;
+  border: 2px solid;
+  border-color: #dfdfdf #000 #000 #dfdfdf;
+  border-radius: 0;
+  background: var(--w98-face);
+  box-shadow:
+    inset 1px 1px #fff,
+    inset -1px -1px #808080,
+    4px 4px 0 rgb(0 0 0 / 35%);
+  color: #000;
+  font-size: 13px;
+}
+:root[data-desk="win98"] .personalization-dialog::backdrop {
+  background: rgb(0 0 0 / 15%);
+}
+:root[data-desk="win98"] .personalization-dialog-head {
+  margin: 0 0 8px;
+  padding: 3px 3px 3px 6px;
+  background: var(--w98-title);
+  color: #fff;
+  user-select: none;
+}
+:root[data-desk="win98"] .personalization-dialog-head h2 {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:root[data-desk="win98"] .personalization-dialog-head button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 18px;
+  min-width: 18px;
+  max-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  max-height: 18px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid;
+  border-color: #fff #000 #000 #fff;
+  border-radius: 0;
+  background: var(--w98-face);
+  box-shadow: inset -1px -1px #808080;
+  color: #000;
+  font: 700 12px / 1 inherit;
+}
+:root[data-desk="win98"] .personalization-dialog-head button:active {
+  border-color: #000 #fff #fff #000;
+  box-shadow: inset 1px 1px #808080;
+}
+:root[data-desk="win98"] .personalization-dialog-head button svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+}
+:root[data-desk="win98"] .personalization-dialog > :not(.personalization-dialog-head) {
+  margin-inline: 10px;
+}
+:root[data-desk="win98"] .personalization-dialog :is(p, small) {
+  color: #000;
+}
+/* 묶음은 Win98 '그룹 상자'처럼 홈 파인 테두리 */
+:root[data-desk="win98"] .personalization-dialog .personalization-section {
+  margin-block: 10px 0;
+  padding: 10px 12px;
+  border: 2px groove #fff;
+}
+:root[data-desk="win98"] .personalization-dialog .personalization-section h3 {
+  font-size: 13px;
+  font-weight: 700;
+}
+:root[data-desk="win98"]
+  .personalization-dialog
+  :is(select, input:not([type="checkbox"], [type="radio"])) {
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 2px solid;
+  border-color: var(--w98-down);
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #404040;
+  color: #000;
+  font-size: 13px;
+}
+:root[data-desk="win98"] .personalization-dialog .personalization-check input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  min-width: 14px;
+  max-width: 14px;
+  height: 14px;
+  min-height: 14px;
+  padding: 0;
+  margin: 0;
+  border: 2px solid;
+  border-color: var(--w98-down);
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset 1px 1px #404040;
+}
+:root[data-desk="win98"]
+  .personalization-dialog
+  .personalization-check
+  input[type="checkbox"]:checked {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5l2 2 4-5' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E")
+    center / 9px no-repeat #fff;
+}
+:root[data-desk="win98"] .personalization-dialog :is(input, select, button):focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: 1px;
+}
+:root[data-desk="win98"] .personalization-dialog button:not(.personalization-dialog-head button) {
+  border: 2px solid;
+  border-color: var(--w98-up);
+  border-radius: 0;
+  background: var(--w98-face);
+  box-shadow: none;
+  color: #000;
+}
+
+/* Win98 청록·남보라: 불러오는 동안 회색 뼈대(스켈레톤) 대신 '불러오는 중…' 같은 글자 안내만 보인다.
+   뼈대는 LoadingSkeleton(data-skeleton)의 그림 칸, 첫 칸이 안내 글자다. 0.3초 늦게 보이는 것은 그대로 */
+:root[data-desk="win98"] [data-skeleton] > [aria-hidden="true"] {
+  display: none;
+}
+:root[data-desk="win98"] [data-skeleton] > span:first-child {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  color: #000;
+  font-size: 13px;
+  white-space: normal;
+}
+
+/* 캘린더 '‹ 2026.12. ›': 모든 테마 공통(member-shell.css)처럼 Win98도 입체 단추 없이 화살표만.
+   Win98 공통 단추 규칙(.hz-content button)보다 앞서도록 이름을 한 번 더 쓴다 */
+:root[data-desk="win98"][data-theme]
+  .hz-app
+  .hz-content
+  .calendar-studio
+  .calendar-month-step.calendar-month-step {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
 }
