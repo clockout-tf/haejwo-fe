@@ -1,6 +1,9 @@
 import { PolicyDocument } from '@/features/policy/PolicyDocument';
 
-export const metadata = { title: '서비스 이용약관 | 해줘' };
+export const metadata = {
+  title: '서비스 이용약관 | 해줘',
+  description: '해줘 서비스를 이용할 때의 조건과 이용자·운영자의 권리와 의무를 안내합니다.',
+};
 
 export default function Terms() {
   return (

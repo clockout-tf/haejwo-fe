@@ -8,7 +8,6 @@ import { TeamWorkspace } from '@/features/team-admin';
 import { useApi } from '@/shared/api/hooks';
 import { Panel } from '@/shared/ui';
 import { LoadingSkeleton } from '@/shared/ui/LoadingSkeleton';
-import { MemberSessionGate } from '../member-session-gate';
 import './admin.css';
 
 function Admin() {
@@ -105,12 +104,12 @@ function Admin() {
 }
 export default function Page() {
   return (
-    <MemberSessionGate>
+    <>
       <Suspense
         fallback={<LoadingSkeleton variant="page" label="관리 권한을 확인하고 있습니다." />}
       >
         <Admin />
       </Suspense>
-    </MemberSessionGate>
+    </>
   );
 }

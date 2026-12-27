@@ -101,7 +101,8 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
     expect(beforeSchedules.items.length).toBeGreaterThan(0);
 
     await page.goto('/');
-    await page.getByRole('button', { name: /^달력 열기/ }).click();
+    // 달력은 오른쪽 위 단추 줄의 달력 아이콘(링크)으로 연다
+    await page.getByRole('link', { name: '달력 열기' }).click();
     const calendar = page.getByRole('main');
     await calendar.getByRole('button', { name: '스티커', exact: true }).click();
     await calendar.getByRole('button', { name: '커피 스티커 붙이기' }).click();
@@ -125,7 +126,8 @@ test.describe('업무 정책과 데이터 보존 계약', () => {
     await requireIsolatedAccount(page.context(), 'author');
 
     await page.goto('/');
-    await page.getByRole('button', { name: /^달력 열기/ }).click();
+    // 달력은 오른쪽 위 단추 줄의 달력 아이콘(링크)으로 연다
+    await page.getByRole('link', { name: '달력 열기' }).click();
     await page.evaluate(() => {
       const originalSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {

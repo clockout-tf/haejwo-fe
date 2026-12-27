@@ -14,7 +14,8 @@ test('닉네임을 저장하면 다른 회원이 정확히 찾을 수 있고 내
   try {
     const my = await reviewer.newPage();
     const nickname = `검토_${Date.now().toString(36)}`;
-    await my.goto('/mypage');
+    // 마이페이지 첫 화면은 요약이고, 닉네임 칸은 계정 칸에 있다
+    await my.goto('/mypage?section=account');
     await my.getByLabel('검토자로 검색될 닉네임').fill(nickname);
     await my.getByRole('button', { name: '닉네임 저장' }).click();
     await expect(

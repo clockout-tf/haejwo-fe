@@ -19,6 +19,7 @@ import type {
   Workflow,
 } from '@/shared/api/generated/types';
 import { useAction, useApi, useCompleteList, usePagedApi } from '@/shared/api/hooks';
+import { useTheme } from '@/shared/theme/ThemeProvider';
 import { Empty, PageMore, Panel, QueryState, Result, Status } from '@/shared/ui';
 import { DateTime } from '@/shared/ui/DateTime';
 import { HistoryRange, useHistoryPages, useHistoryRange } from '@/shared/ui/HistoryRange';
@@ -119,6 +120,20 @@ export function NewWorkflow({
   stats?: ReactNode;
 }) {
   const action = useAction();
+  const { theme } = useTheme();
+  /** 시작 칸 오른쪽 고양이: 시안 3 웜 대시보드는 체크리스트를 든 고양이와 다른 말풍선 */
+  const heroCat =
+    theme === 'warm'
+      ? {
+          image: 'cat-work',
+          bubble: '바로 시작해요!',
+          alt: '노트북 앞에서 체크리스트를 챙기는 고양이',
+        }
+      : {
+          image: 'cat-laptop',
+          bubble: '같이 써 볼까요?',
+          alt: '열정적으로 노트북을 두드리는 고양이',
+        };
   const startRequest = useRef<{ payload: string; key: string } | null>(null);
   const user = useSession();
   const sources = useCompleteList('listSources', { query: { limit: 100 } });
@@ -440,18 +455,21 @@ export function NewWorkflow({
         )}
         {stats}
       </div>
-      <div className="hz-hero-art" aria-hidden="true">
-        <span className="hz-hero-disc" />
-        <span className="hz-bubble">같이 써 볼까요?</span>
+      <div className="hz-hero-art">
+        <span className="hz-hero-disc" aria-hidden="true" />
+        <span className="hz-bubble" aria-hidden="true">
+          {heroCat.bubble}
+        </span>
         <picture>
           <source
-            srcSet="/desk-assets/mascots/cat-laptop-still.webp"
+            srcSet={`/desk-assets/mascots/${heroCat.image}-still.webp`}
             media="(prefers-reduced-motion: reduce)"
           />
           {/* biome-ignore lint/performance/noImgElement: 움직이는 그림을 동작 줄이기 설정에 맞춰 바꾼다 */}
           <img
-            src="/desk-assets/mascots/cat-laptop.webp"
-            alt=""
+            src={`/desk-assets/mascots/${heroCat.image}.webp`}
+            alt={heroCat.alt}
+            title={heroCat.alt}
             width={230}
             height={230}
             decoding="async"
@@ -1076,7 +1094,8 @@ export function RunPanel({
                     <>
                       <Image
                         unoptimized
-                        alt=""
+                        alt="두 팔을 들고 만세하는 고양이"
+                        title="두 팔을 들고 만세하는 고양이"
                         width={144}
                         height={144}
                         src="/desk-assets/mascots/hooray.webp"
@@ -1097,7 +1116,16 @@ export function RunPanel({
                     <>
                       <Image
                         unoptimized
-                        alt=""
+                        alt={
+                          draftState === 'checking'
+                            ? '집을 떠올리며 노트북으로 확인하는 고양이'
+                            : '노트북 앞에서 서류를 처리하는 고양이'
+                        }
+                        title={
+                          draftState === 'checking'
+                            ? '집을 떠올리며 노트북으로 확인하는 고양이'
+                            : '노트북 앞에서 서류를 처리하는 고양이'
+                        }
                         width={144}
                         height={144}
                         src={
