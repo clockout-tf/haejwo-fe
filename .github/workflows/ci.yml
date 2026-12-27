@@ -1,0 +1,69 @@
+name: FE CI (main 기준)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fe-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: main 기준 설치·정적 검사·빌드
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: apps/user
+    steps:
+      - name: 소스 가져오기
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: 회원 앱 고정 Node 준비
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: apps/user/package-lock.json
+
+      - name: 고정 npm 준비
+        working-directory: ${{ runner.temp }}
+        run: npm install --global npm@12.2.3 --no-audit --no-fund
+
+      - name: 실행 버전 확인
+        run: |
+          test "$(node -p 'process.versions.node')" = 26.13.1
+          test "$(npm --version)" = 12.2.3
+
+      - name: 회원 앱 의존성 설치
+        run: |
+          npm run verify:deps
+          npm ci --include=dev --no-audit --no-fund
+
+      - name: Biome 검사
+        run: npm run check
+
+      - name: TypeScript 검사
+        run: npm run typecheck
+
+      - name: 단위·계약 테스트
+        run: npm run test
+
+      - name: Next.js 빌드
+        run: npm run build
+
+      - name: S3 배포용 정적 export 빌드
+        env:
+          SUPPORT_EMAIL: haejwo.help@gmail.com
+        run: npm run build:static
