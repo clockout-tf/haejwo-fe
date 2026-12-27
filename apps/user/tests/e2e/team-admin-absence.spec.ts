@@ -106,9 +106,10 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
     const now = new Date();
     now.setDate(now.getDate() + 7);
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    await author.page.getByLabel('부재 유형').selectOption('half_day');
-    await author.page.getByLabel('시작 시각', { exact: true }).fill(`${day}T13:17`);
-    await author.page.getByLabel('종료 시각', { exact: true }).fill(`${day}T14:17`);
+    // 휴가 관리 화면의 한 줄 등록 칸은 '종류'·'시작'·'끝' 이름을 쓴다(관리자 정정 창은 '부재 유형' 그대로)
+    await author.page.getByRole('combobox', { name: '종류', exact: true }).selectOption('half_day');
+    await author.page.getByLabel('시작', { exact: true }).fill(`${day}T13:17`);
+    await author.page.getByLabel('끝', { exact: true }).fill(`${day}T14:17`);
     const createResponse = author.page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/v1/settings/absences') &&
@@ -308,7 +309,7 @@ test('실제 API에서 작성자 부재를 팀 관리자가 조회·정정하고
         response.request().method() === 'DELETE',
     );
     const authorEntry = author.page
-      .locator('.item')
+      .locator('.hz-abs-item')
       .filter({ has: author.page.locator(`time[datetime="${createdStartAt}"]`) });
     author.page.once('dialog', (dialog) => dialog.accept());
     await authorEntry.getByRole('button', { name: '해제' }).click();

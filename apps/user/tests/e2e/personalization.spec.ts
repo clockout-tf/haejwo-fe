@@ -19,7 +19,18 @@ const runId = process.env.HAEJWO_E2E_RUN_ID;
 const baseURL = process.env.E2E_BASE_URL;
 
 // 회원 메인 시안 테마 목록(#271: 시안 1 바이올렛, 시안 5 하늘·주황). 제품 코드와 따로 적어 두어 목록이 바뀌면 실패한다.
-const themeIds = ['violet', 'sky'];
+const themeIds = [
+  'violet',
+  'sky',
+  'win98',
+  'win98v',
+  'pulse',
+  'midnight',
+  'cream',
+  'warm',
+  'softgray',
+  'mono',
+];
 const deskMascots = [
   { id: 'coffee', image: 'coffee.webp' },
   { id: 'rest', image: 'rest.webp' },
@@ -185,7 +196,7 @@ test('테마 버튼은 테마 페이지를 열고 고른 테마를 사용 중으
     await expect(page.getByRole('heading', { level: 1, name: '테마' })).toBeVisible();
     await expect(themeLink(page)).toHaveAttribute('aria-current', 'page');
     const list = page.getByRole('group', { name: '화면 테마 목록' });
-    const violet = list.getByRole('radio', { name: '바이올렛' });
+    const violet = list.getByRole('radio', { name: '바이올렛', exact: true });
     await expect(violet).toBeChecked();
     // 이미 고른 테마를 다시 누르면 아무 일이 없어도 통과하므로, 다른 테마로 바꿨다가 돌아온다.
     for (const [id, radio] of [
@@ -197,6 +208,43 @@ test('테마 버튼은 테마 페이지를 열고 고른 테마를 사용 중으
       await expect(radio).toBeChecked();
       await expect(list.getByText('사용 중')).toHaveCount(1);
       await expectTheme(page, id);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test('Win98에서 본문 창을 닫거나 접은 뒤 새 업무를 누르면 창이 다시 열리고 새 업무 칸이 보인다', async ({
+  browser,
+}) => {
+  const base = await verifyIsolatedServer(baseURL || '', runId);
+  const context = await openContext(browser, base, authorState || '', {
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const page = await context.newPage();
+    await dismissReminders(page);
+    const authorId = await currentActorId(page, 'author');
+    // Given: Win98 바탕화면 테마를 쓰는 계정
+    await page.goto('/');
+    await page.evaluate(
+      ([key]) => localStorage.setItem(key, JSON.stringify({ theme: 'win98' })),
+      [`haejwo.personalization:${authorId}`],
+    );
+    await page.goto('/');
+    await expectTheme(page, 'win98');
+    const mainWindow = page.locator('.hz-main');
+    const newWork = page.getByRole('button', { name: /^새 업무/ });
+    for (const hide of ['닫기', '접기'] as const) {
+      // When: 업무 데스크 창을 닫거나(×) 접은(_) 뒤 왼쪽 '새 업무'를 누르면
+      // (작업표시줄에도 같은 이름의 닫기 단추가 있어 창 제목 막대 쪽만 고른다)
+      await mainWindow.getByRole('button', { name: `업무 데스크 창 ${hide}`, exact: true }).click();
+      await expect(mainWindow).toBeHidden();
+      await newWork.click();
+      // Then: 본문 창이 다시 열리고 새 업무 칸이 보이며 초점을 받는다
+      await expect(mainWindow).toBeVisible();
+      await expect(page.locator('#new-work')).toBeVisible();
+      await expect(page.locator('#new-work')).toBeFocused();
     }
   } finally {
     await context.close();

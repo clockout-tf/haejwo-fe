@@ -102,7 +102,7 @@ export function Preferences({ userId }: { userId: string }) {
         type="button"
         className="hz-round personalization-trigger"
         aria-label="화면 설정"
-        title="화면 설정"
+        data-tip="화면 설정"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >

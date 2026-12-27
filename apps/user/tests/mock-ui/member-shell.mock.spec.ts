@@ -120,7 +120,7 @@ test('좁은 화면에서 증빙을 고르면 상세가 화면 안에 보인다'
   await expect(page.locator('#evidence-task-title')).toBeInViewport();
 });
 
-test('검토 목록을 모르면 배너가 검토할 보고서가 없다고 하지 않는다', async ({ page }) => {
+test('검토 목록을 모르는 동안 배너는 화면 제목과 설명만 보여 준다', async ({ page }) => {
   await page.goto('/theme');
   await page.locator('.hz-theme-card').filter({ hasText: '하늘·주황' }).click();
   let respond = () => {};
@@ -133,9 +133,11 @@ test('검토 목록을 모르면 배너가 검토할 보고서가 없다고 하�
   });
   await page.goto('/review');
   const banner = page.getByTestId('sub-banner');
-  await expect(banner).toContainText('검토 요청을 불러오고 있어요');
+  await expect(banner).toContainText('검토 대기함');
+  await expect(banner).toContainText('나에게 배정된 검토만 보여요.');
+  await expect(banner).not.toContainText('검토할 보고서가 없어요');
   respond();
-  await expect(banner).toContainText('검토 요청을 불러오지 못했어요', { timeout: 20_000 });
+  await expect(banner).not.toContainText('검토할 보고서가 없어요');
 });
 
 /** Mock 서버 응답의 일부만 바꿔 화면 상태를 만든다. */
@@ -274,7 +276,8 @@ test('움직임을 줄인 마스코트는 링크를 가리지 않는 곳에 선�
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
-  const link = page.getByRole('link', { name: /가이드 보기/ });
+  // 업무 데스크 바로 가기의 '가이드 보기'(왼쪽 가이드 칸 단추와 이름이 겹치지 않게 정확히 고른다)
+  const link = page.getByRole('link', { name: '가이드 보기', exact: true });
   const walker = page.locator('.desk-effects-walker');
   const bothClickable = async () => {
     await walker.click({ trial: true, timeout: 5_000 });

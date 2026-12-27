@@ -81,6 +81,17 @@ function interactionObstacles() {
     .map((rect) => ({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }));
 }
 
+const controlSelector = 'button, a, input, select, textarea, summary, [role="button"]';
+
+/** 누를 수 있는 단추·링크·입력칸 자리(마스코트가 지나갈 때 가리지 않게 쓰는 목록) */
+function controlRects() {
+  return [...document.querySelectorAll<HTMLElement>(controlSelector)]
+    .filter((element) => !element.closest('.desk-effects'))
+    .map((element) => element.getBoundingClientRect())
+    .filter((rect) => rect.width > 0 && rect.height > 0)
+    .map((rect) => ({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }));
+}
+
 function initialPosition(): Point {
   const candidates = [
     { x: innerWidth - mascotSize, y: innerHeight - mascotSize },
@@ -568,13 +579,28 @@ export function DeskEffects({ userId }: { userId: string }) {
     let fromRect: DOMRect | null = null;
     let destination: Point = { x: innerWidth * 0.8, y: innerHeight * 0.24 };
     let cycle = 0;
+    let controls: ReturnType<typeof controlRects> = [];
+    let controlsAt = 0;
 
-    function draw(point: Point) {
+    // 화면이 늦게 그려지거나 바뀌어도 맞도록 단추 자리를 0.3초마다 다시 읽는다.
+    function overControl(point: Point) {
+      const now = performance.now();
+      if (now - controlsAt > 300) {
+        controls = controlRects();
+        controlsAt = now;
+      }
+      return mascotOverlapsInteractiveArea(point, mascotSize, controls);
+    }
+
+    // passing: 스스로 날아가다 단추·링크 위를 지나는 중이면 반투명하게 하고 누름을 아래로 흘려보낸다.
+    function draw(point: Point, passing = false) {
       gesture.current.position = point;
       paint(activeWalker, point);
+      activeWalker.classList.toggle('is-passing', passing);
     }
 
     function plan(now: number) {
+      controlsAt = 0;
       const obstacles = interactionObstacles();
       const safe = (point: Point) => !mascotOverlapsInteractiveArea(point, mascotSize, obstacles);
       route = chooseRoute(visit.current++, (candidate) => candidate.points.every(safe));
@@ -649,11 +675,12 @@ export function DeskEffects({ userId }: { userId: string }) {
         const segmentProgress = ease(segmentPosition - segment);
         const from = attachedRoute.points[segment];
         const to = attachedRoute.points[segment + 1];
-        draw({
+        const point = {
           x: from.x + (to.x - from.x) * segmentProgress + dx,
           y: from.y + (to.y - from.y) * segmentProgress + dy,
           side: segmentProgress < 0.5 ? from.side : to.side,
-        });
+        };
+        draw(point, overControl(point));
         if (progress >= 1) {
           changeMovement('auto');
           state.attachedRoute = null;
@@ -667,10 +694,11 @@ export function DeskEffects({ userId }: { userId: string }) {
       if (elapsed < flightMs) {
         const t = ease(elapsed / flightMs);
         const arc = Math.sin((elapsed / flightMs) * Math.PI) * Math.min(innerHeight * 0.12, 70);
-        draw({
+        const point = {
           x: origin.x + (destination.x - origin.x) * t,
           y: origin.y + (destination.y - origin.y) * t - arc,
-        });
+        };
+        draw(point, overControl(point));
       } else if (route && elapsed < flightMs + clingMs) {
         const currentRect = route.element.getBoundingClientRect();
         const dx = currentRect.left - (fromRect?.left || 0);
@@ -681,11 +709,12 @@ export function DeskEffects({ userId }: { userId: string }) {
         const progress = ease(segmentPosition - segment);
         const from = route.points[segment];
         const to = route.points[segment + 1];
-        draw({
+        const point = {
           x: from.x + (to.x - from.x) * progress + dx,
           y: from.y + (to.y - from.y) * progress + dy,
           side: progress < 0.5 ? from.side : to.side,
-        });
+        };
+        draw(point, overControl(point));
       } else {
         startAt = 0;
       }
@@ -712,6 +741,7 @@ export function DeskEffects({ userId }: { userId: string }) {
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      activeWalker.classList.remove('is-passing');
       returnToFlight();
       document.removeEventListener('visibilitychange', sync);
       document.removeEventListener('scroll', replan, true);
@@ -757,7 +787,8 @@ export function DeskEffects({ userId }: { userId: string }) {
         ref={walkerRef}
         className={`desk-effects-walker${reduced || preferences.companionPaused ? ' is-still' : ''}`}
         src={mascotSrc(pose)}
-        alt=""
+        alt="화면을 날아다니는 고양이"
+        title="화면을 날아다니는 고양이. 끌어서 옮길 수 있어요."
         width={58}
         height={58}
         unoptimized
@@ -857,7 +888,8 @@ export function DeskEffects({ userId }: { userId: string }) {
                     '--flock-delay': `${index * 100}ms`,
                   } as CSSProperties
                 }
-                alt=""
+                alt="함께 날아다니는 고양이"
+                title="함께 날아다니는 고양이"
                 width={size}
                 height={size}
                 unoptimized

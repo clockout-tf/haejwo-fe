@@ -162,7 +162,9 @@ button,
   border: 1px solid var(--line);
   color: var(--text);
 }
-.secondary:hover {
+/* 링크 단추(a.button.secondary)도 흰 단추 그대로: 아래 .button:hover의 진한 바탕이 이기면 글씨가 묻힌다 */
+.secondary:hover,
+.button.secondary:hover {
   background: var(--canvas);
 }
 .danger {

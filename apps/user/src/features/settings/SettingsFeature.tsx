@@ -1,6 +1,6 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useSession } from '@/features/auth';
 import { PcSourceAction } from '@/features/company-pc/PcSourceAction';
 import { PcFolders } from '@/features/document';
@@ -352,14 +352,15 @@ export function Integrations({
     </>
   );
 }
-export function Absences() {
+/** calendarLink: 휴가 칸 오른쪽 위에 둘 '캘린더 보기' 단추(화면 쪽에서 넘겨준다) */
+export function Absences({ calendarLink }: { calendarLink?: ReactNode } = {}) {
   const user = useSession();
   const q = useCompleteList('listAbsences', { query: { limit: 100 } });
   const action = useAction();
   const [editing, setEditing] = useState('');
   const timezone = user?.timezone || 'Asia/Seoul';
   return (
-    <Panel title="내 휴가 일정" sub={`입력 시간대: ${timezone}`}>
+    <Panel title="내 휴가 일정" sub={`입력 시간대: ${timezone}`} action={calendarLink}>
       <AbsenceForm
         timezone={timezone}
         submitLabel="부재 기간 등록"

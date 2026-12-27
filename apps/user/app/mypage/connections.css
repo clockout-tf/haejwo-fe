@@ -255,6 +255,10 @@
   padding: 14px 16px;
   word-break: keep-all;
 }
+/* 아래 자리가 모자라면(스크롤 칸 끝에서 잘릴 때) 제목 줄 위로 연다. */
+.connection-settings .grade-help [role="tooltip"][data-place="top"] {
+  inset: auto auto calc(100% + 2px) 0;
+}
 .connection-settings .document-title button {
   min-height: 44px;
   font-weight: 600;

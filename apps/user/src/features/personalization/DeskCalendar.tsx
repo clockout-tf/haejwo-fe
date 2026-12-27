@@ -295,7 +295,11 @@ export function DeskCalendar({
                 <p className="calendar-title">
                   내 일정 달력{timezone !== configuredZone && ' (UTC)'}
                 </p>
-                <h2 aria-live="polite">{monthTitle}</h2>
+                <h2 aria-live="polite">
+                  {/* 모든 테마: 눈에는 '2026.12.', 화면 읽기 프로그램에는 '2026년 12월' */}
+                  <span aria-hidden="true">{`${month.replace('-', '.')}.`}</span>
+                  <span className="visually-hidden">{monthTitle}</span>
+                </h2>
               </div>
               <button
                 type="button"
@@ -309,7 +313,8 @@ export function DeskCalendar({
             <Image
               className="calendar-stationery-art"
               src="/desk-assets/mascots/schedule.webp"
-              alt=""
+              alt="시계 아래 책상에서 일정을 챙기는 고양이"
+              title="시계 아래 책상에서 일정을 챙기는 고양이"
               width={180}
               height={100}
               unoptimized
@@ -355,7 +360,8 @@ export function DeskCalendar({
                           <Image
                             key={sticker.id}
                             src={`/desk-assets/mascots/${deskMascots.find((item) => item.id === sticker.mascot)?.image}`}
-                            alt=""
+                            alt={`${deskMascots.find((item) => item.id === sticker.mascot)?.label ?? ''} 스티커`}
+                            title={`${deskMascots.find((item) => item.id === sticker.mascot)?.label ?? ''} 스티커`}
                             width={20}
                             height={20}
                             unoptimized
@@ -388,7 +394,7 @@ export function DeskCalendar({
             />
           </div>
           <section className="calendar-agenda" aria-labelledby="calendar-agenda-title">
-            <h4 id="calendar-agenda-title">이날 일정</h4>
+            <h3 id="calendar-agenda-title">이날 일정</h3>
             {monthEvents.get(selected)?.map((event) => {
               const schedule = schedules.find((item) => item.id === event.schedule_id);
               const time = new Intl.DateTimeFormat('ko-KR', {
@@ -548,7 +554,8 @@ export function DeskCalendar({
                   >
                     <Image
                       src={`/desk-assets/mascots/${image}`}
-                      alt=""
+                      alt={`${label} 스티커`}
+                      title={`${label} 스티커`}
                       width={32}
                       height={32}
                       unoptimized

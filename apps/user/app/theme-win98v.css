@@ -1,0 +1,194 @@
+/*
+ * 회원 화면 테마: Win98 플래티넘 바이올렛
+ * - 틀(바탕화면 · 창 · 작업표시줄 · 하위 화면)은 win98과 같다: app/theme-win98.css (html[data-desk="win98"]).
+ * - 색: 회원 메인 시안 7-2 「레트로 플래티넘 바이올렛」(보라 바탕 · 플래티넘 회색 창 · 보라 제목줄 · 노랑 포인트).
+ *   12/26 요청으로 시안보다 아주 진한 남보라(쨍한 보라는 빼고 남색 쪽)로 쓴다.
+ * - 왼쪽 메뉴는 B안 목록형(app/theme-win98.css). 12/26 요청으로 C안 트리 창은 청록(win98)과 서로 바꿨다(app/desk-tree-menu.css).
+ * - 넓은 화면에서 도움말 창 대신 바탕화면의 「가이드 보기」 아이콘을 둔다.
+ */
+:root[data-theme="win98v"] {
+  --hz-bg: #221f5e;
+  --hz-lt: #dedede;
+  --hz-ac: #1c1960;
+  --hz-ac-tx: #fff;
+  accent-color: #1c1960;
+  --hz-sk: #ececec;
+  --hz-wm: #e9e8f7;
+  --hz-ac2: #e9e8f7;
+  --hz-ln: #ececec;
+  --hz-y: #ffe066;
+  --hz-side: #dedede;
+  --hz-side-on: #1c1960;
+  --hz-c1: #1c1960;
+  --hz-c2: #46429a;
+  --hz-c3: #ffe066;
+  --hz-sel: #e3e2f5;
+  --hz-sel2: #ececec;
+  --hz-line2: #ececec;
+  --hz-head: #ececec;
+  --hz-hover: #e9e8f7;
+  --brand: #1c1960;
+  --brandDark: #120f45;
+  --w98-title: linear-gradient(90deg, #1c1960, #46429a);
+  --w98-face: #dedede;
+  --w98-hi: #ffe066;
+  --w98-shadow-tx: #0c0a33;
+}
+
+/* 숫자 카드: 시안 7-2처럼 옅은 보라(첫 카드)·플래티넘(나머지) 바탕에 검은 글씨 */
+:root[data-theme="win98v"] .hz-app .hz-stat,
+:root[data-theme="win98v"] .hz-app .hz-stat:is(.is-accent, .is-soft) {
+  background: #e6e6e6;
+  color: #000;
+}
+:root[data-theme="win98v"] .hz-app .hz-stat:first-child {
+  background: var(--hz-ac2);
+}
+:root[data-theme="win98v"] .hz-app .hz-stat :is(span, b, small) {
+  color: #000;
+}
+
+/* ═════════════ 넓은 화면 ═════════════ */
+@media (min-width: 1100px) {
+  /* 바탕화면의 '가이드 보기' 아이콘(도움말 창 대신): 손 흔드는 고양이 + 이름 */
+  :root[data-theme="win98v"] .hz-app .hz-guide-icon {
+    position: fixed;
+    bottom: 54px;
+    left: 10px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 120px;
+    padding: 4px 2px;
+    color: #fff;
+    text-decoration: none;
+  }
+  :root[data-theme="win98v"] .hz-app .hz-guide-icon .hz-guide-art {
+    padding-top: 20px;
+  }
+  :root[data-theme="win98v"] .hz-app .hz-guide-icon .hz-guide-bubble {
+    top: 0;
+    right: -4px;
+    border: 1px solid #000;
+    background: #ffffe1;
+    color: #000;
+    font-size: 10.5px;
+  }
+  :root[data-theme="win98v"] .hz-app .hz-guide-icon .hz-guide-bubble::after {
+    border-width: 0 1px 1px 0;
+    border-color: #000;
+  }
+  :root[data-theme="win98v"] .hz-app .hz-guide-icon-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 5px;
+    font-size: 13px;
+    font-weight: 700;
+    text-shadow: 1px 1px 0 var(--w98-shadow-tx);
+  }
+  :root[data-theme="win98v"]
+    .hz-app
+    .hz-guide-icon:is(:hover, :focus-visible)
+    .hz-guide-icon-label {
+    background: var(--hz-ac);
+    outline: 1px dotted var(--w98-hi);
+    text-shadow: none;
+  }
+  :root[data-theme="win98v"] .hz-app .hz-guide-icon:focus-visible {
+    outline: none;
+  }
+}
+
+/*
+ * 남보라: '가이드 보기'·'화면 테마' 아이콘이 바탕화면을 천천히 돌아다닌다.
+ * 움직이는 것은 안쪽 그림(.hz-wander)뿐이라 끌어 옮기는 자리 계산은 그대로이고,
+ * 마우스를 올리거나 키보드로 고르면 그 자리에 멈춰 누르기 쉽다. 움직임 줄이기 설정이면 돌아다니지 않는다.
+ */
+@media (min-width: 1100px) {
+  :root[data-theme="win98v"] .hz-app .hz-guide-icon {
+    touch-action: none;
+    cursor: grab;
+  }
+  :root[data-theme="win98v"] .hz-app .hz-guide-icon:active {
+    cursor: grabbing;
+  }
+  :root[data-theme="win98v"] .hz-wander {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: inherit;
+    animation: hz-wander-a 28s ease-in-out infinite;
+  }
+  :root[data-theme="win98v"] .hz-w98-theme-icon .hz-wander {
+    gap: 3px;
+    animation: hz-wander-b 22s ease-in-out -6s infinite;
+  }
+  :root[data-theme="win98v"]
+    :is(.hz-guide-icon, .hz-w98-theme-icon):is(:hover, :focus-visible, [data-on])
+    .hz-wander {
+    animation-play-state: paused;
+  }
+  /* 걸을 때 콩콩 뛰는 느낌 */
+  :root[data-theme="win98v"] .hz-wander > :first-child {
+    animation: hz-wander-hop 0.9s steps(2) infinite;
+  }
+  :root[data-theme="win98v"]
+    :is(.hz-guide-icon, .hz-w98-theme-icon):is(:hover, :focus-visible, [data-on])
+    .hz-wander
+    > :first-child {
+    animation: none;
+  }
+  @keyframes hz-wander-a {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    20% {
+      translate: 70px -10px;
+    }
+    35% {
+      translate: 70px -10px;
+    }
+    55% {
+      translate: 140px 6px;
+    }
+    70% {
+      translate: 60px -40px;
+    }
+    85% {
+      translate: 60px -40px;
+    }
+  }
+  @keyframes hz-wander-b {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    25% {
+      translate: 90px 20px;
+    }
+    40% {
+      translate: 90px 20px;
+    }
+    65% {
+      translate: 30px 60px;
+    }
+    80% {
+      translate: -6px 30px;
+    }
+  }
+  @keyframes hz-wander-hop {
+    50% {
+      translate: 0 -3px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="win98v"] .hz-wander,
+  :root[data-theme="win98v"] .hz-wander > :first-child {
+    animation: none !important;
+  }
+}

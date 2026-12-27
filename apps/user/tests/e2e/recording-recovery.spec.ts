@@ -211,7 +211,7 @@ test('녹음 전송이 끊긴 뒤 새로고침해 IndexedDB 조각을 복구한�
       .click();
     await expect(page.getByRole('heading', { name: '보고서 보관함', exact: true })).toBeVisible();
     await expect(page.locator('#workdesk-library')).toBeVisible();
-    await page.getByRole('button', { name: '달력 열기' }).click();
+    await page.getByRole('link', { name: '달력 열기' }).click();
     await expect(page.getByRole('heading', { name: '캘린더', exact: true })).toBeVisible();
     await expect(page.locator('.calendar-title')).toBeVisible();
     await page

@@ -1,0 +1,479 @@
+/* ───────── 시안 1 바이올렛 · 회원 서브(진행 중인 업무·휴가 관리·마이페이지) ───────── */
+
+/* 진행 중인 업무 판: 시안 1 값 */
+:root[data-theme="violet"] .hz-app .hz-act-chips em,
+:root[data-theme="violet"] .hz-app .hz-act-open.is-primary {
+  background: #f2edfc;
+}
+:root[data-theme="violet"] .hz-app .hz-act-art .hz-mv {
+  bottom: 4px;
+  left: 24px;
+}
+:root[data-theme="violet"] .hz-app .hz-act-art img {
+  width: 160px;
+}
+
+/* ───────── 휴가 관리(AbsenceBoard): 시안 1 회원 서브 / 휴가 관리 ───────── */
+/* 모든 테마가 같은 배치를 쓰고, 연한 바탕색만 테마 강조색에서 만든다(바이올렛은 시안 값 그대로) */
+.hz-app .hz-abs {
+  --abs-t0: color-mix(in srgb, var(--hz-ac) 6%, #fff);
+  --abs-t1: color-mix(in srgb, var(--hz-ac) 12%, #fff);
+  --abs-t2: color-mix(in srgb, var(--hz-ac) 9%, #fff);
+  --abs-t3: color-mix(in srgb, var(--hz-ac) 30%, #fff);
+}
+:root[data-theme="violet"] .hz-app .hz-abs {
+  --abs-t0: #f7f3ff;
+  --abs-t1: #efe7ff;
+  --abs-t2: #f2edfc;
+  --abs-t3: #cdbfe8;
+}
+.hz-app .hz-abs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 18px;
+  align-items: start;
+}
+.hz-app .hz-abs-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.hz-app .hz-abs-card,
+.hz-app .hz-abs-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--hz-shd);
+}
+.hz-app .hz-abs-pane {
+  gap: 14px;
+  padding: 22px;
+}
+.hz-app .hz-abs-ch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hz-app .hz-abs-ch h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.hz-app .hz-abs-pane .hz-abs-ch h2 {
+  font-size: 19px;
+}
+.hz-app .hz-abs-zone {
+  color: var(--hz-mute);
+  font-size: 13px;
+}
+.hz-app .hz-abs-cnt {
+  font-size: 14px;
+}
+.hz-app .hz-abs-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-top: 8px;
+}
+.hz-app .hz-abs-form > :is(p, [role="alert"], .result, .notice) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.hz-app .hz-abs .hz-abs-form label.hz-abs-fld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  color: var(--hz-mute);
+  font-size: 14px;
+  font-weight: 600;
+}
+.hz-app .hz-abs-fld :is(select, input) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--hz-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.hz-app .hz-abs-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--hz-ac);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.hz-app .hz-abs-item + .hz-abs-item,
+.hz-app .hz-abs-ch + .hz-abs-item {
+  border-top: 1px solid var(--hz-ln);
+}
+.hz-app .hz-abs-item > .hz-abs-form {
+  margin: 0 0 14px;
+}
+.hz-app .hz-abs-li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+}
+.hz-app .hz-abs-ico {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--abs-t1);
+  color: var(--hz-ac);
+}
+.hz-app .hz-abs-t {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.hz-app .hz-abs-t b {
+  font-size: 14px;
+  font-weight: 700;
+}
+.hz-app .hz-abs-t small {
+  color: var(--hz-mute);
+  font-size: 13px;
+}
+.hz-app .hz-abs-r,
+.hz-app .hz-abs-nav {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+.hz-app .hz-abs-nav {
+  gap: 4px;
+}
+.hz-app .hz-abs-ob {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--hz-ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hz-app .hz-abs-nav .hz-abs-ob {
+  padding: 0 10px;
+}
+.hz-app .hz-abs-ob:hover {
+  background: var(--hz-wm);
+}
+/* 날짜를 고르기 전(누를 수 없음): 흐리게 겹치지 않고, 연한 바탕 + 읽히는 회색 글자로 */
+/* 부재 기간 등록 단추: 좁은 칸에서도 글자가 단추 안에 들어가게 */
+.hz-app .hz-abs-submit {
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hz-app .hz-abs-submit:disabled {
+  border-color: var(--hz-bd);
+  background: var(--abs-t1);
+  color: var(--hz-mute);
+  opacity: 1;
+}
+.hz-app :is(.hz-abs-ob, .hz-abs-submit):focus-visible {
+  outline: 2px solid var(--hz-focus);
+  outline-offset: 2px;
+}
+.hz-app .hz-abs-empty {
+  margin: 0;
+  padding: 14px 0;
+  color: var(--hz-mute);
+}
+.hz-app .hz-abs-cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  font-size: 13px;
+  text-align: center;
+}
+.hz-app .hz-abs-cal .w {
+  padding: 4px 0;
+  color: var(--hz-mute);
+  font-size: 12px;
+}
+.hz-app .hz-abs-cal .d {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  border-radius: 10px;
+  color: var(--hz-ink);
+}
+.hz-app .hz-abs-cal :is(.w, .d).sun {
+  color: #b4235a;
+}
+.hz-app .hz-abs-cal .d.past {
+  color: #b9b4c3;
+}
+.hz-app .hz-abs-cal .d.now {
+  box-shadow: inset 0 0 0 2px var(--hz-ac);
+  font-weight: 800;
+}
+.hz-app .hz-abs-cal .d.off {
+  background: var(--hz-ac);
+  color: #fff;
+  font-weight: 700;
+}
+.hz-app .hz-abs-cal .d.half {
+  background: var(--abs-t1);
+  color: var(--hz-ac);
+  font-weight: 700;
+}
+.hz-app .hz-abs-lg {
+  display: flex;
+  gap: 14px;
+  color: var(--hz-mute);
+  font-size: 13px;
+}
+.hz-app .hz-abs-lg span {
+  display: inline-flex;
+  align-items: center;
+}
+.hz-app .hz-abs-lg i {
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  box-sizing: border-box;
+  border-radius: 3px;
+}
+.hz-app .hz-abs-lg .is-off {
+  background: var(--hz-ac);
+}
+.hz-app .hz-abs-lg .is-half {
+  border: 1px solid var(--abs-t3);
+  background: var(--abs-t2);
+}
+.hz-app .hz-abs-lg .is-now {
+  outline: 2px solid var(--hz-ac);
+  background: #fff;
+}
+.hz-app .hz-abs-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--abs-t0), var(--abs-t1));
+}
+.hz-app .hz-abs-note img {
+  display: block;
+  width: 44px;
+  height: auto;
+}
+.hz-app .hz-abs-note p {
+  margin: 0;
+  color: var(--hz-mute);
+  font-size: 14px;
+}
+.hz-app .hz-abs-note b {
+  color: var(--hz-ink);
+}
+@media (max-width: 1100px) {
+  .hz-app .hz-abs {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .hz-app .hz-abs-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 첫 화면 큰 카드도 다른 하위 화면처럼 아래 여백을 카드 여백과 맞춘다 */
+.hz-app:has(.hz-my) .hz-main {
+  padding-bottom: var(--hz-sub-gap);
+}
+
+/* ───────── 마이페이지 첫 화면(MyPageOverview): 시안 1 회원 서브 / 마이페이지 ───────── */
+.hz-app .hz-my {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: var(--hz-sub-min);
+  padding: 24px 26px 30px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--hz-shd);
+}
+.hz-app .hz-my-profile {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 26px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 18px;
+  background: linear-gradient(120deg, var(--hz-wm), var(--hz-ac2));
+}
+.hz-app .hz-my-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--hz-ac);
+  color: #fff;
+  font-size: 26px;
+  font-weight: 800;
+}
+.hz-app .hz-my-profile strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.hz-app .hz-my-profile small {
+  display: block;
+  margin-top: 2px;
+  color: var(--hz-mute);
+  font-size: 14px;
+}
+.hz-app .hz-my-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.hz-app .hz-my-card {
+  padding: 8px 8px 10px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+}
+.hz-app .hz-my-card h2 {
+  margin: 10px 12px 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.hz-app .hz-my-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--hz-ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hz-app .hz-my-item svg {
+  flex: none;
+  color: #8b8597;
+}
+.hz-app .hz-my-item span {
+  flex: 1;
+}
+.hz-app .hz-my-item i {
+  color: var(--hz-bd);
+  font-style: normal;
+}
+.hz-app .hz-my-item:hover {
+  background: var(--hz-wm);
+}
+.hz-app .hz-my-item:focus-visible,
+.hz-app .hz-my-change:focus-visible {
+  outline: 2px solid var(--hz-focus);
+  outline-offset: 2px;
+}
+.hz-app .hz-my-item.is-danger,
+.hz-app .hz-my-item.is-danger svg {
+  color: #b4235a;
+}
+.hz-app .hz-my-defaults {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 14px;
+  background: #fff;
+}
+.hz-app .hz-my-dh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hz-app .hz-my-dh h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.hz-app .hz-my-change {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--hz-ac);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hz-app .hz-my-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hz-app .hz-my-chips li {
+  padding: 6px 14px;
+  border: 1px solid var(--hz-bd);
+  border-radius: 999px;
+  background: var(--hz-wm);
+  font-size: 14px;
+}
+.hz-app .hz-my-chips b {
+  margin-left: 6px;
+  font-weight: 700;
+}
+.hz-app .hz-my-muted {
+  margin: 0;
+  color: var(--hz-mute);
+}
+@media (max-width: 1100px) {
+  .hz-app .hz-my-grid {
+    grid-template-columns: 1fr;
+  }
+}
