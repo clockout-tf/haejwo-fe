@@ -859,7 +859,11 @@ export function SessionGate({
   /** 새 업무: 업무 데스크의 '새 업무' 칸으로 가서 그 칸에 초점을 둔다 */
   function startNewWork() {
     // 메뉴가 열린 동안 본문은 비활성이라, 먼저 닫힌 상태를 반영해야 초점을 옮길 수 있다.
-    flushSync(() => setMobileNavigationOpen(false));
+    // 바탕화면 테마에서 본문 창을 닫거나 접어 두었으면 메뉴처럼 먼저 다시 띄운다(숨은 칸은 스크롤·초점이 안 된다).
+    flushSync(() => {
+      setMobileNavigationOpen(false);
+      if (desktop.enabled) mainWindow.show();
+    });
     const target = document.getElementById('new-work');
     if (pathname === '/' && !activeView && target) {
       target.scrollIntoView({ block: 'start' });
