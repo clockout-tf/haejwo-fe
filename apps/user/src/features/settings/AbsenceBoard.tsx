@@ -37,44 +37,46 @@ function partsIn(value: string | number | Date, timezone: string): DayParts {
 const dayKey = (year: number, month: number, day: number) => `${year}-${month}-${day}`;
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** 부재 기간이 덮는 달력 날짜들. 자정에 끝나면 그날은 넣지 않는다. */
-function coveredDays(absence: Absence): DayParts[] {
+const DAY_MS = 86_400_000;
+
+/** 부재 기간이 덮는 첫날·마지막 날(UTC 자정 값, 부재 시간대의 달력 날짜). 자정에 끝나면 그날은 넣지 않는다. */
+function coveredRange(absence: Absence) {
   const start = partsIn(absence.start_at, absence.timezone);
   const end = partsIn(absence.end_at, absence.timezone);
   const first = Date.UTC(start.year, start.month - 1, start.day);
   let last = Date.UTC(end.year, end.month - 1, end.day);
-  if (end.hour === 0 && end.minute === 0 && last > first) last -= 86_400_000;
-  const days: DayParts[] = [];
-  for (let t = first; t <= last && days.length < 400; t += 86_400_000) {
-    const d = new Date(t);
-    days.push({
-      year: d.getUTCFullYear(),
-      month: d.getUTCMonth() + 1,
-      day: d.getUTCDate(),
-      hour: 0,
-      minute: 0,
-    });
-  }
+  if (end.hour === 0 && end.minute === 0 && last > first) last -= DAY_MS;
+  return { first, last: Math.max(first, last) };
+}
+
+/** 부재 기간 중 보고 있는 달(year·month)에 들어가는 날짜들. 기간이 길어도 그 달만 센다. */
+export function coveredDaysIn(absence: Absence, year: number, month: number) {
+  const { first, last } = coveredRange(absence);
+  const from = Math.max(first, Date.UTC(year, month - 1, 1));
+  const to = Math.min(last, Date.UTC(year, month, 0));
+  const days: number[] = [];
+  for (let t = from; t <= to; t += DAY_MS) days.push(new Date(t).getUTCDate());
   return days;
 }
 
 /** 목록 한 줄의 제목과 아랫줄(시안 1: '연차 · 12월 29일 ~ 12월 31일' / '3일') */
-function describeAbsence(absence: Absence) {
+export function describeAbsence(absence: Absence) {
   const label = absenceTypeLabels[absence.absence_type || 'unspecified'];
   const start = partsIn(absence.start_at, absence.timezone);
   const end = partsIn(absence.end_at, absence.timezone);
-  const days = coveredDays(absence);
-  if (days.length <= 1) {
+  const { first, last: lastValue } = coveredRange(absence);
+  const count = Math.round((lastValue - first) / DAY_MS) + 1;
+  if (count <= 1) {
     const half = absence.absence_type === 'half_day' ? (start.hour >= 12 ? ' 오후' : ' 오전') : '';
     return {
       title: `${label} · ${start.month}월 ${start.day}일${half}`,
       sub: `${pad(start.hour)}:${pad(start.minute)} ~ ${pad(end.hour)}:${pad(end.minute)}`,
     };
   }
-  const last = days[days.length - 1];
+  const last = new Date(lastValue);
   return {
-    title: `${label} · ${start.month}월 ${start.day}일 ~ ${last.month}월 ${last.day}일`,
-    sub: `${days.length}일`,
+    title: `${label} · ${start.month}월 ${start.day}일 ~ ${last.getUTCMonth() + 1}월 ${last.getUTCDate()}일`,
+    sub: `${count}일`,
   };
 }
 
@@ -114,8 +116,8 @@ export function AbsenceBoard() {
 
   const marks = new Map<string, 'off' | 'half'>();
   for (const absence of items)
-    for (const d of coveredDays(absence)) {
-      const key = dayKey(d.year, d.month, d.day);
+    for (const day of coveredDaysIn(absence, month.year, month.month)) {
+      const key = dayKey(month.year, month.month, day);
       if (absence.absence_type === 'half_day') {
         if (!marks.has(key)) marks.set(key, 'half');
       } else marks.set(key, 'off');

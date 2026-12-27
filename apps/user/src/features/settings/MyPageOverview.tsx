@@ -70,6 +70,20 @@ function Item({
 }
 
 /**
+ * 요약의 '기본 양식' 값. 양식 목록(대시보드)을 받은 뒤에만 '사용할 수 없는 양식'으로 판단한다.
+ * listedTitle: 목록을 받았으면 찾은 제목(없으면 null), 아직 못 받았으면 undefined.
+ */
+export function defaultTemplateLabel(
+  templateId: string | null | undefined,
+  listedTitle: string | null | undefined,
+  listFailed: boolean,
+) {
+  if (!templateId) return '미지정';
+  if (listedTitle !== undefined) return listedTitle ?? '사용할 수 없는 양식';
+  return listFailed ? '확인 못 함' : '불러오는 중';
+}
+
+/**
  * 시안 1(바이올렛) 마이페이지 첫 화면: 프로필 · 세 묶음 바로 가기 · 내 기본 설정 요약.
  * 요약은 서버 설정(getSettings)과 대시보드 양식 목록으로만 만든다. 검토자 이름은 서버가 주지 않아 지정 여부만 보여 준다.
  */
@@ -81,9 +95,14 @@ export function MyPageOverview({ onOpen }: { onOpen: Go }) {
   const zoneLabel = timezone === 'Asia/Seoul' ? '서울' : timezone;
   const defaults = settings.data?.defaults;
   const template = dashboard.data?.templates.find((item) => item.id === defaults?.template_id);
+  const templateLabel = defaultTemplateLabel(
+    defaults?.template_id,
+    dashboard.data ? (template?.title ?? null) : undefined,
+    !!dashboard.error,
+  );
   const chips: [string, string][] = defaults
     ? [
-        ['기본 양식', defaults.template_id ? (template?.title ?? '사용할 수 없는 양식') : '미지정'],
+        ['기본 양식', templateLabel],
         ['자료 수집', defaults.input_modes.map((mode) => modeLabels[mode]).join('·') || '미지정'],
         [
           '자료 출처',
@@ -158,13 +177,28 @@ export function MyPageOverview({ onOpen }: { onOpen: Go }) {
             설정을 불러오지 못했어요.
           </p>
         ) : chips.length ? (
-          <ul className="hz-my-chips">
-            {chips.map(([name, value]) => (
-              <li key={name}>
-                {name} <b>{value}</b>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="hz-my-chips">
+              {chips.map(([name, value]) => (
+                <li key={name}>
+                  {name} <b>{value}</b>
+                </li>
+              ))}
+            </ul>
+            {defaults?.template_id && !dashboard.data && dashboard.error && (
+              <p className="hz-my-muted hz-my-retry" role="alert">
+                양식 목록을 불러오지 못해 기본 양식을 확인하지 못했어요.{' '}
+                <button
+                  type="button"
+                  className="hz-my-change"
+                  onClick={() => void dashboard.refetch()}
+                  disabled={dashboard.isFetching}
+                >
+                  {dashboard.isFetching ? '불러오는 중…' : '다시 불러오기'}
+                </button>
+              </p>
+            )}
+          </>
         ) : (
           <p className="hz-my-muted" role="status">
             설정을 불러오고 있어요.

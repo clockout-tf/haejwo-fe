@@ -311,7 +311,7 @@ export function CreamDesk({
               dot
               work={review.title}
               detail={review.editing ? '검토 요청 · 작성자 수정 중' : '검토 요청'}
-              when={<DateTime value={review.requested_at} />}
+              when={<DateTime value={review.requested_at} timezone={timezone} />}
               action={
                 <button
                   type="button"
@@ -329,7 +329,13 @@ export function CreamDesk({
               type="Drafting"
               work="진행 중인 업무"
               detail={runStatusNames[run.status]}
-              when={run.deadline_at ? <DateTime value={run.deadline_at} /> : '기한 없음'}
+              when={
+                run.deadline_at ? (
+                  <DateTime value={run.deadline_at} timezone={timezone} />
+                ) : (
+                  '기한 없음'
+                )
+              }
               action={
                 <button type="button" className="hz-cr-go" onClick={() => onRun(run.id)}>
                   이어서 →

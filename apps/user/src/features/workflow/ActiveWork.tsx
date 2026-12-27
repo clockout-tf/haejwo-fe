@@ -424,6 +424,8 @@ function BoardRow({
   onStatus: (id: string, status: RunStatus) => void;
 }) {
   const { run, report, title } = useRunTitle(id, workflow);
+  // 보드 줄의 시작일·마감일은 사용자 시간대로 보여 준다.
+  const timezone = useSession()?.timezone || 'Asia/Seoul';
   const status = run.data?.status;
   useEffect(() => {
     if (status) onStatus(id, status);
@@ -458,8 +460,12 @@ function BoardRow({
         <span className="hz-act-meta">
           {blockedMessage || (
             <>
-              보고 시작일 <DateTime value={run.data.period_start} /> · 마감일{' '}
-              {run.data.deadline_at ? <DateTime value={run.data.deadline_at} /> : '미설정'}
+              보고 시작일 <DateTime value={run.data.period_start} timezone={timezone} /> · 마감일{' '}
+              {run.data.deadline_at ? (
+                <DateTime value={run.data.deadline_at} timezone={timezone} />
+              ) : (
+                '미설정'
+              )}
             </>
           )}
         </span>

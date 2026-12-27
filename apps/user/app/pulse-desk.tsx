@@ -240,7 +240,7 @@ export function PulseDesk({
                 <span className="hz-pl-line-text">
                   <b>{review.title}</b>
                   <small>
-                    <DateTime value={review.requested_at} /> 요청
+                    <DateTime value={review.requested_at} timezone={timezone} /> 요청
                     {review.editing && <em> · 작성자 수정 중</em>}
                   </small>
                 </span>
@@ -280,7 +280,7 @@ export function PulseDesk({
               <DeskRun run={run} onOpen={onRun} />
               {run.deadline_at && (
                 <small className="hz-pl-run-due">
-                  마감 <DateTime value={run.deadline_at} />
+                  마감 <DateTime value={run.deadline_at} timezone={timezone} />
                 </small>
               )}
               <ol className="hz-pl-steps" aria-label="진행 단계">
@@ -396,7 +396,7 @@ export function PulseDesk({
               note={
                 nextEvidence ? (
                   <>
-                    가장 가까운 기한 · <DateTime value={nextEvidence} />
+                    가장 가까운 기한 · <DateTime value={nextEvidence} timezone={timezone} />
                   </>
                 ) : (
                   '제출할 증빙이 없어요'
